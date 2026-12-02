@@ -114,3 +114,29 @@ body{font-family:var(--ascii-mono);font-size:15px;line-height:1.65;background:va
 @media(max-width:800px){.hero{grid-template-columns:1fr;padding-top:118px;min-height:0;gap:26px}.ascii-hero-art{max-width:480px;width:100%;margin:auto}.ascii-orb{max-height:320px}.study-table-surface{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar{padding:10px}.topbar-actions{gap:4px}.topbar :is(button,a:not(.wordmark)){padding:6px;font-size:10px}}
 @media(max-width:420px){.hero{padding-top:155px}.topbar{align-items:flex-start}.study-world{padding-top:145px!important}.study-table-surface .study-object{min-height:150px!important}.ascii-kicker,.ascii-caption{font-size:9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.ascii-cursor-field{display:none!important}}
+
+/* Final polish: no generic green-terminal wash, avoid boxed decoration competing with artwork. */
+:root,[data-theme='light']{--bg:#f3f1eb;--surface:#eeece5;--ink:#242622;--muted:#62665e;--line:#c4c6ba;--accent:#4e6243;--ascii-art:#515f47;--ascii-wash:#e5e8de}
+[data-theme='dark']{--bg:#111310;--surface:#171a16;--ink:#e9e8df;--muted:#a7ada0;--line:#363d33;--accent:#c6d9ad;--ascii-art:#c6d9ad;--ascii-wash:#22291e}
+.ascii-hero-art{border:0;background:transparent;padding:0}
+.ascii-hero-art:before{content:none}
+.ascii-hero-art>.ascii-orb{aspect-ratio:1.05;max-height:500px}
+.ascii-hero-art>.ascii-caption{border-top:1px dashed var(--line);padding:12px 0 0}
+.hero .hero-sub:first-of-type{font-size:12px;letter-spacing:.015em}
+.hero h1{font-size:clamp(36px,5.2vw,72px)}
+.ascii-desktop-index{display:flex;justify-content:space-between;gap:12px;width:min(1080px,100%);margin:12px auto;font:11px/1.5 var(--ascii-mono);color:var(--muted);border-top:1px dashed var(--line);padding-top:12px}
+.study-table-surface{aspect-ratio:auto!important;align-content:start}
+.study-table-edge{margin:8px 0 0!important}
+.study-table-surface .study-object{transition:background-color .18s,color .18s,border-color .18s,box-shadow .18s,translate .12s}
+.study-table-surface .study-object:before{transition:translate .18s,color .18s;line-height:1.1;font-size:15px}
+@media(hover:hover) and (pointer:fine){
+ .study-table-surface .study-object:hover{border-color:var(--accent)!important;background-color:var(--ascii-wash)!important}
+ .study-table-surface .study-object:hover:before{translate:0 -3px;color:var(--ink)}
+ .study-table-surface .study-object:active:before{translate:0 2px}
+ .archive-folder>button:hover,.weekly-story:hover{border-color:var(--accent)!important}
+}
+:is(.rpg-message,.retro-terminal-output p,.archive-file-preview,.dm-log p){animation:ascii-arrival .18s ease-out both}
+@keyframes ascii-arrival{from{opacity:.6;translate:0 3px}to{opacity:1;translate:0 0}}
+:is(.rpg-choice,.study-object,.archive-folder>button,.dm-card,.retro-card-actions button)[aria-expanded=true]{background-color:var(--ascii-wash)!important}
+@media(max-width:800px){.hero h1{font-size:clamp(34px,8vw,58px)}.ascii-hero-art>.ascii-orb{max-height:330px}}
+@media(prefers-reduced-motion:reduce){.study-table-surface .study-object:before{transition:none}}

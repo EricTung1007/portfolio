@@ -69,7 +69,7 @@ function Hero({ setView, language }: { setView: (v: View) => void; language: Lan
           <button className="btn btn-ghost" onClick={() => setView('chat')}>{language === 'en' ? 'Ask the AI desk' : '詢問 AI 資訊台'}</button>
         </div>
       </div>
-      <div className="ascii-hero-art"><AsciiOrb state="idle"/><div className="ascii-caption"><span>FIG.01 / SYSTEM ONLINE</span><span>LOCAL FIRST</span></div></div>
+      <div className="ascii-hero-art"><AsciiOrb state="idle" variant="landscape"/><div className="ascii-caption"><span>FIG.01 / STILL WATER</span><span>GENERATIVE STUDY</span></div></div>
     </header>
   );
 }

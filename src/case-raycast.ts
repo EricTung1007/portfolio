@@ -116,14 +116,14 @@ export function renderCorridor(canvas:HTMLCanvasElement,g:Run){
     if(size<5)continue;
     const left=Math.floor(center-size/2),top=Math.floor(H/2-size/2);
     if(center<0||center>=W||depth[center]<transY-.2)continue;
-    const color=colorForMarker(marker.type);
-    ctx.fillStyle='#101d19';ctx.fillRect(left-2,top-2,size+4,size+4);
+    const color=dark?colorForMarker(marker.type):marker.type==='E'?'#a32928':'#1249ad';
+    ctx.fillStyle=dark?'#222c38':'#fbfaf4';ctx.fillRect(left-2,top-2,size+4,size+4);
     ctx.strokeStyle=color;ctx.setLineDash([3,3]);ctx.strokeRect(left,top,size,size);ctx.setLineDash([]);
-    ctx.fillStyle='#101310';ctx.fillRect(left+3,top+3,size-6,size-6);
+    ctx.fillStyle=dark?'#222c38':'#fbfaf4';ctx.fillRect(left+3,top+3,size-6,size-6);
     ctx.fillStyle=color;ctx.font='bold '+Math.max(8,Math.floor(size*.38))+'px monospace';
     ctx.textAlign='center';ctx.fillText(marker.type==='E'?'!':marker.type,center,top+size*.69);
   }
-  ctx.fillStyle='#eddfaf';ctx.fillRect(155,99,10,1);ctx.fillRect(160,95,1,9);
+  ctx.fillStyle=dark?'#afceff':'#1249ad';ctx.fillRect(155,99,10,1);ctx.fillRect(160,95,1,9);
 
 }
 export function orientation(g:Run){return 'X'+String(g.x).padStart(2,'0')+' Y'+String(g.y).padStart(2,'0')+' '+DIR_NAMES[g.dir];}

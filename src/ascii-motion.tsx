@@ -22,6 +22,8 @@ export function AsciiOrb({state,stream,language='en'}:{state:OrbState;stream?:St
   const [paused,setPaused]=useState(false);const pause=useRef(false);pause.current=paused;
   const touch=useRef({x:.5,y:.5,at:-10000});
   const [pulses,setPulses]=useState(0);
+  const spin=useRef({angle:0,tilt:0,x:0,y:0,active:false});
+  const [dragging,setDragging]=useState(false);
   useEffect(()=>{
     const canvas=ref.current;if(!canvas)return;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -39,7 +41,7 @@ export function AsciiOrb({state,stream,language='en'}:{state:OrbState;stream?:St
       ctx.clearRect(0,0,w,h);
       const s=live.current,busy=s==='thinking',loading=s==='loading';
       const t=time,speed=busy ? .72 : loading ? .38 : .16;
-      const a=t*speed,c=Math.cos(a),sn=Math.sin(a),tilt=.24;
+      const a=t*speed+spin.current.angle,c=Math.cos(a),sn=Math.sin(a),tilt=.24+spin.current.tilt;
       const font=Math.max(5.5,Math.min(9.5,w/56)),cw=font*.62,ch=font*1.12;
       const cols=Math.max(1,Math.floor(w/cw)),rows=Math.max(1,Math.floor(h/ch));
       const depth=new Float32Array(cols*rows);depth.fill(-Infinity);
@@ -98,20 +100,19 @@ export function AsciiOrb({state,stream,language='en'}:{state:OrbState;stream?:St
   const zh=language==='zh';
   const pulse=(x=.5,y=.5)=>{touch.current={x,y,at:performance.now()};setPulses(n=>n+1);};
   return <div className="ascii-instrument">
-    <div className="ascii-touch-surface" onPointerDown={e=>{const r=e.currentTarget.getBoundingClientRect();pulse((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);}}>
+    <div className={'ascii-touch-surface '+(dragging?'ascii-dragging':'')} onPointerDown={e=>{if(e.button!==0)return;const r=e.currentTarget.getBoundingClientRect();pulse((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);spin.current.x=e.clientX;spin.current.y=e.clientY;spin.current.active=true;setDragging(true);e.currentTarget.setPointerCapture(e.pointerId);}} onPointerMove={e=>{const p=spin.current;if(!p.active)return;p.angle+=(e.clientX-p.x)*.014;p.tilt=Math.max(-1.3,Math.min(1.3,p.tilt+(e.clientY-p.y)*.012));p.x=e.clientX;p.y=e.clientY;}} onPointerUp={()=>{spin.current.active=false;setDragging(false);}} onPointerCancel={()=>{spin.current.active=false;setDragging(false);}} onLostPointerCapture={()=>{spin.current.active=false;setDragging(false);}}>
       <canvas className="ascii-orb" ref={ref} aria-hidden="true"/>
     </div>
     <div className="ascii-instrument-controls">
       <button type="button" onClick={()=>pulse()}>{zh?'[ + ] 脈衝':'[ + ] PULSE'}</button>
       <button type="button" aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(zh?'[ > ] 繼續':'[ > ] RESUME'):(zh?'[ || ] 暫停':'[ || ] HOLD')}</button>
+      <button type="button" onClick={()=>{spin.current.angle-=Math.PI/6;}} aria-label={zh?'向左旋轉':'Rotate left'}>[&lt;]</button><button type="button" onClick={()=>{spin.current.angle+=Math.PI/6;}} aria-label={zh?'向右旋轉':'Rotate right'}>[&gt;]</button>
       <span aria-live="polite" className="ascii-pulse-count">{String(pulses).padStart(2,'0')} {zh?'次脈衝':'PULSES'}</span>
     </div>
     {<div className="ascii-stream-count" aria-label={zh?'模型串流片段數':'Model stream fragments'}>{zh?'模型串流':'LIVE STREAM'} / {String(stream?.chunks??0).padStart(3,'0')} {zh?'片段':'DELTAS'}</div>}
   </div>;
 }
 
-// Original generative study: moon, tidal interference, sparse stars.
-// Motifs researched in ASCII Magic's Moonlit Sea, Lit Sphere and Wave Divider.
 
 type Particle={x:number;y:number;vx:number;vy:number;life:number;char:string};
 export function CursorField(){
@@ -148,7 +149,7 @@ export function CursorField(){
       frame=requestAnimationFrame(draw);
       if(now-last<30||document.hidden)return;
       last=now;
-      if(!active&&opacity<.01&&particles.length===0)return;
+      if(!active&&opacity<.01&&particles.length===0){const ctx=canvas!.getContext('2d');if(ctx)ctx.clearRect(0,0,canvas!.width,canvas!.height);return;}
       const {ctx,w,h}=fit(canvas!);if(!ctx)return;
       ctx.clearRect(0,0,w,h);
       if(reduced.matches){particles.length=0;return;}

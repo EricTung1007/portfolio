@@ -45,6 +45,37 @@ const art:Record<Domain,string[]>={
  '           [ EVIDENCE ]',
  ],
 };
+
+const PORTRAIT_RAMPS=[' .:;+=*#%@',' .oO0',' 01'] as const;
+function AsciiPortrait({language}:{language:Language}){
+ const [mode,setMode]=useState(0),[pixels,setPixels]=useState<number[]|null>(null);
+ const W=40,H=24;
+ useEffect(()=>{
+   const image=new Image();let disposed=false;
+   image.onload=()=>{
+     if(disposed)return;
+     const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+     const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return;
+     const ratio=(W*.6)/H,sourceRatio=image.width/image.height;
+     let sw=image.width,sh=image.height;
+     if(sourceRatio>ratio)sw=sh*ratio;else sh=sw/ratio;
+     ctx.drawImage(image,(image.width-sw)/2,(image.height-sh)/2,sw,sh,0,0,W,H);
+     const d=ctx.getImageData(0,0,W,H).data;
+     const gray=(i:number)=>(d[i]*.2126+d[i+1]*.7152+d[i+2]*.0722)/255;
+     const corners=[0,(W-1)*4,(H-1)*W*4,(W*H-1)*4];
+     const corner=corners.reduce((sum,i)=>sum+gray(i),0)/4;
+     const values=Array.from({length:W*H},(_,i)=>{const k=i*4,lum=gray(k);return Math.min(1,Math.abs(lum-corner)*1.65)*(d[k+3]/255);});
+     setPixels(values);
+   };
+   image.onerror=()=>{if(!disposed)setPixels(null);};
+   image.src=import.meta.env.BASE_URL+'avatar.png';
+   return()=>{disposed=true;image.onload=null;image.onerror=null;};
+ },[]);
+ const ramp=PORTRAIT_RAMPS[mode];
+ const lines=pixels?Array.from({length:H},(_,y)=>Array.from({length:W},(_,x)=>ramp[Math.round(pixels[y*W+x]*(ramp.length-1))]).join('')).join('\n'):'   +------+\n   | E.T. |\n   +------+';
+ return <button type="button" className="ascii-portrait" onClick={()=>setMode(i=>(i+1)%PORTRAIT_RAMPS.length)} aria-label={tr(language,'Cycle portrait character style','切換肖像字元風格')}><pre aria-hidden="true">{lines}</pre><span>{tr(language,'[+] GLYPHS','[+] 字元')} / {['TYPE','DOT','BIN'][mode]}</span></button>;
+}
+
 export function IdentityWorkbench({language,navigate}:{language:Language;navigate:(v:'chat'|'desktop'|'department'|'weekly')=>void}){
  const [active,setActive]=useState<Domain>('care'),[trace,setTrace]=useState(0),[point,setPoint]=useState({x:.5,y:.5});
  const [hover,setHover]=useState<Domain|null>(null);
@@ -61,15 +92,15 @@ export function IdentityWorkbench({language,navigate}:{language:Language;navigat
  <div className="identity-tabs" role="group" aria-label={tr(language,'Select a field','選擇領域')}>{tabs.map((tab,i)=><button key={tab} aria-pressed={active===tab} onPointerEnter={()=>setHover(tab)} onPointerLeave={()=>setHover(null)} onFocus={()=>setHover(tab)} onBlur={()=>setHover(null)} onClick={()=>{setActive(tab);setTrace(0);}}>{active===tab?'[x]':'[ ]'} {String(i+1).padStart(2,'0')} {tr(language,tab.toUpperCase(),['護理','工程','研究'][i])}</button>)}</div>
  <div className="identity-graphic" onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();setPoint({x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height});}} onPointerLeave={()=>setPoint({x:.5,y:.5})}>
  <div className="identity-dotfield" aria-hidden="true">{Array.from({length:100},(_,i)=><span key={i} style={{opacity:Math.max(.06,.44-Math.hypot(i%20/20-point.x,Math.floor(i/20)/5-point.y)*.8)}}>{i%11===0?'+':'.'}</span>)}</div>
- <pre aria-hidden="true" className="identity-art">{art[mode].map((line,i)=><span key={i} className={i===trace?'identity-trace':''}>{line+'\n'}</span>)}</pre>
+ <div className="identity-instruments"><AsciiPortrait language={language}/><pre aria-hidden="true" className="identity-art">{art[mode].map((line,i)=><span key={i} className={i===trace?'identity-trace':''}>{line+'\n'}</span>)}</pre></div>
  <div className="identity-monitor"><span>{tr(language,'SIGNAL PATH','訊號路徑')}</span><span aria-hidden="true">{Array.from({length:12},(_,i)=>i===trace?'#':i<trace?'+':'.').join('')}</span><button onClick={()=>setPlaying(v=>!v)} aria-pressed={!playing}>{playing?'[||]':'[>]'} {playing?tr(language,'Hold','暫停'):tr(language,'Run','播放')}</button></div>
  </div>
- <div className="identity-info" key={mode}><strong>{info.heading}</strong><p>{info.body}</p><a href={'#/'+ 'portfolio'} onClick={e=>{e.preventDefault();document.getElementById(info.id)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}}>{info.link} -&gt;</a></div>
+ <div className="identity-info" key={mode}><strong>{info.heading}</strong><p>{info.body}</p><a href={'#/'+ 'portfolio'} onClick={e=>{e.preventDefault();document.getElementById(info.id)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}}>{info.link} -&gt;</a></div>
  <div className="identity-actions"><button onClick={()=>navigate('chat')}>{tr(language,'[>_] TALK TO LOCAL AI','[>_] 與本地 AI 對話')}</button><button onClick={()=>navigate('desktop')}>{tr(language,'[::] EXPLORE DESK','[::] 探索工作台')}</button><button onClick={()=>navigate('department')}>{tr(language,'[?!] PLAY CASE 0451','[?!] 玩案件 0451')}</button></div>
  </section>;
 }
 function EightBall({language}:{language:Language}){
- const [a,setA]=useState('Build'),[b,setB]=useState('Study'),[answer,setAnswer]=useState(''),[rolling,setRolling]=useState(false);
+ const [a,setA]=useState(language==='zh'?'開發':'Build'),[b,setB]=useState(language==='zh'?'讀書':'Study'),[answer,setAnswer]=useState(''),[rolling,setRolling]=useState(false);
  const timeout=useRef<number|undefined>();
  useEffect(()=>()=>window.clearTimeout(timeout.current),[]);
  const roll=()=>{if(!a.trim()||!b.trim()||rolling)return;setRolling(true);setAnswer('');const options=[a.trim(),b.trim()];timeout.current=window.setTimeout(()=>{const random=new Uint32Array(1);crypto.getRandomValues(random);setAnswer(options[random[0]%2]);setRolling(false);},matchMedia('(prefers-reduced-motion: reduce)').matches?0:420);};

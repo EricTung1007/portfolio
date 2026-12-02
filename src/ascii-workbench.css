@@ -118,3 +118,14 @@ body :is(h1,h2,h3,h4,button,input,select,textarea){font-family:var(--ascii-mono)
 @media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:120px;gap:30px}.identity-board{width:100%;max-width:620px;margin:auto}.identity-art{font-size:clamp(10px,2.6vw,15px)}.ascii-project{grid-template-columns:1fr}.ascii-project .project-workbench{grid-column:1;grid-row:auto}.hero h1{font-size:clamp(44px,9vw,72px)}}
 @media(max-width:450px){.hero{padding-top:145px}.identity-tabs button{font-size:10px}.identity-actions button{font-size:9px}.identity-info{min-height:0}.identity-graphic{min-height:190px}.mini-eight{grid-template-columns:1fr}.eight-art{min-height:120px}.site-feedback{bottom:8px;right:8px;max-width:78vw}}
 @media(prefers-reduced-motion:reduce){.identity-art span,.identity-dotfield span{transition:none}.identity-info,.site-feedback-visible,.eight-rolling pre{animation:none}}
+
+.identity-instruments{position:relative;width:100%;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:center;gap:8px}
+.ascii-portrait{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;overflow:hidden;color:var(--accent);background:transparent;border:1px dashed var(--line);padding:8px 2px;cursor:pointer}
+.ascii-portrait pre{font:700 clamp(6px,.61vw,9px)/1.04 var(--ascii-mono);letter-spacing:0;margin:0;white-space:pre}
+.ascii-portrait span{font:10px/1.3 var(--ascii-mono);padding-top:9px}
+.identity-instruments .identity-art{font-size:clamp(8px,.84vw,12px);margin:auto;overflow:hidden}
+.ascii-touch-surface{touch-action:none;cursor:grab}
+.ascii-touch-surface.ascii-dragging{cursor:grabbing}
+.ascii-ai-module .ascii-module-status{padding-top:11px}
+@media(max-width:900px){.identity-instruments .identity-art{font-size:clamp(8px,1.8vw,12px)}.ascii-portrait pre{font-size:clamp(6px,1.5vw,9px)}}
+@media(max-width:460px){.identity-instruments{grid-template-columns:1fr}.ascii-portrait{width:max-content;max-width:100%;margin:auto}.ascii-portrait pre{font-size:8px}.identity-instruments .identity-art{font-size:10px}}

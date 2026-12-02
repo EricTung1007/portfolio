@@ -34,8 +34,8 @@ const COPY = {
   },
 } as const;
 
-export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, language }: {
-  onGenerationStart: () => void; onGenerationEnd: () => void; onAnswer?: (answer:string) => void; language: ChatLanguage;
+export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, language, onStateChange, onStreamDelta }: {
+  onGenerationStart: () => void; onGenerationEnd: () => void; onAnswer?: (answer:string) => void; language: ChatLanguage; onStateChange?: (state:'idle'|'loading'|'thinking'|'ready'|'error')=>void; onStreamDelta?: (text:string)=>void;
 }) {
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<MessageItem[]>([]);
@@ -45,6 +45,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   const [capability, setCapability] = useState<BrowserCapability | null>(null);
   const { status, progress, progressText, error, initialize, generate } = useWebLLM();
   const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { onStateChange?.(status === 'generating' ? 'thinking' : status === 'downloading' ? 'loading' : status === 'ready' ? 'ready' : status === 'error' ? 'error' : 'idle'); }, [status,onStateChange]);
   const busy = status === 'generating';
   const active = status === 'ready' || busy;
   const t = COPY[language];
@@ -89,7 +90,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
             updated[index] = { role: 'assistant', content: updated[index].content + token };
           return updated;
         });
-      }, language);
+      }, language, onStreamDelta);
       if (complete) onAnswer?.(complete);
     } catch {
       // Do not leave an empty or partial, misleading response after a runtime error.
@@ -108,7 +109,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     <section className="rpg-panel" aria-label={t.desk}>
       {busy&&<div className="rpg-panel-header"><span className="rpg-status">{language === 'zh' ? '正在查詢…' : 'SEARCHING…'}</span></div>}
       <div className="rpg-npc">
-        <img src={`${import.meta.env.BASE_URL}avatar.png`} alt="Eric's illustrated portrait" className="rpg-npc-avatar" />
+        <span className="ascii-npc-mark" aria-hidden="true">[::]</span>
         <div><h2>{t.title}</h2></div>
       </div>
       <div className="rpg-conversation" ref={scrollRef} aria-live="polite">
@@ -120,7 +121,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
           </div>
         ))}
       </div>
-      {latestAnswer && <div className="rpg-stamp-row"><button type="button" className={`rpg-stamp ${copied ? 'impressed' : ''}`} onClick={() => { if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(latestAnswer).then(() => setCopied(true)).catch(() => setCopied(false)); }} aria-label={t.copy}>{copied ? t.copied : t.copy}</button></div>}
+      {latestAnswer && <div className="rpg-stamp-row"><button type="button" className={`rpg-stamp ${copied ? 'impressed' : ''}`} onClick={() => { if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(latestAnswer).then(() => setCopied(true)).catch(() => setCopied(false)); }} aria-label={t.copy} aria-live="polite" aria-pressed={copied}>{copied ? t.copied : t.copy}</button></div>}
       {!active && (
         <div className="rpg-init">
           {status === 'downloading' ? (

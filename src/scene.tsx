@@ -44,6 +44,7 @@ export function StudyScene({language,visitor,onOpen,terminal}:{
     <header className="study-intro">
       <h1>{copy(language,"Eric is currently out of office.","Eric 目前不在辦公室。")}</h1>
     </header>
+    <div className="ascii-desktop-index" aria-hidden="true"><span>02 / WORKSPACE</span><span>SELECT AN OBJECT [ + ]</span></div>
     <div className="study-desk-stage">
       <div className="study-desk-perspective">
         <div className="study-table-surface">

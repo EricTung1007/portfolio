@@ -35,7 +35,18 @@
       .paper-wrap { padding:0 8px 18px; margin-top:12px; }
       .pdf-frame { height:calc(100dvh - 182px); min-height:430px; }
     }
+    :root { color-scheme:dark; --bg:#101210; --paper:#181b18; --text:#eeeee4; --muted:#b3b8ad; --line:#454b43; --accent:#c5deb5; }
+    :root[data-theme="light"] { color-scheme:light; --bg:#f4f3ed; --paper:#fff; --text:#20261f; --muted:#51594e; --line:#bfc6b9; --accent:#365b31; }
+    body,.switch button { font-family:ui-monospace,SFMono-Regular,Consolas,"Noto Sans TC",monospace; }
+    .toolbar,.switch { background:var(--bg); }
+    .switch,.switch button,.download,.pdf-frame { border-radius:0; box-shadow:none; }
+    .switch button[aria-pressed="true"],.download { background:var(--text); color:var(--bg); border-color:var(--text); }
+    .download:hover { background:var(--accent); color:var(--bg); }
+    a,button { transition:background .18s,color .18s,transform .12s; }
+    a:active,button:active { transform:translateY(2px); }
+    @media(prefers-reduced-motion:reduce){a,button{transition:none}}
   </style>
+  <script>try { document.documentElement.dataset.theme=localStorage.getItem('eric_theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'); } catch {}</script>
 </head>
 <body>
   <header class="toolbar">

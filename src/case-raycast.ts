@@ -77,6 +77,21 @@ export function renderCorridor(canvas:HTMLCanvasElement,g:Run){
     if(haze>0){ctx.fillStyle='rgba(13,22,22,'+haze+')';ctx.fillRect(col,Math.max(0,top),2,Math.min(height,H));}
     depth[col]=dist;depth[col+1]=dist;
   }
+  // Convert the raycast surface to a glyph field; preserve projection and depth.
+  const pixels=ctx.getImageData(0,0,W,H).data;
+  const ramp=' .:;+=*#%@';
+  ctx.fillStyle='#101310';ctx.fillRect(0,0,W,H);
+  ctx.font='8px monospace';ctx.textAlign='left';ctx.textBaseline='top';
+  for(let y=0;y<H;y+=8)for(let x=0;x<W;x+=5){
+    let sum=0,n=0;
+    for(let yy=y;yy<Math.min(y+8,H);yy++)for(let xx=x;xx<Math.min(x+5,W);xx++){
+      const i=(yy*W+xx)*4;sum+=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];n++;
+    }
+    const v=sum/n,k=Math.min(ramp.length-1,Math.max(0,Math.floor((v-12)/16)));
+    ctx.fillStyle='rgb('+Math.floor(90+v*.75)+','+Math.floor(101+v*.75)+','+Math.floor(92+v*.75)+')';
+    ctx.fillText(ramp[k],x,y);
+  }
+  ctx.textBaseline='alphabetic';
   const markers:Array<{x:number;y:number;type:string;dist:number}>=[];
   MAP.forEach((row,y)=>[...row].forEach((kind,x)=>{
     if(kind==='E'&&(g.defeated.includes(x===1?'gatekeeper':'auditor')))return;
@@ -102,13 +117,12 @@ export function renderCorridor(canvas:HTMLCanvasElement,g:Run){
     if(center<0||center>=W||depth[center]<transY-.2)continue;
     const color=colorForMarker(marker.type);
     ctx.fillStyle='#101d19';ctx.fillRect(left-2,top-2,size+4,size+4);
-    ctx.fillStyle=color;ctx.fillRect(left,top,size,size);
-    ctx.fillStyle='#263832';ctx.fillRect(left+3,top+3,size-6,size-6);
+    ctx.strokeStyle=color;ctx.setLineDash([3,3]);ctx.strokeRect(left,top,size,size);ctx.setLineDash([]);
+    ctx.fillStyle='#101310';ctx.fillRect(left+3,top+3,size-6,size-6);
     ctx.fillStyle=color;ctx.font='bold '+Math.max(8,Math.floor(size*.38))+'px monospace';
     ctx.textAlign='center';ctx.fillText(marker.type==='E'?'!':marker.type,center,top+size*.69);
   }
   ctx.fillStyle='#eddfaf';ctx.fillRect(155,99,10,1);ctx.fillRect(160,95,1,9);
-  ctx.fillStyle='rgba(0,0,0,.12)';
-  for(let y=1;y<H;y+=3)ctx.fillRect(0,y,W,1);
+
 }
 export function orientation(g:Run){return 'X'+String(g.x).padStart(2,'0')+' Y'+String(g.y).padStart(2,'0')+' '+DIR_NAMES[g.dir];}

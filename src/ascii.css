@@ -140,3 +140,16 @@ body{font-family:var(--ascii-mono);font-size:15px;line-height:1.65;background:va
 :is(.rpg-choice,.study-object,.archive-folder>button,.dm-card,.retro-card-actions button)[aria-expanded=true]{background-color:var(--ascii-wash)!important}
 @media(max-width:800px){.hero h1{font-size:clamp(34px,8vw,58px)}.ascii-hero-art>.ascii-orb{max-height:330px}}
 @media(prefers-reduced-motion:reduce){.study-table-surface .study-object:before{transition:none}}
+
+.ascii-instrument{min-width:0}
+.ascii-touch-surface{cursor:crosshair;touch-action:pan-y;position:relative}
+.ascii-touch-surface:active{background:color-mix(in srgb,var(--ascii-art) 4%,transparent)}
+.ascii-instrument-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 12px}
+.ascii-instrument-controls button{background:transparent;border:1px solid var(--line);color:var(--ink);font:600 10px/1.4 var(--ascii-mono);padding:8px 10px;cursor:pointer;min-height:34px}
+.ascii-instrument-controls button[aria-pressed=true]{background:var(--ascii-wash);color:var(--accent)}
+.ascii-pulse-count,.ascii-stream-count{font:10px/1.5 var(--ascii-mono);letter-spacing:.075em;color:var(--muted)}
+.ascii-pulse-count{margin-left:auto}
+.ascii-stream-count{border-top:1px dashed var(--line);padding:9px 0; color:var(--accent)}
+.ascii-npc-mark{font:700 24px var(--ascii-mono);color:var(--accent);padding:8px}
+.ascii-hero-art .ascii-orb{aspect-ratio:1.05;max-height:500px}
+@media(max-width:800px){.ascii-hero-art .ascii-orb{max-height:330px}}

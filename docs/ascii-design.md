@@ -11,3 +11,6 @@ Visual references researched from [ascii-magic-art](https://github.com/kailashsr
 - Existing routes, local AI, game rules, language/theme switching, article content and downloadable CVs remain. PDF documents are intentionally not converted into ASCII.
 
 Review desktop and mobile layouts, all routes, keyboard navigation, reduced motion, and WebGPU initialization/generation before merging. The existing PR workflow checks TypeScript, build, and game invariants.
+
+## Interaction priority
+Visual confirmation and satisfaction are the primary design goals: immediate hover response, brief press feedback, keyboard focus, state confirmation, subtle motion, and optional discoverable toys. Both artworks are interactive: tap/click the canvas or use PULSE, HOLD and RESUME. The homepage waves react to the pulse; the AI core responds with a surface wave. In the AI core, actual accepted WebLLM streamed text deltas (not fabricated tokens, and not deterministic fallback messages) supply the changing surface characters and incoming particles. The counter measures stream fragments, not tokenizer IDs, and is reset on each generation. The effect handles CJK glyphs and keeps only a bounded recent history. Existing reduced-motion behavior remains.

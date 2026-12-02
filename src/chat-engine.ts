@@ -104,7 +104,7 @@ export class ChatEngine {
     this.state = 'ready';
   }
 
-  async generate(question: string, onToken: (t: string) => void, language: ChatLanguage = 'en'): Promise<void> {
+  async generate(question: string, onToken: (t: string) => void, language: ChatLanguage = 'en', onStreamDelta?: (text:string)=>void): Promise<void> {
     if (!this.engine) throw new Error('Not initialized');
     if (/\b(gender|sex|pronouns?|male|female|man|woman|boy|girl|birthday|birth date|how old|married|marital status)\b|性別|男女|男生|女生|幾歲|年齡|生日|出生日期|婚姻|代名詞/i.test(question)) {
       onToken(language === 'zh'
@@ -145,6 +145,7 @@ export class ChatEngine {
           break;
         }
         output = next;
+        onStreamDelta?.(token);
         onToken(token);
       }
     } finally {

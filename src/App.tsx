@@ -14,7 +14,7 @@ import './index.css';
 import './terminal-v2.css';
 import './mark1.css';
 import './editorial-refinement.css';
-import { AsciiOrb } from './ascii-motion.js';
+import { AsciiOrb, type StreamField } from './ascii-motion.js';
 import './ascii.css';
 
 type View = 'department' | 'desktop' | 'terminal' | 'achievements' | 'punch' | 'chat' | 'portfolio' | 'weekly' | ArchiveView | `post:${string}`;
@@ -69,7 +69,7 @@ function Hero({ setView, language }: { setView: (v: View) => void; language: Lan
           <button className="btn btn-ghost" onClick={() => setView('chat')}>{language === 'en' ? 'Ask the AI desk' : '詢問 AI 資訊台'}</button>
         </div>
       </div>
-      <div className="ascii-hero-art"><AsciiOrb state="idle" variant="landscape"/><div className="ascii-caption"><span>FIG.01 / STILL WATER</span><span>GENERATIVE STUDY</span></div></div>
+      <div className="ascii-hero-art"><AsciiOrb state="idle" variant="landscape" language={language}/><div className="ascii-caption"><span>FIG.01 / STILL WATER</span><span>GENERATIVE STUDY</span></div></div>
     </header>
   );
 }
@@ -276,6 +276,7 @@ export default function App() {
   useEffect(()=>{visitor.visit('site');},[]);
   useEffect(()=>{if(view.startsWith('post:'))visitor.read(view.slice(5));},[view]);
   const [deskBusy, setDeskBusy] = useState(false);
+  const [deskStream,setDeskStream]=useState<StreamField>({glyphs:[],chunks:0});
   const [deskState, setDeskState] = useState<'idle'|'loading'|'thinking'|'ready'|'error'>('idle');
   const [deskReply, setDeskReply] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -318,7 +319,7 @@ export default function App() {
           <section className="desk-cabinet desk-workstation" aria-label={language === 'en' ? 'Eric’s information desk' : 'Eric 的資訊台'}>
                 <div className="desk-work-surface">
               <div className="desk-display">
-                <div className="ascii-ai-module"><div className="ascii-caption"><span>MINERVA / MARK I</span><span>[ + ]</span></div><AsciiOrb state={deskBusy?"thinking":deskState}/><div className="ascii-module-status" role="status">{language==="zh"?({idle:"待機",loading:"載入模型",thinking:"推論中",ready:"就緒",error:"模型錯誤"}[deskBusy?"thinking":deskState]):({idle:"STANDBY",loading:"LOADING MODEL",thinking:"INFERENCE ACTIVE",ready:"READY",error:"MODEL ERROR"}[deskBusy?"thinking":deskState])}</div></div>
+                <div className="ascii-ai-module"><div className="ascii-caption"><span>MINERVA / MARK I</span><span>[ + ]</span></div><AsciiOrb state={deskBusy?"thinking":deskState} stream={deskStream} language={language}/><div className="ascii-module-status" role="status">{language==="zh"?({idle:"待機",loading:"載入模型",thinking:"推論中",ready:"就緒",error:"模型錯誤"}[deskBusy?"thinking":deskState]):({idle:"STANDBY",loading:"LOADING MODEL",thinking:"INFERENCE ACTIVE",ready:"READY",error:"MODEL ERROR"}[deskBusy?"thinking":deskState])}</div></div>
                 {(deskReply || deskBusy) && <div className="mark1-speech" role="status">
                   <p>{deskBusy ? '···' : deskReply.slice(0,190)}{!deskBusy&&deskReply.length>190?'…':''}</p>
                 </div>}
@@ -328,7 +329,7 @@ export default function App() {
                 </button>
               </div>
               <div className="chat-main">
-                <ChatPanel language={language} onGenerationStart={() => setDeskBusy(true)} onGenerationEnd={() => setDeskBusy(false)} onAnswer={setDeskReply} onStateChange={setDeskState} />
+                <ChatPanel language={language} onGenerationStart={() => {setDeskStream({glyphs:[],chunks:0});setDeskBusy(true);}} onGenerationEnd={() => setDeskBusy(false)} onAnswer={setDeskReply} onStateChange={setDeskState} onStreamDelta={text=>setDeskStream(old=>({chunks:old.chunks+1,glyphs:[...old.glyphs,...Array.from(text).filter(c=>!/[\s\p{C}]/u.test(c))].slice(-360)}))} />
               </div>
             </div>
             {drawerOpen && (

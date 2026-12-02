@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+export type StreamField={glyphs:string[];chunks:number};
 type OrbState = 'idle'|'loading'|'thinking'|'ready'|'error';
 const glyphs = ' .,:;+=*#%@';
 const GOLDEN = Math.PI*(3-Math.sqrt(5));
@@ -15,35 +16,50 @@ function fit(canvas:HTMLCanvasElement){
   return {ctx,w,h};
 }
 function ink(){return getComputedStyle(document.documentElement).getPropertyValue('--ascii-art').trim()||'#b6d4a8';}
-export function AsciiOrb({state,variant='core'}:{state:OrbState;variant?:'core'|'landscape'}){
+export function AsciiOrb({state,variant='core',stream,language='en'}:{state:OrbState;variant?:'core'|'landscape';stream?:StreamField;language?:'en'|'zh'}){
   const ref=useRef<HTMLCanvasElement>(null),live=useRef(state);live.current=state;
+  const field=useRef(stream);field.current=stream;
+  const [paused,setPaused]=useState(false);const pause=useRef(false);pause.current=paused;
+  const touch=useRef({x:.5,y:.5,at:-10000});
+  const [pulses,setPulses]=useState(0);
   useEffect(()=>{
     const canvas=ref.current;if(!canvas)return;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-    let frame=0,last=-1000,visible=true;
+    let frame=0,last=-1000,visible=true,time=0,previous=0,seen=0;
+    const emitted:Array<{glyph:string;at:number;angle:number}>=[];
     const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});
     io.observe(canvas);
     function draw(now:number){
       frame=requestAnimationFrame(draw);
       if(!visible||document.hidden||now-last<(reduced.matches?1000:42))return;
+      const dt=previous?Math.min(.1,(now-previous)/1000):0;previous=now;
+      if(!pause.current&&!reduced.matches)time+=dt;
       last=now;
       const {ctx,w,h}=fit(canvas!);if(!ctx)return;
       ctx.clearRect(0,0,w,h);
       if(variant==='landscape'){
-        drawLandscape(ctx,w,h,reduced.matches?0:now/1000,ink());
+        drawLandscape(ctx,w,h,time,ink(),touch.current,now,reduced.matches||pause.current);
         return;
       }
       const s=live.current,busy=s==='thinking',loading=s==='loading';
-      const t=reduced.matches?0:now/1000,speed=busy ? .72 : loading ? .38 : .16;
+      const t=time,speed=busy ? .72 : loading ? .38 : .16;
       const a=t*speed,c=Math.cos(a),sn=Math.sin(a),tilt=.24;
       const font=Math.max(5.5,Math.min(9.5,w/56)),cw=font*.62,ch=font*1.12;
       const cols=Math.max(1,Math.floor(w/cw)),rows=Math.max(1,Math.floor(h/ch));
       const depth=new Float32Array(cols*rows);depth.fill(-Infinity);
       const shade=new Float32Array(cols*rows);
       const radius=Math.min(w,h)*.36,cy=h*.46+Math.sin(t*1.1)*h*.018;
+      const hit=touch.current,age=(now-hit.at)/1000,pulse=!reduced.matches&&!pause.current&&age>=0&&age<1.5?Math.exp(-age*2):0;
+      const data=field.current,actual=data?.glyphs??[];
+      if((data?.chunks??0)<seen){seen=0;emitted.length=0;}
+      if(data&&data.chunks>seen){
+        if(!pause.current&&!reduced.matches)for(const glyph of actual.slice(-Math.min(10,Math.max(1,data.chunks-seen)*2)))emitted.push({glyph,at:t,angle:Math.random()*Math.PI*2});
+        seen=data.chunks;
+      }
+      while(emitted.length>36)emitted.shift();
       for(const p of points){
         const theta=Math.atan2(p.z,p.x),wave=Math.sin(p.y*12+theta*3-t*(busy?5:1.6)),cross=Math.sin(theta*7-p.y*8+t*2);
-        const amp=busy ? .105 : loading ? .055 : .016,r=1+amp*(wave*.75+cross*.25);
+        const amp=busy ? .105 : loading ? .055 : .016,r=1+amp*(wave*.75+cross*.25)+pulse*.085*Math.sin(12*p.y-age*11+hit.x*5);
         const x=(p.x*c-p.z*sn)*r,z0=(p.x*sn+p.z*c)*r;
         const y=p.y*r*Math.cos(tilt)-z0*Math.sin(tilt),z=p.y*r*Math.sin(tilt)+z0*Math.cos(tilt);
         if(z<-.12)continue;
@@ -55,7 +71,9 @@ export function AsciiOrb({state,variant='core'}:{state:OrbState;variant?:'core'|
       ctx.font=font+'px ui-monospace, monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=ink();
       for(let i=0;i<depth.length;i++)if(depth[i]>-Infinity){
         const v=shade[i];ctx.globalAlpha=.22+.78*v;
-        ctx.fillText(glyphs[Math.min(glyphs.length-1,Math.floor(v*(glyphs.length-2))+1)],(i%cols+.5)*cw,(Math.floor(i/cols)+.5)*ch);
+        const sampled=actual.length>0&&((i*17+Math.floor(t*3))%7)<(busy?4:2);
+        const glyph=sampled?actual[(i*13+Math.floor(t*9))%actual.length]:glyphs[Math.min(glyphs.length-1,Math.floor(v*(glyphs.length-2))+1)];
+        ctx.fillText(glyph,(i%cols+.5)*cw,(Math.floor(i/cols)+.5)*ch,cw*1.05);
       }
       // A broken, character-based shadow makes the core read as hovering.
       for(let i=0;i<35;i++){
@@ -70,17 +88,35 @@ export function AsciiOrb({state,variant='core'}:{state:OrbState;variant?:'core'|
           ctx.fillText(i%5===0?'+':i%3===0?':':'.',w/2+Math.cos(angle)*dist,cy+Math.sin(angle)*dist*.88);
         }
       }
+      for(let i=emitted.length-1;i>=0;i--){
+        const e=emitted[i],elapsed=t-e.at;if(elapsed>1.5){emitted.splice(i,1);continue;}
+        const a=e.angle+elapsed*.8,dist=radius*(1.4-.36*Math.min(1,elapsed));
+        ctx.globalAlpha=Math.min(1,.2+elapsed*3)*(1-elapsed/1.5);
+        ctx.fillText(e.glyph,w/2+Math.cos(a)*dist,cy+Math.sin(a)*dist);
+      }
       ctx.globalAlpha=1;
     }
     frame=requestAnimationFrame(draw);
     return()=>{cancelAnimationFrame(frame);io.disconnect();};
   },[variant]);
-  return <canvas className="ascii-orb" ref={ref} aria-hidden="true"/>;
+  const zh=language==='zh';
+  const pulse=(x=.5,y=.5)=>{touch.current={x,y,at:performance.now()};setPulses(n=>n+1);};
+  return <div className="ascii-instrument">
+    <div className="ascii-touch-surface" onPointerDown={e=>{const r=e.currentTarget.getBoundingClientRect();pulse((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);}}>
+      <canvas className="ascii-orb" ref={ref} aria-hidden="true"/>
+    </div>
+    <div className="ascii-instrument-controls">
+      <button type="button" onClick={()=>pulse()}>{zh?'[ + ] 脈衝':'[ + ] PULSE'}</button>
+      <button type="button" aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(zh?'[ > ] 繼續':'[ > ] RESUME'):(zh?'[ || ] 暫停':'[ || ] HOLD')}</button>
+      <span aria-live="polite" className="ascii-pulse-count">{String(pulses).padStart(2,'0')} {zh?'次脈衝':'PULSES'}</span>
+    </div>
+    {variant==='core'&&<div className="ascii-stream-count" aria-label={zh?'模型串流片段數':'Model stream fragments'}>{zh?'模型串流':'LIVE STREAM'} / {String(stream?.chunks??0).padStart(3,'0')} {zh?'片段':'DELTAS'}</div>}
+  </div>;
 }
 
 // Original generative study: moon, tidal interference, sparse stars.
 // Motifs researched in ASCII Magic's Moonlit Sea, Lit Sphere and Wave Divider.
-function drawLandscape(ctx:CanvasRenderingContext2D,w:number,h:number,t:number,color:string){
+function drawLandscape(ctx:CanvasRenderingContext2D,w:number,h:number,t:number,color:string,hit:{x:number;y:number;at:number},now:number,staticMode:boolean){
   const font=Math.max(5.5,Math.min(9,w/69)),cw=font*.62,ch=font*1.15;
   const cols=Math.floor(w/cw),rows=Math.floor(h/ch),horizon=h*.67;
   const radius=Math.min(w,h)*.235,mx=w*.56,my=h*.36;
@@ -98,7 +134,8 @@ function drawLandscape(ctx:CanvasRenderingContext2D,w:number,h:number,t:number,c
       alpha=.35+.65*diff;
     }else if(y>horizon){
       const depth=(y-horizon)/(h-horizon),u=(x-w*.5)/w;
-      const wave=Math.sin(u*(34-18*depth)+depth*31-t*.85)+.65*Math.sin(u*23-depth*18+t*.55);
+      const age=(now-hit.at)/1000,dist=Math.hypot((x/w-hit.x)*1.2,y/h-hit.y),ring=!staticMode&&age>=0&&age<2?Math.sin(48*(dist-age*.42))*Math.exp(-Math.pow((dist-age*.42)*8,2))*Math.exp(-age):0;
+      const wave=Math.sin(u*(34-18*depth)+depth*31-t*.85)+.65*Math.sin(u*23-depth*18+t*.55)+ring*1.6;
       const reflection=Math.exp(-Math.pow((x-mx)/(w*(.035+.14*depth)),2));
       v=Math.max(0,(wave+.2)*.27+reflection*.49);
       alpha=.23+reflection*.5+depth*.12;

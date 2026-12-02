@@ -14,6 +14,8 @@ import './index.css';
 import './terminal-v2.css';
 import './mark1.css';
 import './editorial-refinement.css';
+import { AsciiOrb } from './ascii-motion.js';
+import './ascii.css';
 
 type View = 'department' | 'desktop' | 'terminal' | 'achievements' | 'punch' | 'chat' | 'portfolio' | 'weekly' | ArchiveView | `post:${string}`;
 type Language = 'en' | 'zh';
@@ -48,7 +50,7 @@ function Hero({ setView, language }: { setView: (v: View) => void; language: Lan
   return (
     <header className="hero">
       <div className="hero-rail">
-        <img className="profile-avatar" src={`${import.meta.env.BASE_URL}avatar.png`} alt="Illustrated portrait of Eric" />
+        <div className="ascii-kicker">01 / PROFILE <span>· TAIPEI / TW</span></div>
         <p className="hero-sub" style={{ marginBottom: 12 }}>{language === 'en' ? 'Che-Hao (Eric) Tung · Software Engineer & Registered Nurse' : '董哲豪 Eric Tung · 軟體工程師暨護理師'}</p>
         <h1>
           {language === 'en' ? 'I build software' : '我打造'}
@@ -67,6 +69,7 @@ function Hero({ setView, language }: { setView: (v: View) => void; language: Lan
           <button className="btn btn-ghost" onClick={() => setView('chat')}>{language === 'en' ? 'Ask the AI desk' : '詢問 AI 資訊台'}</button>
         </div>
       </div>
+      <div className="ascii-hero-art"><AsciiOrb state="idle"/><div className="ascii-caption"><span>FIG.01 / SYSTEM ONLINE</span><span>LOCAL FIRST</span></div></div>
     </header>
   );
 }
@@ -273,6 +276,7 @@ export default function App() {
   useEffect(()=>{visitor.visit('site');},[]);
   useEffect(()=>{if(view.startsWith('post:'))visitor.read(view.slice(5));},[view]);
   const [deskBusy, setDeskBusy] = useState(false);
+  const [deskState, setDeskState] = useState<'idle'|'loading'|'thinking'|'ready'|'error'>('idle');
   const [deskReply, setDeskReply] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const isChat = view === 'chat';
@@ -314,16 +318,7 @@ export default function App() {
           <section className="desk-cabinet desk-workstation" aria-label={language === 'en' ? 'Eric’s information desk' : 'Eric 的資訊台'}>
                 <div className="desk-work-surface">
               <div className="desk-display">
-                <div className="mark1-device" aria-label={language === 'en' ? 'MARK I answering machine' : 'MARK I 答錄機'}>
-                  <div className="mark1-head"><span>MINERVA · MARK I</span><i className={deskBusy ? 'active' : ''}/></div>
-                  <div className={`mark1-speaker ${deskBusy ? 'speaking' : ''}`} aria-hidden="true">
-                    <div className="mark1-speaker-grille" />
-                    <span className="mark1-voice-bars">{[0,1,2,3,4,5,6].map(i=><i key={i}/>)}</span>
-                  </div>
-                  <div className="mark1-controls">
-                    <span>POWER <i/></span><span>AMPLIFIER <i/></span><span>RECORD <i/></span>
-                  </div>
-                </div>
+                <div className="ascii-ai-module"><div className="ascii-caption"><span>MINERVA / MARK I</span><span>[ + ]</span></div><AsciiOrb state={deskBusy?"thinking":deskState}/><div className="ascii-module-status" role="status">{language==="zh"?({idle:"待機",loading:"載入模型",thinking:"推論中",ready:"就緒",error:"模型錯誤"}[deskBusy?"thinking":deskState]):({idle:"STANDBY",loading:"LOADING MODEL",thinking:"INFERENCE ACTIVE",ready:"READY",error:"MODEL ERROR"}[deskBusy?"thinking":deskState])}</div></div>
                 {(deskReply || deskBusy) && <div className="mark1-speech" role="status">
                   <p>{deskBusy ? '···' : deskReply.slice(0,190)}{!deskBusy&&deskReply.length>190?'…':''}</p>
                 </div>}
@@ -333,7 +328,7 @@ export default function App() {
                 </button>
               </div>
               <div className="chat-main">
-                <ChatPanel language={language} onGenerationStart={() => setDeskBusy(true)} onGenerationEnd={() => setDeskBusy(false)} onAnswer={setDeskReply} />
+                <ChatPanel language={language} onGenerationStart={() => setDeskBusy(true)} onGenerationEnd={() => setDeskBusy(false)} onAnswer={setDeskReply} onStateChange={setDeskState} />
               </div>
             </div>
             {drawerOpen && (

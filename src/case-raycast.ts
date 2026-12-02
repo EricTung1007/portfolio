@@ -80,7 +80,8 @@ export function renderCorridor(canvas:HTMLCanvasElement,g:Run){
   // Convert the raycast surface to a glyph field; preserve projection and depth.
   const pixels=ctx.getImageData(0,0,W,H).data;
   const ramp=' .:;+=*#%@';
-  ctx.fillStyle='#101310';ctx.fillRect(0,0,W,H);
+  const dark=document.documentElement.dataset.theme==='dark';
+  ctx.fillStyle=dark?'#222c38':'#fbfaf4';ctx.fillRect(0,0,W,H);
   ctx.font='8px monospace';ctx.textAlign='left';ctx.textBaseline='top';
   for(let y=0;y<H;y+=8)for(let x=0;x<W;x+=5){
     let sum=0,n=0;
@@ -88,7 +89,7 @@ export function renderCorridor(canvas:HTMLCanvasElement,g:Run){
       const i=(yy*W+xx)*4;sum+=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];n++;
     }
     const v=sum/n,k=Math.min(ramp.length-1,Math.max(0,Math.floor((v-12)/16)));
-    ctx.fillStyle='rgb('+Math.floor(90+v*.75)+','+Math.floor(101+v*.75)+','+Math.floor(92+v*.75)+')';
+    ctx.fillStyle=dark?'rgba(175,206,255,'+(.35+v/255*.6)+')':'rgba(18,73,173,'+(.28+v/255*.65)+')';
     ctx.fillText(ramp[k],x,y);
   }
   ctx.textBaseline='alphabetic';

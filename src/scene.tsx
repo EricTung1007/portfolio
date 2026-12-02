@@ -42,7 +42,7 @@ export function StudyScene({language,visitor,onOpen,terminal}:{
       <div className="study-bookshelf"><i/><i/><i/><i/><i/><i/></div>
     </div>
     <header className="study-intro">
-      <h1>{copy(language,"Eric is currently out of office.","Eric 目前不在辦公室。")}</h1>
+      <h1>{copy(language,"Eric’s working desk.","Eric 的工作台。")}</h1><p>{copy(language,'Read the records, power up the terminal, ask the local model, or file an appeal.','查閱紀錄、啟動終端機、詢問本地模型，或提出申訴。')}</p>
     </header>
     <div className="ascii-desktop-index" aria-hidden="true"><span>02 / WORKSPACE</span><span>SELECT AN OBJECT [ + ]</span></div>
     <div className="study-desk-stage">

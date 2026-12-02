@@ -16,6 +16,8 @@ import './mark1.css';
 import './editorial-refinement.css';
 import { AsciiOrb, type StreamField } from './ascii-motion.js';
 import './ascii.css';
+import { IdentityWorkbench, ProjectWorkbench, SiteFeedback } from './ascii-workbench.js';
+import './ascii-workbench.css';
 
 type View = 'department' | 'desktop' | 'terminal' | 'achievements' | 'punch' | 'chat' | 'portfolio' | 'weekly' | ArchiveView | `post:${string}`;
 type Language = 'en' | 'zh';
@@ -31,15 +33,15 @@ function SocialButtons() {
   return (
     <div className="social-row">
       <a className="social-btn" href={LINKS.linkedin} target="_blank" rel="noreferrer">
-        <svg viewBox="0 0 24 24"><path d="M4.98 3.5C4.98 4.88 3.87 6 2.5 6S0 4.88 0 3.5 1.12 1 2.5 1s2.48 1.12 2.48 2.5zM.2 8h4.6v14H.2zM8.2 8h4.4v1.9h.06c.6-1.1 2.1-2.3 4.3-2.3 4.6 0 5.4 3 5.4 6.9V22h-4.6v-6.6c0-1.6 0-3.6-2.2-3.6s-2.6 1.7-2.6 3.5V22H8.2z"/></svg>
+        <span className="ascii-linkmark" aria-hidden="true">[&gt;]</span>
         LinkedIn
       </a>
       <a className="social-btn" href={LINKS.orcid} target="_blank" rel="noreferrer">
-        <svg viewBox="0 0 24 24"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.6 0 12 0zM8.1 17.6H6.4V7.4h1.7v10.2zM7.2 6.2c-.6 0-1-.4-1-1s.4-1 1-1 1 .4 1 1-.4 1-1 1zm9.4 11.4h-1.7v-4.9c0-1.3-.5-2.2-1.7-2.2-1 0-1.5.7-1.8 1.3-.1.2-.1.5-.1.8v5h-1.7V7.4h1.7v1.5c.2-.4.8-1.7 2.5-1.7 1.8 0 3.3 1.2 3.3 3.8v6.6z"/></svg>
+        <span className="ascii-linkmark" aria-hidden="true">[&gt;]</span>
         ORCID
       </a>
       <a className="social-btn" href={LINKS.github} target="_blank" rel="noreferrer">
-        <svg viewBox="0 0 24 24"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.2.8-.5v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.6.8.5 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></svg>
+        <span className="ascii-linkmark" aria-hidden="true">[&gt;]</span>
         GitHub
       </a>
     </div>
@@ -50,17 +52,17 @@ function Hero({ setView, language }: { setView: (v: View) => void; language: Lan
   return (
     <header className="hero">
       <div className="hero-rail">
-        <div className="ascii-kicker">01 / PROFILE <span>· TAIPEI / TW</span></div>
+        <div className="ascii-kicker">[ 01 / PERSONNEL ] <span>TAIPEI / TW</span></div>
         <p className="hero-sub" style={{ marginBottom: 12 }}>{language === 'en' ? 'Che-Hao (Eric) Tung · Software Engineer & Registered Nurse' : '董哲豪 Eric Tung · 軟體工程師暨護理師'}</p>
         <h1>
-          {language === 'en' ? 'I build software' : '我打造'}
+          {language === 'en' ? 'Care in.' : '以照護為起點。'}
           <br />
-          {language === 'en' ? <>that <span className="hl">holds up</span>.</> : <><span className="hl">可靠的軟體系統</span>。</>}
+          {language === 'en' ? <><span className="hl">Code out.</span></> : <span className="hl">以程式解決問題。</span>}
         </h1>
         <p className="hero-sub">
           {language === 'en'
-            ? 'Software engineer, focused on backend, AI, and the systems that keep them running. I build things that work, not just demos.'
-            : '軟體工程師，專注後端、AI 與系統可靠性。我的目標是開發真正可用，而不只是展示的產品。'}
+            ? 'A registered nurse turned software engineer. I build local AI, reliable backends and tools for real clinical and everyday decisions.'
+            : '從護理走向軟體工程。我開發本地 AI、可靠的後端系統，以及能協助臨床與日常決策的工具。'}
         </p>
         <div className="hero-actions">
           <a className="btn btn-primary" href={`${import.meta.env.BASE_URL}cv.html?lang=${language}`}>{language === 'en' ? 'View CV' : '查看履歷'}</a>
@@ -69,7 +71,7 @@ function Hero({ setView, language }: { setView: (v: View) => void; language: Lan
           <button className="btn btn-ghost" onClick={() => setView('chat')}>{language === 'en' ? 'Ask the AI desk' : '詢問 AI 資訊台'}</button>
         </div>
       </div>
-      <div className="ascii-hero-art"><AsciiOrb state="idle" variant="landscape" language={language}/><div className="ascii-caption"><span>FIG.01 / STILL WATER</span><span>GENERATIVE STUDY</span></div></div>
+      <IdentityWorkbench language={language} navigate={setView}/>
     </header>
   );
 }
@@ -172,12 +174,13 @@ function Portfolio({ theme, setView, language }: { theme: string; setView: (v: V
       <section className="section" id="projects" style={{ scrollMarginTop: 100 }}>
         <h2>{language === 'en' ? 'Selected projects' : '精選專案'}</h2>
         <ul className="ledger">
-          {projects.map((p) => (
-            <li className="ledger-item" key={p.title}>
-              <div><div className="ledger-role">{p.title}</div><div className="ledger-company">{p.role}</div></div>
+          {projects.map((p, i) => (
+            <li className="ledger-item ascii-project" key={p.title} id={'project-'+i}>
+              <div className="ascii-project-title"><span className="ascii-index">P.{String(i+1).padStart(2,'0')}</span><div><div className="ledger-role">{p.title}</div><div className="ledger-company">{p.role}</div></div></div>
               <div className="ledger-period">{p.year}</div>
               <div className="ledger-notes">{p.description.join(' ')}</div>
-              <div className="ledger-notes">{p.stack.join(' · ')}</div>
+              <div className="ledger-notes ascii-stack">{p.stack.map(s=><span key={s}>[{s}]</span>)}</div>
+              <ProjectWorkbench project={p} language={language}/>
               <div className="ledger-notes">
                 <a href={p.link} target="_blank" rel="noopener noreferrer">{p.link.includes('apps.apple.com/') ? (language === 'en' ? 'App Store' : 'App Store 下載') : (language === 'en' ? 'GitHub source' : 'GitHub 原始碼')} ↗</a>
                 {p.sourceLink && <> · <a href={p.sourceLink} target="_blank" rel="noopener noreferrer">{language === 'en' ? 'GitHub (private, access required)' : 'GitHub（私人儲存庫，需授權）'} ↗</a></>}
@@ -188,14 +191,14 @@ function Portfolio({ theme, setView, language }: { theme: string; setView: (v: V
       </section>
 
       {/* about */}
-      <section className="section">
+      <section className="section" id="about">
         <h2>{language === 'en' ? 'About' : '關於我'}</h2>
         <p className="lede">{language === 'en'
           ? "I'm a software engineer with a nursing background. Clinical experience informs how I design reliable, privacy-conscious systems for real users."
           : '我是一名具有護理背景的軟體工程師。臨床經驗讓我重視系統可靠性、資料隱私，以及實際使用者的需求。'}</p>
         <dl className="facts">
           <div className="fact"><dt>{language === 'en' ? 'Education' : '教育背景'}</dt><dd>{education.map((e) => `${e.institution}, ${e.degree}`).join(' · ')}</dd></div>
-          <div className="fact"><dt>{language === 'en' ? 'Publications' : '學術發表'}</dt><dd>{(publications ?? []).map((p) => `${p.journal} ${p.year}`).join(' · ')}</dd></div>
+          <div className="fact" id="research"><dt>{language === 'en' ? 'Publications' : '學術發表'}</dt><dd>{(publications ?? []).map(p=><div key={p.title}>{p.doi?<a href={p.doi} target="_blank" rel="noopener noreferrer">{p.title} ↗</a>:p.title}<div>{p.journal} · {p.year}</div></div>)}</dd></div>
           <div className="fact"><dt>{language === 'en' ? 'Focus' : '技術方向'}</dt><dd>{(skills.ai_tools ?? []).slice(0, 5).join(', ')}</dd></div>
           <div className="fact"><dt>{language === 'en' ? 'Download' : '下載'}</dt><dd><a href={`${import.meta.env.BASE_URL}CV.pdf`} download>English PDF</a> · <a href={`${import.meta.env.BASE_URL}CV_zh_TW.pdf`} download>繁體中文 PDF</a> · <a href={`${import.meta.env.BASE_URL}cv.html?lang=${language}`} target="_blank" rel="noopener noreferrer">{language === 'en' ? 'Preview' : '線上預覽'}</a></dd></div>
         </dl>
@@ -254,14 +257,14 @@ export default function App() {
   const [language, setLanguage] = useState<Language>(() => localStorage.getItem('eric_language') === 'zh' ? 'zh' : 'en');
   useEffect(() => { localStorage.setItem('eric_language', language); document.documentElement.lang = language === 'zh' ? 'zh-Hant' : 'en'; }, [language]);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const saved = localStorage.getItem('eric_theme') as 'light' | 'dark' | null;
-    if (saved) return saved;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    const saved = localStorage.getItem('eric_theme_workbench') as 'light' | 'dark' | null;
+    return saved === 'dark' ? 'dark' : 'light';
   });
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('eric_theme', theme);
+    localStorage.setItem('eric_theme_workbench', theme);
   }, [theme]);
 
   const setView = (v: View) => {
@@ -280,19 +283,20 @@ export default function App() {
   const [deskState, setDeskState] = useState<'idle'|'loading'|'thinking'|'ready'|'error'>('idle');
   const [deskReply, setDeskReply] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [contactCopy,setContactCopy]=useState<'idle'|'ok'|'error'>('idle');
   const isChat = view === 'chat';
   const isDesktop=view==='desktop'||view==='terminal';
   const isUtility=view==='achievements'||view==='punch';
   const isPost = view.startsWith('post:');
 
-  if (view === 'department') return <Department language={language} onNavigate={target => setView(target)} />;
+  if (view === 'department') return <><Department language={language} onNavigate={target => setView(target)} /><SiteFeedback language={language}/></>;
 
   return (
     <>
       <div className="topbar">
         <a className="wordmark" href="#/portfolio" onClick={(e) => { e.preventDefault(); setView('portfolio'); }} title={language === 'en' ? 'Portfolio home' : '作品集首頁'}>{systemBrand}</a>
-        <div className="topbar-actions"><a className="topbar-direct-cv" href={`${import.meta.env.BASE_URL}cv.html?lang=${language}`} target="_blank" rel="noopener noreferrer">{language==='en'?'CV':'履歷'} ↗</a><button className="retro-nav" type="button" onClick={()=>setView('desktop')}>{language==='en'?'DESKTOP':'桌面'}</button><button className="topbar-case" type="button" onClick={()=>setView('department')}>{language==='en'?'CASE 0451':'案件 0451'}</button>
-          <a className="topbar-weekly" href="#/weekly" onClick={e => { e.preventDefault(); setView('weekly'); }}>{language === 'en' ? 'WEEKLY' : '週刊'}</a>
+        <div className="topbar-actions"><button type="button" className="topbar-ai" aria-current={view==='chat'?'page':undefined} onClick={()=>setView('chat')}>[ AI ]</button><a className="topbar-direct-cv" href={`${import.meta.env.BASE_URL}cv.html?lang=${language}`} target="_blank" rel="noopener noreferrer">{language==='en'?'CV':'履歷'} ↗</a><button className="retro-nav" type="button" aria-current={isDesktop?'page':undefined} onClick={()=>setView('desktop')}>{language==='en'?'DESKTOP':'桌面'}</button><button className="topbar-case" type="button" onClick={()=>setView('department')}>{language==='en'?'CASE 0451':'案件 0451'}</button>
+          <a className="topbar-weekly" aria-current={view==='weekly'||isPost?'page':undefined} href="#/weekly" onClick={e => { e.preventDefault(); setView('weekly'); }}>{language === 'en' ? 'WEEKLY' : '週刊'}</a>
           <div className="language-switch" role="group" aria-label="Language">
             <button type="button" className={language === 'en' ? 'selected' : ''} onClick={() => setLanguage('en')} aria-pressed={language === 'en'}>EN</button>
             <button type="button" className={language === 'zh' ? 'selected' : ''} onClick={() => setLanguage('zh')} aria-pressed={language === 'zh'}>繁中</button>
@@ -303,6 +307,7 @@ export default function App() {
         </div>
       </div>
 
+      <SiteFeedback language={language}/>
       <BadgeToast name={visitor.newBadge} language={language} onDismiss={visitor.clearBadge} />
       {isDesktop ? <StudyScene language={language} visitor={visitor} onOpen={target=>setView(target)}
         terminal={view==='terminal' ? <TerminalWindow language={language} visitor={visitor}
@@ -338,7 +343,7 @@ export default function App() {
                 <a href={`${import.meta.env.BASE_URL}CV.pdf`} target="_blank" rel="noopener noreferrer">{language === 'en' ? '01 · Curriculum vitae' : '01 · 個人履歷'} ↗</a>
                 <a href="#/portfolio" onClick={e => { e.preventDefault(); setView('portfolio'); requestAnimationFrame(() => document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' })); }}>{language === 'en' ? '02 · Project ledger' : '02 · 專案紀錄'} ↗</a>
                 <a href="#/weekly" onClick={e => { e.preventDefault(); setView('weekly'); }}>{language === 'en' ? '03 · Weekly newspaper' : '03 · 個人週刊'} ↗</a>
-                <button type="button" onClick={() => { void navigator.clipboard?.writeText(knowledge.profile.contact.email); }}>{language === 'en' ? '04 · Copy contact card' : '04 · 複製聯絡信箱'}</button>
+                <button type="button" onClick={async () => {try{await navigator.clipboard.writeText(knowledge.profile.contact.email);setContactCopy('ok');}catch{setContactCopy('error');}}} aria-live="polite">{contactCopy==='ok'?(language==='en'?'[ OK ] Email copied':'[ OK ] 已複製'):contactCopy==='error'?(language==='en'?'Copy failed — retry':'複製失敗，請重試'):(language==='en'?'04 · Copy contact card':'04 · 複製聯絡信箱')}</button>
               </div>
             )}
           </section>

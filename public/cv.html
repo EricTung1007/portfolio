@@ -35,8 +35,8 @@
       .paper-wrap { padding:0 8px 18px; margin-top:12px; }
       .pdf-frame { height:calc(100dvh - 182px); min-height:430px; }
     }
-    :root { color-scheme:dark; --bg:#101210; --paper:#181b18; --text:#eeeee4; --muted:#b3b8ad; --line:#454b43; --accent:#c5deb5; }
-    :root[data-theme="light"] { color-scheme:light; --bg:#f4f3ed; --paper:#fff; --text:#20261f; --muted:#51594e; --line:#bfc6b9; --accent:#365b31; }
+    :root { color-scheme:dark; --bg:#222c38; --paper:#2a3746; --text:#f4f1e8; --muted:#c3cdd6; --line:#697c8e; --accent:#afceff; }
+    :root[data-theme="light"] { color-scheme:light; --bg:#fbfaf4; --paper:#fff; --text:#18253a; --muted:#4b5a68; --line:#a8b5bd; --accent:#1249ad; }
     body,.switch button { font-family:ui-monospace,SFMono-Regular,Consolas,"Noto Sans TC",monospace; }
     .toolbar,.switch { background:var(--bg); }
     .switch,.switch button,.download,.pdf-frame { border-radius:0; box-shadow:none; }
@@ -46,7 +46,7 @@
     a:active,button:active { transform:translateY(2px); }
     @media(prefers-reduced-motion:reduce){a,button{transition:none}}
   </style>
-  <script>try { document.documentElement.dataset.theme=localStorage.getItem('eric_theme') || (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'); } catch {}</script>
+  <script>try { document.documentElement.dataset.theme=localStorage.getItem('eric_theme_workbench') || 'light'; } catch {}</script>
 </head>
 <body>
   <header class="toolbar">

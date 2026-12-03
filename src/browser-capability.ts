@@ -43,32 +43,28 @@ export async function inspectBrowserCapability(): Promise<BrowserCapability> {
   }
 }
 
-/** WebLLM 0.2.86 prebuilt AppConfig; VRAM is estimated at a 4K context.
- * Loading is always opt-in. Larger options are never selected automatically.
+/** LFM3 community MLC record (published for WebLLM 0.2.85, ABI v0_2_84).
+ * The app's short 4K context deliberately limits device memory.
+ * Runtime compatibility with 0.2.86 needs a real GPU smoke test.
  */
-export const BROWSER_MODELS = {
-  lite: {
-    f16: 'SmolLM2-360M-Instruct-q4f16_1-MLC',
-    f32: 'SmolLM2-360M-Instruct-q4f32_1-MLC',
-    approxVramMB: 376,
-    label: 'SmolLM2 360M · legacy lightweight',
-  },
-  small: {
-    f16: 'Qwen3.5-0.8B-q4f16_1-MLC',
-    f32: 'Qwen3.5-0.8B-q4f32_1-MLC',
-    approxVramMB: 1629,
-    label: 'Qwen3.5 0.8B · recommended',
-  },
-  enhanced: {
-    f16: 'Qwen3.5-2B-q4f16_1-MLC',
-    f32: 'Qwen3.5-2B-q4f32_1-MLC',
-    approxVramMB: 2245,
-    label: 'Qwen3.5 2B · enhanced',
-  },
+export const LFM3_MODEL_ID='LFM3-1.7B-q6f16_a-MLC';
+const LFM3_REPO='https://huggingface.co/CharlZKP/LFM3-1.7B-MLC';
+export const LFM3_RECORD={
+ model:LFM3_REPO+'/resolve/main/LFM3-1.7B-q6f16_a-MLC',
+ model_id:LFM3_MODEL_ID,
+ model_lib:LFM3_REPO+'/resolve/main/libs/LFM3-1.7B-q6f16_a_cs1k-webgpu.wasm',
+ required_features:['shader-f16'],
+ vram_required_MB:3202.54,
+ low_resource_required:true,
+ overrides:{context_window_size:4096}
+};
+export const BROWSER_MODELS={
+ lite:{f16:'SmolLM2-360M-Instruct-q4f16_1-MLC',f32:'SmolLM2-360M-Instruct-q4f32_1-MLC',approxVramMB:376,label:'SmolLM2 360M'},
+ small:{f16:LFM3_MODEL_ID,f32:'',approxVramMB:3203,label:'LFM3 1.7B · Q6 (experimental)'},
+ enhanced:{f16:'Qwen3.5-2B-q4f16_1-MLC',f32:'Qwen3.5-2B-q4f32_1-MLC',approxVramMB:2245,label:'Qwen3.5 2B'},
 } as const;
-
-/** No silent upgrade or fallback. F16 is preferred; F32 works without shader-f16. */
-export function chooseBrowserModel(tier: BrowserModelTier, capability: BrowserCapability): string | null {
-  if (!capability.gpuAvailable) return null;
-  return capability.supportsF16 ? BROWSER_MODELS[tier].f16 : BROWSER_MODELS[tier].f32;
+/** Explicit fallback selection only; no automatic download or substitution. */
+export function chooseBrowserModel(tier:BrowserModelTier,capability:BrowserCapability):string|null{
+ if(!capability.gpuAvailable)return null;
+ return (capability.supportsF16?BROWSER_MODELS[tier].f16:BROWSER_MODELS[tier].f32)||null;
 }

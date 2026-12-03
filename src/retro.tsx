@@ -12,7 +12,7 @@ const EMPTY: VisitorData = { visited: [], posts: [], commands: [], achievements:
 const unique = (values: string[]) => [...new Set(values)];
 const definedAchievements = [
   ['first-contact','First Contact','初次連線','Open the workstation'],
-  ['desk-inspector','Desk Inspector','桌面調查員','Explore three desk objects'],
+  ['desk-inspector','Desk Inspector','桌面調查員','Explore three parts of the site'],
   ['archive-diver','Archive Diver','檔案潛水員','Read three different articles'],
   ['night-reader','Night Reader','夜間讀者','Switch to dark mode'],
   ['command-line','Command Line Tourist','命令列旅客','Use the terminal'],
@@ -75,7 +75,7 @@ export function BootSequence({onDone,language}:{onDone:()=>void;language:SiteLan
   },[onDone]);
   return <div className="retro-boot" role="dialog" aria-modal="true" aria-label="ERIC.EXE boot sequence" onKeyDown={e=>{if(e.key==='Escape'||e.key==='Enter')onDone();}}>
     <div className="retro-boot-screen"><span>ERIC.EXE / SYSTEM INITIALIZATION</span><h1>ERIC.EXE</h1>
-      {['INITIALIZING WORKSPACE','MOUNTING PROJECT ARCHIVE','LOADING MINERVA NODE','STARTING INFORMATION DESK','VISITOR SESSION READY'].slice(0,step+1).map((s,i)=><p key={s}>{s}<b>{i===4?'READY':'OK'}</b></p>)}
+      {['INITIALIZING WORKSPACE','MOUNTING PROJECT ARCHIVE','LOADING MINERVA NODE','PREPARING LOCAL AI','VISITOR SESSION READY'].slice(0,step+1).map((s,i)=><p key={s}>{s}<b>{i===4?'READY':'OK'}</b></p>)}
       <button type="button" onClick={onDone}>{labels(language,'SKIP / ENTER WORKSTATION','略過／進入工作站')} ↵</button>
     </div>
   </div>;
@@ -84,7 +84,7 @@ export function BootSequence({onDone,language}:{onDone:()=>void;language:SiteLan
 type DeskTarget='chat'|'portfolio'|'weekly'|'terminal'|'achievements'|'punch'|'cabinet'|'timeline'|'experiments'|'editorial'|'guestbook';
 export function InteractiveDesk({language,onOpen,visitor}:{language:SiteLanguage;onOpen:(target:DeskTarget)=>void;visitor:VisitorActions}) {
   const items:{id:DeskTarget;icon:string;en:string;zh:string;detail:string}[]=[
-    {id:'chat',icon:'▣',en:'INFORMATION DESK',zh:'資訊台',detail:'ASK ERIC'},
+    {id:'chat',icon:'▣',en:'LOCAL AI',zh:'資訊台',detail:'ASK ERIC'},
     {id:'weekly',icon:'▤',en:'THE WEEKLY',zh:'個人週刊',detail:'LATEST EDITION'},
     {id:'terminal',icon:'>_',en:'TERMINAL',zh:'終端機',detail:'ERIC.EXE'},
     {id:'portfolio',icon:'▥',en:'FILE CABINET',zh:'檔案櫃',detail:'PROJECTS / CV'},
@@ -171,7 +171,7 @@ export function TerminalWindow({language,visitor,navigate,onTheme,onLanguage,onC
       append('SECURE DRAWER / ****',labels(language,'DRAWER UNLOCKED. A gold visitor punch card is now available.','抽屜已解鎖。金色訪客打孔卡現已開放。'));
     }else {
       setLockError(true);
-      append('SECURE DRAWER / ****',labels(language,'ACCESS DENIED. A code is written on a tucked-away personnel note.','存取遭拒。密碼藏在一張人事檔案的備註裡。'));
+      append('SECURE DRAWER / ****',labels(language,'ACCESS DENIED. The case file number is the four-digit access code.','存取遭拒。案件編號就是四位數存取碼。'));
     }
     setCode('');
   };
@@ -204,7 +204,7 @@ export function TerminalWindow({language,visitor,navigate,onTheme,onLanguage,onC
       'theme light':()=>{onTheme('light');return 'DAY LIGHTING ENABLED.';},
       'lang en':()=>{onLanguage('en');return 'LANGUAGE: ENGLISH.';},
       'lang zh':()=>{onLanguage('zh');return '語言已切換為繁體中文。';},
-      'would you kindly':()=>labels(language,'You are free to choose. The personnel dossier has a handwritten clue.','你可以自由選擇。人事檔案內有手寫的線索。'),
+      'would you kindly':()=>labels(language,'You are free to choose. The case number is the clue.','你可以自由選擇。案件編號就是線索。'),
       xyzzy:()=> 'NOTHING HAPPENS. OR DOES IT?',
       bioshock:()=> 'WELCOME TO THE QUIET STUDY BENEATH THE SEA.',
       'make coffee':()=> 'ERROR 418: THE KETTLE IS A TEAPOT.',
@@ -219,7 +219,7 @@ export function TerminalWindow({language,visitor,navigate,onTheme,onLanguage,onC
       <div className="terminal-crt-frame">
         {booting ? <div className="terminal-boot" aria-live="polite">
           <h2>ERIC.EXE</h2>
-          {['POWERING VACUUM TUBES','MOUNTING PERSONNEL RECORDS','INDEXING ERICTUNG’S WEEKLY','CONNECTING TO MARK I RECORDER','MESSAGE SLOT READY','SYSTEM ONLINE'].slice(0,bootStep+1).map((line,i)=>
+          {['POWERING VACUUM TUBES','MOUNTING PERSONNEL RECORDS','INDEXING ERICTUNG’S WEEKLY','INDEXING LOCAL AI','MESSAGE SLOT READY','SYSTEM ONLINE'].slice(0,bootStep+1).map((line,i)=>
             <p key={line}>{line}<b>{i===5?'READY':'OK'}</b></p>)}
           <button type="button" onClick={finishBoot}>{labels(language,'SKIP BOOT / ENTER ↵','略過開機 / 進入 ↵')}</button>
         </div> : <>
@@ -308,7 +308,7 @@ export function punchSvg(visitor:VisitorData,alias:string,role:string,interest:s
  const subtitle=golden?'GOLDEN VISITOR CARD · ACCESS CODE 0451':'VISITOR MESSAGE / PUNCH CARD';
  const messageLine=encode(message.replace(/\s+/g,' ').slice(0,66));
  const qr=siteQrSvg(902,451,4);
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 650" width="1100" height="650"><rect width="1100" height="650" fill="${fill}"/><rect x="14" y="14" width="1072" height="622" rx="8" fill="none" stroke="${edge}" stroke-width="4"/><text x="40" y="62" font-size="30" font-weight="bold" font-family="Georgia,serif" fill="#473522">MINERVA'S DEN / ${subtitle}</text><text x="42" y="88" font-size="14" font-family="monospace" fill="#604f3a">ERIC.EXE · PERSONAL WORKSTATION · 12 ROWS / 40 COLUMNS</text><text x="42" y="112" font-size="13" font-family="monospace" fill="#604f3a">ALIAS: ${encode(alias.slice(0,28))} / CLASS: ${encode(role)} / INTEREST: ${encode(interest)}</text>${grid}${cols}${holes}<line x1="40" x2="1060" y1="421" y2="421" stroke="#887358"/><text x="42" y="448" font-size="16" font-family="Georgia,serif" fill="#45311d">MESSAGE: ${messageLine}</text><text x="43" y="490" font-size="15" font-family="monospace" fill="#604f3a">SCAN TO RETURN TO THE DESK</text><text x="43" y="514" font-size="13" font-family="monospace" fill="#604f3a">erictung1007.github.io</text>${qr}<line x1="40" x2="1060" y1="616" y2="616" stroke="#887358"/><text x="42" y="638" font-size="12" font-family="monospace" fill="#604f3a">ARCHIVE VISIT ${String(visitor.achievements.length).padStart(2,'0')} STAMPS · ${String(visitor.posts.length).padStart(2,'0')} ARTICLES · LOCAL KEEPSAKE</text></svg>`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 650" width="1100" height="650"><rect width="1100" height="650" fill="${fill}"/><rect x="14" y="14" width="1072" height="622" rx="8" fill="none" stroke="${edge}" stroke-width="4"/><text x="40" y="62" font-size="30" font-weight="bold" font-family="Georgia,serif" fill="#473522">MINERVA'S DEN / ${subtitle}</text><text x="42" y="88" font-size="14" font-family="monospace" fill="#604f3a">ERIC.EXE · PERSONAL WORKSTATION · 12 ROWS / 40 COLUMNS</text><text x="42" y="112" font-size="13" font-family="monospace" fill="#604f3a">ALIAS: ${encode(alias.slice(0,28))} / CLASS: ${encode(role)} / INTEREST: ${encode(interest)}</text>${grid}${cols}${holes}<line x1="40" x2="1060" y1="421" y2="421" stroke="#887358"/><text x="42" y="448" font-size="16" font-family="Georgia,serif" fill="#45311d">MESSAGE: ${messageLine}</text><text x="43" y="490" font-size="15" font-family="monospace" fill="#604f3a">SCAN TO RETURN TO THE LAB</text><text x="43" y="514" font-size="13" font-family="monospace" fill="#604f3a">erictung1007.github.io</text>${qr}<line x1="40" x2="1060" y1="616" y2="616" stroke="#887358"/><text x="42" y="638" font-size="12" font-family="monospace" fill="#604f3a">ARCHIVE VISIT ${String(visitor.achievements.length).padStart(2,'0')} STAMPS · ${String(visitor.posts.length).padStart(2,'0')} ARTICLES · LOCAL KEEPSAKE</text></svg>`;
 }
 export function PunchCard({language,visitor,onClose}:{language:SiteLanguage;visitor:VisitorActions;onClose:()=>void}) {
   const [initial] = useState(readTableCard);
@@ -339,7 +339,7 @@ export function PunchCard({language,visitor,onClose}:{language:SiteLanguage;visi
     <label className="retro-message-label">{labels(language,'Message','留言')}<textarea maxLength={600} rows={3} value={message} onChange={e=>{setMessage(e.target.value);setSaved(false);}} placeholder={labels(language,'Leave Eric a note…','留給 Eric 的訊息…')}/></label>
     <div className="retro-card-preview" role="img" aria-label="Personal 12-row punch card" dangerouslySetInnerHTML={{__html:svg}}/>
     <div className="retro-card-actions">
-      <button type="button" onClick={save}>{labels(language,saved?'UPDATE CARD ON DESK':'LEAVE CARD ON DESK',saved?'更新桌上的卡片':'將卡片留在桌上')}</button>
+      <button type="button" onClick={save}>{labels(language,saved?'UPDATE VISITOR CARD':'SAVE VISITOR CARD',saved?'更新訪客卡':'儲存訪客卡')}</button>
       <button type="button" onClick={download}>{labels(language,'DOWNLOAD QR SVG','下載 QR SVG')}</button>
       <button type="button" onClick={()=>window.print()}>{labels(language,'PRINT CARD','列印卡片')}</button>
       <button type="button" disabled={!message.trim()} onClick={()=>{
@@ -348,7 +348,7 @@ export function PunchCard({language,visitor,onClose}:{language:SiteLanguage;visi
         window.open(guestbookUrl({alias,interest,message}), '_blank', 'noopener,noreferrer');
       }}>{labels(language,'PUBLISH MESSAGE VIA GITHUB ↗','前往 GitHub 發布留言 ↗')}</button>
     </div>
-    {saved && <p role="status" className="retro-card-saved">{labels(language,'Your card is on the desk in this browser.','你的卡片已留在這台瀏覽器的桌上。')}</p>}
+    {saved && <p role="status" className="retro-card-saved">{labels(language,'Your visitor card is saved in this browser.','訪客卡已儲存於此瀏覽器。')}</p>}
     <small>{labels(language,'Saved here only. To send Eric the note, sign in to GitHub and submit the public entry.','桌上保存只限此瀏覽器。要讓 Eric 收到，請登入 GitHub 並提交公開留言。')}</small>
   </section>;
 }

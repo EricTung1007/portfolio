@@ -21,8 +21,8 @@ export function answerFromVerifiedProfile(question: string, language: DeskLangua
   if (has(q, ['gender','sex','pronoun','male','female','boy','girl','man or woman','how old','age','birthday','birth date','born','father','mother','parent','family','sibling','married','wife','husband','children','性別','男生','女生','是男','是女','年齡','幾歲','生日','出生','父親','母親','爸爸','媽媽','家人','家庭','婚姻','結婚','老婆','老公','孩子','兄弟姊妹'])) return unknown[language];
 
   if (has(q,['hello','hi there','hey','嗨','你好','您好','哈囉'])) {
-    return zh ? '歡迎來到 Eric 的資訊台。你可以詢問他的背景、專案、經歷、技術與學術發表，也能打開檔案抽屜查看履歷。' :
-      'Welcome to Eric’s information desk. Ask about his background, projects, experience, skills or publications, or open the file drawer to see his CV.';
+    return zh ? '你可以詢問 Eric 的公開資料。你可以詢問他的背景、專案、經歷、技術與學術發表，也能打開檔案抽屜查看履歷。' :
+      'Ask about Eric’s background, projects, experience, skills or publications. His CV is available from the navigation.';
   }
   if (has(q,['who is','who are','about eric','tell me about eric','introduce','eric 是誰','介紹 eric','關於 eric','你是誰','你是什麼'])) {
     return zh

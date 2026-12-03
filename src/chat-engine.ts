@@ -1,5 +1,6 @@
 import { CreateMLCEngine, MLCEngine, prebuiltAppConfig } from '@mlc-ai/web-llm';
 import { knowledge } from './data.js';
+import { LFM3_MODEL_ID,LFM3_RECORD } from './browser-capability.js';
 import { resumeText } from './resume.generated.js';
 
 export type ChatLanguage = 'en' | 'zh';
@@ -43,7 +44,7 @@ function relevantRecords(question: string): string[] {
 function buildSystemPrompt(language: ChatLanguage, question: string): string {
   const k = knowledge;
   const lines = [
-    'You operate the MARK I information recorder. You are not Eric; speak about Eric in third person.',
+    'You are a local AI assistant about Eric Tung. You are not Eric; speak about Eric in third person.',
     'Answer with 1–3 concise sentences using ONLY verified source facts below.',
     'If no source supports the question, state that the information is not in the published record. Do not speculate.',
     'Never invent family, identity, education, employment, dates, quotations or project claims.',
@@ -90,12 +91,14 @@ export class ChatEngine {
   async initialize(onProgress?: (p: number, text: string) => void): Promise<void> {
     this.cancelled = false;
     this.state = 'downloading';
-    const supported = prebuiltAppConfig.model_list.map(m => m.model_id);
+    const appConfig={...prebuiltAppConfig,model_list:[...prebuiltAppConfig.model_list.filter(m=>m.model_id!==LFM3_MODEL_ID),LFM3_RECORD]};
+    const supported = appConfig.model_list.map(m => m.model_id);
     if (!supported.includes(this.modelId)) {
       this.state = 'error';
       throw new Error('Selected model is unavailable in this browser runtime; no larger model will be loaded.');
     }
     this.engine = await CreateMLCEngine(this.modelId, {
+      appConfig,
       initProgressCallback: (info) => {
         if (this.cancelled) return;
         onProgress?.(Math.round((info.progress ?? 0) * 100), info.text ?? '');
@@ -122,10 +125,9 @@ export class ChatEngine {
           { role: 'user', content: question },
         ],
         stream: true,
-        extra_body: { enable_thinking: false },
-        temperature: 0.9,
-        top_p: 0.95,
-        presence_penalty: 1.4,
+        ...(this.modelId===LFM3_MODEL_ID?{}:{extra_body:{enable_thinking:false}}),
+        temperature: 0.4,
+        top_p: 0.9,
         repetition_penalty: 1.05,
         max_tokens: 160,
       });
@@ -155,8 +157,9 @@ export class ChatEngine {
 
   cancel(): void {
     this.cancelled = true;
-    void this.engine?.interruptGenerate();
+    if(this.engine)void Promise.resolve(this.engine.interruptGenerate()).catch(()=>{});
     this.state = 'not-initialized';
   }
+  async dispose():Promise<void>{this.cancel();const current=this.engine;this.engine=null;if(current)await current.unload();}
   getState(): AppState { return this.state; }
 }

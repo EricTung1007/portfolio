@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { ChatLanguage } from './chat-engine.js';
 
 export function useReducedMotion(): boolean {
@@ -14,26 +14,28 @@ export function useWebLLM() {
 
   const engineRef = useRef<import('./chat-engine.js').ChatEngine | null>(null);
 
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;const e=engineRef.current;engineRef.current=null;void e?.dispose().catch(()=>{});};},[]);
   const initialize = async (modelId: string) => {
     setStatus('downloading');
     setProgress(0);
     setProgressText('');
     setErrMsg(null);
 
-    const engine = new (await import('./chat-engine.js')).ChatEngine(modelId);
     try {
+      await engineRef.current?.dispose();
+      const engine = new (await import('./chat-engine.js')).ChatEngine(modelId);
+      if(!mounted.current)return;
+      engineRef.current=engine;
       await engine.initialize((p, text) => {
-        setProgress(p);
-        setProgressText(text);
+        if(mounted.current){setProgress(p);setProgressText(text);}
       });
+      if(!mounted.current){await engine.dispose();return;}
       setStatus('ready');
       setProgress(100);
     } catch (e: unknown) {
-      setStatus('error');
-      setErrMsg(e instanceof Error ? e.message : String(e));
+      if(mounted.current){setStatus('error');setErrMsg(e instanceof Error ? e.message : String(e));}
     }
-
-    engineRef.current = engine;
   };
 
   const generate = async (question: string, onToken: (t: string) => void, language: ChatLanguage = 'en', onStreamDelta?: (text:string)=>void): Promise<void> => {
@@ -42,11 +44,10 @@ export function useWebLLM() {
 
     setStatus('generating');
     try {
-      await engine.generate(question, onToken, language, onStreamDelta);
-      setStatus('ready');
+      await engine.generate(question,t=>{if(mounted.current)onToken(t);},language,t=>{if(mounted.current)onStreamDelta?.(t);});
+      if(mounted.current)setStatus('ready');
     } catch (e: unknown) {
-      setStatus('error');
-      setErrMsg(e instanceof Error ? e.message : String(e));
+      if(mounted.current){setStatus('error');setErrMsg(e instanceof Error ? e.message : String(e));}
       throw e;
     }
   };

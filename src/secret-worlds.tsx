@@ -37,7 +37,7 @@ export function MorseSignal(){
  const timer=useRef(0);
  useEffect(()=>{
   const clear=()=>{clearTimeout(timer.current);delete document.documentElement.dataset.morse;};
-  const signal=()=>{clear();const units=[1,1,1,1,1,3,1,1,3,1,3,3,1,1,1,1,1,7];let i=0;const next=()=>{if(i>=units.length){clear();return;}document.documentElement.dataset.morse=i%2===0?'on':'off';timer.current=window.setTimeout(next,units[i++]*140);};if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;next();};
+  const signal=()=>{clear();const units=[1,1,1,1,1,3,3,1,3,1,3,3,1,1,1,1,1,7];let i=0;const next=()=>{if(i>=units.length){clear();return;}document.documentElement.dataset.morse=i%2===0?'on':'off';timer.current=window.setTimeout(next,units[i++]*140);};if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;next();};
   window.addEventListener('portfolio-morse',signal);return()=>{clear();window.removeEventListener('portfolio-morse',signal);};
  },[]);return null;
 }

@@ -150,7 +150,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
         </div>
       )}
       {active&&<small className="model-generated-note">{language==='zh'?'回答由本地模型生成，請以履歷與來源為準。':'Responses are generated on-device; verify details against the CV and sources.'}</small>}
-      {messages.length===0&&<div className="local-ai-suggestions">{t.branches.map(group=>group[0]).map(q=><button type="button" key={q} disabled={busy||loading} onClick={()=>void handleSend(q)}>{q} -&gt;</button>)}</div>
+      {messages.length===0&&<div className="local-ai-suggestions">{t.branches.map(group=>group[0]).map(q=><button type="button" key={q} disabled={busy||loading} onClick={()=>void handleSend(q)}>{q} -&gt;</button>)}</div>}
       <form className="rpg-input" onSubmit={(e) => { e.preventDefault(); void handleSend(); }}>
         <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={t.placeholder} aria-label={t.placeholder} disabled={busy||loading} />
         <button type="submit" disabled={!input.trim() || busy || loading}>{t.send}</button>

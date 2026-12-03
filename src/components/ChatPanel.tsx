@@ -69,7 +69,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     const q = question.trim();
     if (!q || busy || loading) return;
     const verified = answerFromVerifiedProfile(q, language);
-    if (verified || !active) {
+    if (!active) {
       setInput('');
       setCopied(false);
       const response = verified ?? unknownDeskAnswer(language);
@@ -80,7 +80,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     }
     setInput('');
     setCopied(false);
-    setMessages(items => [...items, { role: 'user', content: q }, { role: 'assistant', content: '' }]);
+    setMessages(items => [...items, { role: 'user', content: q }, { role: 'assistant', content: '', related: verified ? getEvidenceLink(q) : null }]);
     onGenerationStart();
     try {
       let complete = '';
@@ -93,7 +93,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
           return updated;
         });
       }, language, onStreamDelta);
-      if (complete) onAnswer?.(complete);
+      if (complete) onAnswer?.(complete);else setMessages(items=>items.map((item,i)=>i===items.length-1?{...item,content:language==='zh'?'模型未輸出文字，請重新提問。':'The model returned no visible text. Try another question.'}:item));
     } catch {
       // Do not leave an empty or partial, misleading response after a runtime error.
       const fallback = language==='zh'?'模型生成失敗。請重新載入模型或查閱履歷。':'Model generation failed. Reload the model or consult the CV.';
@@ -149,6 +149,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
             : (!capability ? 'Checking WebGPU…' : !capability.gpuAvailable ? 'WebGPU unavailable' : 'Runs on your device · download required')}</small>
         </div>
       )}
+      {active&&<small className="model-generated-note">{language==='zh'?'回答由本地模型生成，請以履歷與來源為準。':'Responses are generated on-device; verify details against the CV and sources.'}</small>}
       {messages.length===0&&<div className="local-ai-suggestions">{t.branches.map(group=>group[0]).map(q=><button type="button" key={q} disabled={busy||loading} onClick={()=>void handleSend(q)}>{q} -&gt;</button>)}</div>
       <form className="rpg-input" onSubmit={(e) => { e.preventDefault(); void handleSend(); }}>
         <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={t.placeholder} aria-label={t.placeholder} disabled={busy||loading} />

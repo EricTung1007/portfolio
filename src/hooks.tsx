@@ -44,7 +44,7 @@ export function useWebLLM() {
 
     setStatus('generating');
     try {
-      await engine.generate(question, onToken, language, onStreamDelta);
+      await engine.generate(question,t=>{if(mounted.current)onToken(t);},language,t=>{if(mounted.current)onStreamDelta?.(t);});
       if(mounted.current)setStatus('ready');
     } catch (e: unknown) {
       if(mounted.current){setStatus('error');setErrMsg(e instanceof Error ? e.message : String(e));}

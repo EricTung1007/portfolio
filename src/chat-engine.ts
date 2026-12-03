@@ -157,7 +157,7 @@ export class ChatEngine {
 
   cancel(): void {
     this.cancelled = true;
-    void this.engine?.interruptGenerate();
+    if(this.engine)void Promise.resolve(this.engine.interruptGenerate()).catch(()=>{});
     this.state = 'not-initialized';
   }
   async dispose():Promise<void>{this.cancel();const current=this.engine;this.engine=null;if(current)await current.unload();}

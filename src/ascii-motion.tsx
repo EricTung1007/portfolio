@@ -47,7 +47,7 @@ export function AsciiOrb({state,stream,language='en'}:{state:OrbState;stream?:St
    if(count>seen){if(!frozen)for(const glyph of actual.slice(-Math.min(10,Math.max(1,count-seen)*2)))incoming.push({glyph,born:t,angle:Math.random()*TAU});seen=count;}
    while(incoming.length>42)incoming.shift();
    for(let i=0;i<points.length;i++){
-    const q=points[i],u=q.theta,v=TAU*((i*.61803398875)%1),tube=.33,ring=.65;
+    const q=points[i],u=q.theta,v=TAU*((i*.7548776662466927)%1),tube=.33,ring=.65;
     const m=p.morph,xx=q.x*(1-m)+(ring+tube*Math.cos(v))*Math.cos(u)*m,yy=q.y*(1-m)+tube*Math.sin(v)*m,zz=q.z*(1-m)+(ring+tube*Math.cos(v))*Math.sin(u)*m;
     const wave=Math.sin(yy*12+Math.atan2(zz,xx)*3-t*(busy?5:1.6)),amp=busy ? .1 : loading ? .045 : .012;
     const r=1+amp*wave+pulse*.11*Math.sin(yy*13-age*11);
@@ -92,7 +92,8 @@ export function CursorField(){
  const ref=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{
   const c=ref.current;if(!c)return;const reduced=matchMedia('(prefers-reduced-motion: reduce)'),fine=matchMedia('(pointer: fine)');
-  let frame=0,last=0,width=0,height=0,active=false,px=0,py=0,energy=0,press=0;
+  let frame=0,last=0,width=0,height=0,active=false,px=0,py=0,energy=1,press=0;
+  const observer=new MutationObserver(()=>{energy=1;});observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   let particles:Particle[]=[];
   function rebuild(w:number,h:number){width=w;height=h;particles=[];const spacing=w<700?47:43;const cols=Math.ceil(w/spacing),rows=Math.ceil(h/spacing);
    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const n=x+y*cols,rx=(Math.sin(n*12.9898+7.1)*43758.5453)%1,ry=(Math.sin(n*78.233+3)*29632.27)%1;const hx=(x+.5)*spacing+rx*spacing*.28,hy=(y+.5)*spacing+ry*spacing*.28;particles.push({x:hx,y:hy,homeX:hx,homeY:hy,vx:0,vy:0,glyph:n%17===0?'+':'.'});}
@@ -110,12 +111,12 @@ export function CursorField(){
     const fx=weight*weight*(900+press*600),distance=Math.max(15,d);
     if(off){p.x=p.homeX;p.y=p.homeY;p.vx=0;p.vy=0;}else{p.vx+=( (p.homeX-p.x)*23+dx/distance*fx)*dt;p.vy+=((p.homeY-p.y)*23+dy/distance*fx)*dt;p.vx*=Math.exp(-dt*8);p.vy*=Math.exp(-dt*8);p.x+=p.vx*dt;p.y+=p.vy*dt;}
     moving+=Math.abs(p.vx)+Math.abs(p.vy)+Math.abs(p.x-p.homeX)+Math.abs(p.y-p.homeY);
-    ctx.globalAlpha=.115+weight*.30;ctx.fillText(p.glyph,p.x,p.y);
+    ctx.globalAlpha=.16+weight*.39;ctx.fillText(p.glyph,p.x,p.y);
    }
    ctx.globalAlpha=1;energy=active?1:Math.min(1,moving/Math.max(1,particles.length));
   }
   window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerdown',down,{passive:true});document.documentElement.addEventListener('pointerleave',leave);window.addEventListener('blur',leave);
-  frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);window.removeEventListener('pointermove',move);window.removeEventListener('pointerdown',down);document.documentElement.removeEventListener('pointerleave',leave);window.removeEventListener('blur',leave);};
+  frame=requestAnimationFrame(draw);return()=>{observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener('pointermove',move);window.removeEventListener('pointerdown',down);document.documentElement.removeEventListener('pointerleave',leave);window.removeEventListener('blur',leave);};
  },[]);
  return <canvas className="ascii-cursor-field" ref={ref} aria-hidden="true"/>;
 }

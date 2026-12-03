@@ -64,7 +64,7 @@ function Hero({ setView, language }: { setView: (v: View) => void; language: Lan
             : '從護理走向軟體工程。我開發本地 AI、可靠的後端系統，以及能協助臨床與日常決策的工具。'}
         </p>
         <div className="hero-actions">
-          <a className="btn btn-primary" href={`${import.meta.env.BASE_URL}${language==='en'?'CV.pdf':'CV_zh_TW.pdf'}`}>{language === 'en' ? 'View CV' : '查看履歷'}</a>
+          <a className="btn btn-primary" href={`${import.meta.env.BASE_URL}${language==='en'?'CV.pdf':'CV_zh_TW.pdf'}`} target="_blank" rel="noopener noreferrer" onClick={()=>window.dispatchEvent(new Event('eric-cv-opened'))}>{language === 'en' ? 'View CV' : '查看履歷'}</a>
           
           <a className="btn btn-ghost" href="#/portfolio" onClick={(e) => { e.preventDefault(); document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' }); }}>{language === 'en' ? 'See my projects' : '查看專案作品'}</a>
           <button className="btn btn-ghost" onClick={() => setView('chat')}>{language === 'en' ? 'Ask local AI' : '詢問本地 AI'}</button>
@@ -279,12 +279,15 @@ export default function App() {
 
   const [systemBrand] = useState(getSystemBrand);
   const visitor=useVisitor();
+  useEffect(()=>{const mark=()=>visitor.visit('cv');window.addEventListener('eric-cv-opened',mark);return()=>window.removeEventListener('eric-cv-opened',mark);},[]);
+  useEffect(()=>{visitor.visit(view);},[view]);
   useEffect(()=>{visitor.visit('site');},[]);
   useEffect(()=>{if(view.startsWith('post:'))visitor.read(view.slice(5));},[view]);
   const [deskBusy, setDeskBusy] = useState(false);
   const [deskStream,setDeskStream]=useState<StreamField>({glyphs:[],chunks:0});
   const [deskState, setDeskState] = useState<'idle'|'loading'|'thinking'|'ready'|'error'>('idle');
 
+  useEffect(()=>{if(view!=='chat'){setDeskBusy(false);setDeskState('idle');setDeskStream({glyphs:[],chunks:0});}},[view]);
   const isChat = view === 'chat';
   const isDesktop=view==='desktop'||view==='terminal';
   const isUtility=view==='achievements'||view==='punch';
@@ -296,7 +299,7 @@ export default function App() {
     <>
       <div className="topbar">
         <a className="wordmark" href="#/portfolio" onClick={(e) => { e.preventDefault(); setView('portfolio'); }} title={language === 'en' ? 'Portfolio home' : '作品集首頁'}>{systemBrand}</a>
-        <div className="topbar-actions"><button type="button" className="topbar-ai" aria-current={view==='chat'?'page':undefined} onClick={()=>setView('chat')}>[ AI ]</button><a className="topbar-direct-cv" href={`${import.meta.env.BASE_URL}${language==='en'?'CV.pdf':'CV_zh_TW.pdf'}`} target="_blank" rel="noopener noreferrer">{language==='en'?'CV':'履歷'} ↗</a><button className="retro-nav" type="button" aria-current={isDesktop?'page':undefined} onClick={()=>setView('desktop')}>{language==='en'?'LAB':'實驗室'}</button>
+        <div className="topbar-actions"><button type="button" className="topbar-ai" aria-current={view==='chat'?'page':undefined} onClick={()=>setView('chat')}>[ AI ]</button><a className="topbar-direct-cv" onClick={()=>visitor.visit('cv')} href={`${import.meta.env.BASE_URL}${language==='en'?'CV.pdf':'CV_zh_TW.pdf'}`} target="_blank" rel="noopener noreferrer">{language==='en'?'CV':'履歷'} ↗</a><button className="retro-nav" type="button" aria-current={isDesktop?'page':undefined} onClick={()=>setView('desktop')}>{language==='en'?'LAB':'實驗室'}</button>
           <a className="topbar-weekly" aria-current={view==='weekly'||isPost?'page':undefined} href="#/weekly" onClick={e => { e.preventDefault(); setView('weekly'); }}>{language === 'en' ? 'WEEKLY' : '週刊'}</a>
           <div className="language-switch" role="group" aria-label="Language">
             <button type="button" className={language === 'en' ? 'selected' : ''} onClick={() => setLanguage('en')} aria-pressed={language === 'en'}>EN</button>

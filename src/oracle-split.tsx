@@ -31,7 +31,7 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    const style=getComputedStyle(document.documentElement),ink=style.getPropertyValue('--ink').trim(),paper=style.getPropertyValue('--paper').trim(),accent=style.getPropertyValue('--accent').trim(),line=style.getPropertyValue('--line').trim();
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle=paper;ctx.globalAlpha=closed.current?p:Math.min(1,amount.current*5);ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
    const radius=Math.min(w*.175,h*.32,135),cx=(sr?sr.left+sr.width/2-r.left:w/2)*(1-p)+w/2*p,cy=(sr?sr.top+sr.height*.49-r.top:h/2)*(1-p)+h*.48*p;
-   const R=(sr?Math.min(sr.width,sr.height)*.265:radius)*(1-p)+radius*p,spread=Math.min(w*.31,R*2.05)*p,font=Math.max(7,Math.min(14,R/12)),cw=font*.61,ch=font;
+   const R=(sr?(Number(source?.dataset.ballDiameter)/2||Math.min(sr.width*.345,sr.height*.44)):radius)*(1-p)+radius*p,spread=Math.min(w*.31,R*2.05)*p,font=Math.max(7,Math.min(14,R/12)),cw=font*.61,ch=font;
    function glyph(g:string,x:number,y:number,col=ink,a=1,size=font){ctx!.font='600 '+size+'px "Geist Mono",monospace';ctx!.textAlign='center';ctx!.textBaseline='middle';ctx!.fillStyle=col;ctx!.globalAlpha=a;ctx!.fillText(g,x,y);}
    // A split plane travels through the sphere, then the two shell halves separate.
    for(const side of [-1,1])for(let y=-R;y<=R;y+=ch)for(let x=-R;x<=R;x+=cw){

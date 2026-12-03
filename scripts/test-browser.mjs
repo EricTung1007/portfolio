@@ -4,9 +4,10 @@ import { mkdir } from 'node:fs/promises';
 const browser=await chromium.launch({headless:true});
 const base='http://127.0.0.1:4173/portfolio/';
 await mkdir('artifacts/ui',{recursive:true});
+let page;
 try{
- const page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'no-preference'});
- const exceptions=[];page.on('pageerror',err=>exceptions.push(err.message));
+ page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'no-preference'});
+ const exceptions=[];page.on('pageerror',err=>{exceptions.push(err.message);console.error('PAGE ERROR',err.message);});page.on('response',r=>{if(r.status()>=400&&r.url().startsWith(base))console.error('HTTP',r.status(),r.url());});
  await page.goto(base);await page.locator('.actual-profile-photo').waitFor();
  assert(await page.locator('.actual-profile-photo').evaluate(async image=>{await image.decode();return image.naturalWidth>0;}),'profile image loads');
  assert.match(await page.locator('.topbar-direct-cv').getAttribute('href'),/CV\.pdf$/);
@@ -44,4 +45,4 @@ try{
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'chat does not overflow mobile');
  await mobile.screenshot({path:'artifacts/ui/mobile-ai.png',fullPage:true});
  console.log('PASS profile, direct CV, ambient field, elastic drag, morph, verified chat, lab, maze and terminal; mobile width checks');
-}finally{await browser.close();}
+}catch(error){if(page){console.error('URL',page.url());console.error('BODY', (await page.locator('body').innerText().catch(()=>'' )).slice(0,1200));await page.screenshot({path:'artifacts/ui/failure.png',fullPage:true}).catch(()=>{});}throw error;}finally{await browser.close();}

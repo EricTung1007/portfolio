@@ -16,7 +16,9 @@ jobs:
       - run: npx playwright install chromium --with-deps
       - name: Run interaction checks
         run: |
-          npm run preview -- --host 127.0.0.1 > /tmp/portfolio-preview.log 2>&1 &
+          mkdir -p /tmp/site/portfolio
+          cp -a dist/. /tmp/site/portfolio/
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory /tmp/site > /tmp/portfolio-preview.log 2>&1 &
           for n in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null && break; sleep 1; done
           node scripts/test-browser.mjs
       - uses: actions/upload-artifact@v4

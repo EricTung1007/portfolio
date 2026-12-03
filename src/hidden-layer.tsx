@@ -142,7 +142,7 @@ const FAVICON_DARK='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 const FAVICON_LIGHT=FAVICON_DARK.replace(/#20221f/g,'#f8f7f3').replace('<rect width="64" height="64" rx="12" fill="#f8f7f3"/>','<rect x=".5" y=".5" width="63" height="63" rx="12" fill="#f8f7f3" stroke="#cecec4"/>').replace(/#b3d4ae/g,'#345c42').replace(/#f1f0e8/g,'#171917');
 
 export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;theme:'light'|'dark';filename:string}){
- const [help,setHelp]=useState(false),[sbar,setSbar]=useState(false),[toast,setToast]=useState<Toast|null>(null),[small,setSmall]=useState(false);
+ const [help,setHelp]=useState(false),[sbar,setSbar]=useState(false),[toast,setToast]=useState<Toast|null>(null);
  const live=useRef({lang,view,filename});live.current={lang,view,filename};
  const toastTimer=useRef(0);
  const show=(next:Toast,ms=5200)=>{setToast(next);clearTimeout(toastTimer.current);toastTimer.current=window.setTimeout(()=>setToast(null),ms);};
@@ -162,12 +162,6 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
   };
   document.addEventListener('visibilitychange',change);
   return()=>{document.removeEventListener('visibilitychange',change);if(saved)document.title=saved;};
- },[]);
-
- /* 18. Terminal too small. */
- useEffect(()=>{
-  const check=()=>{const small=innerWidth<280||innerHeight<180;setSmall(small);if(small)discover('small');};
-  check();addEventListener('resize',check);return()=>removeEventListener('resize',check);
  },[]);
 
  /* 1, 8, 14, 15, 17. Keyboard and pointer details. */
@@ -260,6 +254,5 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
    <dl className="keys">{helpRows.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
   </Dialog>}
   {toast&&<div className="hl-toast" role="status"><span>{toast.text}</span>{toast.action&&<button type="button" onClick={toast.action.run} aria-label={toast.text}>{toast.action.label}</button>}</div>}
-  {small&&<div className="too-small" role="alert"><pre>{'terminal too small\nneed 280×180\nhave '+innerWidth+'×'+innerHeight}</pre></div>}
  </>;
 }

@@ -1,15 +1,15 @@
 export type Body={x:number;y:number;w:number;h:number;vx:number;vy:number;held?:boolean};
 const clamp=(n:number,a:number,b:number)=>Math.min(Math.max(a,b),Math.max(a,n));
-export function stepGravity(bodies:Body[],width:number,height:number,dt:number,g:number,ceiling=0){
+export function stepGravity(bodies:Body[],width:number,height:number,dt:number,g:number,ceiling=0,gx=0){
  const time=clamp(dt,0,1/60);
  for(const b of bodies){
-  if(!b.held){b.vy+=g*time;b.x+=b.vx*time;b.y+=b.vy*time;b.vx*=Math.exp(-.25*time);}
+  if(!b.held){b.vx+=gx*time;b.vy+=g*time;b.x+=b.vx*time;b.y+=b.vy*time;b.vx*=Math.exp(-.25*time);}
  }
  const wall=(b:Body)=>{
-  if(b.x<0){b.x=0;b.vx=Math.abs(b.vx)*.27;}
-  if(b.x+b.w>width){b.x=Math.max(0,width-b.w);b.vx=-Math.abs(b.vx)*.27;}
+  if(b.x<0){b.x=0;b.vx=Math.abs(b.vx)*.27;if(gx<0&&b.vx<12)b.vx=0;}
+  if(b.x+b.w>width){b.x=Math.max(0,width-b.w);b.vx=-Math.abs(b.vx)*.27;if(gx>0&&-b.vx<12)b.vx=0;}
   if(b.y<ceiling){b.y=ceiling;b.vy=Math.abs(b.vy)*.27;if(g<0){b.vx*=.8;if(Math.abs(b.vy)<12)b.vy=0;}}
-  if(b.y+b.h>height){b.y=Math.max(ceiling,height-b.h);b.vy=-Math.abs(b.vy)*.22;b.vx*=.8;if(Math.abs(b.vy)<12)b.vy=0;}
+  if(b.y+b.h>height){b.y=Math.max(ceiling,height-b.h);b.vy=-Math.abs(b.vy)*.22;b.vx*=gx?.995:.8;if(Math.abs(b.vy)<12)b.vy=0;}
  };
  for(let pass=0;pass<7;pass++){
   for(const b of bodies)wall(b);

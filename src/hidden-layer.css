@@ -42,9 +42,6 @@
 /* Ball instrument */
 .ball-readout{position:fixed;z-index:20;pointer-events:none;white-space:pre;font:10px/1.5 var(--mono);color:var(--accent);background:var(--paper);border:1px solid var(--line);padding:3px 7px}
 
-/* Terminal too small */
-.too-small{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:var(--paper);color:var(--ink);text-align:center}
-.too-small pre{margin:0;font:11px/1.6 var(--mono)}
 
 /* Print: the home page becomes a one-page handover sheet. */
 .print-sheet{display:none}

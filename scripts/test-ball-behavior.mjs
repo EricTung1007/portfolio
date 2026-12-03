@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {advanceOracle,ORACLE_ANSWERS,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS} from '/tmp/ball-behavior.mjs';
+import {advanceOracle,ORACLE_ANSWERS,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus} from '/tmp/ball-behavior.mjs';
 const empty={since:null,revealed:false};
 let gate=advanceOracle(empty,0,.99,0,false);
 assert(!advanceOracle(gate,2999,.99,0,false).revealed);
@@ -24,3 +24,10 @@ assert.equal(drainHead(count,count,N,DRAIN_MS),count+N);
 assert(tapePosition(count-1,count+N,N)<0,'last glyph exits upper-left');
 assert(tapePosition(0,drainHead(count,count,N,1400),N)<tapePosition(0,count,N));
 console.log('PASS 3-second dwell, spin interruption, rearm, 20 answers, ordered FIFO glyph movement and oracle surface layout');
+
+assert.equal(instrumentStatus('idle',false,false),'OFFLINE');
+assert.equal(instrumentStatus('thinking',false,false),'GENERATING');
+assert.equal(instrumentStatus('ready',true,false),'DONE');
+assert.equal(instrumentStatus('ready',false,false),'READY');
+assert.equal(instrumentStatus('error',false,true),'錯誤');
+console.log('PASS instrument status semantics');

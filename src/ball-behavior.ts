@@ -43,3 +43,9 @@ export function randomAnswerIndex(){
  do{crypto.getRandomValues(n);}while(n[0]>=limit);
  return n[0]%20;
 }
+
+export function instrumentStatus(state:'idle'|'loading'|'thinking'|'ready'|'error',draining:boolean,zh:boolean){
+ const label=state==='ready'&&draining?'done':state;
+ const values={idle:['OFFLINE','未載入'],loading:['LOADING','載入中'],thinking:['GENERATING','生成中'],done:['DONE','完成'],ready:['READY','待命'],error:['ERROR','錯誤']} as const;
+ return values[label][zh?1:0];
+}

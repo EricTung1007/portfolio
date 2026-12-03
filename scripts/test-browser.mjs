@@ -16,7 +16,9 @@ try{
  const canvas=page.locator('.ball-canvas').first();await page.waitForTimeout(200);
  assert(await canvas.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v!==0)));
  assert.equal(await page.locator('.agent-lane').count(),3);
- assert(await page.locator('.agent-detail').first().isVisible(),'index copy immediately visible');
+ assert(await page.locator('.agent-tab').first().isVisible(),'source links immediately visible');
+ await page.waitForFunction(()=>!document.querySelector('.agent-workspace')?.classList.contains('swarm-running'));
+ assert(await page.locator('.agent-detail').first().isVisible());
  assert(await page.locator('.portrait').evaluate(el=>el.clientWidth>=110),'larger portrait');
  assert.equal(await page.locator('.name-block .caret').evaluate(el=>getComputedStyle(el).animationName),'terminal-caret');
  await page.locator('.agent-lane').first().click();
@@ -35,8 +37,9 @@ try{
  await page.waitForTimeout(1200);
  assert.equal(await canvas.getAttribute('data-oracle-phase'),'aiming','no early answer');
  await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.oraclePhase==='revealed');
- await page.waitForFunction(()=>Number(document.querySelector('.oracle-answer')?.style.opacity)>.9);
- assert((await page.locator('.oracle-answer strong').first().innerText()).length>0);
+ await page.waitForFunction(()=>Number(document.querySelector('.ball-canvas')?.dataset.oraclePainted)>3);
+ assert.equal(await page.locator('.oracle-answer').count(),0,'oracle is drawn onto the canvas, not a popup');
+ assert((await page.locator('.ball-stage .sr-only').first().textContent()).length>0);
  await page.screenshot({path:'artifacts/ui/oracle.png',fullPage:true});
  await page.getByRole('button',{name:'reset',exact:true}).first().click();await page.waitForTimeout(650);
  assert.equal(await canvas.getAttribute('data-oracle-phase'),'idle');

@@ -8,3 +8,6 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--mono);font-weight:600;line-height
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 
 .cache-confirm{color:var(--accent)!important}.model-session{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px;color:var(--sub);margin-top:12px}.model-session button{padding:5px 8px;font-size:11px}.ball-canvas{touch-action:none}.choice-inputs input:disabled{opacity:.6}.decision-result{font-weight:600}
+
+/* The classic answer floats from the back window, without blocking rotation. */
+.oracle-answer{position:absolute;pointer-events:none;left:50%;top:calc((100% - 49px)*.49);transform:translate(-50%,-50%);opacity:0;display:flex;flex-direction:column;align-items:center;gap:3px;max-width:144px;text-align:center;background:var(--paper);color:var(--accent);border:1px solid var(--accent);padding:7px 9px;box-shadow:0 2px 8px color-mix(in srgb,var(--ink) 10%,transparent);font:11px/1.3 var(--mono)}.oracle-answer:empty{border:0;padding:0;box-shadow:none}.oracle-caption{font-size:8px;letter-spacing:.07em;white-space:nowrap}.oracle-answer strong{font-size:12px;font-weight:700;line-height:1.25}.ball-help{min-height:18px}

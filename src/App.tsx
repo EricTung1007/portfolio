@@ -35,7 +35,7 @@ function Home({lang}:{lang:Lang}){
     <div className="decision-controls">
       <div className="decision-label"><span>./eightball</span><span>{t(lang,'A real project. A tiny demo.','實際專案的迷你展示。')}</span></div>
       <div className="choice-inputs"><label>A <input value={a} disabled={rolling} maxLength={32} onChange={e=>{setA(e.target.value);setChoice(null);}}/></label><label>B <input value={b} disabled={rolling} maxLength={32} onChange={e=>{setB(e.target.value);setChoice(null);}}/></label><button type="button" onClick={choose} disabled={!a.trim()||!b.trim()||rolling}>{rolling?t(lang,'Rolling…','擲球中…'):t(lang,'Roll','擲球')} ↵</button></div>
-      <output className="decision-result" aria-live="polite">{choice?'> '+choice:rolling?t(lang,'Rolling…','擲球中…'):t(lang,'Drag to roll the ball. Choose Roll for a random decision.','拖曳球體；按擲球隨機選擇。')}</output>
+      <output className="decision-result" aria-live="polite">{choice?'> '+choice:rolling?t(lang,'Rolling…','擲球中…'):t(lang,'Flip the ball and hold still for a classic answer. Roll for A/B.','翻轉八號球並靜置，取得經典答案；擲球可做 A/B 選擇。')}</output>
     </div>
    </div>
   </section>

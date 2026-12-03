@@ -22,6 +22,17 @@ try{
  assert(await canvas.evaluate(el=>el.classList.contains('dragging')));await page.mouse.up();await page.waitForTimeout(150);
  assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),before,'sphere visibly rotates');
  await page.getByRole('button',{name:'reset',exact:true}).first().click();await page.waitForTimeout(450);
+ const right=page.getByRole('button',{name:'Rotate right',exact:true}).first();
+ for(let i=0;i<6;i++)await right.click();
+ await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.oraclePhase==='aiming');
+ await page.waitForTimeout(1200);
+ assert.equal(await canvas.getAttribute('data-oracle-phase'),'aiming','no early answer');
+ await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.oraclePhase==='revealed');
+ await page.waitForFunction(()=>Number(document.querySelector('.oracle-answer')?.style.opacity)>.9);
+ assert((await page.locator('.oracle-answer strong').first().innerText()).length>0);
+ await page.screenshot({path:'artifacts/ui/oracle.png',fullPage:true});
+ await page.getByRole('button',{name:'reset',exact:true}).first().click();await page.waitForTimeout(650);
+ assert.equal(await canvas.getAttribute('data-oracle-phase'),'idle');
  await page.getByRole('button',{name:'Roll ↵',exact:true}).click();
  await page.waitForFunction(()=>/^> /.test(document.querySelector('.decision-result')?.textContent??''));
  assert.match(await page.locator('.decision-result').innerText(),/^> (Build|Study)$/);

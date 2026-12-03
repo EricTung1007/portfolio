@@ -25,4 +25,8 @@ jobs:
         run: |
           ./node_modules/.bin/esbuild src/answer-filter.ts --bundle --platform=node --format=esm --outfile=/tmp/answer-filter.mjs
           node scripts/test-answer-filter.mjs
+      - name: Test ball interaction state
+        run: |
+          ./node_modules/.bin/esbuild src/ball-behavior.ts --bundle --platform=node --format=esm --outfile=/tmp/ball-behavior.mjs
+          node scripts/test-ball-behavior.mjs
       - run: npm run build

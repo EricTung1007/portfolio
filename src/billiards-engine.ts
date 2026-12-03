@@ -55,3 +55,38 @@ export function step(m:Match,dt:number){
  }
  if(m.balls.every(b=>b.down||Math.hypot(b.vx,b.vy)<2)){for(const b of m.balls)b.vx=b.vy=0;settle(m);}
 }
+
+// The computer uses exactly the same game rules and physics as the human.
+const distanceToSegment=(x:number,y:number,ax:number,ay:number,bx:number,by:number)=>{
+ const dx=bx-ax,dy=by-ay,n=dx*dx+dy*dy;const t=n?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/n)):0;
+ return Math.hypot(x-ax-t*dx,y-ay-t*dy);
+};
+export function computerPlacement(m:Match){
+ const g=m.groups[m.player],targets=m.balls.filter(b=>!b.down&&b.id!==0&&(remaining(m)===0?b.id===8:b.id!==8&&(!g||group(b.id)===g)));
+ for(const b of targets)for(const p of pockets){
+  const d=Math.hypot(p[0]-b.x,p[1]-b.y)||1,dx=(p[0]-b.x)/d,dy=(p[1]-b.y)/d;
+  const x=b.x-dx*96,y=b.y-dy*96;
+  if(canPlace(m,x,y)&&m.balls.every(o=>o.id===0||o.id===b.id||o.down||distanceToSegment(o.x,o.y,x,y,b.x,b.y)>2*R))return {x,y};
+ }
+ for(let x=R+10;x<W-R;x+=28)for(let y=R+10;y<H-R;y+=28)if(canPlace(m,x,y))return {x,y};
+ return null;
+}
+export function computerShot(m:Match){
+ const c=m.balls[0],g=m.groups[m.player];
+ if(m.breaking)return {angle:Math.atan2(H/2-c.y,680-c.x),power:.93,called:-1};
+ const legal=m.balls.filter(b=>!b.down&&b.id!==0&&(g&&remaining(m)===0?b.id===8:b.id!==8&&(!g||group(b.id)===g)));
+ let best:{angle:number;power:number;called:number;score:number}|null=null;
+ for(const b of legal)for(let i=0;i<pockets.length;i++){
+  const [px,py]=pockets[i],d=Math.hypot(px-b.x,py-b.y)||1,dx=(px-b.x)/d,dy=(py-b.y)/d,tx=b.x-dx*2*R,ty=b.y-dy*2*R;
+  const cd=Math.hypot(tx-c.x,ty-c.y),ax=(tx-c.x)/Math.max(1,cd),ay=(ty-c.y)/Math.max(1,cd),cut=ax*dx+ay*dy;
+  if(cut<.20||tx<R||ty<R||tx>W-R||ty>H-R)continue;
+  const clear=m.balls.every(o=>o.down||o.id===0||o.id===b.id||(distanceToSegment(o.x,o.y,c.x,c.y,tx,ty)>2*R+.5&&distanceToSegment(o.x,o.y,b.x,b.y,px,py)>2*R+.5));
+  if(!clear)continue;const score=(1-cut)*280+cd*.7+d*.8;
+  if(!best||score<best.score)best={angle:Math.atan2(ty-c.y,tx-c.x),power:Math.min(.91,Math.max(.28,Math.sqrt(2*105*(cd+d/cut+60))/1500/cut)),called:b.id===8?i:-1,score};
+ }
+ if(best)return best;
+ // If no pot is open, attempt a legal contact. No teleportation or hidden outcome.
+ const choices=legal.map(b=>({b,d:Math.hypot(b.x-c.x,b.y-c.y),clear:m.balls.every(o=>o.down||o.id===0||o.id===b.id||distanceToSegment(o.x,o.y,c.x,c.y,b.x,b.y)>2*R)})).sort((a,b)=>Number(b.clear)-Number(a.clear)||a.d-b.d);
+ const b=choices[0]?.b;if(!b)return null;
+ return {angle:Math.atan2(b.y-c.y,b.x-c.x),power:.55,called:b.id===8?pockets.map((p,i)=>({i,d:Math.hypot(b.x-p[0],b.y-p[1])})).sort((a,b)=>a.d-b.d)[0].i:-1};
+}

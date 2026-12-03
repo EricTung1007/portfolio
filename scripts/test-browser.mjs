@@ -8,7 +8,7 @@ let page;
 try{
  page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'no-preference'});
  const errors=[];page.on('pageerror',err=>{errors.push(err.message);console.error('PAGE ERROR',err.message);});
- await page.addInitScript(()=>{window.__buildObserved=false;new MutationObserver(()=>{if(document.querySelector('.build-text[data-build-phase=typing] .build-ink')?.textContent?.length)window.__buildObserved=true;}).observe(document,{subtree:true,childList:true,attributes:true,characterData:true});});
+ await page.addInitScript(()=>{window.__buildObserved=false;new MutationObserver(()=>{if(document.querySelector('.build-text[data-build-phase=typing] .build-typed')?.textContent?.length)window.__buildObserved=true;}).observe(document,{subtree:true,childList:true,attributes:true,characterData:true});});
  await page.goto(base);await page.locator('.portrait').waitFor();
  await page.waitForFunction(()=>window.__buildObserved);
  await page.waitForFunction(()=>document.querySelector('.name-block h1 .build-text')?.dataset.buildPhase==='done');
@@ -29,12 +29,18 @@ try{
  await page.mouse.move(32,300);await page.mouse.move(200,340,{steps:12});
  await page.waitForFunction(()=>Number(document.querySelector('.cursor-trace')?.dataset.cells)>10&&Number(document.querySelector('.cursor-trace')?.dataset.rings)>0);
  await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');
+ await page.evaluate(async()=>{const fire=(x,y)=>document.body.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:x,clientY:y,pointerType:'mouse'}));fire(40,400);for(let i=1;i<=5;i++){await new Promise(r=>setTimeout(r,60));fire(40+i*5,400);}});
+ const wide=Number(await page.locator('.cursor-trace').getAttribute('data-brush-width'));
+ await page.evaluate(async()=>{await new Promise(r=>setTimeout(r,16));document.body.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:280,clientY:400,pointerType:'mouse'}));});
+ const thin=Number(await page.locator('.cursor-trace').getAttribute('data-brush-width'));assert(wide>65&&thin<wide*.65,'velocity narrows actual brush');
+ await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');
  await page.locator('#projects').scrollIntoViewIfNeeded();
  await page.waitForFunction(()=>document.querySelector('#projects h2 .build-text')?.dataset.buildPhase==='done');
  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  await page.screenshot({path:'artifacts/ui/home.png',fullPage:true});
+ await page.mouse.move(10,150);await page.waitForTimeout(850);const paint=await canvas.getAttribute('data-paint-count');await page.waitForTimeout(250);assert.equal(await canvas.getAttribute('data-paint-count'),paint,'idle ball does not repaint');
  const before=await canvas.evaluate(c=>c.toDataURL());const box=await canvas.boundingBox();
- await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.mouse.down();
+ await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.waitForFunction(()=>Number(document.querySelector('.ball-canvas')?.dataset.contactGlow)>.7);await page.mouse.down();
  await page.mouse.move(box.x+box.width*.84,box.y+box.height*.49,{steps:10});
  assert(await canvas.evaluate(el=>el.classList.contains('dragging')));await page.mouse.up();await page.waitForTimeout(150);
  assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),before,'sphere visibly rotates');
@@ -61,6 +67,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.frontPhase==='aligned');
  await page.getByRole('link',{name:'local AI',exact:true}).click();
  await page.locator('.ai-page').waitFor();
+ assert.equal(await page.locator('.ai-heading .muted,.ai-heading .prompt').count(),0);
  await page.waitForFunction(()=>document.querySelector('.ai-page .ball-canvas')?.dataset.modelWindow==='OFFLINE'&&Number(document.querySelector('.ai-page .ball-canvas')?.dataset.statusPainted)>0);
  const aiBall=page.locator('.ai-page .ball-canvas');
  assert.equal(await aiBall.getAttribute('data-oracle-painted'),'0');
@@ -70,6 +77,7 @@ try{
  await page.locator('.rpg-input button').click();
  const answer=page.locator('.rpg-message.assistant p').first();await answer.waitFor();
  assert.match(await answer.innerText(),/國立臺灣大學護理背景/);
+ assert(await page.locator('#chat-settings').isHidden(),'a direct answer clears the model setup from the reading area');
  assert(!/<think>|RELEVANT VER/i.test(await answer.innerText()));
  await page.locator('.rpg-input input').fill('他現在在哪裡工作？');await page.locator('.rpg-input button').click();
  assert.match(await page.locator('.rpg-message.assistant p').last().innerText(),/華厚/);
@@ -97,6 +105,9 @@ try{
  await page.getByRole('link',{name:'週刊',exact:true}).click();
  await page.locator('.writing').waitFor();
  assert.equal(await page.locator('.post-row').filter({hasText:'英文原文'}).count(),0,'all current articles have Chinese translations');
+ const search=page.getByRole('searchbox',{name:'搜尋文章'});await search.fill('no_result_zz_452');assert.equal(await page.locator('.post-row').count(),0);assert(await page.locator('.search-empty').isVisible());await search.press('Escape');assert(await page.locator('.post-row').count()>0);
+ const article=page.locator('.post-row').nth(8);await article.scrollIntoViewIfNeeded();const saved=await page.evaluate(()=>scrollY);await article.click();await page.locator('.article-body').waitFor();assert(await page.locator('.site-header.reading-header').count());
+ await page.getByRole('link',{name:/cd 週刊/}).click();await page.locator('.search-line').waitFor();assert(Math.abs(await page.evaluate(()=>scrollY)-saved)<20,'weekly list restores reader position');
  await page.locator('.post-row').first().click();await page.locator('.article-body').waitFor();
  await page.screenshot({path:'artifacts/ui/article.png',fullPage:true});
  await page.goto(base+'#/punch');await page.locator('.portrait').waitFor();

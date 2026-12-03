@@ -1,13 +1,15 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 type Agent='profile'|'eng'|'care'|'research';
 const completed=new Set<string>();
-const split=(text:string)=>Array.from(text);
+const split=(text:string)=>typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text),s=>s.segment):Array.from(text);
 type Props={text:string;agent?:Agent;delay?:number;duration?:number;lang:'en'|'zh'};
 /** Real text is always in the layout and accessible. Only the visual text is typed. */
 export function BuildText({text,agent,delay=0,duration=680,lang}:Props){
  const root=useRef<HTMLSpanElement>(null),typed=useRef<HTMLSpanElement>(null),cursor=useRef<HTMLSpanElement>(null);
  const key=lang+':'+text;
- const chars=split(text);
+ const chars=split(text),previousLanguage=useRef(lang);
+ const weights=chars.map(c=>/[.!?。！？；;:：]/u.test(c)?2.25:/\s/u.test(c)?1.3:1);
+ let total=0;const thresholds=weights.map(w=>(total+=w));
  const [count,setCount]=useState(chars.length);
  const [running,setRunning]=useState(false);
  useEffect(()=>{
@@ -22,11 +24,12 @@ export function BuildText({text,agent,delay=0,duration=680,lang}:Props){
    setCount(0);
    timer=window.setTimeout(()=>{
     const from=performance.now();setRunning(true);let last=-1;
-    const tick=(now:number)=>{const n=Math.min(chars.length,Math.floor((now-from)/duration*chars.length));if(n!==last){last=n;setCount(n);}if(n>=chars.length){settle();return;}frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);
+    const tick=(now:number)=>{const progress=Math.min(1,(now-from)/duration)*total;let n=0;while(n<thresholds.length&&thresholds[n]<=progress)n++;if(n!==last){last=n;setCount(n);}if(n>=chars.length){settle();return;}frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);
    },delay);
   };
   const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();start();}},{threshold:.12});
-  if(completed.has(key)||pref.matches){settle();}else{observer.observe(node);}
+  const languageChanged=previousLanguage.current!==lang;previousLanguage.current=lang;
+  if(completed.has(key)||pref.matches||languageChanged){settle();}else{observer.observe(node);}
   window.addEventListener('pointerdown',interrupt,{passive:true,capture:true});
   window.addEventListener('keydown',interrupt,{capture:true});
   pref.addEventListener('change',changed);
@@ -45,7 +48,7 @@ export function BuildText({text,agent,delay=0,duration=680,lang}:Props){
  const label=agent?({profile:lang==='zh'?'識別':'profile',eng:lang==='zh'?'工程':'eng',care:lang==='zh'?'臨床':'care',research:lang==='zh'?'研究':'research'}[agent]):'';
  return <span ref={root} className={'build-text'+(agent?' build-'+agent:'')} data-build-phase={complete?'done':running?'typing':'waiting'}>
   <span className="build-reserve">{text}</span>
-  {!complete&&<span ref={typed} className="build-ink" aria-hidden="true">{chars.slice(0,count).join('')}</span>}
+  {!complete&&<span className="build-ink" aria-hidden="true"><span ref={typed} className="build-typed">{chars.slice(0,count).join('')}</span><span className="build-untyped">{chars.slice(count).join('')}</span></span>}
   {running&&agent&&!complete&&<span ref={cursor} className="build-cursor" aria-hidden="true"><i/><svg viewBox="0 0 16 20" width="13" height="16"><path d="M1 1 1 15 5 11.5 8.5 18 11 16.5 7.5 10.5 14 10Z" fill="currentColor" stroke="var(--paper)" strokeWidth="1"/></svg><b>{label}</b></span>}
  </span>;
 }

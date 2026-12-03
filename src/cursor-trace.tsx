@@ -12,6 +12,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
  useEffect(()=>{
   const mounted=ref.current;if(!mounted||!enabled)return;const canvas:HTMLCanvasElement=mounted;
   const fine=matchMedia('(hover: hover) and (pointer: fine)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  if(!fine.matches||reduced.matches)return;
   const context=canvas.getContext('2d');if(!context)return;const ctx:CanvasRenderingContext2D=context;
   const atlas=document.createElement('canvas'),a=atlas.getContext('2d');if(!a)return;
   const cells=new Map<string,Cell>();let frame=0,last:{x:number;y:number;t:number;speed:number;scale:number}|null=null,tileX=CELL_X,tileY=CELL_Y,dpr=1,disposed=false;

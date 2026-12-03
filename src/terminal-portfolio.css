@@ -179,3 +179,35 @@ html[lang=zh-Hant] .record-content p,html[lang=zh-Hant] .article-body,html[lang=
 @media(prefers-reduced-motion:reduce){.cursor-trace,.build-cursor,.build-ink{display:none!important}.build-reserve{opacity:1!important}}
 
 .current-role{font:500 12px/1.55 var(--mono);color:var(--accent);margin-bottom:12px;overflow-wrap:anywhere}
+
+/* Finishing pass: quiet at rest, precise at the point of interaction. */
+html{scroll-behavior:auto}
+.site-header.reading-header::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px;pointer-events:none;background:var(--accent);transform-origin:left;transform:scaleX(var(--reading-progress,0))}
+.build-untyped{visibility:hidden}
+.build-ink{pointer-events:none}
+.build-text[data-build-phase=typing] .build-typed{white-space:inherit}
+.search-line:focus-within{border-color:var(--accent)}
+.search-line input:focus{outline:none}
+.search-line input::-webkit-search-cancel-button{display:none}
+.search-clear{border:0;background:transparent;padding:2px 6px;font-size:16px;line-height:1.2;color:var(--sub)}
+.search-count{min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+.search-empty{font:14px/1.7 var(--body);color:var(--sub);padding:18px 0}
+.post-row>span:last-child{transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+@media(hover:hover){.post-row:hover>span:last-child{transform:translateX(3px)}}
+.post-row:focus-visible{outline-offset:-2px}
+.article-body blockquote{border-left:2px solid var(--line);padding:0 0 0 16px;color:var(--sub)}
+.article-body .post-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.article-body .post-table-wrap table{display:table;min-width:100%;overflow:visible}
+.article-body th{text-align:left;font-weight:600;background:var(--well)}
+.article-body code{font-size:.9em}
+.article-body pre code{font-size:inherit}
+.article-body a{text-decoration-color:var(--line)}
+.article-body a:hover{text-decoration-color:var(--accent)}
+.rpg-stamp{min-width:13ch;text-align:center;font-variant-numeric:tabular-nums}
+.rpg-stamp.impressed{border-color:var(--accent);color:var(--accent)}
+.stream-caret{color:var(--accent);font-family:var(--mono);font-weight:600;animation:terminal-caret 1s step-end infinite}
+.ai-chat .rpg-input input:focus{outline:1px solid var(--accent);outline-offset:0}
+.ball-actions button:focus-visible{outline-offset:1px}
+@media(pointer:coarse){.preferences button{min-height:38px;min-width:40px}.ball-actions button{min-height:32px;min-width:30px}.search-clear{min-height:32px;min-width:32px}.chat-toolbar button{min-height:30px}}
+@media(max-width:420px){.chat-toolbar{gap:5px}.chat-toolbar button{padding-inline:5px}.rpg-stamp{min-width:9ch}}
+@media(prefers-reduced-motion:reduce){.stream-caret{animation:none;opacity:1}}

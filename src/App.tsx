@@ -1,4 +1,4 @@
-import {useEffect,useState,useRef,lazy,Suspense} from 'react';
+import {useEffect,useLayoutEffect,useState,useRef,lazy,Suspense} from 'react';
 import {BuildText} from './build-text.js';
 import {CursorTrace} from './cursor-trace.js';
 import {knowledge} from './data.js';
@@ -28,7 +28,7 @@ function Home({lang}:{lang:Lang}){
    <div className="intro-copy">
     <div className="prompt"><span>~</span> $ whoami{lang==='zh'&&' · 關於我'}</div>
     <div className="name-block"><img src={base+'avatar.png'} alt="Che-Hao (Eric) Tung" className="portrait" decoding="async" fetchPriority="high"/><div><h1><BuildText lang={lang} text="Eric Tung" agent="profile" duration={550}/><span className="caret" aria-hidden="true">_</span></h1><p className="role"><BuildText lang={lang} text={t(lang,'Software engineer / Registered nurse','軟體工程師 / 護理師')} agent="care" delay={130} duration={760}/></p></div></div>
-    <p className="current-role">{k.experience[0].role} / {k.experience[0].company}</p>
+    <p className="current-role"><BuildText lang={lang} text={k.experience[0].role+' / '+k.experience[0].company} delay={180} duration={650}/></p>
     <p className="intro-description"><BuildText lang={lang} text={t(lang,'Building local AI and software with a clinical perspective.','以臨床視角開發本地 AI 與軟體。')} agent="eng" delay={230} duration={850}/></p>
     <div className="hero-links"><a className="primary" href={cv(lang)} target="_blank" rel="noopener noreferrer">[{t(lang,'Read CV','查看履歷')}] ↗</a><a href="#/chat">./{t(lang,'Local AI','本地 AI')} -&gt;</a><a href="mailto:erictung911007@gmail.com">{t(lang,'Contact','聯絡')} ↗</a></div>
    </div>
@@ -41,18 +41,20 @@ function Home({lang}:{lang:Lang}){
   </section>
   <section className="content-section" id="experience" tabIndex={-1}><div className="section-heading"><h2><span>$</span> <BuildText lang={lang} text={t(lang,'cat experience','cat 工作經歷')} agent="care" duration={360}/></h2><a href={cv(lang)} target="_blank" rel="noopener noreferrer">{t(lang,'Full CV','完整履歷')} ↗</a></div>{k.experience.map((e,i)=><article className="record experience" key={e.company+'|'+e.role+'|'+e.period}><span className="record-number">{String(i+1).padStart(2,'0')}</span><div className="record-content"><div className="record-meta">{e.period}</div><h3><BuildText lang={lang} text={e.role} agent="care" duration={520}/></h3><p><BuildText lang={lang} text={e.company} delay={160} duration={590}/></p>{e.achievements?.length?<p className="experience-detail"><BuildText lang={lang} text={e.achievements.slice(0,2).join(' ')} delay={270} duration={850}/></p>:null}</div></article>)}</section>
   <section className="content-section" id="research" tabIndex={-1}><div className="section-heading"><h2><span>$</span> <BuildText lang={lang} text={t(lang,'cat research','cat 研究與學歷')} agent="research" duration={360}/></h2><a href={k.profile.contact.orcid} target="_blank" rel="noopener noreferrer">ORCID ↗</a></div>{k.publications?.map(p=><article className="publication" key={p.title}><div className="record-meta">{p.journal} / {p.year}</div><a href={p.doi} target="_blank" rel="noopener noreferrer"><BuildText lang={lang} text={p.title} agent="research" duration={780}/> ↗</a></article>)}{k.education.map(e=><article className="publication" key={e.institution}><div className="record-meta">{t(lang,'Education','教育背景')}</div><h3><BuildText lang={lang} text={e.institution+' / '+e.degree} agent="research" duration={550}/></h3>{e.details?.map((d,i)=><p key={d}><BuildText lang={lang} text={d} delay={100+i*60} duration={650}/></p>)}</article>)}</section>
-  <section className="content-section"><div className="section-heading"><h2><span>$</span> <BuildText lang={lang} text={t(lang,'tail weekly','tail 週刊')} agent="profile" duration={380}/></h2><a href="#/weekly">{t(lang,'All writing','所有文章')} -&gt;</a></div>{getPosts(lang).slice(0,3).map(p=><a className="post-row" href={'#/writing/'+encodeURIComponent(p.slug)} key={p.slug}><time>{p.date}</time><span><BuildText lang={lang} text={p.title+(lang==='zh'&&!p.translated?'（英文原文）':'')} duration={650}/></span><span>-&gt;</span></a>)}</section>
+  <section className="content-section"><div className="section-heading"><h2><span>$</span> <BuildText lang={lang} text={t(lang,'tail weekly','tail 週刊')} agent="profile" duration={380}/></h2><a href="#/weekly">{t(lang,'All writing','所有文章')} -&gt;</a></div>{getPosts(lang).slice(0,3).map(p=><a className="post-row" href={'#/writing/'+encodeURIComponent(p.slug)} key={p.slug}><time dateTime={p.date}>{p.date}</time><span><BuildText lang={lang} text={p.title+(lang==='zh'&&!p.translated?'（英文原文）':'')} duration={650}/></span><span>-&gt;</span></a>)}</section>
  </main>;
 }
-function Writing({lang,view}:{lang:Lang;view:View}){
- const [search,setSearch]=useState('');
+function Writing({lang,view,search,setSearch}:{lang:Lang;view:View;search:string;setSearch:(value:string)=>void}){
+ const searchRef=useRef<HTMLInputElement>(null);
  if(view.startsWith('post:')){
   const p=getPost(view.slice(5),lang);
   if(!p)return <main className="shell writing"><a href="#/weekly">← {t(lang,'All writing','所有文章')}</a><h1>{t(lang,'Article not found','找不到文章')}</h1></main>;
-  return <main className="shell writing reading"><a className="prompt" href="#/weekly">&lt;- {t(lang,'cd weekly','cd 週刊')}</a><div className="record-meta">{p.date} / {p.category}</div><h1>{p.title}</h1>{lang==='zh'&&!p.translated&&<p className="muted">英文原文</p>}<div className="article-body" dangerouslySetInnerHTML={{__html:renderMarkdown(p.body)}}/>{p.sources.length>0&&<section className="sources"><h2>{t(lang,'Sources','參考來源')}</h2>{p.sources.map(s=><a key={s} href={s} target="_blank" rel="noopener noreferrer">{s} ↗</a>)}</section>}</main>;
+  return <main className="shell writing reading"><a className="prompt" href="#/weekly">&lt;- {t(lang,'cd weekly','cd 週刊')}</a><div className="record-meta"><time dateTime={p.date}>{p.date}</time><span>{p.category}</span></div><h1>{p.title}</h1>{lang==='zh'&&!p.translated&&<p className="muted">英文原文</p>}<div className="article-body" dangerouslySetInnerHTML={{__html:renderMarkdown(p.body)}}/>{p.sources.length>0&&<section className="sources"><h2>{t(lang,'Sources','參考來源')}</h2>{p.sources.map(s=><a key={s} href={s} target="_blank" rel="noopener noreferrer">{s} ↗</a>)}</section>}</main>;
  }
- const posts=getPosts(lang).filter(p=>(p.title+' '+p.category+' '+p.tags.join(' ')).toLowerCase().includes(search.toLowerCase()));
- return <main className="shell writing"><div className="prompt">~ $ {t(lang,'ls weekly','ls 週刊')}</div><h1>{t(lang,"EricTung's Weekly",'Eric 的週刊')}</h1><p className="muted">{t(lang,'Notes on software, AI, research and everything in between.','軟體、AI、研究與跨領域筆記。')}</p><label className="search-line"><span>{t(lang,'grep','grep 搜尋')}</span><input placeholder={t(lang,'Search articles','搜尋文章')} value={search} onChange={e=>setSearch(e.target.value)}/><span>{posts.length}</span></label>{posts.map(p=><a className="post-row" href={'#/writing/'+encodeURIComponent(p.slug)} key={p.slug}><time>{p.date}</time><div><span>{p.title}</span><small>{p.category}{lang==='zh'&&!p.translated?' · 英文原文':''}</small></div><span>-&gt;</span></a>)}</main>;
+ const terms=search.trim().normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
+ const other=new Map(getPosts(lang==='zh'?'en':'zh').map(p=>[p.slug,p.title+' '+p.category+' '+p.tags.join(' ')]));
+ const posts=getPosts(lang).filter(p=>{const hay=(p.title+' '+p.category+' '+p.tags.join(' ')+' '+(other.get(p.slug)??'')).normalize('NFKC').toLowerCase();return terms.every(term=>hay.includes(term));});
+ return <main className="shell writing"><div className="prompt">~ $ {t(lang,'ls weekly','ls 週刊')}</div><h1>{t(lang,"EricTung's Weekly",'Eric 的週刊')}</h1><p className="muted">{t(lang,'Notes on software, AI, research and everything in between.','軟體、AI、研究與跨領域筆記。')}</p><label className="search-line"><span>{t(lang,'grep','grep 搜尋')}</span><input ref={searchRef} type="search" aria-label={t(lang,'Search articles','搜尋文章')} placeholder={t(lang,'Search articles','搜尋文章')} value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==='Escape'&&search){e.preventDefault();setSearch('');}}}/>{search&&<button type="button" className="search-clear" aria-label={t(lang,'Clear search','清除搜尋')} onClick={()=>{setSearch('');searchRef.current?.focus();}}>×</button>}<span aria-live="polite" className="search-count">{posts.length}</span></label>{!posts.length&&<p className="search-empty">{t(lang,'No matching articles. Try another keyword.','沒有符合的文章，請試試其他關鍵字。')}</p>}{posts.map(p=><a className="post-row" href={'#/writing/'+encodeURIComponent(p.slug)} key={p.slug}><time dateTime={p.date}>{p.date}</time><div><span>{p.title}</span><small>{p.category}{lang==='zh'&&!p.translated?' · 英文原文':''}</small></div><span>-&gt;</span></a>)}</main>;
 }
 function LocalAI({lang}:{lang:Lang}){
  const [state,setState]=useState<'idle'|'loading'|'thinking'|'ready'|'error'>('idle');
@@ -62,20 +64,35 @@ function LocalAI({lang}:{lang:Lang}){
 export default function App(){
  const [view,setView]=useState<View>(getView),[lang,setLang]=useState<Lang>(()=>localStorage.getItem('eric_language')==='zh'?'zh':'en'),[theme,setTheme]=useState<'light'|'dark'>(()=>localStorage.getItem('eric_terminal_theme')==='dark'?'dark':'light');
  const [aiVisited,setAiVisited]=useState(view==='chat');
+ const [search,setSearch]=useState('');
+ const routeRef=useRef(view),weeklyScroll=useRef(0),restoreScroll=useRef(0);
+ const reading=view.startsWith('post:');
  const headerRef=useRef<HTMLElement>(null);
  useEffect(()=>{
   const el=headerRef.current;if(!el)return;
   const update=()=>{document.documentElement.style.setProperty('--site-header-height',el.getBoundingClientRect().height+'px');document.documentElement.style.setProperty('--app-viewport-height',(window.visualViewport?.height??window.innerHeight)+'px');};
   update();const observer=new ResizeObserver(update);observer.observe(el);window.addEventListener('resize',update);window.visualViewport?.addEventListener('resize',update);return()=>{observer.disconnect();window.removeEventListener('resize',update);window.visualViewport?.removeEventListener('resize',update);};
  },[]);
- useEffect(()=>{const go=()=>{setView(getView());window.scrollTo(0,0);};window.addEventListener('hashchange',go);return()=>window.removeEventListener('hashchange',go);},[]);
+ useEffect(()=>{
+  const previous=history.scrollRestoration;history.scrollRestoration='manual';
+  const go=()=>{const from=routeRef.current,to=getView();if(from===to)return;if(from==='weekly')weeklyScroll.current=scrollY;restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:0;routeRef.current=to;setView(to);};
+  window.addEventListener('hashchange',go);return()=>{window.removeEventListener('hashchange',go);history.scrollRestoration=previous;};
+ },[]);
+ useLayoutEffect(()=>{window.scrollTo({top:restoreScroll.current,behavior:'instant'});restoreScroll.current=0;},[view]);
+ useEffect(()=>{const title=view.startsWith('post:')?getPost(view.slice(5),lang)?.title:view==='chat'?t(lang,'Local AI','本地 AI'):view==='weekly'?t(lang,'Writing','週刊'):null;document.title=title?title+' | Eric Tung':'Eric Tung | '+t(lang,'Software engineer / Registered nurse','軟體工程師 / 護理師');},[view,lang]);
+ useEffect(()=>{
+  const el=headerRef.current;if(!el||!reading)return;let frame=0;
+  const update=()=>{frame=0;const max=document.documentElement.scrollHeight-innerHeight;el.style.setProperty('--reading-progress',String(max>0?Math.max(0,Math.min(1,scrollY/max)):1));};
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};update();window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);const observer=new ResizeObserver(schedule);observer.observe(document.body);
+  return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);el.style.removeProperty('--reading-progress');};
+ },[reading,view,lang]);
  useEffect(()=>{if(view==='chat')setAiVisited(true);},[view]);
  useEffect(()=>{document.documentElement.lang=lang==='zh'?'zh-Hant':'en';localStorage.setItem('eric_language',lang);},[lang]);
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('eric_terminal_theme',theme);},[theme]);
  const isWriting=view==='weekly'||view.startsWith('post:');
- return <><CursorTrace enabled={view!=='chat'}/><header ref={headerRef} className={'site-header'+(view==='chat'?' ai-header':'')}><div className="header-inner"><a href="#/portfolio" className="brand">eric<span>@</span>local<span>:~</span></a><nav aria-label={t(lang,'Navigation','導航')}><a href="#/portfolio" aria-label={t(lang,'work','作品')} aria-current={view==='home'?'page':undefined}>{t(lang,'work','作品')}</a><a href="#/chat" aria-label={t(lang,'local AI','本地 AI')} aria-current={view==='chat'?'page':undefined} onPointerEnter={()=>{void import('./components/ChatPanel.js');}}>{t(lang,'local AI','本地 AI')}</a><a href="#/weekly" aria-label={t(lang,'writing','週刊')} aria-current={isWriting?'page':undefined}>{t(lang,'writing','週刊')}</a><a href={cv(lang)} aria-label={t(lang,'CV','履歷')} target="_blank" rel="noopener noreferrer">{t(lang,'CV','履歷')} ↗</a></nav><div className="preferences"><button aria-label={t(lang,'Switch language','切換語言')} onClick={()=>setLang(l=>l==='en'?'zh':'en')}>{lang==='en'?'繁':'EN'}</button><button aria-label={t(lang,'Switch theme','切換主題')} onClick={()=>setTheme(v=>v==='light'?'dark':'light')}>{theme==='light'?'◐':'◑'}</button></div></div></header>
+ return <><CursorTrace enabled={view!=='chat'}/><header ref={headerRef} className={'site-header'+(view==='chat'?' ai-header':'')+(reading?' reading-header':'')}><div className="header-inner"><a href="#/portfolio" className="brand">eric<span>@</span>local<span>:~</span></a><nav aria-label={t(lang,'Navigation','導航')}><a href="#/portfolio" aria-label={t(lang,'work','作品')} aria-current={view==='home'?'page':undefined}>{t(lang,'work','作品')}</a><a href="#/chat" aria-label={t(lang,'local AI','本地 AI')} aria-current={view==='chat'?'page':undefined} onPointerEnter={()=>{void import('./components/ChatPanel.js');}}>{t(lang,'local AI','本地 AI')}</a><a href="#/weekly" aria-label={t(lang,'writing','週刊')} aria-current={isWriting?'page':undefined}>{t(lang,'writing','週刊')}</a><a href={cv(lang)} aria-label={t(lang,'CV','履歷')} target="_blank" rel="noopener noreferrer">{t(lang,'CV','履歷')} ↗</a></nav><div className="preferences"><button aria-label={t(lang,'Switch language','切換語言')} onClick={()=>setLang(l=>l==='en'?'zh':'en')}>{lang==='en'?'繁':'EN'}</button><button aria-label={t(lang,'Switch theme','切換主題')} onClick={()=>setTheme(v=>v==='light'?'dark':'light')}>{theme==='light'?'◐':'◑'}</button></div></div></header>
  {view==='home'&&<Home lang={lang}/>}
- {isWriting&&<Writing lang={lang} view={view}/>}
+ {isWriting&&<Writing lang={lang} view={view} search={search} setSearch={setSearch}/>}
  {(aiVisited||view==='chat')&&<div hidden={view!=='chat'}><LocalAI lang={lang}/></div>}
  {view!=='chat'&&<footer className="shell site-footer"><span>eric@local:~$ <span className="caret">_</span></span><div><a href={knowledge.profile.contact.github} target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href={knowledge.profile.contact.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href={'mailto:'+knowledge.profile.contact.email}>{t(lang,'Email','電子郵件')} ↗</a></div></footer>}</>;
 }

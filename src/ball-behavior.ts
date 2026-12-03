@@ -83,3 +83,28 @@ export function loadRim(x:number,y:number,progress:number){
  const angle=(Math.atan2(x,-y)+Math.PI*2)%(Math.PI*2);
  return Math.max(0,Math.min(1,(Math.max(0,Math.min(1,progress))*Math.PI*2-angle)/.18));
 }
+
+// Virtual trackball: map the contact position onto a sphere, blending into a
+// hyperbolic sheet outside its center. Edge drags naturally introduce axial twist.
+type Vec3=[number,number,number];
+function trackPoint(x:number,y:number):Vec3{
+ const r2=x*x+y*y,z=r2<=.5?Math.sqrt(1-r2):.5/Math.sqrt(r2),n=Math.hypot(x,y,z)||1;
+ return [x/n,y/n,z/n];
+}
+export function trackballDelta(ax:number,ay:number,bx:number,by:number):Vec3{
+ const a=trackPoint(ax,ay),b=trackPoint(bx,by);
+ const cross:Vec3=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ const s=Math.hypot(...cross),dot=a.reduce((n,x,i)=>n+x*b[i],0);
+ if(s<1e-8)return [0,0,0];
+ const angle=Math.atan2(s,dot)/s;
+ return [cross[0]*angle,cross[1]*angle,cross[2]*angle];
+}
+export function angularStep(v:Vec3,dt:number){
+ const t=Math.max(0,dt),decay=Math.exp(-SPIN_DAMPING*t),travel=-Math.expm1(-SPIN_DAMPING*t)/SPIN_DAMPING;
+ const next=v.map(x=>x*decay) as Vec3;
+ return {delta:v.map(x=>x*travel) as Vec3,velocity:Math.hypot(...next)<SPIN_STOP?[0,0,0] as Vec3:next};
+}
+export function sampleAngular(v:Vec3,delta:Vec3,seconds:number):Vec3{
+ const dt=Math.max(.004,seconds),weight=1-Math.exp(-dt/.035),speed=Math.hypot(...delta)/dt,factor=Math.min(1,SPIN_LIMIT/(speed||1));
+ return v.map((x,i)=>x+(delta[i]/dt*factor-x)*weight) as Vec3;
+}

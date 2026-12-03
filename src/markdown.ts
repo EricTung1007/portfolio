@@ -51,8 +51,8 @@ export function renderMarkdown(md: string): string {
       i++;
       const rows: string[][] = [];
       while (i + 1 < lines.length && lines[i + 1].trim() && lines[i + 1].includes('|')) rows.push(splitCells(lines[++i]));
-      result.push('<div class="post-table-wrap"><table><thead><tr>' + headers.map((c) => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>' +
-        rows.map((cells) => '<tr>' + headers.map((_, j) => '<td>' + inline(cells[j] ?? '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>');
+      result.push('<div class="post-table-shell"><div class="post-table-wrap"><table><thead><tr>' + headers.map((c) => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>' +
+        rows.map((cells) => '<tr>' + headers.map((_, j) => '<td>' + inline(cells[j] ?? '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></div>');
       continue;
     }
     const heading = line.match(/^(#{1,6})\s+(.+)$/);

@@ -44,6 +44,8 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   const [copied, setCopied] = useState(false);
   const [copyError,setCopyError]=useState(false);const copyTimer=useRef<number>(0);
   const sending=useRef(false);
+  const recall=useRef({index:-1,draft:''}),composing=useRef(false);
+  const recallInput=(direction:-1|1,node:HTMLInputElement)=>{const history=messages.filter(m=>m.role==='user').map(m=>m.content);if(!history.length)return false;const r=recall.current;if(r.index===-1){if(direction===1)return false;r.draft=input;r.index=history.length;}const next=Math.max(0,Math.min(history.length,r.index+direction));r.index=next;setInput(next===history.length?r.draft:history[next]);if(next===history.length)r.index=-1;requestAnimationFrame(()=>node.setSelectionRange(node.value.length,node.value.length));return true;};
   const [inputError,setInputError]=useState('');
   const [cached,setCached]=useState<boolean|null>(null);
 
@@ -94,9 +96,9 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   };
   const handleSend = async (question = input) => {
     const q = question.trim();
-    if (!q || busy || loading || sending.current) return;
+    if (!q || busy || loading || sending.current || composing.current) return;
     if(bytes(q)>QUESTION_BYTES){setInputError(language==='zh'?'問題過長，請分段提問。':'Question too long for the local context. Split it into shorter questions.');return;}
-    setInputError('');followLatest.current=true;setShowLatest(false);
+    setInputError('');recall.current={index:-1,draft:''};followLatest.current=true;setShowLatest(false);
     const verified=resolveProfileQuestion(q,language);
     if (verified || !active) {
       setInput('');clearCopy();setSettingsOpen(!verified&&!active);
@@ -138,7 +140,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     <section className="rpg-panel" aria-label={t.desk}>
       <div className="chat-toolbar">
         <span className="chat-toolbar-label"><span aria-hidden="true">{busy||loading?'[~]':active?'[+]':status==='error'?'[!]':'[ ]'}</span> {loading?(language==='zh'?'載入中':'loading'):busy?(language==='zh'?'生成中':'generating'):status==='error'?(language==='zh'?'模型錯誤':'model error'):active?(language==='zh'?'本地模型就緒':'local model ready'):(language==='zh'?'公開資料查詢':'profile records')}</span>
-        {messages.length>0&&<button type="button" disabled={busy||loading} onClick={()=>{setMessages([]);clearCopy();followLatest.current=true;setShowLatest(false);}}>{language==='zh'?'清除對話':'clear chat'}</button>}
+        {messages.length>0&&<button type="button" disabled={busy||loading} onClick={()=>{setMessages([]);recall.current={index:-1,draft:''};clearCopy();followLatest.current=true;setShowLatest(false);}}>{language==='zh'?'清除對話':'clear chat'}</button>}
         <button type="button" aria-expanded={settingsOpen} aria-controls="chat-settings" onClick={()=>{setSettingsOpen(v=>!v);if(!settingsOpen){followLatest.current=false;requestAnimationFrame(()=>{if(scrollRef.current)scrollRef.current.scrollTop=0;});}}}>{settingsOpen?'[-]':'[+]'} {language==='zh'?'模型':'model'}</button>
       </div>
       <div className="chat-scroll" ref={scrollRef} onScroll={e=>{const el=e.currentTarget;const near=el.scrollHeight-el.scrollTop-el.clientHeight<90;followLatest.current=near;setShowLatest(messages.length>0&&!near);}} aria-label={language==='zh'?'對話與模型設定':'Conversation and model settings'} tabIndex={0}>
@@ -195,7 +197,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {showLatest&&<button type="button" className="chat-latest" onClick={jumpLatest}>{language==='zh'?'↓ 最新回答':'↓ latest answer'}</button>}
       {inputError&&<p role="alert" className="muted chat-error">{inputError}</p>}
       <form className="rpg-input" onSubmit={(e) => { e.preventDefault(); void handleSend(); }}>
-        <input autoComplete="off" enterKeyHint="send" value={input} onChange={(e) => setInput(e.target.value)} placeholder={t.placeholder} aria-label={t.placeholder} disabled={busy||loading} />
+        <input autoComplete="off" enterKeyHint="send" value={input} onChange={e=>{recall.current.index=-1;setInput(e.target.value);}} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}} onKeyDown={e=>{if(composing.current||e.nativeEvent.isComposing||e.keyCode===229)return;if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.currentTarget.selectionStart===e.currentTarget.selectionEnd){const node=e.currentTarget;if(recall.current.index!==-1||node.selectionStart===node.value.length){if(recallInput(e.key==='ArrowUp'?-1:1,node))e.preventDefault();}}}} placeholder={t.placeholder} aria-label={t.placeholder} disabled={busy||loading} />
         <button type="submit" disabled={!input.trim() || busy || loading}>{t.send}</button>
       </form>
     </section>

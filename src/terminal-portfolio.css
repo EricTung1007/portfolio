@@ -215,3 +215,17 @@ html{scroll-behavior:auto}
 /* Nothing new to read. Only the physical surface and existing controls respond. */
 .ball-canvas{cursor:default}.ball-canvas.dragging{cursor:grabbing!important}
 .ai-heading h1{margin-block:0 5px}.writing>h1{margin-top:0}
+
+/* Existing content is the interaction surface. No additional permanent controls. */
+.search-line+div mark,.post-row mark{background:transparent;color:var(--accent);text-decoration:underline;text-underline-offset:.2em;font-weight:650}
+.code-shell{position:relative;margin:1em 0}.article-body .code-shell pre{margin:0}
+.code-copy{position:absolute;right:6px;top:6px;z-index:2;font:11px/1.4 var(--mono);padding:4px 7px;color:var(--sub);background:var(--paper);opacity:0;transition:opacity .14s,color .14s}
+.code-shell:hover .code-copy,.code-shell:focus-within .code-copy,.code-copy[data-copy-state]{opacity:1}
+.code-copy[data-copy-state=success]{color:var(--accent)}
+.post-table-shell{position:relative;min-width:0;max-width:100%}
+.post-table-shell::before,.post-table-shell::after{content:'';position:absolute;inset-block:0;width:14px;pointer-events:none;opacity:0;z-index:1;transition:opacity .14s}
+.post-table-shell::before{left:0;background:linear-gradient(to right,var(--paper),transparent)}
+.post-table-shell::after{right:0;background:linear-gradient(to left,var(--paper),transparent)}
+.post-table-shell[data-edge-left=true]::before,.post-table-shell[data-edge-right=true]::after{opacity:.9}
+@media(pointer:coarse){.code-copy{opacity:1}}
+@media(prefers-reduced-motion:reduce){.code-copy,.post-table-shell::before,.post-table-shell::after{transition:none}}

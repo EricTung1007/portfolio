@@ -16,7 +16,7 @@ export function AgentIndex({lang}:{lang:Lang}){
  function toggle(id:ID){cancel.current();setHeld([]);setPlaying(false);setSelected(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id]);}
  function open(target:string){const node=document.getElementById(target);node?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});node?.focus({preventScroll:true});}
  useEffect(()=>{
-  const el=root.current;if(!el)return;
+  const mounted=root.current;if(!mounted)return;const el:HTMLElement=mounted;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');if(reduced.matches){setSelected(all);setPlaying(false);return;}
   let stopped=false,started=false;const timers:number[]=[],animations:Animation[]=[];
   const later=(fn:()=>void,ms:number)=>timers.push(window.setTimeout(()=>{if(!stopped)fn();},ms));

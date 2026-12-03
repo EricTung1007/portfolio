@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useWebLLM } from '../hooks.js';
 import type { ChatLanguage } from '../chat-engine.js';
 import { answerFromVerifiedProfile, unknownDeskAnswer } from '../desk-answers.js';
-import { getEvidenceLink } from '../archive.js';
+import { knowledge } from '../data.js';
+import { LFM3_MODEL_ID } from '../browser-capability.js';
+function getEvidenceLink(q:string){if(/github|code|project|rag|ai|llm|專案|程式|系統/i.test(q))return {label:'Project portfolio',href:'#/portfolio'};if(/research|publication|paper|研究|論文|發表/i.test(q))return {label:'Research / ORCID',href:knowledge.profile.contact.orcid??knowledge.profile.contact.github};return {label:'CV.pdf',href:import.meta.env.BASE_URL+'CV.pdf'};}
 import { inspectBrowserCapability, chooseBrowserModel, type BrowserCapability, type BrowserModelTier } from '../browser-capability.js';
 
-interface MessageItem { role: 'user' | 'assistant'; content: string; related?: { label:string; href:string } | null; }
+interface MessageItem { role: 'user' | 'assistant'; content: string; generated?:boolean; related?: { label:string; href:string } | null; }
 
 const COPY = {
   en: {
@@ -40,10 +42,11 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [copied, setCopied] = useState(false);
+  const [cached,setCached]=useState<boolean|null>(null);
 
   const [tier, setTier] = useState<BrowserModelTier>('small');
   const [capability, setCapability] = useState<BrowserCapability | null>(null);
-  const { status, progress, progressText, error, initialize, generate } = useWebLLM();
+  const { status, progress, progressText, error, initialize, generate, unload } = useWebLLM();
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => { onStateChange?.(status === 'generating' ? 'thinking' : status === 'downloading' ? 'loading' : status === 'ready' ? 'ready' : status === 'error' ? 'error' : 'idle'); }, [status,onStateChange]);
   const busy = status === 'generating';
@@ -53,7 +56,15 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   const t = COPY[language];
   const latestAnswer = [...messages].reverse().find((m) => m.role === 'assistant' && m.content)?.content ?? '';
   useEffect(() => {
-    void inspectBrowserCapability().then(setCapability);
+    let mounted=true;
+    void inspectBrowserCapability().then(async cap=>{
+      if(!mounted)return;setCapability(cap);
+      if(cap.gpuAvailable){
+        try{const runtime=await import('../chat-engine.js');if(!mounted)return;runtime.warmRuntime();const found=await runtime.modelCached(LFM3_MODEL_ID);if(mounted)setCached(found);}
+        catch{if(mounted)setCached(false);}
+      }
+    });
+    return()=>{mounted=false;};
   }, []);
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -63,13 +74,14 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     if (!capability) return;
     const modelId = chooseBrowserModel(tier, capability);
     if (!modelId) return;
+    if(navigator.storage?.persist)void navigator.storage.persist().catch(()=>{});
     void initialize(modelId);
   };
   const handleSend = async (question = input) => {
     const q = question.trim();
     if (!q || busy || loading) return;
     const verified = answerFromVerifiedProfile(q, language);
-    if (!active) {
+    if (verified || !active) {
       setInput('');
       setCopied(false);
       const response = verified ?? unknownDeskAnswer(language);
@@ -80,7 +92,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     }
     setInput('');
     setCopied(false);
-    setMessages(items => [...items, { role: 'user', content: q }, { role: 'assistant', content: '', related: verified ? getEvidenceLink(q) : null }]);
+    setMessages(items => [...items, { role: 'user', content: q }, { role: 'assistant', content: '', generated:true, related: verified ? getEvidenceLink(q) : null }]);
     onGenerationStart();
     try {
       let complete = '';
@@ -89,7 +101,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
         setMessages(items => {
           const updated = [...items], index = updated.length - 1;
           if (updated[index]?.role === 'assistant')
-            updated[index] = { role: 'assistant', content: updated[index].content + token };
+            updated[index] = { ...updated[index], content: updated[index].content + token };
           return updated;
         });
       }, language, onStreamDelta);
@@ -100,7 +112,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       setMessages(items => {
         const updated = [...items], index = updated.length - 1;
         if (updated[index]?.role === 'assistant')
-          updated[index] = { role: 'assistant', content: fallback };
+          updated[index] = { ...updated[index], content: fallback };
         return updated;
       });
       onAnswer?.(fallback);
@@ -113,7 +125,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {messages.length>0&&<div className="rpg-conversation" ref={scrollRef} aria-live="polite">
         {messages.map((item, index) => (
           <div className={`rpg-message ${item.role}`} key={index}>
-            <span className="rpg-speaker">{item.role === 'user' ? (language === 'en' ? 'VISITOR' : '訪客') : (language === 'en' ? 'AI' : 'AI')}</span>
+            <span className="rpg-speaker">{item.role === 'user' ? '$ you' : item.generated?'› AI':'› record'}</span>
             <p>{item.content || (busy && index === messages.length - 1 ? '…' : '')}</p>
             {item.related && <a className="rpg-evidence" href={item.related.href} target="_blank" rel="noopener noreferrer">{language==='en'?'RELATED RECORD':'相關文件'} · {item.related.label} ↗</a>}
           </div>
@@ -137,11 +149,12 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
               </div>
               <button type="button" className="rpg-primary" onClick={handleInit}
                 disabled={!canLoad}>
-                {status === 'error' ? t.retry : t.init}
+                {status === 'error' ? t.retry : tier==='small'&&cached?(language==='zh'?'從本地快取啟動':'Load cached model'):t.init}
               </button>
             </>
           )}
           {status === 'error' && <p role="alert">{error}</p>}
+          {tier==='small'&&cached&&<small className="cache-confirm">{language==='zh'?'[+] 模型權重已存在於裝置快取。':'[+] Model weights found in browser cache.'}</small>}
           {tier==='small'&&<small>{language==='zh'?'LFM3 社群 MLC 轉換版，需要 WebGPU shader-f16。':'Community MLC conversion of LFM3; requires WebGPU shader-f16.'} <a href="https://huggingface.co/CharlZKP/LFM3-1.7B-MLC" target="_blank" rel="noopener noreferrer">{language==='zh'?'模型來源':'Model source'}</a></small>}
           {capability?.gpuAvailable&&!canLoad&&<small role="status">{language==='zh'?'此裝置缺少 shader-f16，請手動選擇相容性備援。':'This adapter lacks shader-f16. Choose a compatibility fallback manually.'}</small>}
           <small>{language === 'zh'
@@ -149,6 +162,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
             : (!capability ? 'Checking WebGPU…' : !capability.gpuAvailable ? 'WebGPU unavailable' : 'Runs on your device · download required')}</small>
         </div>
       )}
+      {active&&<div className="model-session"><span>{language==='zh'?'模型已留在此瀏覽器分頁。':'Model retained in this browser tab.'}</span><button type="button" onClick={()=>void unload()} disabled={busy}>{language==='zh'?'釋放模型':'unload'}</button></div>}
       {active&&<small className="model-generated-note">{language==='zh'?'回答由本地模型生成，請以履歷與來源為準。':'Responses are generated on-device; verify details against the CV and sources.'}</small>}
       {messages.length===0&&<div className="local-ai-suggestions">{t.branches.map(group=>group[0]).map(q=><button type="button" key={q} disabled={busy||loading} onClick={()=>void handleSend(q)}>{q} -&gt;</button>)}</div>}
       <form className="rpg-input" onSubmit={(e) => { e.preventDefault(); void handleSend(); }}>

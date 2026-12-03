@@ -21,4 +21,8 @@ jobs:
         run: node scripts/test-case.mjs
       - name: Simulate combat balance
         run: node scripts/balance-case.mjs
+      - name: Test final-answer filter
+        run: |
+          ./node_modules/.bin/esbuild src/answer-filter.ts --bundle --platform=node --format=esm --outfile=/tmp/answer-filter.mjs
+          node scripts/test-answer-filter.mjs
       - run: npm run build

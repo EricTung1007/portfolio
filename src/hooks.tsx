@@ -34,6 +34,7 @@ export function useWebLLM() {
       setStatus('ready');
       setProgress(100);
     } catch (e: unknown) {
+      const failed=engineRef.current;engineRef.current=null;void failed?.dispose().catch(()=>{});
       if(mounted.current){setStatus('error');setErrMsg(e instanceof Error ? e.message : String(e));}
     }
   };
@@ -52,5 +53,6 @@ export function useWebLLM() {
     }
   };
 
-  return { status, error: errMsg, progress, progressText, initialize, generate };
+  const unload=async()=>{const e=engineRef.current;engineRef.current=null;try{await e?.dispose();}catch{}finally{if(mounted.current){setStatus('not-initialized');setProgress(0);setProgressText('');setErrMsg(null);}}};
+  return { status, error: errMsg, progress, progressText, initialize, generate, unload };
 }

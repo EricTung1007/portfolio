@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {discover,loadPose,savePose} from './visitor-memory.js';
 import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
@@ -31,7 +32,8 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
  const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled,loadProgress});
  live.current={state,stream,onRolled,loadProgress};
  const contact=useRef({x:0,y:0,target:0,light:0,px:0,py:0,pressure:.5});
- const pose=useRef({q:(instrument?back:identity) as Q,dx:0,dy:0,x:0,y:0,vx:0,vy:0,vz:0,r:140,active:false,id:-1,lastX:0,lastY:0,lastT:0,rollStart:0,rollFrom:identity as Q,rollSettling:false,reset:false,turnBack:instrument});
+ const initialPose=useRef<Q|null>(null);if(!initialPose.current){const saved=!instrument&&!orbital?loadPose():null;initialPose.current=saved?normalized(saved as Q):instrument?back:identity;}
+ const pose=useRef({q:initialPose.current as Q,dx:0,dy:0,x:0,y:0,vx:0,vy:0,vz:0,r:140,active:false,id:-1,lastX:0,lastY:0,lastT:0,rollStart:0,rollFrom:identity as Q,rollSettling:false,reset:false,turnBack:instrument});
  const [dragging,setDragging]=useState(false),[paused,setPaused]=useState(false);
  const stop=useRef(false);stop.current=paused;
  const [rolling,setRolling]=useState(false);
@@ -49,10 +51,13 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   const c=canvas.current;if(!c)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,last=0,time=0,visible=true,ink='',paper='',accent='',paintKey='',paintCount=0;
+  let lastBox:{x:number;y:number;w:number;h:number;vw:number;vh:number}|null=null,rx=0,ry=0,rvx=0,rvy=0,themeAt=-Infinity,lightShift=0,lightFrom=0,lightTo=0,savedAt=0,savedQ='';
+  const persist=()=>{if(!instrument&&!orbital)savePose(pose.current.q);};window.addEventListener('pagehide',persist);
+  const lightDark=()=>document.documentElement.dataset.theme==='dark'?1:0;
   const textureFont='"Geist Mono", "SFMono-Regular", Consolas, monospace';
   const textFont='"Geist Mono", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", monospace';
   const readTheme=()=>{const s=getComputedStyle(document.documentElement);ink=s.getPropertyValue('--ink').trim()||'#171917';paper=s.getPropertyValue('--paper').trim()||'#f8f7f3';accent=s.getPropertyValue('--accent').trim()||'#345c42';};
-  readTheme();const mo=new MutationObserver(readTheme);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  readTheme();lightShift=lightFrom=lightTo=lightDark();const mo=new MutationObserver(()=>{readTheme();lightFrom=lightShift;lightTo=lightDark();themeAt=performance.now();});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});io.observe(c);
   function draw(now:number){
    frame=requestAnimationFrame(draw);if(!visible||document.hidden){interruptAim();last=0;paintKey='';pose.current.vx=0;pose.current.vy=0;pose.current.vz=0;contact.current.target=0;contact.current.light=0;return;}
@@ -62,6 +67,14 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const rect=c!.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
    const dpr=Math.min(2,devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
    const model=live.current,position=pose.current,pausedNow=stop.current||reduced.matches,glow=contact.current;
+   const box={x:rect.left+w/2,y:rect.top+h*.49,w,h,vw:innerWidth,vh:innerHeight};
+   if(lastBox&&!instrument&&!orbital&&!pausedNow&&!position.active&&!document.documentElement.dataset.secretScene&&(box.vw!==lastBox.vw||box.vh!==lastBox.vh)){
+    const dx=lastBox.x-box.x,dy=lastBox.y-box.y;rx+=dx;ry+=dy;rvx+=dx*.8;rvy+=dy*.8;
+    if(Math.abs(box.vw-lastBox.vw)+Math.abs(box.vh-lastBox.vh)>15){discover('window');}
+   }lastBox=box;
+   if(pausedNow||position.active){rx=ry=rvx=rvy=0;}else{rvx+=(-rx*72-rvx*11)*dt;rvy+=(-ry*72-rvy*11)*dt;rx+=rvx*dt;ry+=rvy*dt;if(Math.abs(rx)+Math.abs(ry)+Math.abs(rvx)+Math.abs(rvy)<.07)rx=ry=rvx=rvy=0;}
+   const fTheme=pausedNow?1:clamp((now-themeAt)/420,0,1);lightShift=lightFrom+(lightTo-lightFrom)*(fTheme*fTheme*(3-2*fTheme));
+   if(!instrument&&!orbital&&!position.active&&now-savedAt>900){const q=position.q.map(v=>v.toFixed(4)).join(',');if(q!==savedQ){savedQ=q;persist();}savedAt=now;}
    const targetLight=pausedNow?0:glow.target;
    const lightMoving=Math.abs(glow.light-targetLight)>.005||(targetLight>.005&&(Math.abs(glow.x-glow.px)+Math.abs(glow.y-glow.py)>.005));
    glow.light=lightMoving?contactEase(glow.light,targetLight,dt):targetLight;
@@ -69,7 +82,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    c!.dataset.contactGlow=glow.light.toFixed(3);
    const pending=([oracle.current.gate,frontAim.current.gate]).some(g=>g.since!==null&&!g.revealed);
    const revealPending=oracle.current.answer!==null&&now-oracle.current.at<680;
-   const animated=(orbital&&!pausedNow)||lightMoving||(motionActive&&!pausedNow)||position.active||position.reset||!!position.rollStart||pending||revealPending||(model.state==='thinking'&&(flow.current.head<(model.stream?.characters??0)||!flow.current.active))||(model.state!=='thinking'&&(flow.current.active||flow.current.glyphs.length>0))||Math.abs(position.x)+Math.abs(position.y)>.07;
+   const animated=!!(rx||ry||rvx||rvy)||fTheme<1||(orbital&&!pausedNow)||lightMoving||(motionActive&&!pausedNow)||position.active||position.reset||!!position.rollStart||pending||revealPending||(model.state==='thinking'&&(flow.current.head<(model.stream?.characters??0)||!flow.current.active))||(model.state!=='thinking'&&(flow.current.active||flow.current.glyphs.length>0))||Math.abs(position.x)+Math.abs(position.y)>.07;
    const key=[w,h,dpr,ink,paper,accent,document.fonts.status,model.state,model.stream?.chunks,model.stream?.characters,model.loadProgress,pausedNow,stop.current,glow.light,glow.px,glow.py,position.active,...position.q].join('|');
    if(!animated&&paintKey===key)return;
    paintKey=key;c!.dataset.paintCount=String(++paintCount);c!.dataset.q=pose.current.q.map(v=>v.toFixed(4)).join(',');
@@ -107,7 +120,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const blocked=orbital||(!isInstrument&&(active||loading||draining))||p.active||!!p.rollStart||p.reset||stop.current;
    const previous=o.gate;o.gate=advanceOracle(previous,now,backDot,Math.hypot(p.vx,p.vy,p.vz),blocked);
    if(previous.revealed&&!o.gate.revealed){o.answer=null;o.align=false;setFortune(null);}
-   if(!previous.revealed&&o.gate.revealed){if(!isInstrument){o.answer=randomAnswerIndex();setFortune(o.answer);}o.at=now;o.align=true;p.vx=0;p.vy=0;p.vz=0;}
+   if(!previous.revealed&&o.gate.revealed){if(!isInstrument){o.answer=randomAnswerIndex();setFortune(o.answer);if(ORACLE_ANSWERS[o.answer][0]==='42')discover('answer');}o.at=now;o.align=true;p.vx=0;p.vy=0;p.vz=0;}
    if(o.align&&!blocked){p.q=reduced.matches?back:slerp(p.q,back,aimStep(dt));if(Math.abs(p.q[1])>.99998){p.q=back;o.align=false;}}
    if(blocked&&o.align)o.align=false;
    const front=frontAim.current,wasFront=front.gate.revealed;
@@ -122,7 +135,8 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const aimProgress=!o.gate.revealed&&o.gate.since!==null?clamp((now-o.gate.since)/AIM_DWELL,0,1):o.gate.revealed?1:0;
    const targetX=p.active?clamp(p.dx*.055,-13,13):0,targetY=p.active?clamp(p.dy*.055,-13,13):0;
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);if(!p.active&&Math.abs(p.x)+Math.abs(p.y)<.07){p.x=0;p.y=0;}
-   const cx=w/2+p.x,cy=h*.49+p.y+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055):0);
+   const mx=Math.max(0,w/2-R-3),my=Math.max(0,Math.min(h*.49,h*.51)-R-3);if(Math.abs(rx)>mx){rx=clamp(rx,-mx,mx);rvx*=-.35;}if(Math.abs(ry)>my){ry=clamp(ry,-my,my);rvy*=-.35;}
+   const cx=w/2+p.x+rx,cy=h*.49+p.y+ry+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055):0);
    const size=isInstrument?clamp(R/16,6.0,12):clamp(w/91,6.0,9.6);
    ctx.font='600 '+size+'px '+textureFont;const cw=ctx.measureText('M').width,ch=size*1.14;ctx.textAlign='center';ctx.textBaseline='middle';
    // Ray-cast every terminal character cell onto the visible hemisphere. The white
@@ -150,8 +164,8 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     const triangle=windowFace&&o[1]>-.27&&o[1]<.30&&Math.abs(o[0])<(.30-o[1])*.76;
     const rim=windowFace&&o[2]>-.90;
     const triangleEdge=triangle&&(o[1]<-.23||Math.abs(o[0])>(.30-o[1])*.76-.035);
-    const light=clamp(.38+z*.40-sx*.24-sy*.30,0,1);
-    const spec=Math.pow(Math.max(0,z*.83-sx*.38-sy*.39),18);
+    const light=clamp(.38+z*.40-sx*(.24-lightShift*.30)-sy*.30,0,1);
+    const spec=Math.pow(Math.max(0,z*.83-sx*(.38-lightShift*.48)-sy*.39),18);
     // The contact glint follows the actual point on the curved surface, not a floating particle.
     const contactSpec=glow.light*.16*Math.exp(-((sx-glow.px)**2+(sy-glow.py)**2)*16);
     const ripple=0;
@@ -235,7 +249,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    c!.dataset.streamPhase=active?'in':draining?'out':'idle';
    c!.dataset.oraclePhase=oracle.current.gate.revealed?'revealed':oracle.current.gate.since!==null?'aiming':'idle';
   }
-  frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);io.disconnect();mo.disconnect();};
+  frame=requestAnimationFrame(draw);return()=>{persist();window.removeEventListener('pagehide',persist);cancelAnimationFrame(frame);io.disconnect();mo.disconnect();};
  },[lang,orbital]);
  function touchSurface(e:{clientX:number;clientY:number;pointerType:string;pressure:number},node:HTMLCanvasElement){const r=node.getBoundingClientRect(),p=pose.current,g=contact.current;const x=(e.clientX-r.left-r.width/2-p.x)/Math.max(1,p.r),y=(e.clientY-r.top-r.height*.49-p.y)/Math.max(1,p.r);g.x=clamp(x,-1,1);g.y=clamp(y,-1,1);g.pressure=e.pointerType==='mouse' ? .5:clamp(e.pressure||.5,0,1);g.target=contactGlow(x,y);return Math.hypot(x,y)<=(orbital?1.8:1.12);}
  function finish(cancelled=false){const p=pose.current;if(!p.active)return;p.active=false;contact.current.target=0;const factor=cancelled||stop.current||matchMedia('(prefers-reduced-motion: reduce)').matches?0:releaseSpin(1,0,performance.now()-p.lastT).vx;p.vx*=factor;p.vy*=factor;p.vz*=factor;setDragging(false);setFeedback(lang==='zh'?'已釋放':'Released');}

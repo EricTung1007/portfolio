@@ -1,0 +1,64 @@
+import {useEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
+import {Billiards} from './billiards.js';
+import {OracleSplit} from './oracle-split.js';
+import {discover,lastVisit,saveVisit,compareVisit} from './visitor-memory.js';
+import './secret-scenes.css';
+type Lang='en'|'zh';type Scene='billiards'|'disassemble';
+export function SecretScenes({lang,view}:{lang:Lang;view:string}){
+ const [scene,setScene]=useState<Scene|null>(null),[source,setSource]=useState<HTMLCanvasElement|null>(null);
+ const pending=useRef<Scene|null>(null),running=useRef(false),route=useRef(view);route.current=view;
+ const frame=useRef(0),priorFocus=useRef<HTMLElement|null>(null);
+ useEffect(()=>{
+  const activate=(e:Event)=>{
+   const mode=(e as CustomEvent<string>).detail;
+   if(running.current||pending.current)return;
+   if(mode!=='billiards'&&mode!=='disassemble')return;
+   if(document.documentElement.dataset.gravity)window.dispatchEvent(new Event('portfolio-gravity-reset'));
+   pending.current=mode;priorFocus.current=document.activeElement as HTMLElement|null;
+   if(route.current!=='home')location.hash='#/portfolio';
+   let start=performance.now(),scrollStarted=false;
+   const locate=(now:number)=>{
+    const ball=document.querySelector<HTMLCanvasElement>('.home .hero-object .ball-canvas');
+    if(!ball||route.current!=='home'){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else pending.current=null;return;}
+    if(!scrollStarted){scrollStarted=true;start=now;const b=ball.getBoundingClientRect();if(b.top<0||b.bottom>innerHeight){ball.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}}
+    const r=ball.getBoundingClientRect();if((r.top>=0&&r.bottom<=innerHeight)||now-start>800||matchMedia('(prefers-reduced-motion: reduce)').matches){
+     running.current=true;pending.current=null;setSource(ball);setScene(mode);discover(mode);return;
+    }frame.current=requestAnimationFrame(locate);
+   };frame.current=requestAnimationFrame(locate);
+  };
+  window.addEventListener('portfolio-scene',activate);return()=>{window.removeEventListener('portfolio-scene',activate);cancelAnimationFrame(frame.current);};
+ },[]);
+ useEffect(()=>{
+  if(!scene)return;const root=document.getElementById('root');const old=document.body.style.overflow;document.body.style.overflow='hidden';document.documentElement.dataset.secretScene=scene;root?.setAttribute('inert','');
+  const block=(e:KeyboardEvent)=>{if(e.key==='Escape'||e.key==='Tab')return;if(e.target instanceof Element&&e.target.closest('.secret-scene'))e.stopPropagation();};
+  window.addEventListener('keydown',block);
+  return()=>{document.body.style.overflow=old;delete document.documentElement.dataset.secretScene;root?.removeAttribute('inert');window.removeEventListener('keydown',block);};
+ },[scene]);
+ const close=()=>{setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{const f=priorFocus.current;if(f?.isConnected)f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.home .ball-canvas')?.focus({preventScroll:true});});};
+ if(!scene)return null;
+ return createPortal(scene==='billiards'?<Billiards lang={lang} source={source} onClose={close}/>:<OracleSplit lang={lang} source={source} onClose={close}/>,document.body);
+}
+export function VisitMemory({lang,view}:{lang:Lang;view:string}){
+ const [prior]=useState(lastVisit),[open,setOpen]=useState(()=>!!lastVisit()),route=useRef(view);route.current=view;
+ const zh=lang==='zh',url=compareVisit(__BUILD_COMMIT__);
+ useEffect(()=>{let timer=0;const save=()=>saveVisit(route.current,scrollY,__BUILD_COMMIT__);const scroll=()=>{clearTimeout(timer);timer=window.setTimeout(save,300);};const visibility=()=>{if(document.hidden)save();};window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',visibility);save();return()=>{clearTimeout(timer);window.removeEventListener('scroll',scroll);window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',visibility);};},[]);
+ useEffect(()=>{const id=requestAnimationFrame(()=>saveVisit(view,scrollY,__BUILD_COMMIT__));if(view.startsWith('post:.'))discover(view.slice(6)==='answer'?'answer':view.slice(6));if(view.startsWith('missing:'))discover('not-found');return()=>cancelAnimationFrame(id);},[view]);
+ const restore=()=>{if(!prior)return;let hash=prior.route==='home'?'#/portfolio':prior.route==='chat'?'#/chat':prior.route==='weekly'?'#/weekly':prior.route.startsWith('post:')?'#/writing/'+encodeURIComponent(prior.route.slice(5)):'#/portfolio';location.hash=hash;requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:prior.scroll,behavior:'instant'})));setOpen(false);discover('return');};
+ if(!open||!prior||prior.route==='home'&&prior.scroll<80&&!url)return null;
+ return <aside className="visit-memory" aria-label={zh?'前次造訪':'Previous visit'}><span>{zh?'前次工作階段':'previous session'} · {new Date(prior.at).toLocaleDateString(zh?'zh-TW':'en-GB')}</span><button onClick={restore}>[{zh?'返回':'restore'}]</button>{url&&<a href={url} target="_blank" rel="noopener noreferrer">git diff ↗</a>}<button aria-label={zh?'關閉':'Dismiss'} onClick={()=>setOpen(false)}>[x]</button></aside>;
+}
+type Provenance={first?:{sha:string;date:string};last?:{sha:string;date:string};line?:number};
+type Manifest={complete:boolean;records:Record<string,Provenance>};
+export function ProfileBlame({lang,view}:{lang:Lang;view:string}){
+ const [enabled,setEnabled]=useState(false),[data,setData]=useState<Manifest|null>(null),[failed,setFailed]=useState(false);const route=useRef(view);route.current=view;
+ useEffect(()=>{const h=(e:Event)=>{if((e as CustomEvent<string>).detail!=='blame')return;if(route.current!=='home')location.hash='#/portfolio';setEnabled(v=>!v);window.scrollTo({top:0,behavior:'instant'});};window.addEventListener('portfolio-scene',h);return()=>window.removeEventListener('portfolio-scene',h);},[]);
+ useEffect(()=>{if(!enabled||data)return;const c=new AbortController();fetch(import.meta.env.BASE_URL+'profile-provenance.json',{signal:c.signal}).then(r=>{if(!r.ok)throw Error('not available');return r.json();}).then((v:Manifest)=>setData(v)).catch(e=>{if(e.name!=='AbortError')setFailed(true);});return()=>c.abort();},[enabled,data]);
+ useEffect(()=>{if(!enabled||view!=='home')return;const nodes=Array.from(document.querySelectorAll<HTMLElement>('[data-provenance]'));const labels:HTMLElement[]=[];for(const el of nodes){const key=el.dataset.provenance??'',r=data?.records[key];const wrap=document.createElement('div');wrap.className='provenance-note';const first=document.createElement('span');first.textContent=r?.first?(data?.complete?'first ':'first known ')+r.first.date+' · '+r.first.sha.slice(0,7):lang==='zh'?'來源：公開履歷 JSON':'source: public profile JSON';wrap.append(first);
+ if(r?.last){const last=document.createElement('a');last.textContent='last '+r.last.date+' · '+r.last.sha.slice(0,7)+' ↗';last.href='https://github.com/EricTung1007/portfolio/commit/'+r.last.sha;last.target='_blank';last.rel='noopener noreferrer';wrap.append(last);if(r.first&&r.first.sha!==r.last.sha){const diff=document.createElement('a');diff.textContent='diff ↗';diff.href='https://github.com/EricTung1007/portfolio/compare/'+r.first.sha+'...'+r.last.sha;diff.target='_blank';diff.rel='noopener noreferrer';wrap.append(diff);}}
+ const src=document.createElement('a');src.textContent='git blame ↗';src.href='https://github.com/EricTung1007/portfolio/blame/'+__BUILD_COMMIT__+'/src/data/knowledge.json'+(r?.line?'#L'+r.line:'');src.target='_blank';src.rel='noopener noreferrer';wrap.append(src);el.append(wrap);labels.push(wrap);}
+ return()=>labels.forEach(el=>el.remove());
+ },[enabled,view,data,lang]);
+ if(!enabled||view!=='home')return null;
+ return <aside className="blame-banner"><span>git blame · {failed?(lang==='zh'?'歷史索引未產生，顯示原始碼連結。':'History index unavailable; source links only.'):data?.complete?'full history':data?'partial history':'loading'}</span><button onClick={()=>setEnabled(false)}>[x]</button></aside>;
+}

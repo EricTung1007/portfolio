@@ -27,10 +27,15 @@ const history=[
 ];
 export function HistoryArchive({lang}:{lang:'en'|'zh'}){
  const [i,setI]=useState(history.length-1),v=history[i];
+ const [manifest,setManifest]=useState<Record<string,{available:boolean;path?:string}>|null>(null),[failed,setFailed]=useState(false),[loaded,setLoaded]=useState('');
+ useEffect(()=>{const c=new AbortController();fetch(import.meta.env.BASE_URL+'history-archive.json',{signal:c.signal}).then(r=>{if(!r.ok)throw Error('archive unavailable');return r.json();}).then(x=>setManifest(x.snapshots??{})).catch(e=>{if(e.name!=='AbortError')setFailed(true);});return()=>c.abort();},[]);
+ const snapshot=manifest?.[v.sha],url=snapshot?.available?import.meta.env.BASE_URL+'archive/'+v.sha+'/index.html':null;
  return <main className="shell writing reading archive-page"><a className="prompt" href="#/weekly">&lt;- cd weekly</a><h1>git log</h1>
  <input type="range" min={0} max={history.length-1} step={1} value={i} onChange={e=>setI(Number(e.target.value))} aria-label={lang==='zh'?'歷史版本':'Historical revision'}/>
  <div className="archive-revision"><time dateTime={v.date}>{v.date}</time><h2>{lang==='zh'?v.zh:v.en}</h2><code>{v.sha.slice(0,12)}</code>
  <a href={'https://github.com/EricTung1007/portfolio/tree/'+v.sha} target="_blank" rel="noopener noreferrer">{lang==='zh'?'歷史原始碼':'Source snapshot'} ↗</a><a href={'https://github.com/EricTung1007/portfolio/commit/'+v.sha} target="_blank" rel="noopener noreferrer">git show ↗</a></div>
+ <section className="history-preview"><div className="history-preview-toolbar"><span>{lang==='zh'?'歷史實際建置，內容不代表現況。':'Historical build · not current profile information.'}</span>{url&&<a href={url} target="_blank" rel="noopener noreferrer">{lang==='zh'?'開啟完整版本':'Open full revision'} ↗</a>}</div>
+ {url?<><div role="status" className="history-preview-status">{loaded===v.sha?'':lang==='zh'?'正在載入歷史介面…':'Loading historical interface…'}</div><iframe key={v.sha} title={'Portfolio '+v.date+' / '+v.sha.slice(0,7)} src={url} sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads" onLoad={()=>setLoaded(v.sha)}/></>:<p className="scene-note" style={{padding:20}}>{manifest||failed?(lang==='zh'?'此版本的歷史建置尚未產生或建置失敗，可查看原始碼。':'This historical build is unavailable. The original source is linked above.'):(lang==='zh'?'正在查詢歷史建置…':'Checking historical builds…')}</p>}</section>
  </main>;
 }
 export function MorseSignal(){

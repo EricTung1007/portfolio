@@ -1,0 +1,27 @@
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+const dir=mkdtempSync(join(tmpdir(),'hidden-worlds-test-'));
+try{
+ const build=async entry=>{const target=join(dir,entry.split('/').pop().replace(/\.ts$/,'.mjs'));execFileSync('./node_modules/.bin/esbuild',[entry,'--bundle','--platform=node','--format=esm','--outfile='+target],{stdio:'inherit'});return import(pathToFileURL(target).href);};
+ const {rack,shoot,step,settle,place,canPlace,remaining,computerShot,computerPlacement,W,H,R}=await build('src/billiards-engine.ts');
+ let m=rack();assert.equal(m.balls.length,16);assert.equal(new Set(m.balls.map(b=>b.id)).size,16);
+ for(const a of m.balls)for(const b of m.balls)if(a!==b)assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=2*R-.01);
+ assert.ok(computerShot(m));assert.equal(shoot(m,0,.85),true);assert.equal(shoot(m,0,.85),false);
+ for(let i=0;i<240*30&&m.phase==='moving';i++)step(m,1/240);
+ assert.notEqual(m.phase,'moving');assert.ok(m.balls.every(b=>Number.isFinite(b.x)&&Number.isFinite(b.y)&&Number.isFinite(b.vx)));
+ assert.ok(m.balls.filter(b=>!b.down).every(b=>b.x>=-R&&b.x<=W+R&&b.y>=-R&&b.y<=H+R));
+ m=rack();m.breaking=false;m.phase='moving';m.first=1;m.balls.find(b=>b.id===1).down=true;m.sunk=[{id:1,pocket:0}];settle(m);assert.deepEqual(m.groups,['solid','stripe']);assert.equal(m.player,0);assert.equal(remaining(m),6);
+ m.phase='moving';m.first=9;m.sunk=[];m.rail.add(9);settle(m);assert.equal(m.phase,'place');assert.equal(m.player,1);assert.equal(canPlace(m,m.balls.find(b=>b.id===8).x,m.balls.find(b=>b.id===8).y),false);assert.ok(computerPlacement(m));assert.equal(place(m,200,200),true);assert.equal(m.balls[0].down,false);
+ m=rack();m.breaking=false;m.groups=['solid','stripe'];m.first=8;m.sunk=[{id:8,pocket:0}];m.balls.find(b=>b.id===8).down=true;settle(m);assert.equal(m.winner,1);
+ m=rack();m.breaking=false;m.groups=['solid','stripe'];for(const b of m.balls)if(b.id>0&&b.id<8)b.down=true;m.called=2;m.first=8;m.sunk=[{id:8,pocket:2}];m.balls.find(b=>b.id===8).down=true;settle(m);assert.equal(m.winner,0);
+ m=rack();m.breaking=false;m.groups=['solid','stripe'];for(const b of m.balls)if(b.id>0&&b.id<8)b.down=true;m.called=2;m.first=8;m.sunk=[{id:8,pocket:3}];m.balls.find(b=>b.id===8).down=true;settle(m);assert.equal(m.winner,1);
+ const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+ const memory=await build('src/visitor-memory.ts');assert.match(memory.spoilerFile('ls .eggs','en').text,/\[locked\]/);assert.match(memory.spoilerFile('cat .eggs/20','en').text,/SPOILER WARNING/);assert.doesNotMatch(memory.spoilerFile('cat .eggs/20','en').text,/rack/);assert.match(memory.spoilerFile('cat .eggs/20 --spoiler','en').text,/billiards/);assert.equal(memory.discovered().length,0);memory.discover('billiards');assert.match(memory.spoilerFile('cat .eggs/20','en').text,/billiards/);
+ memory.saveVisit('post:example',80,'abcdef1');memory.savePose([0,0,0,1]);assert.deepEqual(memory.loadPose(),[0,0,0,1]);assert.deepEqual(memory.previousVisit().read,['example']);
+ const {shellCommand}=await build('src/easter-eggs.ts');assert.equal(shellCommand('billiards','en').action,'billiards');assert.equal(shellCommand('disassemble','en').action,'disassemble');assert.equal(shellCommand('git blame','en').action,'blame');assert.match(shellCommand('cat experience | grep AI','en').text,/AI/);assert.match(shellCommand('ls projects | wc -l','en').text,/^\d+$/);assert.equal(shellCommand('what is billiards?','en',true),null);assert.match(shellCommand('rm -rf /','en').text,/command not found/);
+ console.log('PASS billiards rules, bounded physics, spoiler gating, local memory and virtual shell');
+}finally{rmSync(dir,{recursive:true,force:true});}

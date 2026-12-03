@@ -10,10 +10,10 @@ const GRID=12,MAX_CELLS=1200,LIFE=1050;
 export function CursorTrace({enabled}:{enabled:boolean}){
  const ref=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{
-  const canvas=ref.current;if(!canvas||!enabled)return;
+  const mounted=ref.current;if(!mounted||!enabled)return;const canvas:HTMLCanvasElement=mounted;
   const fine=matchMedia('(hover: hover) and (pointer: fine)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
   if(!fine.matches||reduced.matches)return;
-  const ctx=canvas.getContext('2d');if(!ctx)return;
+  const context=canvas.getContext('2d');if(!context)return;const ctx:CanvasRenderingContext2D=context;
   const atlas=document.createElement('canvas'),a=atlas.getContext('2d');if(!a)return;
   const cells=new Map<string,Cell>();let frame=0,last:{x:number;y:number}|null=null,tile=GRID,dpr=1;
   const resize=()=>{dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(dpr,0,0,dpr,0,0);tile=Math.round(GRID*dpr);atlas.width=tile*glyphs.length;atlas.height=tile; a.font=Math.round(tile*.83)+'px "Geist Mono", monospace';a.textAlign='center';a.textBaseline='middle';a.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--trace-ink').trim()||'#527d65';glyphs.forEach((g,i)=>a.fillText(g,i*tile+tile/2,tile*.54));cells.clear();last=null;canvas.dataset.cells='0';};

@@ -21,9 +21,6 @@ function getView():View{
 }
 function Home({lang}:{lang:Lang}){
  const k=knowledge;
- const [choice,setChoice]=useState<string|null>(null),[a,setA]=useState(lang==='zh'?'開發':'Build'),[b,setB]=useState(lang==='zh'?'讀書':'Study');
- const [roll,setRoll]=useState(0),[rolling,setRolling]=useState(false);
- function choose(){if(!a.trim()||!b.trim()||rolling)return;setChoice(null);setRolling(true);setRoll(n=>n+1);}
  return <main className="shell home">
   <section className="intro">
    <div className="intro-copy">
@@ -33,12 +30,7 @@ function Home({lang}:{lang:Lang}){
     <div className="hero-links"><a className="primary" href={cv(lang)} target="_blank" rel="noopener noreferrer">{t(lang,'Read CV','查看履歷')} ↗</a><a href="#/chat">{t(lang,'Talk to local AI','與本地 AI 對話')} -&gt;</a><a href="mailto:erictung911007@gmail.com">{t(lang,'Contact','聯絡')} ↗</a></div>
    </div>
    <div className="hero-object">
-    <EightBall lang={lang} roll={roll} onRolled={()=>{const random=new Uint32Array(1);crypto.getRandomValues(random);setChoice(random[0]%2?a:b);setRolling(false);}}/>
-    <div className="decision-controls">
-      <div className="decision-label"><span>./eightball</span><span>{t(lang,'A real project. A tiny demo.','實際專案的迷你展示。')}</span></div>
-      <div className="choice-inputs"><label>A <input value={a} disabled={rolling} maxLength={32} onChange={e=>{setA(e.target.value);setChoice(null);}}/></label><label>B <input value={b} disabled={rolling} maxLength={32} onChange={e=>{setB(e.target.value);setChoice(null);}}/></label><button type="button" onClick={choose} disabled={!a.trim()||!b.trim()||rolling}>{rolling?t(lang,'Rolling…','擲球中…'):t(lang,'Roll','擲球')} ↵</button></div>
-      <output className="decision-result" aria-live="polite">{choice?'> '+choice:rolling?t(lang,'Rolling…','擲球中…'):t(lang,'Flip the ball and hold still for a classic answer. Roll for A/B.','翻轉八號球並靜置，取得經典答案；擲球可做 A/B 選擇。')}</output>
-    </div>
+    <EightBall lang={lang}/>
    </div>
    <AgentIndex lang={lang}/>
   </section>
@@ -63,7 +55,7 @@ function Writing({lang,view}:{lang:Lang;view:View}){
 function LocalAI({lang}:{lang:Lang}){
  const [state,setState]=useState<'idle'|'loading'|'thinking'|'ready'|'error'>('idle');
  const [stream,setStream]=useState<BallStream>({glyphs:[],chunks:0,characters:0});
- return <main className="shell ai-page"><div className="ai-instrument"><header className="ai-heading"><div className="prompt">~ $ ./local-ai</div><h1>{t(lang,'Ask Eric’s portfolio.','詢問 Eric 的作品集。')}</h1><p className="muted">{t(lang,'LFM3 · runs in your browser','LFM3 · 於瀏覽器本地執行')}</p></header><EightBall lang={lang} state={state} stream={stream}/></div><div className="ai-chat"><Suspense fallback={<p className="muted">Loading interface...</p>}><Chat language={lang} onStateChange={setState} onGenerationStart={()=>setStream({glyphs:[],chunks:0,characters:0})} onGenerationEnd={()=>{}} onStreamDelta={s=>setStream(old=>{const added=Array.from(s).filter(c=>!/\s/u.test(c));return {chunks:old.chunks+1,characters:old.characters+added.length,glyphs:[...old.glyphs,...added].slice(-GLYPH_LIMIT)};})}/></Suspense></div></main>;
+ return <main className="shell ai-page"><div className="ai-instrument"><header className="ai-heading"><div className="prompt">~ $ ./local-ai</div><h1>{t(lang,'Ask Eric’s portfolio.','詢問 Eric 的作品集。')}</h1><p className="muted">{t(lang,'On-device inference · private by design','裝置端推論 · 資料不離開瀏覽器')}</p></header><EightBall lang={lang} state={state} stream={stream}/></div><div className="ai-chat"><Suspense fallback={<p className="muted">Loading interface...</p>}><Chat language={lang} onStateChange={setState} onGenerationStart={()=>setStream({glyphs:[],chunks:0,characters:0})} onGenerationEnd={()=>{}} onStreamDelta={s=>setStream(old=>{const added=Array.from(s).filter(c=>!/\s/u.test(c));return {chunks:old.chunks+1,characters:old.characters+added.length,glyphs:[...old.glyphs,...added].slice(-GLYPH_LIMIT)};})}/></Suspense></div></main>;
 }
 export default function App(){
  const [view,setView]=useState<View>(getView),[lang,setLang]=useState<Lang>(()=>localStorage.getItem('eric_language')==='zh'?'zh':'en'),[theme,setTheme]=useState<'light'|'dark'>(()=>localStorage.getItem('eric_terminal_theme')==='dark'?'dark':'light');

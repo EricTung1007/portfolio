@@ -4,7 +4,7 @@ import type { ChatLanguage } from '../chat-engine.js';
 import { answerFromVerifiedProfile } from '../desk-answers.js';
 import { knowledge } from '../data.js';
 import {bytes,QUESTION_BYTES,MAX_HISTORY_MESSAGES} from '../chat-context.js';
-import { LFM3_MODEL_ID } from '../browser-capability.js';
+import { LFM3_MODEL_ID, getPlatformFlavor, recommendedTier, isMobilePlatform } from '../browser-capability.js';
 function getEvidenceLink(q:string){if(/github|code|project|rag|ai|llm|專案|程式|系統/i.test(q))return {label:'Project portfolio',href:'#/portfolio'};if(/research|publication|paper|研究|論文|發表/i.test(q))return {label:'Research / ORCID',href:knowledge.profile.contact.orcid??knowledge.profile.contact.github};return {label:'CV.pdf',href:import.meta.env.BASE_URL+'CV.pdf'};}
 import { inspectBrowserCapability, chooseBrowserModel, type BrowserCapability, type BrowserModelTier } from '../browser-capability.js';
 
@@ -46,7 +46,9 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   const [inputError,setInputError]=useState('');
   const [cached,setCached]=useState<boolean|null>(null);
 
-  const [tier, setTier] = useState<BrowserModelTier>('small');
+  const mobile=isMobilePlatform();
+  const [tier, setTier] = useState<BrowserModelTier>(()=>recommendedTier(getPlatformFlavor()));
+  const [previousInterrupted,setPreviousInterrupted]=useState(()=>{try{return sessionStorage.getItem('portfolio-model-loading')==='1';}catch{return false;}});
   const [capability, setCapability] = useState<BrowserCapability | null>(null);
   const { status, progress, progressText, error, initialize, generate, unload } = useWebLLM();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -66,7 +68,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     void inspectBrowserCapability().then(async cap=>{
       if(!mounted)return;setCapability(cap);
       if(cap.gpuAvailable){
-        try{const runtime=await import('../chat-engine.js');if(!mounted)return;runtime.warmRuntime();const found=await runtime.modelCached(LFM3_MODEL_ID);if(mounted)setCached(found);}
+        try{const runtime=await import('../chat-engine.js');if(!mounted)return;if(!mobile)runtime.warmRuntime();const found=await runtime.modelCached(LFM3_MODEL_ID);if(mounted)setCached(found);}
         catch{if(mounted)setCached(false);}
       }
     });
@@ -75,12 +77,13 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   useEffect(() => {
     if(followLatest.current&&messages.length)jumpLatest();
   }, [messages,status]);
-  useEffect(()=>{if(active)setSettingsOpen(false);},[active]);
+  useEffect(()=>{if(active)setSettingsOpen(false);if(active||status==='error'){try{sessionStorage.removeItem('portfolio-model-loading');}catch{}if(active)setPreviousInterrupted(false);}},[active,status]);
 
   const handleInit = () => {
     if (!capability) return;
     const modelId = chooseBrowserModel(tier, capability);
     if (!modelId) return;
+    try{sessionStorage.setItem('portfolio-model-loading','1');}catch{}
     if(navigator.storage?.persist)void navigator.storage.persist().catch(()=>{});
     setSettingsOpen(true);void initialize(modelId);
   };
@@ -145,10 +148,13 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
               <div className="rpg-progress"><span style={{ width: `${progress}%` }} /></div></>
           ) : (
             <>
+              {mobile&&<small>{language==='zh'?'行動裝置優先使用 Qwen 0.5B。較大的模型可能使瀏覽器因記憶體不足而重新載入。':'Mobile devices default to Qwen 0.5B. Larger models may cause the browser to reload under memory pressure.'}</small>}
+              {previousInterrupted&&<small role="status">{language==='zh'?'上次載入可能遭中斷，建議選擇輕量模型。':'Previous loading may have been interrupted. Try a lightweight model.'}</small>}
               <div className="rpg-model-selection">
                 <label htmlFor="desk-model-tier">{language === 'zh' ? '模型' : 'Model'}</label>
                 <select id="desk-model-tier" value={tier} onChange={e => setTier(e.target.value as BrowserModelTier)}>
                   <option value="small">LFM3 1.7B Q6 · {language==='zh'?'實驗性 · 約 1.46 GB 下載':'experimental · ~1.46 GB download'}</option>
+                  <option value="mobile">Qwen2.5 0.5B Q4 · {language==='zh'?'行動裝置建議 / 支援中文':'mobile / multilingual'}</option>
                   <option value="lite">SmolLM2 360M · {language==='zh'?'相容性備援':'compatibility fallback'}</option>
                   <option value="enhanced">Qwen3.5 2B · {language==='zh'?'手動備援':'manual fallback'}</option>
                 </select>
@@ -159,13 +165,13 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
               </button>
             </>
           )}
-          {status === 'error' && <p role="alert">{error}</p>}
+          {status === 'error' && <><p role="alert">{error}</p>{tier!=='lite'&&<button type="button" className="rpg-primary" onClick={()=>setTier('lite')}>{language==='zh'?'改選低記憶體模型':'Select low-memory model'}</button>}</>}
           {tier==='small'&&cached&&<small className="cache-confirm">{language==='zh'?'[+] 模型權重已存在於裝置快取。':'[+] Model weights found in browser cache.'}</small>}
           {tier==='small'&&<small>{language==='zh'?'LFM3 社群 MLC 轉換版，需要 WebGPU shader-f16。':'Community MLC conversion of LFM3; requires WebGPU shader-f16.'} <a href="https://huggingface.co/CharlZKP/LFM3-1.7B-MLC" target="_blank" rel="noopener noreferrer">{language==='zh'?'模型來源':'Model source'}</a></small>}
           {capability?.gpuAvailable&&!canLoad&&<small role="status">{language==='zh'?'此裝置缺少 shader-f16，請手動選擇相容性備援。':'This adapter lacks shader-f16. Choose a compatibility fallback manually.'}</small>}
           <small>{language === 'zh'
-            ? (!capability ? '正在檢查 WebGPU…' : !capability.gpuAvailable ? '此瀏覽器不支援 WebGPU' : '在本機執行 · 需下載模型')
-            : (!capability ? 'Checking WebGPU…' : !capability.gpuAvailable ? 'WebGPU unavailable' : 'Runs on your device · download required')}</small>
+            ? (!capability ? '正在檢查 WebGPU…' : !capability.gpuAvailable ? '無可用 WebGPU。iPhone 請使用 iOS 26 或更新版本的 Safari；目前仍可查詢公開履歷。' : '在本機執行 · 需下載模型')
+            : (!capability ? 'Checking WebGPU…' : !capability.gpuAvailable ? 'WebGPU unavailable. On iPhone, try Safari on iOS 26 or newer. Profile lookup remains available.' : 'Runs on your device · download required')}</small>
         </div>
       )}
       {active&&<div className="model-session"><span>{language==='zh'?'本地模型 · 4K 滑動上下文':'Local model · 4K rolling context'}</span><button type="button" disabled={busy} onClick={()=>{setMessages([]);setCopied(false);}}>{language==='zh'?'清除對話':'clear chat'}</button><button type="button" onClick={()=>{setSettingsOpen(true);void unload();}} disabled={busy}>{language==='zh'?'釋放模型':'unload'}</button></div>}

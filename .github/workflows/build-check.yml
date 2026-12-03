@@ -33,4 +33,8 @@ jobs:
         run: |
           ./node_modules/.bin/esbuild src/chat-context.ts --bundle --platform=node --format=esm --outfile=/tmp/chat-context.mjs
           node scripts/test-chat-context.mjs
+      - name: Test device model selection
+        run: |
+          ./node_modules/.bin/esbuild src/browser-capability.ts --bundle --platform=node --format=esm --outfile=/tmp/browser-capability.mjs
+          node scripts/test-browser-capability.mjs
       - run: npm run build

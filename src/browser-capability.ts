@@ -1,6 +1,6 @@
 /** Presentation-only OS badge and conservative WebGPU capability check. */
 export type PlatformFlavor = 'windows' | 'macos' | 'ios' | 'android' | 'linux' | 'other';
-export type BrowserModelTier = 'lite' | 'small' | 'enhanced';
+export type BrowserModelTier = 'lite' | 'mobile' | 'small' | 'enhanced';
 export interface BrowserCapability {
   gpuAvailable: boolean;
   supportsF16: boolean;
@@ -59,6 +59,7 @@ export const LFM3_RECORD={
  overrides:{context_window_size:4096}
 };
 export const BROWSER_MODELS={
+ mobile:{f16:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',f32:'Qwen2.5-0.5B-Instruct-q4f32_1-MLC',approxVramMB:945,label:'Qwen2.5 0.5B · Q4'},
  lite:{f16:'SmolLM2-360M-Instruct-q4f16_1-MLC',f32:'SmolLM2-360M-Instruct-q4f32_1-MLC',approxVramMB:376,label:'SmolLM2 360M'},
  small:{f16:LFM3_MODEL_ID,f32:'',approxVramMB:3203,label:'LFM3 1.7B · Q6 (experimental)'},
  enhanced:{f16:'Qwen3.5-2B-q4f16_1-MLC',f32:'Qwen3.5-2B-q4f32_1-MLC',approxVramMB:2245,label:'Qwen3.5 2B'},
@@ -68,3 +69,7 @@ export function chooseBrowserModel(tier:BrowserModelTier,capability:BrowserCapab
  if(!capability.gpuAvailable)return null;
  return (capability.supportsF16?BROWSER_MODELS[tier].f16:BROWSER_MODELS[tier].f32)||null;
 }
+
+/** iOS browsers have tighter process memory limits. Never silently start a larger model. */
+export function recommendedTier(platform:PlatformFlavor):BrowserModelTier{return platform==='ios'||platform==='android'?'mobile':'small';}
+export function isMobilePlatform(){const p=getPlatformFlavor();return p==='ios'||p==='android';}

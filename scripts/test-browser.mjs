@@ -17,11 +17,13 @@ try{
  assert(await canvas.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v!==0)));
  assert.equal(await page.locator('.agent-lane').count(),3);
  assert(await page.locator('.agent-tab').first().isVisible(),'source links immediately visible');
- await page.waitForFunction(()=>!document.querySelector('.agent-workspace')?.classList.contains('swarm-running'));
- assert(await page.locator('.agent-detail').first().isVisible());
+ assert.equal(await page.locator('.decision-controls,.choice-inputs').count(),0);
+ await page.waitForFunction(()=>document.querySelectorAll('.merge-slot.is-filled').length===3&&!document.querySelector('.agent-workspace')?.classList.contains('swarm-running'));
+ await page.locator('.agent-source').first().click();assert.equal(await page.locator('.merge-slot.is-filled').count(),2);
+ await page.locator('.agent-source').first().dragTo(page.locator('.swarm-merge'));assert.equal(await page.locator('.merge-slot.is-filled').count(),3);
  assert(await page.locator('.portrait').evaluate(el=>el.clientWidth>=110),'larger portrait');
  assert.equal(await page.locator('.name-block .caret').evaluate(el=>getComputedStyle(el).animationName),'terminal-caret');
- await page.locator('.agent-lane').first().click();
+ await page.locator('.agent-open').first().click();
  await page.waitForFunction(()=>document.activeElement?.id==='projects');
  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  await page.screenshot({path:'artifacts/ui/home.png',fullPage:true});
@@ -46,9 +48,6 @@ try{
  await right.click();
  await page.getByRole('button',{name:'Rotate left',exact:true}).first().click();
  await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.frontPhase==='aligned');
- await page.getByRole('button',{name:'Roll ↵',exact:true}).click();
- await page.waitForFunction(()=>/^> /.test(document.querySelector('.decision-result')?.textContent??''));
- assert.match(await page.locator('.decision-result').innerText(),/^> (Build|Study)$/);
  await page.getByRole('link',{name:'local AI',exact:true}).click();
  await page.locator('.ai-page').waitFor();
  assert.match(await page.locator('#desk-model-tier option:checked').innerText(),/LFM3 1.7B/);
@@ -78,11 +77,12 @@ try{
  await page.goto(base+'#/punch');await page.locator('.portrait').waitFor();
  assert.equal(await page.locator('.punch-golden-banner,.retro-card-machine').count(),0);
  assert.equal(errors.length,0,errors.join('\n'));
- const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'});
  await mobile.goto(base);await mobile.locator('.portrait').waitFor();
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  await mobile.screenshot({path:'artifacts/ui/mobile-home.png',fullPage:true});
  await mobile.goto(base+'#/chat');await mobile.locator('.ai-page').waitFor();
+ await mobile.locator('#desk-model-tier').waitFor();assert.equal(await mobile.locator('#desk-model-tier').inputValue(),'mobile');
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  for(let i=0;i<8;i++){await mobile.locator('.rpg-input input').fill('Who is Eric?');await mobile.locator('.rpg-input button').click();}
  assert(await visible(mobile.locator('.ai-page .ball-canvas')),'mobile ball visible');

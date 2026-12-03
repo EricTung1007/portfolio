@@ -37,6 +37,11 @@ jobs:
         run: |
           ./node_modules/.bin/esbuild src/easter-eggs.ts --bundle --platform=node --format=esm --outfile=/tmp/easter-eggs.mjs
           node scripts/test-easter-eggs.mjs
+      - name: Test gravity and platform filenames
+        run: |
+          ./node_modules/.bin/esbuild src/gravity-physics.ts --bundle --platform=node --format=esm --outfile=/tmp/gravity-physics.mjs
+          ./node_modules/.bin/esbuild src/platform-filename.ts --bundle --platform=node --format=esm --outfile=/tmp/platform-filename.mjs
+          node scripts/test-gravity.mjs
       - name: Test bounded grounded chat context
         run: |
           ./node_modules/.bin/esbuild src/chat-context.ts --bundle --platform=node --format=esm --outfile=/tmp/chat-context.mjs

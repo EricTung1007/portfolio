@@ -251,3 +251,28 @@ html{scroll-behavior:auto}
 .hidden-answer .byte-result{font:12px/1.6 var(--mono);color:var(--accent);margin-bottom:26px}
 .hidden-answer>p:not(.byte-result){max-width:52ch;margin:18px 0;font:16px/1.65 var(--body)}
 .hidden-answer>.prompt:last-child{display:inline-block;margin-top:12px}
+
+/* Opt-in physics mode. Original DOM stays mounted and unchanged for exact restoration. */
+html[data-gravity] main,html[data-gravity] .site-footer,html[data-gravity] .site-header nav,html[data-gravity] .preferences{visibility:hidden;pointer-events:none}
+html[data-gravity] .site-header{background:transparent;border-color:transparent;pointer-events:none}
+html[data-gravity] .site-header::after{display:none}
+html[data-gravity] .brand{pointer-events:auto;position:relative;z-index:1}
+html[data-gravity] .cursor-trace{display:none}
+.gravity-world{position:fixed;inset:0;z-index:9;overflow:hidden;touch-action:none;user-select:none;cursor:grab}
+.gravity-world:active{cursor:grabbing}
+.gravity-piece{pointer-events:auto;will-change:transform;contain:layout paint;cursor:inherit}
+
+.gravity-orbit{position:absolute;left:50%;top:49%;width:min(82vw,600px,80vh);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
+.gravity-orbit .orbital-stage,.gravity-orbit .ball-canvas{width:100%;height:100%;touch-action:none;pointer-events:auto}
+.dream-field{height:clamp(260px,55vw,470px);max-width:720px;position:relative;margin:24px 0;background:var(--paper)}
+.dream-field svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dream-field line{stroke:var(--line);stroke-width:.15;stroke-dasharray:1 1;transition:stroke .15s,stroke-width .15s}
+.dream-field line.lit{stroke:var(--accent);stroke-width:.4;stroke-dasharray:none}
+.dream-star{position:absolute;transform:translate(-50%,-50%);font:600 22px/1 var(--mono);padding:12px;color:var(--sub);text-decoration:none;z-index:1}
+.dream-star.lit{color:var(--accent);transform:translate(-50%,-50%) scale(1.2)}
+.dream-coordinate{position:absolute;bottom:0;left:0;color:var(--sub);font:12px var(--mono)}
+.archive-page input[type=range]{width:min(100%,440px);accent-color:var(--accent);margin:25px 0}
+.archive-revision{display:grid;gap:12px;justify-items:start;max-width:540px;padding:20px 0;border-top:1px solid var(--line)}
+.archive-revision time,.archive-revision code{color:var(--sub);font-size:12px}
+html[data-morse] .caret{animation:none!important}
+html[data-morse=on] .caret{opacity:1}html[data-morse=off] .caret{opacity:0}

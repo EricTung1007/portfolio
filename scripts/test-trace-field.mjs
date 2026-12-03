@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {CELL_X,CELL_Y,GLYPHS,brushStrength,agedStrength,glyphStyle,LIFETIME} from '/tmp/trace-field.mjs';
+import {CELL_X,CELL_Y,GLYPHS,brushStrength,agedStrength,glyphStyle,LIFETIME,brushScale,smoothSpeed,MIN_BRUSH_SCALE,RADIUS_Y} from '/tmp/trace-field.mjs';
 assert.deepEqual(GLYPHS,['o','>','_']);
 assert.equal(CELL_X,16);assert.equal(CELL_Y,20);
 assert.equal(brushStrength(0,0),1);
@@ -13,3 +13,16 @@ assert.equal(glyphStyle(agedStrength(1,650)).glyph,2);
 assert.equal(glyphStyle(agedStrength(1,LIFETIME)),null);
 assert(glyphStyle(.2).alpha<glyphStyle(.5).alpha);
 console.log('PASS Codex screenshot lattice, core/edge/fringe, temporal glyph transition and decay');
+
+assert.equal(brushScale(0),1);
+assert.equal(brushScale(120),1);
+assert(Math.abs(brushScale(2000)-MIN_BRUSH_SCALE)<1e-12);
+for(let s=0;s<2200;s+=20)assert(brushScale(s+20)<=brushScale(s));
+assert(brushStrength(0,20,brushScale(1500))===0);
+assert(brushStrength(0,20,brushScale(100))>.7);
+assert(2*RADIUS_Y*brushScale(1500)<2*RADIUS_Y*brushScale(100)*.4);
+const flick=smoothSpeed(0,2000,.04);
+assert(flick>1400);
+assert(smoothSpeed(flick,0,.016)>flick*.75);
+assert(Math.abs(smoothSpeed(smoothSpeed(0,1000,.01),1000,.01)-smoothSpeed(0,1000,.02))<1e-8);
+console.log('PASS speed-sensitive brush width, rapid contraction, gentle recovery and time-independent velocity filtering');

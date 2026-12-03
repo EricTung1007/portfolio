@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {resolveProfileQuestion as q} from '/tmp/desk-answers.mjs';
+assert.match(q('Eric 是誰？','zh').content,/護理師/);
+assert.match(q('他現在在哪裡工作？','zh').content,/華厚/);
+assert.match(q('他是護理師？','zh').content,/大腸直腸外科/);
+assert.match(q('What is Minerva’s Den?','en').content,/Work in progress/);
+assert.match(q('他的性別為何?','zh').content,/不會猜測/);
+assert.equal(q('What programming languages does he use for clinical projects?','en'),null);
+assert.equal(q('Why is he different from another software engineer?','en'),null);
+assert.equal(q('Can his nursing experience help a mother with prenatal education?','en'),null);
+assert(q('What is Eight Ball?','en').href.includes('apps.apple.com'));
+console.log('PASS precise factual routing and open-ended questions');

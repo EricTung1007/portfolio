@@ -2,6 +2,22 @@ import {knowledge} from './data.js';
 import type {Knowledge} from './types.js';
 // Keep English facts canonical; translate exact source strings so changes cannot silently inherit stale translations.
 const zh:Record<string,string>={
+"Software engineer and registered nurse (BSN, RN), with enterprise AI, backend development and clinical workflow experience.":"軟體工程師、護理師（護理學士），具企業 AI、後端開發與臨床流程經驗。",
+"Hualiteq International Corporation":"華厚股份有限公司",
+"Software Engineer":"軟體工程師",
+"2026 - Present":"2026 年至今",
+"Develop and deploy Genesys IVR workflows for enterprise contact-center solutions.":"開發與部署 Genesys 互動式語音應答（IVR）流程，支援企業客服中心解決方案。",
+"National Taiwan University Hospital":"國立臺灣大學醫學院附設醫院",
+"Registered Nurse — Colorectal Surgery":"大腸直腸外科護理師",
+"Jul 2026 - Sep 2026":"2026 年 7 月至 9 月",
+"Worked as a registered nurse in colorectal surgery.":"於大腸直腸外科擔任護理師。",
+"Minerva's Den | Local AI Research System":"Minerva's Den｜本地 AI 研究系統",
+"Ongoing Independent Research":"進行中的獨立研究",
+"Work in progress on a local-first AI research and automation system for a Mac mini M4 with 32 GB unified memory.":"持續開發中的本地優先 AI 研究與自動化系統，目標硬體為配備 32 GB 統一記憶體的 Mac mini M4。",
+"Explores local inference, agentic RAG, focused agent workflows, inspectable research outputs, and human review of significant decisions.":"探索本地推論、代理式 RAG、分工式 Agent 流程、可檢查的研究成果，以及重大決策的人工審查。",
+"Local LLM":"本地 LLM",
+"Agentic RAG":"代理式 RAG",
+
   "Hi, I'm Eric — a backend/AI developer with a nursing background. Ask me anything about my education, skills, or projects.": "我是 Eric，具有護理背景的後端與 AI 開發者。歡迎詢問我的學歷、技能或專案。",
   "Enhancing Students' Critical Evaluation of AI Versus Human-Generated Literature Reviews: Deliberative Pedagogy": "提升學生對 AI 與人類撰寫之文獻回顧的批判性評估能力：審議式教學法",
   "National Taiwan University": "國立臺灣大學",

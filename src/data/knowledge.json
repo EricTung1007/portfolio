@@ -1,7 +1,7 @@
 {
   "profile": {
-    "name": "Eric (eric.exe)",
-    "tagline": "Hi, I'm Eric — a backend/AI developer with a nursing background. Ask me anything about my education, skills, or projects.",
+    "name": "Eric Tung (Che-Hao Tung / 董哲豪)",
+    "tagline": "Software engineer and registered nurse (BSN, RN), with enterprise AI, backend development and clinical workflow experience.",
     "contact": {
       "email": "erictung911007@gmail.com",
       "github": "https://github.com/EricTung1007",
@@ -31,6 +31,22 @@
     }
   ],
   "experience": [
+    {
+      "company": "Hualiteq International Corporation",
+      "role": "Software Engineer",
+      "period": "2026 - Present",
+      "achievements": [
+        "Develop and deploy Genesys IVR workflows for enterprise contact-center solutions."
+      ]
+    },
+    {
+      "company": "National Taiwan University Hospital",
+      "role": "Registered Nurse — Colorectal Surgery",
+      "period": "Jul 2026 - Sep 2026",
+      "achievements": [
+        "Worked as a registered nurse in colorectal surgery."
+      ]
+    },
     {
       "company": "Cathay Holdings Digital, Data & Technology Center (DDT)",
       "role": "AI Engineering Intern",
@@ -117,8 +133,7 @@
         "Product Design",
         "Decision Journal"
       ],
-      "link": "https://apps.apple.com/tw/app/%E5%85%AB%E8%99%9F%E7%90%83/id6827388818?l=en-GB",
-      "sourceLink": "https://github.com/EricTung1007/8ball"
+      "link": "https://apps.apple.com/tw/app/%E5%85%AB%E8%99%9F%E7%90%83/id6827388818?l=en-GB"
     },
     {
       "title": "AI-Driven Prenatal Education Chatbot",
@@ -157,6 +172,21 @@
         "Web Speech API"
       ],
       "link": "https://github.com/EricTung1007/HIS"
+    },
+    {
+      "title": "Minerva's Den | Local AI Research System",
+      "role": "Ongoing Independent Research",
+      "year": "2026",
+      "description": [
+        "Work in progress on a local-first AI research and automation system for a Mac mini M4 with 32 GB unified memory.",
+        "Explores local inference, agentic RAG, focused agent workflows, inspectable research outputs, and human review of significant decisions."
+      ],
+      "stack": [
+        "Local LLM",
+        "Agentic RAG",
+        "oMLX"
+      ],
+      "link": "#/writing/minervas-den-architecture"
     }
   ],
   "faqs": [
@@ -182,8 +212,8 @@
     },
     {
       "q": "What technologies does he use?",
-      "a_en": "Core: Python, SQL. Backend/data: SQLite, MySQL, REST APIs, stored procedures, JWT, Node.js/Express. AI/tools: RAG, FAISS, local LLM inference (Gemma via WebLLM), LM Studio, Docker, Git. Working familiarity with JavaScript, C#, SAP ABAP, HTML/CSS.",
-      "a_zh": "核心：Python、SQL。後端/資料：SQLite、MySQL、REST API、stored procedure、JWT、Node.js/Express。AI/工具：RAG、FAISS、本地 LLM 推論（Gemma via WebLLM）、LM Studio、Docker、Git。熟悉 JavaScript、C#、SAP ABAP、HTML/CSS。"
+      "a_en": "Core: Python, SQL. Backend/data: SQLite, MySQL, REST APIs, stored procedures, JWT, Node.js/Express. AI/tools: RAG, FAISS, local LLM inference (browser-local WebLLM), LM Studio, Docker, Git. Working familiarity with JavaScript, C#, SAP ABAP, HTML/CSS.",
+      "a_zh": "核心：Python、SQL。後端/資料：SQLite、MySQL、REST API、stored procedure、JWT、Node.js/Express。AI/工具：RAG、FAISS、本地 LLM 推論（瀏覽器本地 WebLLM）、LM Studio、Docker、Git。熟悉 JavaScript、C#、SAP ABAP、HTML/CSS。"
     },
     {
       "q": "What are his featured projects?",

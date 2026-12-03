@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWebLLM } from '../hooks.js';
 import type { ChatLanguage } from '../chat-engine.js';
-import { answerFromVerifiedProfile } from '../desk-answers.js';
-import { knowledge } from '../data.js';
-import {bytes,QUESTION_BYTES,MAX_HISTORY_MESSAGES} from '../chat-context.js';
+import { resolveProfileQuestion } from '../desk-answers.js';
+import {bytes,QUESTION_BYTES,MAX_HISTORY_MESSAGES,referenceFor} from '../chat-context.js';
 import { LFM3_MODEL_ID, getPlatformFlavor, recommendedTier, isMobilePlatform } from '../browser-capability.js';
-function getEvidenceLink(q:string,language:ChatLanguage){if(/github|code|project|rag|ai|llm|專案|程式|系統/i.test(q))return {label:language==='zh'?'作品集':'Project portfolio',href:'#/portfolio'};if(/research|publication|paper|研究|論文|發表/i.test(q))return {label:language==='zh'?'研究成果／ORCID':'Research / ORCID',href:knowledge.profile.contact.orcid??knowledge.profile.contact.github};return {label:language==='zh'?'中文履歷':'CV.pdf',href:import.meta.env.BASE_URL+(language==='zh'?'CV_zh_TW.pdf':'CV.pdf')};}
+function sourceLink(source:{href:string;label:string},language:ChatLanguage){return source.href==='CV.pdf'?{label:language==='zh'?'中文履歷':'CV.pdf',href:import.meta.env.BASE_URL+(language==='zh'?'CV_zh_TW.pdf':'CV.pdf')}:source;}
 import { inspectBrowserCapability, chooseBrowserModel, type BrowserCapability, type BrowserModelTier } from '../browser-capability.js';
 
 interface MessageItem { role: 'user' | 'assistant'; content: string; generated?:boolean; failed?:boolean; related?: { label:string; href:string } | null; }
@@ -92,20 +91,17 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     if (!q || busy || loading) return;
     if(bytes(q)>QUESTION_BYTES){setInputError(language==='zh'?'問題過長，請分段提問。':'Question too long for the local context. Split it into shorter questions.');return;}
     setInputError('');followLatest.current=true;setShowLatest(false);
-    const verified = answerFromVerifiedProfile(q, language);
-    const privateDetail=/\b(gender|sex|pronouns?|birthday|birth date|marital status|how old)\b|性別|生日|年齡|婚姻/i.test(q);
-    if (!active || (privateDetail&&verified)) {
-      setInput('');
-      setCopied(false);
-      const response = verified ?? (language==='zh'?'載入本地 AI 後即可分析這個問題。你也可以直接查看作品與履歷。':'Load the local model to discuss this question, or browse the portfolio and CV.');
+    const verified=resolveProfileQuestion(q,language);
+    if (verified || !active) {
+      setInput('');setCopied(false);
+      const response=verified?.content??(language==='zh'?'這個問題需要本地模型進一步理解。你也可以直接查閱履歷與作品。':'Load the local model to interpret this question, or browse the CV and projects.');
       onAnswer?.(response);
-      setMessages(items => [...items, { role: 'user' as const, content: q },
-        { role: 'assistant' as const, content: response, failed:!verified, related: verified ? getEvidenceLink(q,language) : null }].slice(-MAX_HISTORY_MESSAGES));
+      setMessages(items=>[...items,{role:'user' as const,content:q},{role:'assistant' as const,content:response,failed:!verified,related:verified?sourceLink(verified,language):null}].slice(-MAX_HISTORY_MESSAGES));
       return;
     }
     setInput('');
     setCopied(false);
-    setMessages(items => [...items, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: '', generated:true, related:getEvidenceLink(q,language) }].slice(-MAX_HISTORY_MESSAGES));
+    setMessages(items => [...items, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: '', generated:true, related:sourceLink(referenceFor(q,messages),language) }].slice(-MAX_HISTORY_MESSAGES));
     onGenerationStart();
     try {
       let complete = '';
@@ -125,7 +121,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       setMessages(items => {
         const updated = [...items], index = updated.length - 1;
         if (updated[index]?.role === 'assistant')
-          updated[index] = { ...updated[index], content: fallback, failed:true };
+          updated[index] = { ...updated[index], content: fallback, failed:true, related:null };
         return updated;
       });
       onAnswer?.(fallback);
@@ -182,7 +178,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
           <div className={`rpg-message ${item.role}`} key={index}>
             <span className="rpg-speaker">{item.role === 'user' ? (language==='zh'?'$ 你':'$ you') : item.generated?'› AI':(language==='zh'?'› 公開資料':'› record')}</span>
             <p>{item.content || (busy && index === messages.length - 1 ? '…' : '')}</p>
-            {item.related && <a className="rpg-evidence" href={item.related.href} target="_blank" rel="noopener noreferrer">{language==='en'?'RELATED RECORD':'相關文件'} · {item.related.label} ↗</a>}
+            {item.related && <a className="rpg-evidence" href={item.related.href} target="_blank" rel="noopener noreferrer">{item.generated?(language==='en'?'PROFILE REFERENCE':'個人資料參考'):(language==='en'?'SOURCE':'資料來源')} · {item.related.label} ↗</a>}
           </div>
         ))}
       </div>}

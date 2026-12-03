@@ -177,3 +177,5 @@ html[lang=zh-Hant] .record-content p,html[lang=zh-Hant] .article-body,html[lang=
 .cursor-trace{position:fixed;inset:0;pointer-events:none;z-index:7;display:block;width:100vw;height:100vh}
 @media(max-width:800px){.build-cursor{font-size:9px}.build-cursor svg{width:11px;height:14px}.build-cursor b{margin-top:7px;padding:1px 3px}}
 @media(prefers-reduced-motion:reduce){.cursor-trace,.build-cursor,.build-ink{display:none!important}.build-reserve{opacity:1!important}}
+
+.current-role{font:500 12px/1.55 var(--mono);color:var(--accent);margin-bottom:12px;overflow-wrap:anywhere}

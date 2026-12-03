@@ -13,7 +13,7 @@ export function startGravity(mode:GravityMode,reset:()=>void){
  const visible=selected.filter(el=>{
   if(el.closest('[hidden],.sr-only,.build-ink,.build-cursor')||el===brand)return false;
   const r=el.getBoundingClientRect(),s=getComputedStyle(el);
-  return r.width>2&&r.height>2&&r.bottom>ceiling&&r.top<h&&r.right>0&&r.left<w&&s.visibility==='visible'&&s.display!=='none'&&Number(s.opacity)>0;
+  return r.width>2&&r.height>2&&r.bottom>0&&r.top<h&&r.right>0&&r.left<w&&s.visibility==='visible'&&s.display!=='none'&&Number(s.opacity)>0;
  });
  const set=new Set(visible);
  for(const original of visible){
@@ -24,7 +24,7 @@ export function startGravity(mode:GravityMode,reset:()=>void){
   const isCanvas=original instanceof HTMLCanvasElement,isImage=original instanceof HTMLImageElement;
   const control=original.matches('button,input,select,textarea,pre,table')||isCanvas||isImage;
   if(!control){const range=document.createRange();range.selectNodeContents(original);const textRect=range.getBoundingClientRect();if(textRect.width>2&&textRect.height>2)r=textRect;}
-  const left=Math.max(0,r.left),top=Math.max(ceiling,r.top),right=Math.min(w,r.right),bottom=Math.min(h,r.bottom);
+  const left=Math.max(0,r.left),top=Math.max(0,r.top),right=Math.min(w,r.right),bottom=Math.min(h,r.bottom);
   const width=right-left,height=bottom-top;if(width<3||height<3)continue;
   const el=document.createElement('div');el.className='gravity-piece';
   for(const key of props)el.style.setProperty(key,computed.getPropertyValue(key));

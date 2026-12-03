@@ -1,7 +1,13 @@
-import { CreateMLCEngine, MLCEngine, prebuiltAppConfig } from '@mlc-ai/web-llm';
+import { CreateWebWorkerMLCEngine, type MLCEngineInterface, prebuiltAppConfig, hasModelInCache } from '@mlc-ai/web-llm';
 import { knowledge } from './data.js';
 import { LFM3_MODEL_ID,LFM3_RECORD } from './browser-capability.js';
 import { resumeText } from './resume.generated.js';
+
+const APP_CONFIG={...prebuiltAppConfig,model_list:[...prebuiltAppConfig.model_list.filter(m=>m.model_id!==LFM3_MODEL_ID),LFM3_RECORD]};
+let warmed:Worker|null=null;
+export function warmRuntime(){if(!warmed)warmed=new Worker(new URL('./llm.worker.ts',import.meta.url),{type:'module'});}
+function takeWorker(){const worker=warmed??new Worker(new URL('./llm.worker.ts',import.meta.url),{type:'module'});warmed=null;return worker;}
+export async function modelCached(id:string){try{return await hasModelInCache(id,APP_CONFIG);}catch{return false;}}
 
 export type ChatLanguage = 'en' | 'zh';
 type AppState = 'not-initialized' | 'downloading' | 'loading' | 'ready' | 'generating' | 'error';
@@ -45,7 +51,7 @@ function buildSystemPrompt(language: ChatLanguage, question: string): string {
   const k = knowledge;
   const lines = [
     'You are a local AI assistant about Eric Tung. You are not Eric; speak about Eric in third person.',
-    'Answer with 1–3 concise sentences using ONLY verified source facts below.',
+    'Answer clearly and with enough detail for the question using ONLY verified source facts below.',
     'If no source supports the question, state that the information is not in the published record. Do not speculate.',
     'Never invent family, identity, education, employment, dates, quotations or project claims.',
     language === 'zh'
@@ -83,7 +89,8 @@ export function isRepeatingResponse(text: string): boolean {
 }
 
 export class ChatEngine {
-  private engine: MLCEngine | null = null;
+  private engine: MLCEngineInterface | null = null;
+  private worker:Worker|null=null;
   private state: AppState = 'not-initialized';
   private cancelled = false;
   constructor(private modelId: string) {}
@@ -91,13 +98,14 @@ export class ChatEngine {
   async initialize(onProgress?: (p: number, text: string) => void): Promise<void> {
     this.cancelled = false;
     this.state = 'downloading';
-    const appConfig={...prebuiltAppConfig,model_list:[...prebuiltAppConfig.model_list.filter(m=>m.model_id!==LFM3_MODEL_ID),LFM3_RECORD]};
+    const appConfig=APP_CONFIG;
     const supported = appConfig.model_list.map(m => m.model_id);
     if (!supported.includes(this.modelId)) {
       this.state = 'error';
       throw new Error('Selected model is unavailable in this browser runtime; no larger model will be loaded.');
     }
-    this.engine = await CreateMLCEngine(this.modelId, {
+    this.worker=takeWorker();
+    this.engine = await CreateWebWorkerMLCEngine(this.worker,this.modelId, {
       appConfig,
       initProgressCallback: (info) => {
         if (this.cancelled) return;
@@ -129,7 +137,7 @@ export class ChatEngine {
         temperature: 0.4,
         top_p: 0.9,
         repetition_penalty: 1.05,
-        max_tokens: 160,
+        max_tokens: 512,
       });
       for await (const chunk of stream) {
         if (this.cancelled) {
@@ -139,7 +147,7 @@ export class ChatEngine {
         const token = chunk.choices?.[0]?.delta?.content ?? '';
         if (!token) continue;
         const next = output + token;
-        if (next.length > 1100 || isRepeatingResponse(next)) {
+        if (isRepeatingResponse(next)) {
           await this.engine.interruptGenerate();
           onToken(language === 'zh'
             ? '\n[已中止重複輸出，請換個方式提問。]'
@@ -160,6 +168,6 @@ export class ChatEngine {
     if(this.engine)void Promise.resolve(this.engine.interruptGenerate()).catch(()=>{});
     this.state = 'not-initialized';
   }
-  async dispose():Promise<void>{this.cancel();const current=this.engine;this.engine=null;if(current)await current.unload();}
+  async dispose():Promise<void>{this.cancel();const current=this.engine;this.engine=null;try{if(current)await current.unload();}finally{this.worker?.terminate();this.worker=null;}}
   getState(): AppState { return this.state; }
 }

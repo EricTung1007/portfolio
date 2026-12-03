@@ -29,6 +29,7 @@ export interface Education {
 }
 
 export interface Experience {
+  focus?: string;
   company: string;
   role: string;
   period: string;
@@ -43,6 +44,7 @@ export interface Skills {
 }
 
 export interface Project {
+  focus?: string;
   title: string;
   role: string;
   year?: string;

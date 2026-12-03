@@ -37,7 +37,8 @@
       "period": "2026 - Present",
       "achievements": [
         "Develop and deploy Genesys IVR workflows for enterprise contact-center solutions."
-      ]
+      ],
+      "focus": "Genesys IVR, contact-center software"
     },
     {
       "company": "National Taiwan University Hospital",
@@ -45,7 +46,8 @@
       "period": "Jul 2026 - Sep 2026",
       "achievements": [
         "Worked as a registered nurse in colorectal surgery."
-      ]
+      ],
+      "focus": "colorectal surgery RN practice"
     },
     {
       "company": "Cathay Holdings Digital, Data & Technology Center (DDT)",
@@ -54,7 +56,8 @@
       "achievements": [
         "Optimized local LLM inference and developed prompt/evaluation harness workflows for enterprise AI use cases; contributed to vendor-independent AI pipeline architecture.",
         "Built a multilingual (EN/ZH/VI) promotional site for an LLM + RAG-powered AI Coach platform."
-      ]
+      ],
+      "focus": "local LLM inference, prompt/evaluation, multilingual AI Coach website"
     },
     {
       "company": "BenQ Guru",
@@ -62,7 +65,8 @@
       "period": "Jun 2024 - Mar 2025",
       "achievements": [
         "Maintained and contributed to an existing .NET MAUI cross-platform application, including basic JavaScript/HTML frontend work, code review, and sprint planning."
-      ]
+      ],
+      "focus": ".NET MAUI maintenance"
     },
     {
       "company": "Deloitte Consulting",
@@ -70,7 +74,8 @@
       "period": "Feb 2024 - Jun 2024",
       "achievements": [
         "Customized ERP workflows with SAP ABAP, implemented MySQL stored procedures, and produced technical documentation."
-      ]
+      ],
+      "focus": "SAP ABAP, MySQL ERP"
     },
     {
       "company": "National Taiwan University Hospital",
@@ -79,7 +84,8 @@
       "achievements": [
         "Completed clinical rotations across medical, surgical, and specialty units, with direct experience in nursing assessment, patient education, documentation, and bedside workflow.",
         "Clinical experience informs the design of healthcare software around real users, documentation burden, safety, privacy, and varied levels of digital literacy."
-      ]
+      ],
+      "focus": "clinical rotations"
     }
   ],
   "skills": {
@@ -133,7 +139,8 @@
         "Product Design",
         "Decision Journal"
       ],
-      "link": "https://apps.apple.com/tw/app/%E5%85%AB%E8%99%9F%E7%90%83/id6827388818?l=en-GB"
+      "link": "https://apps.apple.com/tw/app/%E5%85%AB%E8%99%9F%E7%90%83/id6827388818?l=en-GB",
+      "focus": "shipped iOS app, SwiftUI, Core ML"
     },
     {
       "title": "AI-Driven Prenatal Education Chatbot",
@@ -141,7 +148,8 @@
       "year": "2024 - 2025",
       "description": [
         "Built a bilingual (ZH/EN) RAG chatbot delivered through LINE, using a locally hosted chat model (LM Studio), FAISS vector retrieval over official Taiwanese maternal-health PDFs, and per-user memory for pregnancy week, G/P, and role.",
-        "Applied clinical-domain knowledge to structure prenatal education content, reduce hallucination risk, and align responses with government-verified health materials. Capstone prototype presented at the 2025 NTU Nursing International Forum."
+        "Applied clinical-domain knowledge to structure prenatal education content, reduce hallucination risk, and align responses with government-verified health materials. Capstone prototype presented at the 2025 NTU Nursing International Forum.",
+        "Academic prototype with preliminary scenario-based evaluation; no large-scale user testing or clinical deployment."
       ],
       "stack": [
         "Python",
@@ -152,7 +160,8 @@
         "LM Studio (local LLM)",
         "Cloudflare Tunnel"
       ],
-      "link": "https://github.com/EricTung1007/NTU-Nursing-Line-Bot"
+      "link": "https://github.com/EricTung1007/NTU-Nursing-Line-Bot",
+      "focus": "academic prototype; local LLM, FAISS RAG, LINE; no clinical deployment"
     },
     {
       "title": "Low-Cost Long-Term Care Health Information System",
@@ -160,7 +169,8 @@
       "year": "2026",
       "description": [
         "Open-source prototype HIS for under-resourced long-term care institutions in Taiwan, designed around low-friction workflows for caregivers with varied digital literacy.",
-        "Built resident records, medication orders, MAR, intake/output, vitals, PE (Morse/Braden), and SOAP/DAR nursing notes; added an optional AI voice assistant (OpenAI-compatible or local Ollama/LM Studio) that writes care actions directly into records."
+        "Built resident records, medication orders, MAR, intake/output, vitals, PE (Morse/Braden), and SOAP/DAR nursing notes; added an optional AI voice assistant (OpenAI-compatible or local Ollama/LM Studio) that writes care actions directly into records.",
+        "Independent prototype; not a production clinical system and not yet formally evaluated in care institutions."
       ],
       "stack": [
         "Node.js",
@@ -171,7 +181,8 @@
         "JWT authentication",
         "Web Speech API"
       ],
-      "link": "https://github.com/EricTung1007/HIS"
+      "link": "https://github.com/EricTung1007/HIS",
+      "focus": "HIS prototype, Node.js, SQLite, optional AI voice documentation; no formal field evaluation"
     },
     {
       "title": "Minerva's Den | Local AI Research System",
@@ -186,7 +197,8 @@
         "Agentic RAG",
         "oMLX"
       ],
-      "link": "#/writing/minervas-den-architecture"
+      "link": "#/writing/minervas-den-architecture",
+      "focus": "research WIP, local inference, agentic RAG, agent workflows"
     }
   ],
   "faqs": [

@@ -101,7 +101,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     }
     setInput('');
     setCopied(false);
-    setMessages(items => [...items, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: '', generated:true, related:sourceLink(referenceFor(q,messages),language) }].slice(-MAX_HISTORY_MESSAGES));
+    setMessages(items => [...items, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: '', generated:true, related:sourceLink(referenceFor(q,messages,language),language) }].slice(-MAX_HISTORY_MESSAGES));
     onGenerationStart();
     try {
       let complete = '';

@@ -1,0 +1,57 @@
+// Deterministic, fixed-step two-player eight-ball. Coordinates are table units.
+export const W=1000,H=500,R=12,POCKET=27;
+export const pockets=[[0,0],[W/2,0],[W,0],[0,H],[W/2,H],[W,H]] as const;
+export type Ball={id:number;x:number;y:number;vx:number;vy:number;down:boolean};
+export type Group='solid'|'stripe';
+export type Match={balls:Ball[];player:0|1;groups:[Group|null,Group|null];phase:'aim'|'moving'|'place'|'end';breaking:boolean;first:number|null;rail:Set<number>;sunk:{id:number;pocket:number}[];called:number;winner:0|1|null;message:string;shots:number};
+const group=(id:number):Group=>id<8?'solid':'stripe';
+const other=(p:0|1):0|1=>p===0?1:0;
+export function rack():Match{
+ const balls:Ball[]=[{id:0,x:220,y:H/2,vx:0,vy:0,down:false}];
+ const ids=[1,9,2,10,8,3,11,4,12,5,6,13,7,14,15];let k=0;
+ for(let row=0;row<5;row++)for(let j=0;j<=row;j++)balls.push({id:ids[k++],x:680+row*(R*2+.5)*Math.sqrt(3)/2,y:H/2+(j-row/2)*(R*2+.5),vx:0,vy:0,down:false});
+ // Eight in center, opposing groups in the rear corners.
+ return {balls,player:0,groups:[null,null],phase:'aim',breaking:true,first:null,rail:new Set(),sunk:[],called:-1,winner:null,message:'break',shots:0};
+}
+export function remaining(m:Match,p=m.player){const g=m.groups[p];return m.balls.filter(b=>!b.down&&b.id!==0&&b.id!==8&&(!g||group(b.id)===g)).length;}
+export function shoot(m:Match,angle:number,power:number){
+ if(m.phase!=='aim'||!Number.isFinite(angle)||!Number.isFinite(power)||power<.035||(!m.breaking&&remaining(m)===0&&m.called<0))return false;
+ const c=m.balls[0];const speed=Math.min(1,power)*1500;
+ c.vx=Math.cos(angle)*speed;c.vy=Math.sin(angle)*speed;m.phase='moving';m.first=null;m.sunk=[];m.rail.clear();m.shots++;m.message='rolling';return true;
+}
+export function canPlace(m:Match,x:number,y:number){return m.phase==='place'&&x>=R&&x<=W-R&&y>=R&&y<=H-R&&pockets.every(p=>Math.hypot(x-p[0],y-p[1])>POCKET+R)&&m.balls.every(b=>b.id===0||b.down||Math.hypot(b.x-x,b.y-y)>2*R+.5);}
+export function place(m:Match,x:number,y:number){if(!canPlace(m,x,y))return false;Object.assign(m.balls[0],{x,y,vx:0,vy:0,down:false});m.phase='aim';m.message='aim';return true;}
+export function settle(m:Match){
+ const p=m.player,q=other(p),g=m.groups[p],eight=m.sunk.find(s=>s.id===8),scratch=m.sunk.some(s=>s.id===0);
+ const prior=m.balls.filter(b=>b.id!==0&&b.id!==8&&(!g||group(b.id)===g)&&(!b.down||m.sunk.some(s=>s.id===b.id))).length;
+ const firstOK=m.first!==null&&(m.breaking?m.first!==8:g?(prior===0?m.first===8:m.first!==8&&group(m.first)===g):m.first!==8);
+ const foul=scratch||!firstOK||(m.breaking?!m.sunk.some(s=>s.id!==0)&&m.rail.size<4:!m.sunk.some(s=>s.id!==0)&&m.rail.size===0);
+ if(eight&&!m.breaking){m.winner=!foul&&g!==null&&prior===0&&eight.pocket===m.called?p:q;m.phase='end';m.message=m.winner===p?'win':'early-eight';return;}
+ if(eight&&m.breaking){const b=m.balls.find(b=>b.id===8)!;let x=680;while(m.balls.some(o=>o.id!==8&&!o.down&&Math.hypot(o.x-x,o.y-H/2)<2*R+.5)&&x<W-R)x+=2*R+.5;Object.assign(b,{x:Math.min(W-R,x),y:H/2,down:false,vx:0,vy:0});}
+ const object=m.sunk.filter(s=>s.id!==0&&s.id!==8);
+ if(!m.breaking&&!foul&&!g&&object.length){const assigned=group(object[0].id);m.groups[p]=assigned;m.groups[q]=assigned==='solid'?'stripe':'solid';}
+ const keep=!foul&&object.some(s=>!m.groups[p]||group(s.id)===m.groups[p]);
+ m.breaking=false;m.called=-1;if(!keep)m.player=q;
+ if(foul){m.balls[0].down=true;m.phase='place';m.message='foul';}else{m.phase='aim';m.message=keep?'continue':'turn';}
+}
+export function step(m:Match,dt:number){
+ if(m.phase!=='moving')return;
+ const live=m.balls.filter(b=>!b.down);
+ for(const b of live){
+  b.x+=b.vx*dt;b.y+=b.vy*dt;
+  const pocket=pockets.findIndex(p=>Math.hypot(b.x-p[0],b.y-p[1])<POCKET);
+  if(pocket>=0){b.down=true;b.vx=b.vy=0;m.sunk.push({id:b.id,pocket});continue;}
+  if(b.x<R||b.x>W-R){b.x=Math.max(R,Math.min(W-R,b.x));b.vx*=-.82;if(m.first!==null&&b.id!==0)m.rail.add(b.id);else if(m.first!==null&&!m.breaking)m.rail.add(0);}
+  if(b.y<R||b.y>H-R){b.y=Math.max(R,Math.min(H-R,b.y));b.vy*=-.82;if(m.first!==null&&b.id!==0)m.rail.add(b.id);else if(m.first!==null&&!m.breaking)m.rail.add(0);}
+  const v=Math.hypot(b.vx,b.vy),f=Math.max(0,v-105*dt)/Math.max(v,.001);b.vx*=f;b.vy*=f;
+ }
+ for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
+  const a=live[i],b=live[j];if(a.down||b.down)continue;
+  const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=2*R||d<.00001)continue;
+  const nx=dx/d,ny=dy/d,over=(2*R-d)/2+.001;a.x-=nx*over;a.y-=ny*over;b.x+=nx*over;b.y+=ny*over;
+  const rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel<=0)continue;
+  if(m.first===null&&(a.id===0||b.id===0))m.first=a.id===0?b.id:a.id;
+  const imp=rel*.97;a.vx-=imp*nx;a.vy-=imp*ny;b.vx+=imp*nx;b.vy+=imp*ny;
+ }
+ if(m.balls.every(b=>b.down||Math.hypot(b.vx,b.vy)<2)){for(const b of m.balls)b.vx=b.vy=0;settle(m);}
+}

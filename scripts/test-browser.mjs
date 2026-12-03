@@ -15,6 +15,13 @@ try{
  assert.equal(await page.locator('.ascii-cursor-field,.study-world,.retro-desktop').count(),0);
  const canvas=page.locator('.ball-canvas').first();await page.waitForTimeout(200);
  assert(await canvas.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v!==0)));
+ assert.equal(await page.locator('.agent-lane').count(),3);
+ assert(await page.locator('.agent-detail').first().isVisible(),'index copy immediately visible');
+ assert(await page.locator('.portrait').evaluate(el=>el.clientWidth>=110),'larger portrait');
+ assert.equal(await page.locator('.name-block .caret').evaluate(el=>getComputedStyle(el).animationName),'terminal-caret');
+ await page.locator('.agent-lane').first().click();
+ await page.waitForFunction(()=>document.activeElement?.id==='projects');
+ await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  await page.screenshot({path:'artifacts/ui/home.png',fullPage:true});
  const before=await canvas.evaluate(c=>c.toDataURL());const box=await canvas.boundingBox();
  await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.mouse.down();
@@ -22,6 +29,20 @@ try{
  assert(await canvas.evaluate(el=>el.classList.contains('dragging')));await page.mouse.up();await page.waitForTimeout(150);
  assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),before,'sphere visibly rotates');
  await page.getByRole('button',{name:'reset',exact:true}).first().click();await page.waitForTimeout(450);
+ const right=page.getByRole('button',{name:'Rotate right',exact:true}).first();
+ for(let i=0;i<6;i++)await right.click();
+ await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.oraclePhase==='aiming');
+ await page.waitForTimeout(1200);
+ assert.equal(await canvas.getAttribute('data-oracle-phase'),'aiming','no early answer');
+ await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.oraclePhase==='revealed');
+ await page.waitForFunction(()=>Number(document.querySelector('.oracle-answer')?.style.opacity)>.9);
+ assert((await page.locator('.oracle-answer strong').first().innerText()).length>0);
+ await page.screenshot({path:'artifacts/ui/oracle.png',fullPage:true});
+ await page.getByRole('button',{name:'reset',exact:true}).first().click();await page.waitForTimeout(650);
+ assert.equal(await canvas.getAttribute('data-oracle-phase'),'idle');
+ await right.click();
+ await page.getByRole('button',{name:'Rotate left',exact:true}).first().click();
+ await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.frontPhase==='aligned');
  await page.getByRole('button',{name:'Roll ↵',exact:true}).click();
  await page.waitForFunction(()=>/^> /.test(document.querySelector('.decision-result')?.textContent??''));
  assert.match(await page.locator('.decision-result').innerText(),/^> (Build|Study)$/);
@@ -34,6 +55,13 @@ try{
  const answer=page.locator('.rpg-message.assistant p').first();await answer.waitFor();
  assert.match(await answer.innerText(),/國立臺灣大學護理背景/);
  assert(!/<think>|RELEVANT VER/i.test(await answer.innerText()));
+ for(let i=0;i<12;i++){await page.locator('.rpg-input input').fill('Eric 是誰？');await page.locator('.rpg-input button').click();}
+ const log=page.locator('.chat-scroll');
+ await log.evaluate(el=>el.scrollTop=el.scrollHeight);
+ assert(await log.evaluate(el=>el.scrollHeight>el.clientHeight),'independent conversation scroll');
+ const visible=async el=>el.evaluate(node=>{const r=node.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1&&r.height>0;});
+ assert(await visible(page.locator('.ai-page .ball-canvas')),'desktop ball visible');
+ assert(await visible(page.locator('.rpg-input')),'desktop composer visible');
  await page.screenshot({path:'artifacts/ui/ai.png',fullPage:true});
  await page.getByRole('link',{name:'作品',exact:true}).click();
  await page.locator('.portrait').waitFor();
@@ -53,6 +81,10 @@ try{
  await mobile.screenshot({path:'artifacts/ui/mobile-home.png',fullPage:true});
  await mobile.goto(base+'#/chat');await mobile.locator('.ai-page').waitFor();
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+ for(let i=0;i<8;i++){await mobile.locator('.rpg-input input').fill('Who is Eric?');await mobile.locator('.rpg-input button').click();}
+ assert(await visible(mobile.locator('.ai-page .ball-canvas')),'mobile ball visible');
+ assert(await visible(mobile.locator('.rpg-input')),'mobile composer visible');
+ assert(await mobile.locator('.chat-scroll').evaluate(el=>el.scrollHeight>el.clientHeight));
  await mobile.screenshot({path:'artifacts/ui/mobile-ai.png',fullPage:true});
  console.log('PASS real photo, direct CV, 3D rotation, random choice, verified Chinese answer, retained chat, writing and retired route, mobile width');
 }catch(e){if(page){console.error('URL',page.url());console.error('BODY',(await page.locator('body').innerText().catch(()=>'' )).slice(0,2000));await page.screenshot({path:'artifacts/ui/failure.png',fullPage:true}).catch(()=>{});}throw e;}finally{await browser.close();}

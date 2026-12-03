@@ -8,3 +8,79 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--mono);font-weight:600;line-height
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 
 .cache-confirm{color:var(--accent)!important}.model-session{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px;color:var(--sub);margin-top:12px}.model-session button{padding:5px 8px;font-size:11px}.ball-canvas{touch-action:none}.choice-inputs input:disabled{opacity:.6}.decision-result{font-weight:600}
+
+/* The classic answer floats from the back window, without blocking rotation. */
+.oracle-answer{position:absolute;pointer-events:none;left:50%;top:calc((100% - 49px)*.49);transform:translate(-50%,-50%);opacity:0;display:flex;flex-direction:column;align-items:center;gap:3px;max-width:144px;text-align:center;background:var(--paper);color:var(--accent);border:1px solid var(--accent);padding:7px 9px;box-shadow:0 2px 8px color-mix(in srgb,var(--ink) 10%,transparent);font:11px/1.3 var(--mono)}.oracle-answer:empty{border:0;padding:0;box-shadow:none}.oracle-caption{font-size:8px;letter-spacing:.07em;white-space:nowrap}.oracle-answer strong{font-size:12px;font-weight:700;line-height:1.25}.ball-help{min-height:18px}
+
+/* Identity: native photograph, terminal caret. No image conversion. */
+.name-block{gap:20px}.portrait{width:116px;height:116px;flex:0 0 auto;object-fit:contain;object-position:center;background:var(--well);filter:none;image-rendering:auto}
+.name-block h1{font-size:clamp(29px,4.1vw,56px)}.caret{display:inline-block;animation:terminal-caret 1.15s step-end infinite}
+@keyframes terminal-caret{0%,100%{opacity:1}50%{opacity:0}}
+/* Coordinated pointers annotate three real destinations, never delay content. */
+.agent-index{margin-top:30px;border-top:1px solid var(--line);font:11px/1.4 var(--mono)}
+.agent-index-head{display:flex;justify-content:space-between;gap:8px;padding:9px 0;color:var(--sub);font-size:10px}
+.agent-index-head>span:first-child{color:var(--accent);font-weight:700}
+.agent-lane{--agent-color:var(--accent);position:relative;display:grid;grid-template-columns:30px minmax(70px,.7fr) minmax(0,1.5fr) 21px;align-items:center;gap:7px;min-height:42px;padding:7px 0;border-top:1px dashed var(--line);text-decoration:none;isolation:isolate}
+.agent-lane:last-child{border-bottom:1px dashed var(--line)}
+.agent-symbol,.agent-arrow{color:var(--agent-color);font-weight:600}.agent-name{font-weight:600}.agent-detail{color:var(--sub);font-size:10px;overflow-wrap:anywhere}.agent-arrow{text-align:right;transition:transform .18s}.agent-lane:hover,.agent-lane:focus-visible{background:var(--tint);color:var(--ink)}.agent-lane:hover .agent-arrow{transform:translateX(3px)}
+.agent-clinical{--agent-color:#64744a;--swarm-delay:140ms;--swarm-origin:24px}
+.agent-research{--agent-color:#766b8e;--swarm-delay:280ms;--swarm-origin:-26px}
+.agent-engineering{--swarm-delay:0ms;--swarm-origin:-14px}
+:root[data-theme=dark] .agent-clinical{--agent-color:#c0ce9f}:root[data-theme=dark] .agent-research{--agent-color:#c3b4df}
+.agent-pointer-track{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:visible}
+.agent-pointer{position:absolute;left:0;top:54%;display:flex;align-items:flex-end;gap:2px;color:var(--agent-color);opacity:0;animation:swarm-glide 1.7s cubic-bezier(.2,.65,.2,1) var(--swarm-delay) both}
+.agent-pointer>span{font:9px/1.3 var(--mono);color:var(--paper);background:var(--agent-color);padding:1px 4px;white-space:nowrap}
+.agent-highlight{position:absolute;pointer-events:none;inset:2px 0;background:var(--agent-color);opacity:0;z-index:-1;animation:swarm-select 1.7s ease var(--swarm-delay) both}
+@keyframes swarm-glide{0%{left:7%;opacity:0;transform:translate(-100%,var(--swarm-origin))}12%{opacity:.95}42%{left:42%;transform:translate(-50%,-1px)}68%{left:84%;opacity:.95;transform:translate(-100%,2px)}85%{opacity:.8}100%{left:96%;opacity:0;transform:translate(-100%,2px)}}
+@keyframes swarm-select{0%,52%,100%{opacity:0}69%{opacity:.095}}
+.agent-lane:hover .agent-pointer,.agent-lane:focus-within .agent-pointer{animation:none;opacity:0}
+@media(prefers-reduced-motion:reduce){.agent-pointer-track,.agent-highlight{display:none!important}.caret{opacity:1!important}}
+/* Viewport-sized AI instrument and independently scrolling conversation. */
+.ai-page{width:min(1180px,calc(100% - 64px));height:calc(var(--app-viewport-height,100dvh) - var(--site-header-height,66px));min-height:0;padding:clamp(12px,3vh,36px) 0;display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:clamp(24px,5vw,72px);align-items:stretch;overflow:hidden}
+.ai-instrument{min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center}
+.ai-page .ai-heading{text-align:left;flex-shrink:0}
+.ai-page .ai-heading h1{font-size:clamp(22px,2.8vw,34px);margin:8px 0 5px}
+.ai-page .ball-stage{margin:14px auto 0;max-width:none;flex:0 1 auto;min-height:0}
+.ai-page .ball-canvas{height:min(44dvh,400px)}
+.ai-chat{margin:0;min-height:0;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--line);padding-left:clamp(20px,3vw,36px)}
+.ai-chat>.rpg-panel{display:flex;flex-direction:column;flex:1;min-height:0;max-height:100%;border-top:0;padding:0;gap:0}
+.chat-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:35px;border-bottom:1px solid var(--line);padding:0 0 9px;flex-shrink:0}
+.chat-toolbar-label{font-size:11px;color:var(--accent);font-weight:600}
+.chat-toolbar button{font-size:11px;padding:5px 8px;border:0;white-space:nowrap}
+.chat-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:12px 6px 10px 0}
+.ai-chat .rpg-conversation{max-height:none;overflow:visible;display:block}
+.ai-chat .rpg-message{padding:14px 0}
+.ai-chat .rpg-message p{font-size:15px}
+.ai-chat .rpg-stamp-row{padding-top:5px}
+.ai-chat .rpg-init{margin-bottom:10px}
+.ai-chat .rpg-input{margin:0;padding:12px 0 0;border-top:1px solid var(--line);flex-shrink:0}
+.ai-chat .rpg-input input{font-size:16px}
+.chat-latest{align-self:flex-end;font-size:10px;color:var(--accent);padding:5px 8px;flex-shrink:0;margin-bottom:5px}
+.chat-error{font-size:11px;padding:5px 0;flex-shrink:0}
+.ai-chat .model-session{flex-wrap:wrap;gap:6px}
+@media(max-width:800px){
+ .portrait{width:96px;height:96px}.name-block h1{font-size:clamp(27px,6.6vw,45px)}
+ .ai-page{width:calc(100% - 28px);padding:10px 0 max(10px,env(safe-area-inset-bottom));height:calc(var(--app-viewport-height,100dvh) - var(--site-header-height,96px));grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px}
+ .ai-instrument{justify-content:start;align-items:center}
+ .ai-page .ai-heading{text-align:center;width:100%}
+ .ai-page .ai-heading h1{font-size:19px;margin:3px 0}
+ .ai-page .ai-heading p{font-size:10px}
+ .ai-page .ai-heading .prompt{display:none}
+ .ai-page .ball-stage{max-width:420px;margin:0 auto}
+ .ai-page .ball-canvas{height:clamp(82px,calc(var(--app-viewport-height,100dvh) * .23),224px)}
+ .ai-page .ball-controls{padding:0 2px 2px;gap:3px;flex-wrap:nowrap}
+ .ai-page .ball-controls button{padding:3px 5px}
+ .ai-page .ball-help{font-size:9px;line-height:1.3;min-height:13px;padding:1px 0}
+ .ai-chat{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:6px}
+ .chat-toolbar{min-height:28px;padding:0 0 5px}
+ .chat-scroll{padding-top:8px}
+ .ai-chat .rpg-input{padding-top:7px}
+ .ai-chat .rpg-input input{padding:9px}
+ .ai-chat .rpg-input button{padding:8px 11px}
+ .ai-page .oracle-answer{max-width:106px;padding:3px 6px}
+ .ai-page .oracle-answer strong{font-size:10px}
+ .ai-page .oracle-caption{font-size:7px}
+}
+@media(max-width:420px){.portrait{width:86px;height:86px}.name-block{gap:12px}.name-block h1{font-size:clamp(25px,6.5vw,35px)}.role{white-space:normal}.agent-lane{grid-template-columns:23px minmax(60px,.65fr) minmax(0,1.45fr) 16px}}
+@media(max-height:620px) and (max-width:800px){.ai-page .ball-canvas{height:clamp(70px,16dvh,112px)}.ai-page .ai-heading p{display:none}.ai-page .ai-heading h1{font-size:15px}.ai-page .ball-help{display:none}.ai-page{gap:4px;padding-top:5px}.ai-page .ball-controls{font-size:9px}}
+@media(max-height:450px){.ai-page{height:auto;min-height:calc(100dvh - var(--site-header-height,66px));overflow:visible}.ai-chat{min-height:210px;max-height:calc(100dvh - var(--site-header-height,66px));}.ai-page .ball-canvas{height:110px}}

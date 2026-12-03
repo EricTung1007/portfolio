@@ -25,4 +25,12 @@ jobs:
         run: |
           ./node_modules/.bin/esbuild src/answer-filter.ts --bundle --platform=node --format=esm --outfile=/tmp/answer-filter.mjs
           node scripts/test-answer-filter.mjs
+      - name: Test ball interaction state
+        run: |
+          ./node_modules/.bin/esbuild src/ball-behavior.ts --bundle --platform=node --format=esm --outfile=/tmp/ball-behavior.mjs
+          node scripts/test-ball-behavior.mjs
+      - name: Test bounded grounded chat context
+        run: |
+          ./node_modules/.bin/esbuild src/chat-context.ts --bundle --platform=node --format=esm --outfile=/tmp/chat-context.mjs
+          node scripts/test-chat-context.mjs
       - run: npm run build

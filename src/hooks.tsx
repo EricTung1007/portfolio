@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import type { ChatLanguage } from './chat-engine.js';
+import type {HistoryMessage} from './chat-context.js';
 
 export function useReducedMotion(): boolean {
   if (typeof window === 'undefined') return false;
@@ -39,13 +40,13 @@ export function useWebLLM() {
     }
   };
 
-  const generate = async (question: string, onToken: (t: string) => void, language: ChatLanguage = 'en', onStreamDelta?: (text:string)=>void): Promise<void> => {
+  const generate = async (question: string, onToken: (t: string) => void, language: ChatLanguage = 'en', onStreamDelta?: (text:string)=>void,history:HistoryMessage[]=[]): Promise<void> => {
     const engine = engineRef.current;
     if (!engine) throw new Error('Not initialized');
 
     setStatus('generating');
     try {
-      await engine.generate(question,t=>{if(mounted.current)onToken(t);},language,t=>{if(mounted.current)onStreamDelta?.(t);});
+      await engine.generate(question,t=>{if(mounted.current)onToken(t);},language,t=>{if(mounted.current)onStreamDelta?.(t);},history);
       if(mounted.current)setStatus('ready');
     } catch (e: unknown) {
       if(mounted.current){setStatus('error');setErrMsg(e instanceof Error ? e.message : String(e));}

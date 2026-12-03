@@ -24,7 +24,7 @@ export function answerFromVerifiedProfile(question: string, language: DeskLangua
     return zh ? '你可以詢問 Eric 的公開資料。你可以詢問他的背景、專案、經歷、技術與學術發表，也可以直接開啟 CV。' :
       'Ask about Eric’s background, projects, experience, skills or publications. His CV is available from the navigation.';
   }
-  if (has(q,['who is','who are','about eric','tell me about eric','introduce','eric是誰','eric 是誰','介紹 eric','關於 eric','你是誰','你是什麼'])) {
+  if (has(q,['who is','who are','about eric','tell me about eric','introduce','eric是誰','eric 是誰','介紹 eric','關於 eric','介紹一下他','介紹他','介紹一下自己','你是誰','你是什麼'])) {
     return zh
       ? 'Eric Tung 是具有國立臺灣大學護理背景的後端與 AI 開發者，專注本地 LLM 推論、RAG 與臨床流程相關軟體。他將護理實務經驗結合程式開發，設計兼顧隱私、可靠性與使用者需求的系統。'
       : 'Eric Tung is a backend and AI developer with a nursing background from National Taiwan University. His work includes local LLM inference, retrieval-augmented generation, and healthcare software designed around real clinical workflows.';

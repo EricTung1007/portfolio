@@ -53,7 +53,11 @@ export function startGravity(mode:GravityMode,reset:()=>void){
  const label=document.createElement('span'),btn=document.createElement('button');
  label.textContent='g = '+(mode==='moon'?'1.62':mode==='zero'?'0':mode==='reverse'?'-9.81':'9.81')+' · '+(zh?'拖曳投擲':'drag to throw');
  btn.type='button';btn.textContent=zh?'[ 還原 ]':'[ reset ]';btn.setAttribute('aria-label',zh?'還原頁面':'Reset page');
- bar.append(label,btn);
+ const tiltBtn=document.createElement('button'),acts=document.createElement('span');
+ const canTilt=typeof DeviceOrientationEvent!=='undefined'&&matchMedia('(pointer:coarse)').matches;
+ tiltBtn.type='button';tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';tiltBtn.setAttribute('aria-pressed','false');tiltBtn.setAttribute('aria-label',zh?'用手機傾斜控制重力':'Control gravity by tilting the phone');
+ acts.className='gravity-acts';if(canTilt)acts.append(tiltBtn);acts.append(btn);
+ bar.append(label,acts);
  if(reduced)bar.style.animation='none';
  document.body.append(layer,bar);root.dataset.gravity=mode;if(keep)root.dataset.gravityHeader='';
  const barH=bar.offsetHeight;
@@ -61,8 +65,8 @@ export function startGravity(mode:GravityMode,reset:()=>void){
  const frac=(p:Piece,goUp:boolean)=>{const f=Math.min(1,Math.max(0,(p.y0+p.h/2)/h));return goUp?1-f:f;};
  let orbitRoot:ReturnType<typeof createRoot>|null=null;
  if(mode==='zero'){const holder=document.createElement('div');holder.className='gravity-orbit';layer.append(holder);orbitRoot=createRoot(holder);orbitRoot.render(createElement(EightBall,{lang:zh?'zh':'en',orbital:true}));}
- let frame=0,last=0,acc=0,t0=0,floor=h-(reduced?barH:0),leaving=false,drag:{p:Piece;id:number;dx:number;dy:number;x:number;y:number;t:number}|null=null;
  const g=mode==='moon'?260:mode==='zero'?0:mode==='reverse'?-1500:1500;
+ let frame=0,last=0,acc=0,t0=0,floor=h-(reduced?barH:0),leaving=false,gy=g,gx=0,tiltOn=false,tilt:{r:number;d:number}|null=null,onTilt:((e:DeviceOrientationEvent)=>void)|null=null,drag:{p:Piece;id:number;dx:number;dy:number;x:number;y:number;t:number}|null=null;
  const draw=(now=0)=>{for(const p of pieces){let jx=0;if(p.wait!==undefined&&t0&&now-t0>p.wait-150&&!p.held)jx=Math.round(Math.sin(now/22+p.y0))*.8;p.el.style.transform='translate3d('+(p.x+jx).toFixed(2)+'px,'+p.y.toFixed(2)+'px,0)';}};
  if(reduced&&g){for(let i=0;i<300;i++)stepGravity(pieces,w,floor,1/120,g,ceiling);draw();}
  else if(!reduced){for(const p of pieces){p.wait=frac(p,up)*SWEEP;p.held=true;}sweep(up);}
@@ -72,7 +76,7 @@ export function startGravity(mode:GravityMode,reset:()=>void){
   const since=now-t0;
   if(!reduced)floor=h-barH*ease(Math.min(1,since/SWEEP));
   for(const p of pieces)if(p.wait!==undefined&&since>=p.wait){p.wait=undefined;if(!drag||drag.p!==p)p.held=false;}
-  while(acc>=1/120){stepGravity(pieces,w,floor,1/120,g,ceiling);acc-=1/120;}
+  while(acc>=1/120){stepGravity(pieces,w,floor,1/120,gy,ceiling,gx);acc-=1/120;}
   draw(now);frame=requestAnimationFrame(tick);
  }
  frame=requestAnimationFrame(tick);
@@ -96,7 +100,27 @@ export function startGravity(mode:GravityMode,reset:()=>void){
   frame=requestAnimationFrame(step);
  };
  btn.addEventListener('click',leave);
+ const tiltStop=()=>{if(onTilt)removeEventListener('deviceorientation',onTilt);onTilt=null;tiltOn=false;gy=g;gx=0;tiltBtn.setAttribute('aria-pressed','false');tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';};
+ const tiltStart=()=>{
+  const G=mode==='zero'?500:Math.abs(g)||1500,sign=mode==='reverse'?-1:1;let got=false,sr=0,sd=1;
+  onTilt=(e:DeviceOrientationEvent)=>{
+   if(e.beta==null||e.gamma==null)return;got=true;
+   const b=e.beta*Math.PI/180,c=e.gamma*Math.PI/180,x=Math.cos(b)*Math.sin(c),y=-Math.sin(b);
+   const a=((screen.orientation?.angle??0)%360+360)%360;
+   const [r,u]=a===90?[-y,x]:a===180?[-x,-y]:a===270?[y,-x]:[x,y];
+   sr+=(r-sr)*.25;sd+=(-u-sd)*.25;
+   gx=sign*sr*G;gy=sign*sd*G;
+  };
+  addEventListener('deviceorientation',onTilt);tiltOn=true;tiltBtn.setAttribute('aria-pressed','true');tiltBtn.textContent=zh?'[ 傾斜 ✓ ]':'[ tilt ✓ ]';
+  setTimeout(()=>{if(tiltOn&&!got){tiltStop();tiltBtn.textContent=zh?'[ 無感測器 ]':'[ no sensor ]';}},1500);
+ };
+ tiltBtn.addEventListener('click',async()=>{
+  if(tiltOn){tiltStop();return;}
+  const D=DeviceOrientationEvent as unknown as {requestPermission?:()=>Promise<string>};
+  try{if(D.requestPermission&&await D.requestPermission()!=='granted'){tiltBtn.textContent=zh?'[ 已拒絕 ]':'[ denied ]';return;}}catch{tiltBtn.textContent=zh?'[ 已拒絕 ]':'[ denied ]';return;}
+  if(!leaving)tiltStart();
+ });
  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();}};
  layer.addEventListener('pointerdown',down);layer.addEventListener('pointermove',move);layer.addEventListener('pointerup',up2);layer.addEventListener('pointercancel',up2);layer.addEventListener('lostpointercapture',up2);window.addEventListener('keydown',key,true);window.addEventListener('resize',reset);window.addEventListener('hashchange',reset);
- return()=>{cancelAnimationFrame(frame);orbitRoot?.unmount();layer.remove();bar.remove();delete root.dataset.gravity;delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',reset);window.removeEventListener('hashchange',reset);};
+ return()=>{if(onTilt)removeEventListener('deviceorientation',onTilt);cancelAnimationFrame(frame);orbitRoot?.unmount();layer.remove();bar.remove();delete root.dataset.gravity;delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',reset);window.removeEventListener('hashchange',reset);};
 }

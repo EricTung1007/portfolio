@@ -267,6 +267,8 @@ html[data-gravity=zero][data-gravity-leave] main .ball-stage{visibility:visible;
 @keyframes gravity-bar-out{to{transform:translateY(100%)}}
 .gravity-bar{position:fixed;left:0;right:0;bottom:0;z-index:9;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:calc(38px + env(safe-area-inset-bottom));padding:0 14px env(safe-area-inset-bottom);background:var(--paper);border-top:1px solid var(--line);font:11px/1 var(--mono);color:var(--sub);animation:gravity-bar-in .52s cubic-bezier(.2,.7,.2,1) both}
 .gravity-bar.out{animation:gravity-bar-out .4s ease-in both}
+.gravity-bar>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gravity-acts{display:flex;gap:8px;flex:none}
 .gravity-bar button{min-height:28px;padding:0 8px;border:1px solid var(--control);background:transparent;color:var(--accent);font:inherit;cursor:pointer}
 .gravity-bar button:hover{background:var(--tint)}
 .gravity-scan{position:absolute;left:0;right:0;top:0;height:1px;background:var(--accent);pointer-events:none;z-index:1}
@@ -317,3 +319,7 @@ html[data-theme=dark]{--control:#7d857b}
 .post-row{align-items:start}
 .post-row .build-text{display:inline}
 .post-row time,.post-row>span:last-child{padding-top:3px}
+
+/* iOS zooms into inputs under 16px and stays zoomed. */
+@media(pointer:coarse){input,select,textarea{font-size:16px!important}}
+html,body{overflow-x:clip}

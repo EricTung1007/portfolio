@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState,type ReactNode,type KeyboardEvent as ReactKeyboardEvent} from 'react';
+import {discover} from './visitor-memory.js';
 import {BuildText} from './build-text.js';
 import {localizedKnowledge} from './localization.js';
 import {
@@ -48,7 +49,7 @@ const SBAR_LABEL={en:['S  Situation','B  Background','A  Assessment','R  Recomme
 /* 4. Print sheet: the home page prints as a one-page handover sheet. */
 export function PrintSheet({lang}:{lang:Lang}){
  const [printed,setPrinted]=useState(()=>new Date());
- useEffect(()=>{const h=()=>setPrinted(new Date());window.addEventListener('beforeprint',h);return()=>window.removeEventListener('beforeprint',h);},[]);
+ useEffect(()=>{const h=()=>{discover('print');setPrinted(new Date());};window.addEventListener('beforeprint',h);return()=>window.removeEventListener('beforeprint',h);},[]);
  const f=sbarFacts(lang),sections=[f.s,f.b,f.a,f.r];
  return <section className="print-sheet" aria-hidden="true">
   <header><strong>{t(lang,'HANDOVER SHEET','交班單')}</strong><span>{localDate(printed)}</span></header>
@@ -85,10 +86,11 @@ export function NotFound({lang,path}:{lang:Lang;path:string}){
 export function FooterDetails({lang}:{lang:Lang}){
  const [open,setOpen]=useState(false),[info,setInfo]=useState('');
  const now=new Date(),lines:string[]=[];
+ useEffect(()=>{if(isNight(now))discover('night');if(isNursesDay(now)||magritteDay(now))discover('calendar');},[]);
  if(isNight(now))lines.push(t(lang,'Still up? Night shift, or just curious? Either is fine.','還沒睡？值夜班，還是只是好奇？都好。'));
  if(isNursesDay(now))lines.push(t(lang,'May 12 is International Nurses Day.','5 月 12 日是國際護師節。'));
  const toggle=()=>{
-  if(!open){
+  if(!open){discover('build');
    const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
    const res=performance.getEntriesByType('resource') as PerformanceResourceTiming[];
    const bytes=res.reduce((s,r)=>s+(r.transferSize||r.encodedBodySize||0),0)+(nav?.transferSize||nav?.encodedBodySize||0);
@@ -153,7 +155,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
  useEffect(()=>{
   let saved='';
   const change=()=>{
-   if(document.hidden){saved=document.title;document.title=t(live.current.lang,'ceci n’est pas un portfolio','這不是一個作品集');}
+   if(document.hidden){discover('tab');saved=document.title;document.title=t(live.current.lang,'ceci n’est pas un portfolio','這不是一個作品集');}
    else if(saved){document.title=saved;saved='';}
   };
   document.addEventListener('visibilitychange',change);
@@ -162,7 +164,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
 
  /* 18. Terminal too small. */
  useEffect(()=>{
-  const check=()=>setSmall(innerWidth<280||innerHeight<180);
+  const check=()=>{const small=innerWidth<280||innerHeight<180;setSmall(small);if(small)discover('small');};
   check();addEventListener('resize',check);return()=>removeEventListener('resize',check);
  },[]);
 
@@ -170,7 +172,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
  useEffect(()=>{
   let buffer='',bufferAt=0,gAt=0,hoverBall:HTMLCanvasElement|null=null,probe:{stop:()=>void}|null=null,clicks=0,clickAt=0;
   const stopProbe=()=>{probe?.stop();probe=null;};
-  const startProbe=(canvas:HTMLCanvasElement)=>{
+  const startProbe=(canvas:HTMLCanvasElement)=>{discover('instrument');
    stopProbe();
    const out=document.createElement('div');out.className='ball-readout';out.setAttribute('aria-hidden','true');document.body.appendChild(out);
    let frame=0,prev:number[]|null=null,prevAt=0,omega=0;
@@ -185,16 +187,16 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
    probe={stop:()=>{cancelAnimationFrame(frame);out.remove();}};
   };
   const keydown=(e:KeyboardEvent)=>{
-   if(e.isComposing||e.metaKey||e.ctrlKey||e.altKey||typing(e.target)||document.documentElement.dataset.gravity)return;
+   if(e.isComposing||e.metaKey||e.ctrlKey||e.altKey||typing(e.target)||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)return;
    const now=performance.now(),k=e.key;
    if(k==='d'&&hoverBall&&!e.repeat&&!probe){startProbe(hoverBall);return;}
    if(e.repeat)return;
-   if(k.length===1){buffer=(now-bufferAt>1600?'':buffer)+k.toLowerCase();bufferAt=now;buffer=buffer.slice(-4);if(buffer==='sbar'){buffer='';setSbar(true);return;}}
-   if(k==='?'){e.preventDefault();setHelp(h=>!h);return;}
+   if(k.length===1){buffer=(now-bufferAt>1600?'':buffer)+k.toLowerCase();bufferAt=now;buffer=buffer.slice(-4);if(buffer==='sbar'){buffer='';discover('handover');setSbar(true);return;}}
+   if(k==='?'){discover('keys');e.preventDefault();setHelp(h=>!h);return;}
    if(gAt&&now-gAt<900){const go=({w:'#/weekly',h:'#/portfolio',a:'#/chat'} as Record<string,string|undefined>)[k];gAt=0;if(go){e.preventDefault();location.hash=go;return;}}
    if(k==='g'){gAt=now;return;}
    if(k===':'&&live.current.view!=='chat'){e.preventDefault();dispatchEvent(new Event('portfolio-shell-open'));return;}
-   if(k==='8'&&live.current.view==='home'){dispatchEvent(new Event('portfolio-roll'));return;}
+   if(k==='8'&&live.current.view==='home'){discover('roll');dispatchEvent(new Event('portfolio-roll'));return;}
    if(k==='j'||k==='k'){
     const items=Array.from(document.querySelectorAll<HTMLElement>('.record,.post-row,.publication'));if(!items.length)return;
     const down=k==='j',target=down?items.find(el=>el.getBoundingClientRect().top>96):[...items].reverse().find(el=>el.getBoundingClientRect().top<-4);
@@ -208,7 +210,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
   const click=(e:MouseEvent)=>{
    if(!(e.target as Element|null)?.closest?.('.brand'))return;
    const now=performance.now();clicks=now-clickAt<800?clicks+1:1;clickAt=now;
-   if(clicks===3){clicks=0;show({text:t(live.current.lang,'detected: ','偵測到：')+(navigator.platform||'unknown')+' → '+live.current.filename});}
+   if(clicks===3){discover('platform');clicks=0;show({text:t(live.current.lang,'detected: ','偵測到：')+(navigator.platform||'unknown')+' → '+live.current.filename});}
   };
   addEventListener('keydown',keydown);addEventListener('keyup',keyup);addEventListener('blur',stopProbe);
   document.addEventListener('pointerover',over);document.addEventListener('pointerout',out);
@@ -229,7 +231,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
   const max=()=>document.documentElement.scrollHeight-innerHeight;
   let saved=0;try{saved=parseFloat(localStorage.getItem(key)||'0')||0;}catch{/* private mode */}
   const timer=window.setTimeout(()=>{
-   if(saved>.08&&saved<.96&&scrollY<40&&max()>0)show({text:t(live.current.lang,'resume at ','接著讀 ')+Math.round(saved*100)+'%',action:{label:'↓',run:()=>{scrollTo({top:saved*max(),behavior:reduced()?'auto':'smooth'});setToast(null);}}},7000);
+   if(saved>.08&&saved<.96&&scrollY<40&&max()>0){discover('resume');show({text:t(live.current.lang,'resume at ','接著讀 ')+Math.round(saved*100)+'%',action:{label:'↓',run:()=>{scrollTo({top:saved*max(),behavior:reduced()?'auto':'smooth'});setToast(null);}}},7000);}
   },700);
   let frame=0;
   const save=()=>{frame=0;const m=max();if(m<=0)return;const p=scrollY/m;try{if(p>=.97)localStorage.removeItem(key);else if(p>.05)localStorage.setItem(key,p.toFixed(3));}catch{/* ignore */}};

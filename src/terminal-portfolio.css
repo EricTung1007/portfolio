@@ -229,3 +229,25 @@ html{scroll-behavior:auto}
 .post-table-shell[data-edge-left=true]::before,.post-table-shell[data-edge-right=true]::after{opacity:.9}
 @media(pointer:coarse){.code-copy{opacity:1}}
 @media(prefers-reduced-motion:reduce){.code-copy,.post-table-shell::before,.post-table-shell::after{transition:none}}
+
+/* The ribbon occupies negative space; text is also cut out at its measured line boxes. */
+.cursor-trace{z-index:0}
+.shell{position:relative;z-index:1}
+.footer-terminal{min-width:0;max-width:100%;flex:0 1 auto}
+.footer-prompt{border:0;background:transparent;padding:0;color:inherit;font:inherit;text-align:left}
+.footer-prompt:hover:not(:disabled){background:transparent;color:var(--accent)}
+.footer-prompt[aria-expanded=true]{color:var(--accent)}
+.hidden-shell{margin-top:9px;max-width:min(100%,48ch);font:12px/1.55 var(--mono)}
+.hidden-shell label{display:flex;align-items:center;gap:8px}
+.hidden-shell input{min-width:0;width:29ch;max-width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);outline-offset:2px;padding:2px 0}
+.hidden-shell pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:8px 0 0}
+.hidden-shell .shell-response{max-height:13em;overflow:auto}
+.hidden-shell a{display:inline-block;margin-top:4px;color:var(--accent)}
+.hidden-answer .byte-lattice{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;max-width:440px;margin:28px 0 12px}
+.byte-lattice button{display:grid;gap:6px;min-width:0;padding:10px 0;justify-items:center;color:var(--sub)}
+.byte-lattice button span{font-size:clamp(15px,4vw,26px);line-height:1.2}
+.byte-lattice button small{font-size:10px}
+.byte-lattice button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--tint)}
+.hidden-answer .byte-result{font:12px/1.6 var(--mono);color:var(--accent);margin-bottom:26px}
+.hidden-answer>p:not(.byte-result){max-width:52ch;margin:18px 0;font:16px/1.65 var(--body)}
+.hidden-answer>.prompt:last-child{display:inline-block;margin-top:12px}

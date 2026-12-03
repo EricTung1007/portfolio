@@ -1,0 +1,34 @@
+import {knowledge} from './data.js';
+import {ORACLE_ANSWERS,randomAnswerIndex} from './ball-behavior.js';
+type Lang='en'|'zh';
+export type ShellResult={text:string;action?:'clear'|'exit';href?:string;label?:string};
+export function publicChecksum(){
+ // FNV-1a of the actual public record JSON, a checksum rather than a security claim.
+ let h=2166136261;for(const byte of new TextEncoder().encode(JSON.stringify(knowledge))){h=Math.imul(h^byte,16777619);}
+ return (h>>>0).toString(16).padStart(8,'0');
+}
+export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performance.now(),now=new Date()):ShellResult|null{
+ const q=input.trim().replace(/^\$\s+/,'').replace(/\s+/g,' ').toLowerCase(),zh=lang==='zh';
+ const explicit=/^\$\s/.test(input.trim());
+ const t=(en:string,cn:string)=>zh?cn:en;
+ // The AI's factual questions are not a shell. Only exact, distinctive commands
+ // or an explicit shell prompt are intercepted there.
+ if(chat&&!explicit&&!['ls -a','man portfolio','cat .answer','cat .plan','cat .sig','fortune','uptime','pwd','tree','42','0x2a'].includes(q))return null;
+ switch(q){
+ case 'help':case 'man portfolio':return {text:'whoami  pwd  ls  tree  uptime  date  fortune\nls -a  cat <file>  clear  exit'};
+ case 'whoami':return {text:knowledge.profile.name+'\n'+knowledge.profile.tagline};
+ case 'pwd':return {text:'~/work'};
+ case 'ls':return {text:'projects/  experience/  research/  weekly/  CV.pdf'};
+ case 'ls -a':return {text:'.  ..  .answer  .plan  .sig\nprojects/  experience/  research/  weekly/  CV.pdf'};
+ case 'tree':return {text:'~\n├── work\n│   ├── projects ('+knowledge.projects.length+')\n│   ├── experience ('+knowledge.experience.length+')\n│   └── research\n├── chat\n└── weekly'};
+ case 'cat .answer':case '42':case '0x2a':return {text:t('42 = 0x2A = 101010₂\ntry grep 0x2a in weekly.','42 = 0x2A = 101010₂\n試著在週刊搜尋 0x2a。'),href:'#/writing/.answer',label:'0x2A'};
+ case 'cat .plan':return {text:t('Local first. Evidence before inference.\nMake the interface respond to the hand, not a timer.\nLeave room for discovery.','本地優先。先有證據，再作推論。\n讓介面回應操作，而非計時器。\n保留探索的空間。')};
+ case 'cat .sig':return {text:'FNV-1a / public profile\n'+publicChecksum()+'\n'+knowledge.projects.length+' projects · '+knowledge.experience.length+' experience records'};
+ case 'fortune':return {text:ORACLE_ANSWERS[randomAnswerIndex()][zh?1:0]};
+ case 'date':return {text:now.toLocaleString(zh?'zh-TW':'en-GB',{dateStyle:'medium',timeStyle:'medium'})};
+ case 'uptime':{const seconds=Math.max(0,Math.floor(elapsed/1000));return {text:t('page session','本頁工作階段')+' '+Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m '+seconds%60+'s'};}
+ case 'clear':return {text:'',action:'clear'};
+ case 'exit':return {text:'',action:'exit'};
+ default:return chat&&!explicit?null:{text:t('command not found · try man portfolio','找不到指令 · 試試 man portfolio')};
+ }
+}

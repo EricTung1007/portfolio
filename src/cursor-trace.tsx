@@ -1,4 +1,5 @@
 import {useEffect,useRef} from 'react';
+import {protectedRects} from './trace-protection.js';
 import {CELL_X,CELL_Y,RADIUS_X,RADIUS_Y,MAX_CELLS,GLYPHS,LIFETIME,brushStrength,agedStrength,glyphStyle,brushScale,smoothSpeed} from './trace-field.js';
 /**
  * Fixed glyph lattice; atlas rendering adapted from MIT ascii-cursor-trail
@@ -15,8 +16,10 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   const context=canvas.getContext('2d');if(!context)return;const ctx:CanvasRenderingContext2D=context;
   const atlas=document.createElement('canvas'),a=atlas.getContext('2d');if(!a)return;
   const cells=new Map<string,Cell>();let frame=0,last:{x:number;y:number;t:number;speed:number;scale:number}|null=null,tileX=CELL_X,tileY=CELL_Y,dpr=1,disposed=false;
+  let maskDirty=true,protectedLines:DOMRect[]=[];
+  const invalidate=()=>{maskDirty=true;};
   const clear=()=>{cancelAnimationFrame(frame);frame=0;cells.clear();last=null;ctx.clearRect(0,0,innerWidth,innerHeight);canvas.dataset.cells='0';canvas.dataset.rings='0';canvas.dataset.brushWidth='0';};
-  const resize=()=>{clear();dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
+  const resize=()=>{invalidate();clear();dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
    tileX=Math.round(CELL_X*dpr);tileY=Math.round(CELL_Y*dpr);atlas.width=tileX*GLYPHS.length;atlas.height=tileY;
    a.font='500 '+Math.round(14*dpr)+'px "Geist Mono", monospace';a.textAlign='center';a.textBaseline='middle';a.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--trace-ink').trim()||'#292929';
    GLYPHS.forEach((g,i)=>a.fillText(g,i*tileX+tileX/2,tileY*.49));
@@ -30,7 +33,13 @@ export function CursorTrace({enabled}:{enabled:boolean}){
     ctx.globalAlpha=style.alpha;
     ctx.drawImage(atlas,style.glyph*tileX,0,tileX,tileY,c.x*CELL_X,c.y*CELL_Y,CELL_X,CELL_Y);
    }
-   ctx.globalAlpha=1;canvas.dataset.cells=String(cells.size);canvas.dataset.rings=String(rings);
+   ctx.globalAlpha=1;
+   if(maskDirty){protectedLines=protectedRects();maskDirty=false;}
+   // Erase the whole glyph wherever it could touch rendered text, not only the cursor point.
+   ctx.globalCompositeOperation='destination-out';
+   for(const r of protectedLines)ctx.fillRect(r.left-4,r.top-3,r.width+8,r.height+6);
+   ctx.globalCompositeOperation='source-over';
+   canvas.dataset.protectedRects=String(protectedLines.length);canvas.dataset.cells=String(cells.size);canvas.dataset.rings=String(rings);
    if(cells.size)frame=requestAnimationFrame(draw);
   }
   function stamp(px:number,py:number,now:number,scale:number){
@@ -74,9 +83,12 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   const move=(e:PointerEvent)=>{const samples=e.getCoalescedEvents?.()??[];if(samples.length){for(const s of samples)moveSample(s);}else moveSample(e);};
   const leave=(e:PointerEvent)=>{if(!e.relatedTarget)last=null;};const visibility=()=>{if(document.hidden)clear();};const change=()=>{refresh();};
   const refresh=()=>{if(fine.matches&&!reduced.matches)resize();else{clear();canvas.width=1;canvas.height=1;}};
-  refresh();const theme=new MutationObserver(refresh);theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
+  refresh();const layout=new ResizeObserver(invalidate);layout.observe(document.body);
+  const mutations=new MutationObserver(invalidate);mutations.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','class','lang']});
+  window.addEventListener('scroll',invalidate,{passive:true,capture:true});
+  const theme=new MutationObserver(refresh);theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
   window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerout',leave,{passive:true});window.addEventListener('resize',refresh);document.addEventListener('visibilitychange',visibility);fine.addEventListener('change',change);reduced.addEventListener('change',change);
-  return()=>{disposed=true;clear();theme.disconnect();window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);window.removeEventListener('resize',refresh);document.removeEventListener('visibilitychange',visibility);fine.removeEventListener('change',change);reduced.removeEventListener('change',change);};
+  return()=>{disposed=true;clear();theme.disconnect();layout.disconnect();mutations.disconnect();window.removeEventListener('scroll',invalidate,true);window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);window.removeEventListener('resize',refresh);document.removeEventListener('visibilitychange',visibility);fine.removeEventListener('change',change);reduced.removeEventListener('change',change);};
  },[enabled]);
  return enabled?<canvas className="cursor-trace" ref={ref} aria-hidden="true" data-cells="0" data-rings="0" data-brush-width="0"/>:null;
 }

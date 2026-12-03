@@ -29,6 +29,11 @@ try{
  await page.mouse.move(32,300);await page.mouse.move(200,340,{steps:12});
  await page.waitForFunction(()=>Number(document.querySelector('.cursor-trace')?.dataset.cells)>10&&Number(document.querySelector('.cursor-trace')?.dataset.rings)>0);
  await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');
+ const heading=await page.locator('.name-block h1').boundingBox();
+ await page.mouse.move(heading.x-30,heading.y+heading.height/2);await page.mouse.move(heading.x+heading.width+30,heading.y+heading.height/2,{steps:12});
+ await page.waitForFunction(()=>Number(document.querySelector('.cursor-trace')?.dataset.protectedRects)>0&&Number(document.querySelector('.cursor-trace')?.dataset.cells)>0);
+ assert(await page.evaluate(()=>{const c=document.querySelector('.cursor-trace'),r=document.querySelector('.name-block h1 .build-reserve').getBoundingClientRect(),d=c.width/innerWidth;const data=c.getContext('2d').getImageData(Math.floor((r.left+2)*d),Math.floor((r.top+2)*d),Math.max(1,Math.floor((r.width-4)*d)),Math.max(1,Math.floor((r.height-4)*d))).data;return !data.some((v,i)=>i%4===3&&v!==0);}), 'trace cannot overlap the actual heading text');
+ await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');
  await page.evaluate(async()=>{const fire=(x,y)=>document.body.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:x,clientY:y,pointerType:'mouse'}));fire(40,400);for(let i=1;i<=5;i++){await new Promise(r=>setTimeout(r,60));fire(40+i*5,400);}});
  const wide=Number(await page.locator('.cursor-trace').getAttribute('data-brush-width'));
  await page.evaluate(async()=>{await new Promise(r=>setTimeout(r,16));document.body.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:280,clientY:400,pointerType:'mouse'}));});
@@ -84,6 +89,7 @@ try{
  await page.locator('.rpg-input input').fill('他現在在哪裡工作？');await page.locator('.rpg-input button').click();
  assert.match(await page.locator('.rpg-message.assistant p').last().innerText(),/華厚/);
  assert(await page.getByRole('button',{name:'清除對話',exact:true}).isVisible());
+ await page.locator('.rpg-input input').fill('cat .sig');await page.locator('.rpg-input button').click();assert.match(await page.locator('.rpg-message.assistant').last().innerText(),/FNV-1a/);await page.locator('.rpg-input input').fill('他現在在哪裡工作？');await page.locator('.rpg-input button').click();
  const composer=page.locator('.rpg-input input');await composer.fill('draft');await composer.press('End');await composer.press('ArrowUp');assert.equal(await composer.inputValue(),'他現在在哪裡工作？');await composer.press('ArrowDown');assert.equal(await composer.inputValue(),'draft');
  for(let i=0;i<12;i++){await page.locator('.rpg-input input').fill('Eric 是誰？');await page.locator('.rpg-input button').click();}
  const log=page.locator('.chat-scroll');
@@ -109,13 +115,13 @@ try{
  await page.locator('.writing').waitFor();
  assert.equal(await page.locator('.post-row').filter({hasText:'英文原文'}).count(),0,'all current articles have Chinese translations');
  const search=page.getByRole('searchbox',{name:'搜尋文章'});await search.fill('no_result_zz_452');assert.equal(await page.locator('.post-row').count(),0);assert(await page.locator('.search-empty').isVisible());await search.press('Escape');assert(await page.locator('.post-row').count()>0);
- await search.fill('AI');assert(await page.locator('.post-row mark').count()>0);await search.fill('[');assert(await page.locator('.writing').isVisible());await search.press('Escape');
+ await search.fill('0x2a');assert.equal(await page.locator('.hidden-result').count(),1);await search.press('Escape');assert.equal(await page.locator('.hidden-result').count(),0);await search.fill('AI');assert(await page.locator('.post-row mark').count()>0);await search.fill('[');assert(await page.locator('.writing').isVisible());await search.press('Escape');
  await search.blur();await page.keyboard.press('/');assert(await search.evaluate(el=>document.activeElement===el));await search.press('ArrowDown');assert(await page.locator('.post-row').first().evaluate(el=>document.activeElement===el));await page.keyboard.press('ArrowUp');assert(await search.evaluate(el=>document.activeElement===el));
  const article=page.locator('.post-row').nth(8);await article.scrollIntoViewIfNeeded();const saved=await page.evaluate(()=>scrollY);await article.click();await page.locator('.article-body').waitFor();assert(await page.locator('.site-header.reading-header').count());
  await page.getByRole('link',{name:/cd 週刊/}).click();await page.locator('.search-line').waitFor();assert(Math.abs(await page.evaluate(()=>scrollY)-saved)<20,'weekly list restores reader position');
  await page.locator('.post-row').first().click();await page.locator('.article-body').waitFor();
  await page.screenshot({path:'artifacts/ui/article.png',fullPage:true});
- await page.goto(base+'#/punch');await page.locator('.portrait').waitFor();
+ await page.locator('.footer-prompt').click();const terminal=page.locator('.hidden-shell input');await terminal.fill('ls -a');await terminal.press('Enter');assert.match(await page.locator('.shell-response').innerText(),/\.answer/);await terminal.fill('cat .answer');await terminal.press('Enter');await page.locator('.shell-response a').click();await page.locator('.hidden-answer').waitFor();assert.match(await page.locator('.hidden-answer h1').innerText(),/0x2A/);await page.locator('.byte-lattice button').last().click();assert.match(await page.locator('.byte-result').innerText(),/DEC 043/);await page.goto(base+'#/punch');await page.locator('.portrait').waitFor();
  assert.equal(await page.locator('.punch-golden-banner,.retro-card-machine').count(),0);
  assert.equal(errors.length,0,errors.join('\n'));
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'});

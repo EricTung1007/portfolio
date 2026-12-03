@@ -1,4 +1,4 @@
-import { knowledge } from './data.js';
+import {localizedKnowledge} from './localization.js';
 
 export type DeskLanguage = 'en' | 'zh';
 
@@ -15,6 +15,7 @@ export function answerFromVerifiedProfile(question: string, language: DeskLangua
   const q = normalize(question);
   if (!q) return null;
   const zh = language === 'zh';
+  const knowledge=localizedKnowledge(language);
   const name = 'Eric Tung';
 
   // A deterministic abstention for facts that are absent. Do not send to the LLM.
@@ -32,7 +33,7 @@ export function answerFromVerifiedProfile(question: string, language: DeskLangua
   if (has(q,['ai project','projects','project','portfolio','built','build','work on','專案','作品','做過哪些','做過什麼','做過甚麼','開發什麼','可以做什麼','建造'])) {
     const items = knowledge.projects.map(p => `• ${p.title}: ${p.description[0]}`).join('\n');
     return zh
-      ? '公開資料列出的主要專案如下：\n' + knowledge.projects.map(p => `• ${p.title}：${p.role}。相關內容可在網站作品區與 GitHub 查看。`).join('\n')
+      ? '公開資料列出的主要專案如下：\n' + knowledge.projects.map(p => `• ${p.title}：${p.description[0]}`).join('\n')
       : 'Eric’s published projects include:\n' + items;
   }
   if (has(q,['experience','career','intern','job','worked','employment','employer','company','經歷','實習','工作','職涯','任職'])) {
@@ -54,10 +55,10 @@ export function answerFromVerifiedProfile(question: string, language: DeskLangua
   if (has(q,['contact','email','github','linkedin','reach','聯絡','信箱','郵件','電子郵件','社群'])) {
     const c = knowledge.profile.contact;
     return (zh ? '你可以透過以下方式聯絡 Eric：\n' : 'You can reach Eric at:\n') +
-      `• Email: ${c.email}\n• GitHub: ${c.github}\n• LinkedIn: ${c.linkedin}`;
+      `• ${zh?'電子郵件':'Email'}: ${c.email}\n• GitHub: ${c.github}\n• LinkedIn: ${c.linkedin}`;
   }
   if (has(q,['resume','cv','履歷','簡歷'])) {
-    return zh ? '請使用網站導覽列的 CV 連結下載最新公開履歷。' :
+    return zh ? '請使用網站導覽列的履歷連結下載最新公開履歷。' :
       'Use the CV link in the navigation to open Eric’s published resume.';
   }
   return null;

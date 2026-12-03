@@ -18,6 +18,8 @@ try{
  assert.equal(await page.locator('.agent-lane').count(),3);
  assert(await page.locator('.agent-tab').first().isVisible(),'source links immediately visible');
  assert.equal(await page.locator('.decision-controls,.choice-inputs').count(),0);
+ await page.locator('.swarm-replay').click();
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll('.source-typing')).some(el=>{const t=el.querySelector('.typed-word')?.textContent??'',r=el.querySelector('.typing-reserve')?.textContent??'';return t.length>0&&t.length<r.length;}));
  await page.waitForFunction(()=>document.querySelectorAll('.merge-slot.is-filled').length===3&&!document.querySelector('.agent-workspace')?.classList.contains('swarm-running'));
  await page.locator('.agent-source').first().click();assert.equal(await page.locator('.merge-slot.is-filled').count(),2);
  await page.locator('.agent-source').first().dragTo(page.locator('.swarm-merge'));assert.equal(await page.locator('.merge-slot.is-filled').count(),3);
@@ -70,11 +72,16 @@ try{
  await page.screenshot({path:'artifacts/ui/ai.png',fullPage:true});
  await page.getByRole('link',{name:'作品',exact:true}).click();
  await page.locator('.portrait').waitFor();
+ assert.match(await page.locator('#projects').innerText(),/AI 產前衛教聊天機器人/);
+ assert.match(await page.locator('#experience').innerText(),/AI 工程實習生/);
+ assert.match(await page.locator('#research').innerText(),/護理學士/);
+ assert.equal(await page.locator('html').getAttribute('lang'),'zh-Hant');
  await page.getByRole('link',{name:'本地 AI',exact:true}).click();
  await page.locator('.ai-page').waitFor();
  assert.match(await answer.innerText(),/國立臺灣大學護理背景/,'chat survives page navigation');
  await page.getByRole('link',{name:'週刊',exact:true}).click();
  await page.locator('.writing').waitFor();
+ assert.equal(await page.locator('.post-row').filter({hasText:'英文原文'}).count(),0,'all current articles have Chinese translations');
  await page.locator('.post-row').first().click();await page.locator('.article-body').waitFor();
  await page.screenshot({path:'artifacts/ui/article.png',fullPage:true});
  await page.goto(base+'#/punch');await page.locator('.portrait').waitFor();

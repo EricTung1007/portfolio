@@ -5,7 +5,7 @@ import { answerFromVerifiedProfile } from '../desk-answers.js';
 import { knowledge } from '../data.js';
 import {bytes,QUESTION_BYTES,MAX_HISTORY_MESSAGES} from '../chat-context.js';
 import { LFM3_MODEL_ID, getPlatformFlavor, recommendedTier, isMobilePlatform } from '../browser-capability.js';
-function getEvidenceLink(q:string){if(/github|code|project|rag|ai|llm|專案|程式|系統/i.test(q))return {label:'Project portfolio',href:'#/portfolio'};if(/research|publication|paper|研究|論文|發表/i.test(q))return {label:'Research / ORCID',href:knowledge.profile.contact.orcid??knowledge.profile.contact.github};return {label:'CV.pdf',href:import.meta.env.BASE_URL+'CV.pdf'};}
+function getEvidenceLink(q:string,language:ChatLanguage){if(/github|code|project|rag|ai|llm|專案|程式|系統/i.test(q))return {label:language==='zh'?'作品集':'Project portfolio',href:'#/portfolio'};if(/research|publication|paper|研究|論文|發表/i.test(q))return {label:language==='zh'?'研究成果／ORCID':'Research / ORCID',href:knowledge.profile.contact.orcid??knowledge.profile.contact.github};return {label:language==='zh'?'中文履歷':'CV.pdf',href:import.meta.env.BASE_URL+(language==='zh'?'CV_zh_TW.pdf':'CV.pdf')};}
 import { inspectBrowserCapability, chooseBrowserModel, type BrowserCapability, type BrowserModelTier } from '../browser-capability.js';
 
 interface MessageItem { role: 'user' | 'assistant'; content: string; generated?:boolean; failed?:boolean; related?: { label:string; href:string } | null; }
@@ -13,7 +13,7 @@ interface MessageItem { role: 'user' | 'assistant'; content: string; generated?:
 const COPY = {
   en: {
     desk: 'LOCAL AI', title: 'Ask about Eric',
-    intro: "Verified profile answers work without a model. Load LFM3 for open-ended questions.",
+    intro: "Verified profile answers work without a model. Load a local model for open-ended questions.",
     init: 'START LOCAL AI', loading: 'Loading model', ready: 'MODEL READY', idle: 'NOT LOADED',
     resume: 'VIEW RESUME', model: 'LFM3 1.7B · Browser WebGPU',
     note: 'Answers are grounded in the CV text extracted at build time plus maintained profile data. Updating CV.pdf and rebuilding refreshes the reference.',
@@ -25,7 +25,7 @@ const COPY = {
   },
   zh: {
     desk: '本地 AI', title: '關於 Eric',
-    intro: '無需模型即可查詢已確認的履歷內容。載入 LFM3 可回答開放式問題。',
+    intro: '無需模型即可查詢已確認的履歷內容。載入本地模型後可回答開放式問題。',
     init: '啟動本地 AI', loading: '正在啟動本地模型', ready: '模型就緒', idle: '尚未啟動',
     resume: '查看履歷', model: 'LFM3 1.7B · 瀏覽器 WebGPU',
     note: '回答依據建置時從 CV.pdf 擷取的文字及個人資料，更新履歷並重新建置後即可同步。',
@@ -100,12 +100,12 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       const response = verified ?? (language==='zh'?'載入本地 AI 後即可分析這個問題。你也可以直接查看作品與履歷。':'Load the local model to discuss this question, or browse the portfolio and CV.');
       onAnswer?.(response);
       setMessages(items => [...items, { role: 'user' as const, content: q },
-        { role: 'assistant' as const, content: response, failed:!verified, related: verified ? getEvidenceLink(q) : null }].slice(-MAX_HISTORY_MESSAGES));
+        { role: 'assistant' as const, content: response, failed:!verified, related: verified ? getEvidenceLink(q,language) : null }].slice(-MAX_HISTORY_MESSAGES));
       return;
     }
     setInput('');
     setCopied(false);
-    setMessages(items => [...items, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: '', generated:true, related:getEvidenceLink(q) }].slice(-MAX_HISTORY_MESSAGES));
+    setMessages(items => [...items, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: '', generated:true, related:getEvidenceLink(q,language) }].slice(-MAX_HISTORY_MESSAGES));
     onGenerationStart();
     try {
       let complete = '';
@@ -144,7 +144,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {!active && (
         <div className="rpg-init">
           {status === 'downloading' ? (
-            <><p>{progressText || t.loading} {progress ? `${progress}%` : ''}</p>
+            <><p>{language==='zh'?t.loading:(progressText || t.loading)} {progress ? `${progress}%` : ''}</p>{language==='zh'&&progressText&&<details><summary>技術資訊（原文）</summary><small lang="en">{progressText}</small></details>}
               <div className="rpg-progress"><span style={{ width: `${progress}%` }} /></div></>
           ) : (
             <>
@@ -165,7 +165,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
               </button>
             </>
           )}
-          {status === 'error' && <><p role="alert">{error}</p>{tier!=='lite'&&<button type="button" className="rpg-primary" onClick={()=>setTier('lite')}>{language==='zh'?'改選低記憶體模型':'Select low-memory model'}</button>}</>}
+          {status === 'error' && <><p role="alert">{language==='zh'?'模型載入失敗，請重試或改選輕量模型。':error}</p>{language==='zh'&&error&&<details><summary>錯誤詳情（原文）</summary><small lang="en">{error}</small></details>}{tier!=='lite'&&<button type="button" className="rpg-primary" onClick={()=>setTier('lite')}>{language==='zh'?'改選低記憶體模型':'Select low-memory model'}</button>}</>}
           {tier==='small'&&cached&&<small className="cache-confirm">{language==='zh'?'[+] 模型權重已存在於裝置快取。':'[+] Model weights found in browser cache.'}</small>}
           {tier==='small'&&<small>{language==='zh'?'LFM3 社群 MLC 轉換版，需要 WebGPU shader-f16。':'Community MLC conversion of LFM3; requires WebGPU shader-f16.'} <a href="https://huggingface.co/CharlZKP/LFM3-1.7B-MLC" target="_blank" rel="noopener noreferrer">{language==='zh'?'模型來源':'Model source'}</a></small>}
           {capability?.gpuAvailable&&!canLoad&&<small role="status">{language==='zh'?'此裝置缺少 shader-f16，請手動選擇相容性備援。':'This adapter lacks shader-f16. Choose a compatibility fallback manually.'}</small>}
@@ -180,7 +180,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {messages.length>0&&<div className="rpg-conversation" aria-live="polite">
         {messages.map((item, index) => (
           <div className={`rpg-message ${item.role}`} key={index}>
-            <span className="rpg-speaker">{item.role === 'user' ? '$ you' : item.generated?'› AI':'› record'}</span>
+            <span className="rpg-speaker">{item.role === 'user' ? (language==='zh'?'$ 你':'$ you') : item.generated?'› AI':(language==='zh'?'› 公開資料':'› record')}</span>
             <p>{item.content || (busy && index === messages.length - 1 ? '…' : '')}</p>
             {item.related && <a className="rpg-evidence" href={item.related.href} target="_blank" rel="noopener noreferrer">{language==='en'?'RELATED RECORD':'相關文件'} · {item.related.label} ↗</a>}
           </div>

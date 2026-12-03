@@ -105,3 +105,6 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--mono);font-weight:600;line-height
 }
 @media(max-height:620px) and (max-width:800px){.ai-page .ball-canvas{height:clamp(70px,calc(var(--app-viewport-height,100dvh) * .23),160px)}}
 @media(max-height:450px){.ai-page .ball-canvas{height:110px}}
+
+/* Real incremental strings, with fixed text metrics to avoid layout jumps. */
+.source-typing{display:grid!important;min-width:0}.source-typing>span{grid-area:1/1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.typing-reserve{visibility:hidden}.typed-word{position:relative}.swarm-running .swarm-cursor[data-phase=typing]{display:flex}.swarm-running .swarm-cursor[data-phase=typing] .cursor-tag{opacity:.88}.swarm-running .agent-source:not(.source-held) .typed-word:not(:empty){text-decoration-color:var(--agent-color)}

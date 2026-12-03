@@ -89,3 +89,19 @@ h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--mono);font-weight:600;line-height
 @media(max-width:420px){.portrait{width:86px;height:86px}.name-block{gap:12px}.name-block h1{font-size:clamp(25px,6.5vw,35px)}.role{white-space:normal}}
 @media(max-height:620px) and (max-width:800px){.ai-page .ball-canvas{height:clamp(70px,16dvh,112px)}.ai-page .ai-heading p{display:none}.ai-page .ai-heading h1{font-size:15px}.ai-page .ball-help{display:none}.ai-page{gap:4px;padding-top:5px}.ai-page .ball-controls{font-size:9px}}
 @media(max-height:450px){.ai-page{height:auto;min-height:calc(100dvh - var(--site-header-height,66px));overflow:visible}.ai-chat{min-height:210px;max-height:calc(100dvh - var(--site-header-height,66px));}.ai-page .ball-canvas{height:110px}}
+
+/* The AI ball is the instrument; the conversation remains independently scrollable. */
+.ai-page .ball-canvas{height:min(53dvh,500px)}
+.ai-page .ball-controls{max-width:100%;padding:0 4px;font-size:11px}
+.ai-page .ball-state-label{white-space:nowrap}
+@media(max-width:800px){
+ .ai-header .header-inner{padding-top:7px;padding-bottom:7px;row-gap:4px}
+ .ai-header .header-inner nav a{padding:3px 0}
+ .ai-page .ai-heading h1{font-size:17px;margin:0}
+ .ai-page .ai-heading p{font-size:10px;margin:2px 0}
+ .ai-page .ball-stage{max-width:100%;margin:0}
+ .ai-page .ball-canvas{height:clamp(84px,calc(var(--app-viewport-height,100dvh) * .34),min(300px,78vw))}
+ .ai-page .ball-controls{font-size:10px}
+}
+@media(max-height:620px) and (max-width:800px){.ai-page .ball-canvas{height:clamp(70px,calc(var(--app-viewport-height,100dvh) * .23),160px)}}
+@media(max-height:450px){.ai-page .ball-canvas{height:110px}}

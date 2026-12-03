@@ -50,6 +50,9 @@ try{
  await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.frontPhase==='aligned');
  await page.getByRole('link',{name:'local AI',exact:true}).click();
  await page.locator('.ai-page').waitFor();
+ await page.waitForFunction(()=>document.querySelector('.ai-page .ball-canvas')?.dataset.modelWindow==='OFFLINE'&&Number(document.querySelector('.ai-page .ball-canvas')?.dataset.statusPainted)>0);
+ const aiBall=page.locator('.ai-page .ball-canvas');
+ assert.equal(await aiBall.getAttribute('data-oracle-painted'),'0');
  assert.match(await page.locator('#desk-model-tier option:checked').innerText(),/LFM3 1.7B/);
  await page.getByRole('button',{name:'Switch language'}).click();
  await page.locator('.rpg-input input').fill('Eric 是誰？');
@@ -86,6 +89,8 @@ try{
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  for(let i=0;i<8;i++){await mobile.locator('.rpg-input input').fill('Who is Eric?');await mobile.locator('.rpg-input button').click();}
  assert(await visible(mobile.locator('.ai-page .ball-canvas')),'mobile ball visible');
+ assert(Number(await mobile.locator('.ai-page .ball-canvas').getAttribute('data-ball-diameter'))>=220,'mobile instrument has larger projected diameter');
+ assert.equal(await mobile.locator('.ai-page .ball-canvas').getAttribute('data-model-window'),'OFFLINE');
  assert(await visible(mobile.locator('.rpg-input')),'mobile composer visible');
  assert(await mobile.locator('.chat-scroll').evaluate(el=>el.scrollHeight>el.clientHeight));
  await mobile.screenshot({path:'artifacts/ui/mobile-ai.png',fullPage:true});

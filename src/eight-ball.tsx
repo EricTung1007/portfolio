@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,type OracleGate} from './ball-behavior.js';
+import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
 export type BallStream={glyphs:string[];chunks:number;characters:number};
@@ -26,9 +26,10 @@ function eight(x:number,y:number){
 }
 const blackRamp=' .,:;-=+*#%@';
 export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}:{lang:Lang;state?:BallState;stream?:BallStream;roll?:number;onRolled?:()=>void}){
+ const instrument=stream!==undefined;
  const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled});
  live.current={state,stream,onRolled};
- const pose=useRef({q:identity as Q,dx:0,dy:0,x:0,y:0,vx:0,vy:0,r:140,active:false,id:-1,lastX:0,lastY:0,lastT:0,rollStart:0,rollFrom:identity as Q,rollSettling:false,reset:false});
+ const pose=useRef({q:(instrument?back:identity) as Q,dx:0,dy:0,x:0,y:0,vx:0,vy:0,r:140,active:false,id:-1,lastX:0,lastY:0,lastT:0,rollStart:0,rollFrom:identity as Q,rollSettling:false,reset:false});
  const pointer=useRef({x:0,y:0,active:false});
  const [dragging,setDragging]=useState(false),[paused,setPaused]=useState(false);
  const stop=useRef(false);stop.current=paused;
@@ -58,8 +59,10 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    const ctx=c!.getContext('2d');if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
    const p=pose.current,active=live.current.state==='thinking',loading=live.current.state==='loading',still=stop.current||reduced.matches;
    if(!still)time+=dt;
-   p.r=Math.min(w*.345,h*.44);const R=p.r;
-   if(p.reset){p.q=still?identity:slerp(p.q,identity,Math.min(1,dt*12));if(Math.abs(p.q[3])>.9999){p.q=identity;p.reset=false;}}
+   const isInstrument=live.current.stream!==undefined;
+   p.r=Math.min(w*(isInstrument ? .45 : .345),h*(isInstrument ? .465 : .44));const R=p.r;
+   c!.dataset.ballDiameter=String(Math.round(2*R));
+   if(p.reset){const target=isInstrument?back:identity;p.q=still?target:slerp(p.q,target,Math.min(1,dt*12));if(Math.abs(p.q[isInstrument?1:3])>.9999){p.q=target;p.reset=false;}}
    if(p.rollStart){
     const age=(now-p.rollStart)/1000;
     if(reduced.matches||age>=1.15){p.q=identity;p.rollStart=0;p.rollSettling=false;setRolling(false);setFeedback(lang==='zh'?'選擇完成':'Decision made');live.current.onRolled?.();}
@@ -68,7 +71,7 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    }else if(!p.active&&!p.reset&&!still){
     p.vx*=Math.exp(-dt*3.5);p.vy*=Math.exp(-dt*3.5);p.q=roll(p.q,p.vx*dt,p.vy*dt);
     // Only the inference state drives a slow autonomous roll.
-    if(active||loading)p.q=roll(p.q,dt*(active ? .26 : .10),dt*.08);
+    if(!isInstrument&&(active||loading))p.q=roll(p.q,dt*(active ? .26 : .10),dt*.08);
    }
    const f=flow.current,src=live.current.stream;
    if(active){
@@ -83,10 +86,10 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    const drain=now-f.ended,draining=!active&&!still&&f.glyphs.length>0&&drain>=0&&drain<DRAIN_MS;
    if(!active&&!draining){f.glyphs=[];f.head=f.count;}
    const o=oracle.current,backDot=-inverseRotate(p.q,0,0,1)[2];
-   const blocked=active||loading||draining||p.active||!!p.rollStart||p.reset||stop.current;
+   const blocked=(!isInstrument&&(active||loading||draining))||p.active||!!p.rollStart||p.reset||stop.current;
    const previous=o.gate;o.gate=advanceOracle(previous,now,backDot,Math.hypot(p.vx,p.vy),blocked);
    if(previous.revealed&&!o.gate.revealed){o.answer=null;o.align=false;setFortune(null);}
-   if(!previous.revealed&&o.gate.revealed){o.answer=randomAnswerIndex();o.at=now;o.align=true;p.vx=0;p.vy=0;setFortune(o.answer);}
+   if(!previous.revealed&&o.gate.revealed){if(!isInstrument){o.answer=randomAnswerIndex();setFortune(o.answer);}o.at=now;o.align=true;p.vx=0;p.vy=0;}
    if(o.align&&!blocked){p.q=reduced.matches?back:slerp(p.q,back,Math.min(1,dt*5));if(Math.abs(p.q[1])>.99998){p.q=back;o.align=false;}}
    if(blocked&&o.align)o.align=false;
    const front=frontAim.current,wasFront=front.gate.revealed;
@@ -98,7 +101,7 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    const targetX=p.active?clamp(p.dx*.055,-13,13):0,targetY=p.active?clamp(p.dy*.055,-13,13):0;
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);
    const cx=w/2+p.x,cy=h*.49+p.y;
-   const size=clamp(w/91,6.0,9.6),cw=size*.61,ch=size*1.13;
+   const size=isInstrument?clamp(R/16,6.0,12):clamp(w/91,6.0,9.6),cw=size*.61,ch=size*1.13;
    ctx.font='600 '+size+'px ui-monospace, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
    // Local, aligned field. Near the pointer a handful of dots become more visible;
    // nothing follows the cursor across other sections or the rest of the site.
@@ -117,8 +120,9 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    const glyphs=f.glyphs;
    const cells:{x:number;y:number;glyph:string;alpha:number;color:string;slot:number}[]=[];
    const slots:{x:number;y:number;alpha:number}[]=[];
-   const hasFortune=o.answer!==null&&!active&&!loading&&!draining;
-   const reveal=hasFortune?(still?1:clamp((now-o.at)/650,0,1)):0;
+   const hasFortune=!isInstrument&&o.answer!==null&&!active&&!loading&&!draining;
+   const surfaceText=isInstrument?instrumentStatus(live.current.state,draining,lang==='zh'):hasFortune&&o.answer!==null?ORACLE_ANSWERS[o.answer][lang==='zh'?1:0]:'';
+   const reveal=isInstrument?1:hasFortune?(still?1:clamp((now-o.at)/650,0,1)):0;
    const stress=p.active&&!still?Math.min(.035,Math.hypot(p.dx,p.dy)/R*.014):0;
    const stretchX=1+stress,stretchY=1-stress*.55;
    const startX=Math.floor((cx-R*1.10)/cw)*cw,endX=cx+R*1.10,startY=Math.floor((cy-R*1.10)/ch)*ch,endY=cy+R*1.10;
@@ -136,7 +140,7 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
     const density=disc&&!number?clamp(.08+(1-light)*.23,.04,.35):clamp(.88-light*.30-spec*.52+ripple,.24,1);
     let glyph=blackRamp[Math.min(blackRamp.length-1,Math.round(density*(blackRamp.length-1)))];
     if(disc&&number)glyph='@';
-    if(windowFace)glyph=rim?'=':triangleEdge?'+':triangle?(hasFortune?' ':':'):'.';
+    if(windowFace)glyph=rim?'=':isInstrument?' ':triangleEdge?'+':triangle?(hasFortune?' ':':'):'.';
     const alpha=windowFace?(rim ? .88 : triangleEdge ? .8 : .26):disc&&!number ? .76 :clamp(.66+z*.32,.65,1);
     // Reading order is top-left to bottom-right on the projected character grid.
     // The protected front eight and back window are never overwritten by model output.
@@ -177,9 +181,9 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    // hemisphere, rotates with the ball, and is foreshortened by its surface tangent.
    // No HTML panel, billboard or background is drawn over the canvas.
    let painted=0;
-   if(hasFortune&&o.answer!==null){
-    const lines=oracleLines(ORACLE_ANSWERS[o.answer][lang==='zh'?1:0],lang==='zh');
-    const spacing=lang==='zh' ? .137 : .066,leading=.153,font=R*(lang==='zh' ? .125 : .112);
+   if(surfaceText){
+    const lines=oracleLines(surfaceText,lang==='zh');
+    const spacing=isInstrument?(lang==='zh' ? .22 : .080):(lang==='zh' ? .137 : .066),leading=.153,font=R*(isInstrument?(lang==='zh' ? .20 : .133):(lang==='zh' ? .125 : .112));
     ctx.font='700 '+font+'px ui-monospace, monospace';ctx.fillStyle=accent;
     for(let row=0;row<lines.length;row++){
      const chars=Array.from(lines[row]);
@@ -200,7 +204,9 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
     }
     ctx.font='600 '+size+'px ui-monospace, monospace';
    }
-   c!.dataset.oraclePainted=String(painted);
+   c!.dataset.oraclePainted=String(isInstrument?0:painted);
+   c!.dataset.statusPainted=String(isInstrument?painted:0);
+   c!.dataset.modelWindow=isInstrument?surfaceText:'';
    c!.dataset.tapeVisible=String(moving.length);
    // Sparse character shadow, anchored to the ball instead of emitted particles.
    ctx.fillStyle=ink;for(let i=-16;i<=16;i++){const f=1-(i/17)**2;ctx.globalAlpha=f*.17;ctx.fillText(i%4===0?':':'.',cx+i*R/21,Math.min(h-5,cy+R*1.10));}
@@ -222,8 +228,8 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    onPointerDown={e=>{if(e.button!==0||rolling)return;interruptAim();const p=pose.current;p.reset=false;p.active=true;p.id=e.pointerId;p.lastX=e.clientX;p.lastY=e.clientY;p.lastT=performance.now();p.dx=0;p.dy=0;p.vx=0;p.vy=0;setDragging(true);setFeedback(lang==='zh'?'旋轉中':'Rolling by hand');e.currentTarget.setPointerCapture(e.pointerId);}}
    onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();pointer.current={x:e.clientX-r.left,y:e.clientY-r.top,active:true};const p=pose.current;if(!p.active||p.id!==e.pointerId)return;const dx=e.clientX-p.lastX,dy=e.clientY-p.lastY,now=performance.now(),dt=Math.max(.012,(now-p.lastT)/1000);p.q=roll(p.q,dx/p.r,dy/p.r);p.vx=clamp(dx/p.r/dt,-8,8);p.vy=clamp(dy/p.r/dt,-8,8);p.dx+=dx;p.dy+=dy;p.lastX=e.clientX;p.lastY=e.clientY;p.lastT=now;}}
    onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}/>
-  <span className="sr-only" role="status">{fortune!==null?ORACLE_ANSWERS[fortune][lang==='zh'?1:0]:''}</span>
-  <div className="ball-controls"><span>{stream?'local AI / '+modelLabel:'8ball / ASCII'}</span><div className="ball-actions"><button onClick={()=>rotateBy(-.55,0)} aria-label={lang==='zh'?'左轉':'Rotate left'} disabled={rolling}>[&lt;]</button><button onClick={()=>rotateBy(.55,0)} aria-label={lang==='zh'?'右轉':'Rotate right'} disabled={rolling}>[&gt;]</button><button onClick={reset} disabled={rolling}>{lang==='zh'?'復位':'reset'}</button><button aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(lang==='zh'?'繼續':'resume'):(lang==='zh'?'暫停':'hold')}</button></div>{stream&&<span>{stream.chunks} {lang==='zh'?'串流片段':'deltas'}</span>}</div>
-  <p className="ball-help" aria-live="polite">{fortune!==null?(lang==='zh'?'答案已浮現於球面':'answer revealed on surface'):feedback||(lang==='zh'?'翻到背面並靜置三秒，查看答案':'flip to the window · hold still for 3s')}</p>
+  <span className="sr-only" role="status">{instrument?modelLabel:fortune!==null?ORACLE_ANSWERS[fortune][lang==='zh'?1:0]:''}</span>
+  <div className="ball-controls"><span>{instrument?(lang==='zh'?'本地 AI':'local AI'):'8ball / ASCII'}</span><div className="ball-actions"><button onClick={()=>rotateBy(-.55,0)} aria-label={lang==='zh'?'左轉':'Rotate left'} disabled={rolling}>[&lt;]</button><button onClick={()=>rotateBy(.55,0)} aria-label={lang==='zh'?'右轉':'Rotate right'} disabled={rolling}>[&gt;]</button><button onClick={reset} disabled={rolling} aria-label={instrument?(lang==='zh'?'查看模型狀態':'Show model status'):undefined}>{instrument?(lang==='zh'?'狀態':'status'):(lang==='zh'?'復位':'reset')}</button><button aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(lang==='zh'?'繼續':'resume'):(lang==='zh'?'暫停':'hold')}</button></div>{instrument&&<span className="ball-state-label">{modelLabel}</span>}</div>
+  {!instrument&&<p className="ball-help" aria-live="polite">{fortune!==null?(lang==='zh'?'答案已浮現於球面':'answer revealed on surface'):feedback||(lang==='zh'?'翻到背面並靜置三秒，查看答案':'flip to the window · hold still for 3s')}</p>}
  </div>;
 }

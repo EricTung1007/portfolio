@@ -284,3 +284,20 @@ html[data-theme=dark]{--control:#7d857b}
 .rpg-input input:hover,.rpg-model-selection select:hover,.search-line:hover,.search-line:focus-within{border-color:var(--accent)}
 @media(min-width:801px){.ai-page{width:min(1120px,calc(100% - 72px))}}
 @media(max-width:480px){.rpg-model-selection select{width:100%;font-size:11px;text-overflow:ellipsis}}
+
+/* Visual fixes found in review */
+/* Chat scroll area: fade the bottom edge so a cut-off chip reads as "more below", not as a glitch. */
+.chat-scroll{padding-bottom:18px;-webkit-mask-image:linear-gradient(#000 calc(100% - 18px),transparent);mask-image:linear-gradient(#000 calc(100% - 18px),transparent)}
+/* Keep a short link on one line so CJK text does not split mid-word. */
+.rpg-init a{white-space:nowrap}
+/* 404 spacing */
+.not-found h1{margin:14px 0 12px}.not-found p+p{margin-top:14px}
+/* Pointer targets: at least 24px tall (WCAG 2.2 target size). */
+.site-footer div a,.footer-prompt,.build-toggle,.hero-links a,.record-links a,.section-heading>a,.ball-controls button{display:inline-flex;align-items:center;min-height:24px}
+.ball-controls button{min-width:24px;justify-content:center}
+
+/* Post rows: do not rely on baseline alignment. WebKit takes the baseline of a wrapped
+   inline-block from its last line, which pushed multi-line titles out of their rows. */
+.post-row{align-items:start}
+.post-row .build-text{display:inline}
+.post-row time,.post-row>span:last-child{padding-top:3px}

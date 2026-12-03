@@ -1,0 +1,35 @@
+name: Billiards responsive
+on:
+  pull_request:
+    paths:
+      - 'src/billiards*'
+      - 'src/secret-scenes*'
+      - 'scripts/test-billiards-responsive.mjs'
+      - 'scripts/verify-hidden-worlds.mjs'
+      - '.github/workflows/billiards-responsive.yml'
+jobs:
+  responsive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: npm ci && npm run build
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install chromium --with-deps
+      - name: Test touch and desktop billiards
+        run: |
+          mkdir -p /tmp/site/portfolio
+          cp -a dist/. /tmp/site/portfolio/
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory /tmp/site > /tmp/portfolio-preview.log 2>&1 &
+          for n in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null && break; sleep 1; done
+          node scripts/test-billiards-responsive.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: billiards-responsive-screenshots
+          path: artifacts/ui/

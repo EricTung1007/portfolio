@@ -1,14 +1,12 @@
 import {useEffect,useRef} from 'react';
+import {CELL_X,CELL_Y,RADIUS_X,RADIUS_Y,MAX_CELLS,GLYPHS,LIFETIME,brushStrength,agedStrength,glyphStyle} from './trace-field.js';
 /**
- * Adapted from the MIT-licensed ascii-cursor-trail by Tausif Hasan
- * https://github.com/f1shlalala/ascii-cursor-trail
- * See public/licenses/ascii-cursor-trail.txt.
- * Match the reference's 13px lattice, scattered neighbours and eased opacity.
- * Time-normalize the reference's 60Hz rise/decay and bound the active cells.
+ * Fixed glyph lattice; atlas rendering adapted from MIT ascii-cursor-trail
+ * (Tausif Hasan). See public/licenses/ascii-cursor-trail.txt.
+ * Brush and glyph transition reconstructed from the supplied Codex screenshot,
+ * not a random particle spray.
  */
-type Cell={x:number;y:number;v:number;target:number;rising:boolean;glyph:number};
-const GLYPHS=['.','·',':','/','+'];
-const GRID=13,PEAK=.5,DECAY=.94,RISE=.40,CUTOFF=.015,MAX_CELLS=1800;
+type Cell={x:number;y:number;strength:number;birth:number};
 export function CursorTrace({enabled}:{enabled:boolean}){
  const ref=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{
@@ -16,37 +14,46 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   const fine=matchMedia('(hover: hover) and (pointer: fine)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const context=canvas.getContext('2d');if(!context)return;const ctx:CanvasRenderingContext2D=context;
   const atlas=document.createElement('canvas'),a=atlas.getContext('2d');if(!a)return;
-  const cells=new Map<string,Cell>();let frame=0,previous=0,last:{x:number;y:number}|null=null,tile=GRID,dpr=1,disposed=false;
-  const clear=()=>{cancelAnimationFrame(frame);frame=0;previous=0;cells.clear();last=null;ctx.clearRect(0,0,innerWidth,innerHeight);canvas.dataset.cells='0';};
-  const resize=()=>{clear();dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(dpr,0,0,dpr,0,0);tile=Math.round(GRID*dpr);atlas.width=tile*GLYPHS.length;atlas.height=tile;a.font=Math.round(tile*.82)+'px "Geist Mono", monospace';a.textAlign='center';a.textBaseline='middle';a.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--trace-ink').trim()||'#292929';GLYPHS.forEach((g,i)=>a.fillText(g,i*tile+tile/2,tile*.54));};
+  const cells=new Map<string,Cell>();let frame=0,last:{x:number;y:number}|null=null,tileX=CELL_X,tileY=CELL_Y,dpr=1,disposed=false;
+  const clear=()=>{cancelAnimationFrame(frame);frame=0;cells.clear();last=null;ctx.clearRect(0,0,innerWidth,innerHeight);canvas.dataset.cells='0';canvas.dataset.rings='0';};
+  const resize=()=>{clear();dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
+   tileX=Math.round(CELL_X*dpr);tileY=Math.round(CELL_Y*dpr);atlas.width=tileX*GLYPHS.length;atlas.height=tileY;
+   a.font='500 '+Math.round(14*dpr)+'px "Geist Mono", monospace';a.textAlign='center';a.textBaseline='middle';a.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--trace-ink').trim()||'#292929';
+   GLYPHS.forEach((g,i)=>a.fillText(g,i*tileX+tileX/2,tileY*.49));
+  };
   function draw(now:number){
-   frame=0;const dt=previous?Math.min(6,Math.max(0,(now-previous)/(1000/60))):1;previous=now;
-   ctx.clearRect(0,0,innerWidth,innerHeight);
+   frame=0;ctx.clearRect(0,0,innerWidth,innerHeight);let rings=0;
    for(const [key,c] of cells){
-    if(c.rising){c.v+=c.target*RISE*dt;if(c.v>=c.target){c.v=c.target;c.rising=false;}}
-    else{c.v*=Math.pow(DECAY,dt);if(c.v<CUTOFF){cells.delete(key);continue;}}
-    ctx.globalAlpha=c.v*c.v*(3-2*c.v);
-    ctx.drawImage(atlas,c.glyph*tile,0,tile,tile,c.x*GRID,c.y*GRID,GRID,GRID);
+    const age=now-c.birth,style=glyphStyle(agedStrength(c.strength,age));
+    if(!style||age>=LIFETIME){cells.delete(key);continue;}
+    if(style.glyph===0)rings++;
+    ctx.globalAlpha=style.alpha;
+    ctx.drawImage(atlas,style.glyph*tileX,0,tileX,tileY,c.x*CELL_X,c.y*CELL_Y,CELL_X,CELL_Y);
    }
-   ctx.globalAlpha=1;canvas.dataset.cells=String(cells.size);
-   if(cells.size)frame=requestAnimationFrame(draw);else previous=0;
+   ctx.globalAlpha=1;canvas.dataset.cells=String(cells.size);canvas.dataset.rings=String(rings);
+   if(cells.size)frame=requestAnimationFrame(draw);
   }
-  function light(x:number,y:number,target:number){
-   if(x<0||y<0||x*GRID>=innerWidth||y*GRID>=innerHeight)return;
-   const key=x+','+y,old=cells.get(key);
-   if(old){if(target>old.target||old.v<target*.45){old.target=Math.max(old.target,target);old.rising=true;}return;}
-   cells.set(key,{x,y,v:target*.12,target,rising:true,glyph:Math.floor(Math.random()*GLYPHS.length)});
-   if(cells.size>MAX_CELLS){const first=cells.keys().next().value;if(first!==undefined)cells.delete(first);}
+  function stamp(px:number,py:number,now:number){
+   const minX=Math.max(0,Math.floor((px-RADIUS_X)/CELL_X)),maxX=Math.min(Math.ceil(innerWidth/CELL_X)-1,Math.floor((px+RADIUS_X)/CELL_X));
+   const minY=Math.max(0,Math.floor((py-RADIUS_Y)/CELL_Y)),maxY=Math.min(Math.ceil(innerHeight/CELL_Y)-1,Math.floor((py+RADIUS_Y)/CELL_Y));
+   for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
+    const strength=brushStrength((x+.5)*CELL_X-px,(y+.5)*CELL_Y-py);
+    // A stable sparse fringe, not independently random glyphs or jitter.
+    const grain=((Math.imul(x+1,73856093)^Math.imul(y+1,19349663))>>>0)%11;
+    if(strength<.10||(strength<.28&&grain<3))continue;
+    const key=x+','+y,old=cells.get(key);
+    if(old&&agedStrength(old.strength,now-old.birth)>strength)continue;
+    cells.delete(key);cells.set(key,{x,y,strength,birth:now});
+    if(cells.size>MAX_CELLS){const first=cells.keys().next().value;if(first!==undefined)cells.delete(first);}
+   }
   }
   const move=(e:PointerEvent)=>{
    if(e.pointerType==='touch'||e.buttons||document.hidden||reduced.matches||!fine.matches){last=null;return;}
    if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable],.ball-canvas')){last=null;return;}
-   const x=Math.floor(e.clientX/GRID),y=Math.floor(e.clientY/GRID),from=last??{x,y};
-   if(last&&last.x===x&&last.y===y)return;
-   const steps=Math.max(1,Math.min(160,Math.max(Math.abs(x-from.x),Math.abs(y-from.y))));
-   for(let i=0;i<=steps;i++){const cx=Math.round(from.x+(x-from.x)*i/steps),cy=Math.round(from.y+(y-from.y)*i/steps);light(cx,cy,PEAK);
-    for(let n=0;n<3;n++){const dx=Math.trunc((Math.random()*2-1)*3),dy=Math.trunc((Math.random()*2-1)*3);light(cx+dx,cy+dy,PEAK*(.2+Math.random()*.4));}
-   }
+   const x=e.clientX,y=e.clientY,from=last??{x,y},distance=Math.hypot(x-from.x,y-from.y);
+   if(last&&distance<3)return;
+   const steps=Math.max(1,Math.min(240,Math.ceil(distance/6))),now=performance.now();
+   for(let i=0;i<=steps;i++)stamp(from.x+(x-from.x)*i/steps,from.y+(y-from.y)*i/steps,now);
    last={x,y};if(!frame)frame=requestAnimationFrame(draw);
   };
   const leave=(e:PointerEvent)=>{if(!e.relatedTarget)last=null;};const visibility=()=>{if(document.hidden)clear();};const change=()=>{if(reduced.matches||!fine.matches)clear();};
@@ -54,5 +61,5 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerout',leave,{passive:true});window.addEventListener('resize',resize);document.addEventListener('visibilitychange',visibility);fine.addEventListener('change',change);reduced.addEventListener('change',change);
   return()=>{disposed=true;clear();theme.disconnect();window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);fine.removeEventListener('change',change);reduced.removeEventListener('change',change);};
  },[enabled]);
- return enabled?<canvas className="cursor-trace" ref={ref} aria-hidden="true" data-cells="0"/>:null;
+ return enabled?<canvas className="cursor-trace" ref={ref} aria-hidden="true" data-cells="0" data-rings="0"/>:null;
 }

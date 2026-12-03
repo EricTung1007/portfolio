@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {CELL_X,CELL_Y,GLYPHS,brushStrength,agedStrength,glyphStyle,LIFETIME} from '/tmp/trace-field.mjs';
+assert.deepEqual(GLYPHS,['o','>','_']);
+assert.equal(CELL_X,16);assert.equal(CELL_Y,20);
+assert.equal(brushStrength(0,0),1);
+assert.equal(brushStrength(50,0),0);
+assert.equal(glyphStyle(brushStrength(0,0)).glyph,0);
+assert.equal(glyphStyle(brushStrength(0,30)).glyph,1);
+assert.equal(glyphStyle(brushStrength(0,38)).glyph,2);
+assert.equal(glyphStyle(agedStrength(1,0)).glyph,0);
+assert.equal(glyphStyle(agedStrength(1,350)).glyph,1);
+assert.equal(glyphStyle(agedStrength(1,650)).glyph,2);
+assert.equal(glyphStyle(agedStrength(1,LIFETIME)),null);
+assert(glyphStyle(.2).alpha<glyphStyle(.5).alpha);
+console.log('PASS Codex screenshot lattice, core/edge/fringe, temporal glyph transition and decay');

@@ -29,6 +29,10 @@ jobs:
         run: |
           ./node_modules/.bin/esbuild src/ball-behavior.ts --bundle --platform=node --format=esm --outfile=/tmp/ball-behavior.mjs
           node scripts/test-ball-behavior.mjs
+      - name: Test structured cursor trace
+        run: |
+          ./node_modules/.bin/esbuild src/trace-field.ts --bundle --platform=node --format=esm --outfile=/tmp/trace-field.mjs
+          node scripts/test-trace-field.mjs
       - name: Test bounded grounded chat context
         run: |
           ./node_modules/.bin/esbuild src/chat-context.ts --bundle --platform=node --format=esm --outfile=/tmp/chat-context.mjs

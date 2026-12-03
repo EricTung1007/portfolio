@@ -27,7 +27,7 @@ try{
  assert.equal(await page.locator('.name-block .caret').evaluate(el=>getComputedStyle(el).animationName),'terminal-caret');
  assert(await page.locator('.hero-links a').first().isVisible(),'real action available during build');
  await page.mouse.move(32,300);await page.mouse.move(200,340,{steps:12});
- await page.waitForFunction(()=>Number(document.querySelector('.cursor-trace')?.dataset.cells)>10);
+ await page.waitForFunction(()=>Number(document.querySelector('.cursor-trace')?.dataset.cells)>10&&Number(document.querySelector('.cursor-trace')?.dataset.rings)>0);
  await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');
  await page.locator('#projects').scrollIntoViewIfNeeded();
  await page.waitForFunction(()=>document.querySelector('#projects h2 .build-text')?.dataset.buildPhase==='done');

@@ -161,7 +161,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
               </div>
               <button type="button" className="rpg-primary" onClick={handleInit}
                 disabled={!canLoad}>
-                {status === 'error' ? t.retry : tier==='small'&&cached?(language==='zh'?'從本地快取啟動':'Load cached model'):t.init}
+                [ {status === 'error' ? t.retry : tier==='small'&&cached?(language==='zh'?'從本地快取啟動':'Load cached model'):t.init} ]
               </button>
             </>
           )}

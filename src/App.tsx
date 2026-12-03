@@ -28,7 +28,7 @@ function Home({lang}:{lang:Lang}){
     <div className="prompt"><span>~</span> $ whoami{lang==='zh'&&' · 關於我'}</div>
     <div className="name-block"><img src={base+'avatar.png'} alt="Che-Hao (Eric) Tung" className="portrait" decoding="async" fetchPriority="high"/><div><h1>Eric Tung<span className="caret" aria-hidden="true">_</span></h1><p className="role">{t(lang,'Software engineer / Registered nurse','軟體工程師 / 護理師')}</p></div></div>
     <p className="intro-description">{t(lang,'Building local AI and software with a clinical perspective.','以臨床視角開發本地 AI 與軟體。')}</p>
-    <div className="hero-links"><a className="primary" href={cv(lang)} target="_blank" rel="noopener noreferrer">{t(lang,'Read CV','查看履歷')} ↗</a><a href="#/chat">{t(lang,'Talk to local AI','與本地 AI 對話')} -&gt;</a><a href="mailto:erictung911007@gmail.com">{t(lang,'Contact','聯絡')} ↗</a></div>
+    <div className="hero-links"><a className="primary" href={cv(lang)} target="_blank" rel="noopener noreferrer">[{t(lang,'Read CV','查看履歷')}] ↗</a><a href="#/chat">./{t(lang,'Local AI','本地 AI')} -&gt;</a><a href="mailto:erictung911007@gmail.com">{t(lang,'Contact','聯絡')} ↗</a></div>
    </div>
    <div className="hero-object">
     <EightBall lang={lang}/>

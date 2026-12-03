@@ -9,6 +9,10 @@ try{
  page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'no-preference'});
  const errors=[];page.on('pageerror',err=>{errors.push(err.message);console.error('PAGE ERROR',err.message);});
  await page.goto(base);await page.locator('.portrait').waitFor();
+ await page.evaluate(async()=>{await document.fonts.load('600 16px "Geist Mono"');await document.fonts.load('400 16px Geist');});
+ assert(await page.evaluate(()=>Array.from(document.fonts).filter(f=>/Geist/.test(f.family)).every(f=>f.status==='loaded')&&Array.from(document.fonts).some(f=>f.family.includes('Geist Mono'))),'self-hosted typefaces loaded');
+ assert.match(await page.locator('.name-block h1').evaluate(el=>getComputedStyle(el).fontFamily),/Geist Mono/);
+ assert(await page.locator('.name-block').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'desktop name fits');
  assert(await page.locator('.portrait').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
  assert.match(await page.locator('.header-inner nav a').last().getAttribute('href'),/CV\.pdf$/);
  assert.equal(await page.locator('.header-inner nav a').count(),4);
@@ -90,7 +94,9 @@ try{
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'});
  await mobile.goto(base);await mobile.locator('.portrait').waitFor();
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+ await mobile.evaluate(()=>document.fonts.ready);assert(await mobile.locator('.name-block').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'mobile name fits');
  await mobile.screenshot({path:'artifacts/ui/mobile-home.png',fullPage:true});
+ const narrow=await browser.newPage({viewport:{width:320,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'});await narrow.goto(base);await narrow.locator('.portrait').waitFor();await narrow.evaluate(()=>document.fonts.ready);assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'320px layout fits');await narrow.getByRole('button',{name:'Switch language'}).click();assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'320px Chinese layout fits');await narrow.close();
  await mobile.goto(base+'#/chat');await mobile.locator('.ai-page').waitFor();
  await mobile.locator('#desk-model-tier').waitFor();assert.equal(await mobile.locator('#desk-model-tier').inputValue(),'mobile');
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));

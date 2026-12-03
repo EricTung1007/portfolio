@@ -36,8 +36,8 @@ const COPY = {
   },
 } as const;
 
-export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, language, onStateChange, onStreamDelta }: {
-  onGenerationStart: () => void; onGenerationEnd: () => void; onAnswer?: (answer:string) => void; language: ChatLanguage; onStateChange?: (state:'idle'|'loading'|'thinking'|'ready'|'error')=>void; onStreamDelta?: (text:string)=>void;
+export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, language, onStateChange, onStreamDelta, onLoadProgress }: {
+  onGenerationStart: () => void; onGenerationEnd: () => void; onAnswer?: (answer:string) => void; language: ChatLanguage; onStateChange?: (state:'idle'|'loading'|'thinking'|'ready'|'error')=>void; onStreamDelta?: (text:string)=>void; onLoadProgress?:(progress:number)=>void;
 }) {
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<MessageItem[]>([]);
@@ -58,6 +58,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   const [settingsOpen,setSettingsOpen]=useState(true);
   const jumpLatest=()=>{const el=scrollRef.current;if(el)el.scrollTop=el.scrollHeight;followLatest.current=true;setShowLatest(false);};
   useEffect(() => { onStateChange?.(status === 'generating' ? 'thinking' : status === 'downloading' ? 'loading' : status === 'ready' ? 'ready' : status === 'error' ? 'error' : 'idle'); }, [status,onStateChange]);
+  useEffect(()=>{onLoadProgress?.(status==='downloading'?Math.max(0,Math.min(1,progress/100)):0);},[status,progress,onLoadProgress]);
   const busy = status === 'generating';
   const loading=status==='downloading';
   const canLoad=capability?!!chooseBrowserModel(tier,capability):false;
@@ -81,7 +82,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   useEffect(() => {
     if(followLatest.current&&messages.length)jumpLatest();
   }, [messages,status]);
-  useEffect(()=>{if(active)setSettingsOpen(false);if(active||status==='error'){try{sessionStorage.removeItem('portfolio-model-loading');}catch{}if(active)setPreviousInterrupted(false);}},[active,status]);
+  useEffect(()=>{if(active)setSettingsOpen(false);if(status==='error')setSettingsOpen(true);if(active||status==='error'){try{sessionStorage.removeItem('portfolio-model-loading');}catch{}if(active)setPreviousInterrupted(false);}},[active,status]);
 
   const handleInit = () => {
     if (!capability) return;

@@ -38,9 +38,9 @@ try{
  await page.waitForFunction(()=>document.querySelector('#projects h2 .build-text')?.dataset.buildPhase==='done');
  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  await page.screenshot({path:'artifacts/ui/home.png',fullPage:true});
- await page.waitForTimeout(850);const paint=await canvas.getAttribute('data-paint-count');await page.waitForTimeout(250);assert.equal(await canvas.getAttribute('data-paint-count'),paint,'idle ball does not repaint');
+ await page.mouse.move(10,150);await page.waitForTimeout(850);const paint=await canvas.getAttribute('data-paint-count');await page.waitForTimeout(250);assert.equal(await canvas.getAttribute('data-paint-count'),paint,'idle ball does not repaint');
  const before=await canvas.evaluate(c=>c.toDataURL());const box=await canvas.boundingBox();
- await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.mouse.down();
+ await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.waitForFunction(()=>Number(document.querySelector('.ball-canvas')?.dataset.contactGlow)>.7);await page.mouse.down();
  await page.mouse.move(box.x+box.width*.84,box.y+box.height*.49,{steps:10});
  assert(await canvas.evaluate(el=>el.classList.contains('dragging')));await page.mouse.up();await page.waitForTimeout(150);
  assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),before,'sphere visibly rotates');
@@ -67,6 +67,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.frontPhase==='aligned');
  await page.getByRole('link',{name:'local AI',exact:true}).click();
  await page.locator('.ai-page').waitFor();
+ assert.equal(await page.locator('.ai-heading .muted,.ai-heading .prompt').count(),0);
  await page.waitForFunction(()=>document.querySelector('.ai-page .ball-canvas')?.dataset.modelWindow==='OFFLINE'&&Number(document.querySelector('.ai-page .ball-canvas')?.dataset.statusPainted)>0);
  const aiBall=page.locator('.ai-page .ball-canvas');
  assert.equal(await aiBall.getAttribute('data-oracle-painted'),'0');

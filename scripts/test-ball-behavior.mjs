@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {advanceOracle,ORACLE_ANSWERS,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,AIM_DWELL,AIM_DOT,REARM_DOT,aimStep,randomAnswerIndex,spinStep,sampleSpin,releaseSpin,SPIN_DAMPING} from '/tmp/ball-behavior.mjs';
+import {advanceOracle,ORACLE_ANSWERS,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,AIM_DWELL,AIM_DOT,REARM_DOT,aimStep,randomAnswerIndex,spinStep,sampleSpin,releaseSpin,SPIN_DAMPING,contactGlow,contactEase,loadRim} from '/tmp/ball-behavior.mjs';
 const empty={since:null,revealed:false};
 let gate=advanceOracle(empty,0,.99,0,false);
 assert(!advanceOracle(gate,AIM_DWELL-1,.99,0,false).revealed);
@@ -59,3 +59,9 @@ assert.equal(releaseSpin(6,0,30).vx,6);
 assert(releaseSpin(6,0,100).vx>0&&releaseSpin(6,0,100).vx<6);
 assert.equal(releaseSpin(6,0,180).vx,0);
 console.log('PASS extended inertia, exact integration, smoothed release and stationary cutoff');
+
+assert.equal(contactGlow(0,0),1);assert.equal(contactGlow(1.2,0),0);assert(contactGlow(.98,0)<contactGlow(.7,0));
+assert(contactEase(0,1,.05)>0&&contactEase(0,1,.05)<1);
+assert(Math.abs(contactEase(contactEase(0,1,.02),1,.03)-contactEase(0,1,.05))<1e-9);
+assert.equal(loadRim(0,-1,0),0);assert.equal(loadRim(1,0,.5),1);assert.equal(loadRim(-1,0,.5),0);
+console.log('PASS physical contact response and actual loading rim');

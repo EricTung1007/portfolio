@@ -12,7 +12,6 @@ export function CursorTrace({enabled}:{enabled:boolean}){
  useEffect(()=>{
   const mounted=ref.current;if(!mounted||!enabled)return;const canvas:HTMLCanvasElement=mounted;
   const fine=matchMedia('(hover: hover) and (pointer: fine)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  if(!fine.matches||reduced.matches)return;
   const context=canvas.getContext('2d');if(!context)return;const ctx:CanvasRenderingContext2D=context;
   const atlas=document.createElement('canvas'),a=atlas.getContext('2d');if(!a)return;
   const cells=new Map<string,Cell>();let frame=0,last:{x:number;y:number;t:number;speed:number;scale:number}|null=null,tileX=CELL_X,tileY=CELL_Y,dpr=1,disposed=false;
@@ -49,10 +48,10 @@ export function CursorTrace({enabled}:{enabled:boolean}){
     if(cells.size>MAX_CELLS){const first=cells.keys().next().value;if(first!==undefined)cells.delete(first);}
    }
   }
-  const move=(e:PointerEvent)=>{
+  const moveSample=(e:PointerEvent)=>{
    if(e.pointerType==='touch'||e.buttons||document.hidden||reduced.matches||!fine.matches){last=null;return;}
    if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable],.ball-canvas')){last=null;return;}
-   const x=e.clientX,y=e.clientY,now=performance.now();
+   const x=e.clientX,y=e.clientY,now=e.timeStamp>0&&Math.abs(e.timeStamp-performance.now())<1000?e.timeStamp:performance.now();
    // A new stroke starts fresh; never bridge a pause or an excluded surface.
    if(!last||now-last.t>150){last={x,y,t:now,speed:0,scale:1};return;}
    const from=last,distance=Math.hypot(x-from.x,y-from.y);
@@ -72,10 +71,12 @@ export function CursorTrace({enabled}:{enabled:boolean}){
    last={x,y,t:now,speed,scale:target};canvas.dataset.brushWidth=String(Math.round(2*RADIUS_Y*target));
    if(!frame)frame=requestAnimationFrame(draw);
   };
-  const leave=(e:PointerEvent)=>{if(!e.relatedTarget)last=null;};const visibility=()=>{if(document.hidden)clear();};const change=()=>{if(reduced.matches||!fine.matches)clear();};
-  resize();const theme=new MutationObserver(resize);theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});void document.fonts.ready.then(()=>{if(!disposed)resize();});
-  window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerout',leave,{passive:true});window.addEventListener('resize',resize);document.addEventListener('visibilitychange',visibility);fine.addEventListener('change',change);reduced.addEventListener('change',change);
-  return()=>{disposed=true;clear();theme.disconnect();window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',visibility);fine.removeEventListener('change',change);reduced.removeEventListener('change',change);};
+  const move=(e:PointerEvent)=>{const samples=e.getCoalescedEvents?.()??[];if(samples.length){for(const s of samples)moveSample(s);}else moveSample(e);};
+  const leave=(e:PointerEvent)=>{if(!e.relatedTarget)last=null;};const visibility=()=>{if(document.hidden)clear();};const change=()=>{refresh();};
+  const refresh=()=>{if(fine.matches&&!reduced.matches)resize();else{clear();canvas.width=1;canvas.height=1;}};
+  refresh();const theme=new MutationObserver(refresh);theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
+  window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerout',leave,{passive:true});window.addEventListener('resize',refresh);document.addEventListener('visibilitychange',visibility);fine.addEventListener('change',change);reduced.addEventListener('change',change);
+  return()=>{disposed=true;clear();theme.disconnect();window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);window.removeEventListener('resize',refresh);document.removeEventListener('visibilitychange',visibility);fine.removeEventListener('change',change);reduced.removeEventListener('change',change);};
  },[enabled]);
  return enabled?<canvas className="cursor-trace" ref={ref} aria-hidden="true" data-cells="0" data-rings="0" data-brush-width="0"/>:null;
 }

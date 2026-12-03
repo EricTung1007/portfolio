@@ -71,3 +71,15 @@ export function releaseSpin(vx:number,vy:number,ageMs:number){
  const factor=ageMs>=180?0:Math.exp(-Math.max(0,ageMs-65)/45);
  return {vx:vx*factor,vy:vy*factor};
 }
+
+// Small physical responses, not extra labels. Pure functions for regression tests.
+export function contactGlow(x:number,y:number){
+ const r=Math.hypot(x,y);return Math.max(0,Math.min(1,(1.08-r)/.22));
+}
+export function contactEase(current:number,target:number,dt:number,tau=.075){
+ return current+(target-current)*(-Math.expm1(-Math.max(0,dt)/tau));
+}
+export function loadRim(x:number,y:number,progress:number){
+ const angle=(Math.atan2(x,-y)+Math.PI*2)%(Math.PI*2);
+ return Math.max(0,Math.min(1,(Math.max(0,Math.min(1,progress))*Math.PI*2-angle)/.18));
+}

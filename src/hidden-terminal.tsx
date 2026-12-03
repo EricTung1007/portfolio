@@ -5,9 +5,10 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
  const field=useRef<HTMLInputElement>(null),toggle=useRef<HTMLButtonElement>(null);
  const zh=lang==='zh';
  useEffect(()=>{if(open)field.current?.focus();},[open]);
+ useEffect(()=>{const h=()=>{setOpen(true);toggle.current?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});};window.addEventListener('portfolio-shell-open',h);return()=>window.removeEventListener('portfolio-shell-open',h);},[]);
  const close=()=>{setOpen(false);setInput('');setOutput(null);requestAnimationFrame(()=>toggle.current?.focus());};
  return <section className="footer-terminal">
-  <button ref={toggle} className="footer-prompt" type="button" aria-label={zh?'終端機提示符':'Terminal prompt'} aria-expanded={open} onClick={()=>open?close():setOpen(true)}>eric@local:~$ <span className="caret" aria-hidden="true">_</span></button>
+  <button ref={toggle} className="footer-prompt" type="button" aria-label={'eric@local:~$ '+(zh?'終端機提示符':'terminal prompt')} aria-expanded={open} onClick={()=>open?close():setOpen(true)}>eric@local:~$ <span className="caret" aria-hidden="true">_</span></button>
   {open&&<form className="hidden-shell" onSubmit={e=>{e.preventDefault();if(!input.trim())return;const result=shellCommand(input,lang);setInput('');if(result?.action==='exit'){close();return;}if(applyShellEffect(result?.action))return;setOutput(result?.action==='clear'?null:result);}} onKeyDown={e=>{if(e.key==='Escape'&&!e.nativeEvent.isComposing&&!document.documentElement.dataset.gravity){e.preventDefault();close();}}}>
    <label><span>$</span><input ref={field} aria-label={zh?'本地終端機指令':'Local shell command'} value={input} onChange={e=>setInput(e.target.value)} autoComplete="off" spellCheck={false} enterKeyHint="go"/></label>
    {output&&<section className="shell-response" role="status"><pre>{output.text}</pre>{output.href&&<a href={output.href}>{output.label} ↗</a>}</section>}

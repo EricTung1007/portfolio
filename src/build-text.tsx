@@ -2,11 +2,11 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 type Agent='profile'|'eng'|'care'|'research';
 const completed=new Set<string>();
 const split=(text:string)=>typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text),s=>s.segment):Array.from(text);
-type Props={text:string;agent?:Agent;delay?:number;duration?:number;lang:'en'|'zh'};
+type Props={text:string;agent?:Agent;delay?:number;duration?:number;lang:'en'|'zh';replay?:number};
 /** Real text is always in the layout and accessible. Only the visual text is typed. */
-export function BuildText({text,agent,delay=0,duration=680,lang}:Props){
+export function BuildText({text,agent,delay=0,duration=680,lang,replay=0}:Props){
  const root=useRef<HTMLSpanElement>(null),typed=useRef<HTMLSpanElement>(null),cursor=useRef<HTMLSpanElement>(null);
- const key=lang+':'+text;
+ const key=lang+':'+text+(replay?'#'+replay:'');
  const chars=split(text),previousLanguage=useRef(lang);
  const weights=chars.map(c=>/[.!?。！？；;:：]/u.test(c)?2.25:/\s/u.test(c)?1.3:1);
  let total=0;const thresholds=weights.map(w=>(total+=w));

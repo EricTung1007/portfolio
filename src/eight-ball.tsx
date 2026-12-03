@@ -47,6 +47,8 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
   const c=canvas.current;if(!c)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,last=0,time=0,visible=true,ink='',paper='',accent='';
+  const textureFont='"Geist Mono", "SFMono-Regular", Consolas, monospace';
+  const textFont='"Geist Mono", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", monospace';
   const readTheme=()=>{const s=getComputedStyle(document.documentElement);ink=s.getPropertyValue('--ink').trim()||'#171917';paper=s.getPropertyValue('--paper').trim()||'#f8f7f3';accent=s.getPropertyValue('--accent').trim()||'#345c42';};
   readTheme();const mo=new MutationObserver(readTheme);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});io.observe(c);
@@ -101,8 +103,8 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    const targetX=p.active?clamp(p.dx*.055,-13,13):0,targetY=p.active?clamp(p.dy*.055,-13,13):0;
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);
    const cx=w/2+p.x,cy=h*.49+p.y;
-   const size=isInstrument?clamp(R/16,6.0,12):clamp(w/91,6.0,9.6),cw=size*.61,ch=size*1.13;
-   ctx.font='600 '+size+'px ui-monospace, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+   const size=isInstrument?clamp(R/16,6.0,12):clamp(w/91,6.0,9.6);
+   ctx.font='600 '+size+'px '+textureFont;const cw=ctx.measureText('M').width,ch=size*1.14;ctx.textAlign='center';ctx.textBaseline='middle';
    // Local, aligned field. Near the pointer a handful of dots become more visible;
    // nothing follows the cursor across other sections or the rest of the site.
    const mouse=pointer.current;
@@ -184,7 +186,7 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    if(surfaceText){
     const lines=oracleLines(surfaceText,lang==='zh');
     const spacing=isInstrument?(lang==='zh' ? .22 : .080):(lang==='zh' ? .137 : .066),leading=.153,font=R*(isInstrument?(lang==='zh' ? .20 : .133):(lang==='zh' ? .125 : .112));
-    ctx.font='700 '+font+'px ui-monospace, monospace';ctx.fillStyle=accent;
+    ctx.font='700 '+font+'px '+textFont;ctx.fillStyle=accent;
     for(let row=0;row<lines.length;row++){
      const chars=Array.from(lines[row]);
      for(let col=0;col<chars.length;col++){
@@ -202,7 +204,7 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
       ctx.globalAlpha=alpha;ctx.fillText(chars[col],0,0);ctx.restore();painted++;
      }
     }
-    ctx.font='600 '+size+'px ui-monospace, monospace';
+    ctx.font='600 '+size+'px '+textureFont;
    }
    c!.dataset.oraclePainted=String(isInstrument?0:painted);
    c!.dataset.statusPainted=String(isInstrument?painted:0);

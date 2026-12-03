@@ -1,12 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
-import {W,H,R,POCKET,pockets,rack,shoot,step,place,canPlace,remaining,type Match} from './billiards-engine.js';
+import {W,H,R,POCKET,pockets,rack,shoot,step,place,canPlace,remaining,computerShot,computerPlacement,type Match} from './billiards-engine.js';
 type Lang='en'|'zh';
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const ease=(x:number)=>1-Math.pow(1-clamp(x,0,1),4);
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElement|null;onClose:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),match=useRef<Match>(rack()),aim=useRef({angle:0,power:.72,x:220,y:250}),drag=useRef<{x:number;y:number;angle:number}|null>(null);
- const [,setVersion]=useState(0),[power,setPower]=useState(.72),[closing,setClosing]=useState(false);
+ const [,setVersion]=useState(0),[power,setPower]=useState(.72),[closing,setClosing]=useState(false),[solo,setSolo]=useState(true);
+ const cpu=useRef(true),cpuAt=useRef(0);cpu.current=solo;
  const closeRef=useRef(false),callback=useRef(onClose);callback.current=onClose;
  const sourceImage=useRef<{canvas:HTMLCanvasElement;rect:DOMRect}|null>(null);
  const frameGeometry=useRef({scale:1,x:0,y:0});
@@ -28,12 +29,16 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    const w=r.width,h=r.height,style=getComputedStyle(document.documentElement),ink=style.getPropertyValue('--ink').trim(),paper=style.getPropertyValue('--paper').trim(),accent=style.getPropertyValue('--accent').trim(),line=style.getPropertyValue('--line').trim();
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle=paper;ctx.globalAlpha=p;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
    const s=Math.max(.05,Math.min((w-30)/W,(h-38)/H)),eight=match.current.balls.find(b=>b.id===8)!;
-   const src=sourceImage.current?.rect,initialRadius=src?Math.min(src.width,src.height)*.265:Math.min(w,h)*.22;
+   const src=sourceImage.current?.rect,initialRadius=src?(Number(source?.dataset.ballDiameter)/2||Math.min(src.width*.345,src.height*.44)):Math.min(w,h)*.22;
    const startScale=Math.max(s,initialRadius/R),scale=mix(startScale,s,p);
    const startX=src?src.left+src.width/2-r.left:w/2,startY=src?src.top+src.height*.49-r.top:h/2;
    const x=mix(startX,w/2,p)-mix(eight.x,W/2,p)*scale,y=mix(startY,h/2,p)-mix(eight.y,H/2,p)*scale;
    frameGeometry.current={scale,x,y};
    const matchNow=match.current;
+   if(cpu.current&&matchNow.player===1&&elapsed===1&&!out&&!document.hidden&&(matchNow.phase==='aim'||matchNow.phase==='place')){
+    if(!cpuAt.current)cpuAt.current=now;
+    if(now-cpuAt.current>650){cpuAt.current=now;if(matchNow.phase==='place'){const pos=computerPlacement(matchNow);if(pos)place(matchNow,pos.x,pos.y);}else{const plan=computerShot(matchNow);if(plan){matchNow.called=plan.called;aim.current.angle=plan.angle;aim.current.power=plan.power;setPower(plan.power);shoot(matchNow,plan.angle,plan.power);}}}
+   }else cpuAt.current=0;
    if(!document.hidden&&elapsed===1&&!out){acc+=Math.min(.05,last?(now-last)/1000:0);while(acc>=1/240){step(matchNow,1/240);acc-=1/240;}}else acc=0;last=now;
    const sig=matchNow.phase+matchNow.player+matchNow.message+matchNow.balls.filter(b=>b.down).map(b=>b.id).join(',');if(sig!==prev){prev=sig;setVersion(v=>v+1);}
    const font=Math.max(7,Math.min(16,scale*8)),cw=font*.61,ch=font*1.06;
@@ -53,7 +58,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
     if(rad>=10)for(let yy=-rad;yy<=rad;yy+=dy)for(let xx=-rad;xx<=rad;xx+=dx){const q=(xx*xx+yy*yy)/(rad*rad);if(q>1)continue;const z=Math.sqrt(1-q),light=clamp(.5+z*.4-xx/rad*.2-yy/rad*.25,0,1);const stripe=id>8&&Math.abs(yy)>rad*.48;const ramp=id===0||stripe?' .:-=':'.:-=+*#@';glyph(ramp[Math.min(ramp.length-1,Math.floor((1-light*.62)*ramp.length))],px+xx,py+yy,id===8?ink:accent,opacity,f);}
     glyph(id===0?'o':id.toString(),px,py,id===0?ink:accent,opacity,Math.max(8,Math.min(rad*1.25,22)));
    };
-   for(const b of matchNow.balls)if(!b.down)ball(b.id,b.x,b.y,b.id===8?1:reveal);
+   for(const b of matchNow.balls)if(!b.down)ball(b.id,b.x,b.y,b.id===8?(sourceImage.current?clamp(elapsed/.36,0,1):1):reveal);
    if(sourceImage.current&&elapsed<.36){const a=1-clamp(elapsed/.36,0,1),src=sourceImage.current;ctx.globalAlpha=a;const sw=src.rect.width*scale/startScale,sh=src.rect.height*scale/startScale;ctx.drawImage(src.canvas,tx(eight.x)-sw/2,ty(eight.y)-sh*.49,sw,sh);}
    if(elapsed===1&&!out){
     const cball=matchNow.balls[0],a=aim.current;
@@ -72,24 +77,24 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
  },[source]);
  const coords=(e:{clientX:number;clientY:number})=>{const r=canvas.current!.getBoundingClientRect(),g=frameGeometry.current;return {x:(e.clientX-r.left-g.x)/g.scale,y:(e.clientY-r.top-g.y)/g.scale};};
  const point=(x:number,y:number)=>{const m=match.current;aim.current.x=x;aim.current.y=y;if(m.phase==='aim'){const c=m.balls[0];aim.current.angle=Math.atan2(y-c.y,x-c.x);}};
- const fire=()=>{if(shoot(match.current,aim.current.angle,aim.current.power))update();};
+ const fire=()=>{if(cpu.current&&match.current.player===1)return;if(shoot(match.current,aim.current.angle,aim.current.power))update();};
  const adjust=(p:number)=>{aim.current.power=clamp(p,.04,1);setPower(aim.current.power);};
  const choose=(i:number)=>{match.current.called=i;update();};
- const reset=()=>{match.current=rack();aim.current.angle=0;adjust(.72);update();};
+ const reset=()=>{cpuAt.current=0;match.current=rack();aim.current.angle=0;adjust(.72);update();};
  const message:Record<string,[string,string]>={break:['Break the rack','開球'],rolling:['Balls in motion','球正在移動'],aim:['Aim and shoot','瞄準並擊球'],continue:['Legal pot · same turn','合法進球，繼續擊球'],turn:['Pass to opponent','換對手'],foul:['Foul · ball in hand','犯規，對手自由球'],win:['Eight ball pocketed · game over','八號球入袋，比賽結束'],'early-eight':['Illegal eight · game over','八號球犯規，比賽結束']};
  return <div className="secret-scene" role="dialog" aria-modal="true" aria-label={t('ASCII billiards','ASCII 撞球')} data-closing={closing}>
   <header className="scene-bar"><span>~ $ billiards --8ball</span><button autoFocus onClick={close}>[esc] {t('return','返回')}</button></header>
-  <div className="pool-score" aria-live="polite"><span>{m.player===0?'>':' '} P1 {m.groups[0]??'open'} · {remaining(m,0)}</span><span>{m.player===1?'>':' '} P2 {m.groups[1]??'open'} · {remaining(m,1)}</span><span>{m.winner!==null?'P'+(m.winner+1)+' '+t('wins','獲勝'):message[m.message]?.[zh?1:0]}</span></div>
+  <div className="pool-score" aria-live="polite"><span>{m.player===0?'>':' '} P1 {m.groups[0]??'open'} · {remaining(m,0)}</span><span>{m.player===1?'>':' '} {solo?'CPU':'P2'} {m.groups[1]??'open'} · {remaining(m,1)}</span><span>{m.winner!==null?(solo&&m.winner===1?'CPU':'P'+(m.winner+1))+' '+t('wins','獲勝'):message[m.message]?.[zh?1:0]}</span></div>
   <canvas className="pool-table" ref={canvas} tabIndex={0} aria-label={t('Pool table: arrows aim, space shoots, enter places cue','球桌：方向鍵瞄準，空白鍵擊球，Enter 放置母球')}
-   onPointerMove={e=>{const p=coords(e);if(drag.current&&m.phase==='aim'){const d=drag.current;aim.current.angle=d.angle;adjust(Math.hypot(p.x-d.x,p.y-d.y)/210);}else point(p.x,p.y);}}
-   onPointerDown={e=>{if(e.button!==0)return;const p=coords(e);if(m.phase==='place'){if(place(m,p.x,p.y))update();return;}if(m.phase!=='aim')return;
+   onPointerMove={e=>{if(solo&&m.player===1)return;const p=coords(e);if(drag.current&&m.phase==='aim'){const d=drag.current;aim.current.angle=d.angle;adjust(Math.hypot(p.x-d.x,p.y-d.y)/210);}else point(p.x,p.y);}}
+   onPointerDown={e=>{if(e.button!==0||solo&&m.player===1)return;const p=coords(e);if(m.phase==='place'){if(place(m,p.x,p.y))update();return;}if(m.phase!=='aim')return;
     if(!m.breaking&&remaining(m)===0){const i=pockets.findIndex(([x,y])=>Math.hypot(p.x-x,p.y-y)<45);if(i>=0){choose(i);return;}}
     point(p.x,p.y);drag.current={...p,angle:aim.current.angle};e.currentTarget.setPointerCapture(e.pointerId);}}
    onPointerUp={e=>{if(!drag.current)return;const p=coords(e),d=drag.current;drag.current=null;if(Math.hypot(p.x-d.x,p.y-d.y)>8)fire();}}
    onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
-   onKeyDown={e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter'].includes(e.key))e.preventDefault();const a=aim.current;if(m.phase==='place'){if(e.key==='ArrowLeft')a.x-=10;if(e.key==='ArrowRight')a.x+=10;if(e.key==='ArrowUp')a.y-=10;if(e.key==='ArrowDown')a.y+=10;a.x=clamp(a.x,R,W-R);a.y=clamp(a.y,R,H-R);if(e.key==='Enter'&&place(m,a.x,a.y))update();return;}if(m.phase!=='aim')return;if(e.key==='ArrowLeft')a.angle-=.025;if(e.key==='ArrowRight')a.angle+=.025;if(e.key==='ArrowUp')adjust(a.power+.025);if(e.key==='ArrowDown')adjust(a.power-.025);if(e.key===' ')fire();}}/>
-  <div className="scene-controls"><label>{t('power','力道')} <input type="range" min=".04" max="1" step=".01" value={power} onChange={e=>adjust(Number(e.target.value))}/> {Math.round(power*100)}%</label><button disabled={m.phase!=='aim'} onClick={fire}>[{t('shoot','擊球')}]</button><button onClick={reset}>[{t('rack again','重新排球')}]</button>
-  {!m.breaking&&remaining(m)===0&&m.phase==='aim'&&<label>{t('call pocket','指定球袋')} <select value={m.called} onChange={e=>choose(Number(e.target.value))}><option value={-1}>--</option>{pockets.map((_,i)=><option key={i} value={i}>{i+1}</option>)}</select></label>}</div>
-  <p className="scene-note">{t('Two players · local hot-seat · aim, drag back and release or use shoot. Open table after break; legal pot retains turn; fouls give ball in hand; call the eight pocket.','雙人輪流 · 瞄準、拉動後放開，或按擊球。開球後為開放球局；合法進球續打；犯規自由球；八號球須指定球袋。')}</p>
+   onKeyDown={e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter'].includes(e.key))e.preventDefault();if(solo&&m.player===1)return;const a=aim.current;if(m.phase==='place'){if(e.key==='ArrowLeft')a.x-=10;if(e.key==='ArrowRight')a.x+=10;if(e.key==='ArrowUp')a.y-=10;if(e.key==='ArrowDown')a.y+=10;a.x=clamp(a.x,R,W-R);a.y=clamp(a.y,R,H-R);if(e.key==='Enter'&&place(m,a.x,a.y))update();return;}if(m.phase!=='aim')return;if(e.key==='ArrowLeft')a.angle-=.025;if(e.key==='ArrowRight')a.angle+=.025;if(e.key==='ArrowUp')adjust(a.power+.025);if(e.key==='ArrowDown')adjust(a.power-.025);if(e.key===' ')fire();}}/>
+  <div className="scene-controls"><label>{t('opponent','對手')} <select value={solo?'cpu':'local'} onChange={e=>{setSolo(e.target.value==='cpu');reset();}}><option value="cpu">CPU</option><option value="local">{t('local P2','本機雙人')}</option></select></label><label>{t('power','力道')} <input disabled={solo&&m.player===1} type="range" min=".04" max="1" step=".01" value={power} onChange={e=>adjust(Number(e.target.value))}/> {Math.round(power*100)}%</label><button disabled={m.phase!=='aim'||solo&&m.player===1} onClick={fire}>[{t('shoot','擊球')}]</button><button onClick={reset}>[{t('rack again','重新排球')}]</button>
+  {!m.breaking&&remaining(m)===0&&m.phase==='aim'&&!(solo&&m.player===1)&&<label>{t('call pocket','指定球袋')} <select value={m.called} onChange={e=>choose(Number(e.target.value))}><option value={-1}>--</option>{pockets.map((_,i)=><option key={i} value={i}>{i+1}</option>)}</select></label>}</div>
+  <p className="scene-note">{t('Solo vs CPU or local two-player · aim, drag back and release or use shoot. Open table after break; legal pot retains turn; fouls give ball in hand; call the eight pocket.','單人對電腦或本機雙人輪流 · 瞄準、拉動後放開，或按擊球。開球後為開放球局；合法進球續打；犯規自由球；八號球須指定球袋。')}</p>
  </div>;
 }

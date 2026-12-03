@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useWebLLM } from '../hooks.js';
 import type { ChatLanguage } from '../chat-engine.js';
 import { resolveProfileQuestion } from '../desk-answers.js';
-import {shellCommand} from '../easter-eggs.js';
+import {shellCommand,applyShellEffect} from '../easter-eggs.js';
 import {bytes,QUESTION_BYTES,MAX_HISTORY_MESSAGES,referenceFor} from '../chat-context.js';
 import { LFM3_MODEL_ID, getPlatformFlavor, recommendedTier, isMobilePlatform } from '../browser-capability.js';
 function sourceLink(source:{href:string;label:string},language:ChatLanguage){return source.href==='CV.pdf'?{label:language==='zh'?'中文履歷':'CV.pdf',href:import.meta.env.BASE_URL+(language==='zh'?'CV_zh_TW.pdf':'CV.pdf')}:source;}
@@ -104,7 +104,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     if(shell){
       setInput('');clearCopy();setSettingsOpen(false);
       if(shell.action==='clear'){setMessages([]);return;}
-      if(shell.action==='exit')return;
+      if(shell.action==='exit'||applyShellEffect(shell.action))return;
       setMessages(items=>[...items,{role:'user' as const,content:q,shell:true},{role:'assistant' as const,content:shell.text,shell:true,related:shell.href?{href:shell.href,label:shell.label??'0x2A'}:null}].slice(-MAX_HISTORY_MESSAGES));
       return;
     }

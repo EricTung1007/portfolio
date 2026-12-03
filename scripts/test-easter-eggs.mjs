@@ -12,3 +12,5 @@ assert.match(shellCommand('rm -rf /','en').text,/command not found/);
 assert.equal(shellCommand('clear','en').action,'clear');
 assert.equal(shellCommand('exit','en').action,'exit');
 console.log('PASS read-only hidden shell, actual uptime and public checksum, isolated profile questions');
+
+assert.equal(shellCommand('gravity enabled','en',true).action,'gravity');assert.equal(shellCommand('gravity moon','zh').action,'moon');assert.equal(shellCommand('gravity zero','en',true).action,'zero');assert.equal(shellCommand('what is gravity?','en',true),null);

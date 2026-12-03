@@ -6,6 +6,8 @@ import {localizedKnowledge} from './localization.js';
 import {getPosts,getPost} from './posts.js';
 import {ArticleBody} from './article-body.js';
 import {FooterPrompt,HiddenAnswer} from './hidden-terminal.js';
+import {deviceFilename} from './platform-filename.js';
+import type {GravityMode} from './gravity-world.js';
 import {EightBall, type BallStream} from './eight-ball.js';
 import {GLYPH_LIMIT} from './ball-behavior.js';
 import './terminal-portfolio.css';
@@ -75,6 +77,9 @@ export default function App(){
  const routeRef=useRef(view),weeklyScroll=useRef(0),restoreScroll=useRef(0);
  const reading=view.startsWith('post:');
  const headerRef=useRef<HTMLElement>(null);
+ const [filename]=useState(deviceFilename),[gravity,setGravity]=useState(false);
+ const gravityCleanup=useRef<null|(()=>void)>(null),gravityPending=useRef(false);
+ useEffect(()=>{let disposed=false;const reset=()=>{gravityCleanup.current?.();gravityCleanup.current=null;gravityPending.current=false;if(!disposed)setGravity(false);};const enable=(e:Event)=>{if(gravityCleanup.current||gravityPending.current)return;gravityPending.current=true;const mode=(e as CustomEvent<GravityMode>).detail;if(!['earth','moon','zero'].includes(mode)){gravityPending.current=false;return;}void import('./gravity-world.js').then(m=>{if(disposed||!gravityPending.current)return;gravityCleanup.current=m.startGravity(mode,reset);setGravity(true);gravityPending.current=false;}).catch(()=>{gravityPending.current=false;});};window.addEventListener('portfolio-gravity',enable);window.addEventListener('portfolio-gravity-reset',reset);return()=>{disposed=true;reset();window.removeEventListener('portfolio-gravity',enable);window.removeEventListener('portfolio-gravity-reset',reset);};},[]);
  useEffect(()=>{
   const el=headerRef.current;if(!el)return;
   const update=()=>{document.documentElement.style.setProperty('--site-header-height',el.getBoundingClientRect().height+'px');document.documentElement.style.setProperty('--app-viewport-height',(window.visualViewport?.height??window.innerHeight)+'px');};
@@ -86,7 +91,7 @@ export default function App(){
   window.addEventListener('hashchange',go);return()=>{window.removeEventListener('hashchange',go);history.scrollRestoration=previous;};
  },[]);
  useLayoutEffect(()=>{window.scrollTo({top:restoreScroll.current,behavior:'instant'});restoreScroll.current=0;},[view]);
- useEffect(()=>{const title=view==='post:.answer'?'0x2A':view.startsWith('post:')?getPost(view.slice(5),lang)?.title:view==='chat'?t(lang,'Local AI','本地 AI'):view==='weekly'?t(lang,'Writing','週刊'):null;document.title=title?title+' | Eric Tung':'Eric Tung | '+t(lang,'Software engineer / Registered nurse','軟體工程師 / 護理師');},[view,lang]);
+ useEffect(()=>{const title=view==='post:.answer'?'0x2A':view.startsWith('post:')?getPost(view.slice(5),lang)?.title:view==='chat'?t(lang,'Local AI','本地 AI'):view==='weekly'?t(lang,'Writing','週刊'):null;document.title=title?title+' | '+filename:filename+' | '+t(lang,'Software engineer / Registered nurse','軟體工程師 / 護理師');},[view,lang,filename]);
  useEffect(()=>{
   const el=headerRef.current;if(!el||!reading)return;let frame=0;
   const update=()=>{frame=0;const max=document.documentElement.scrollHeight-innerHeight;el.style.setProperty('--reading-progress',String(max>0?Math.max(0,Math.min(1,scrollY/max)):1));};
@@ -97,7 +102,7 @@ export default function App(){
  useEffect(()=>{document.documentElement.lang=lang==='zh'?'zh-Hant':'en';localStorage.setItem('eric_language',lang);},[lang]);
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('eric_terminal_theme',theme);},[theme]);
  const isWriting=view==='weekly'||view.startsWith('post:');
- return <><CursorTrace enabled={view!=='chat'}/><header ref={headerRef} className={'site-header'+(view==='chat'?' ai-header':'')+(reading?' reading-header':'')}><div className="header-inner"><a href="#/portfolio" className="brand">eric<span>@</span>local<span>:~</span></a><nav aria-label={t(lang,'Navigation','導航')}><a href="#/portfolio" aria-label={t(lang,'work','作品')} aria-current={view==='home'?'page':undefined}>{t(lang,'work','作品')}</a><a href="#/chat" aria-label={t(lang,'local AI','本地 AI')} aria-current={view==='chat'?'page':undefined} onPointerEnter={()=>{void import('./components/ChatPanel.js');}}>{t(lang,'local AI','本地 AI')}</a><a href="#/weekly" aria-label={t(lang,'writing','週刊')} aria-current={isWriting?'page':undefined}>{t(lang,'writing','週刊')}</a><a href={cv(lang)} aria-label={t(lang,'CV','履歷')} target="_blank" rel="noopener noreferrer">{t(lang,'CV','履歷')} ↗</a></nav><div className="preferences"><button aria-label={t(lang,'Switch language','切換語言')} onClick={()=>setLang(l=>l==='en'?'zh':'en')}>{lang==='en'?'繁':'EN'}</button><button aria-label={t(lang,'Switch theme','切換主題')} onClick={()=>setTheme(v=>v==='light'?'dark':'light')}>{theme==='light'?'◐':'◑'}</button></div></div></header>
+ return <><CursorTrace enabled={view!=='chat'&&!gravity}/><header ref={headerRef} className={'site-header'+(view==='chat'?' ai-header':'')+(reading?' reading-header':'')}><div className="header-inner"><a href="#/portfolio" className="brand" aria-label={gravity?t(lang,"Reset gravity","復原重力"):undefined} onClick={e=>{if(gravity){e.preventDefault();window.dispatchEvent(new Event("portfolio-gravity-reset"));}}}>eric<span>{filename.slice(4)}</span></a><nav aria-label={t(lang,'Navigation','導航')}><a href="#/portfolio" aria-label={t(lang,'work','作品')} aria-current={view==='home'?'page':undefined}>{t(lang,'work','作品')}</a><a href="#/chat" aria-label={t(lang,'local AI','本地 AI')} aria-current={view==='chat'?'page':undefined} onPointerEnter={()=>{void import('./components/ChatPanel.js');}}>{t(lang,'local AI','本地 AI')}</a><a href="#/weekly" aria-label={t(lang,'writing','週刊')} aria-current={isWriting?'page':undefined}>{t(lang,'writing','週刊')}</a><a href={cv(lang)} aria-label={t(lang,'CV','履歷')} target="_blank" rel="noopener noreferrer">{t(lang,'CV','履歷')} ↗</a></nav><div className="preferences"><button aria-label={t(lang,'Switch language','切換語言')} onClick={()=>setLang(l=>l==='en'?'zh':'en')}>{lang==='en'?'繁':'EN'}</button><button aria-label={t(lang,'Switch theme','切換主題')} onClick={()=>setTheme(v=>v==='light'?'dark':'light')}>{theme==='light'?'◐':'◑'}</button></div></div></header>
  {view==='home'&&<Home lang={lang}/>}
  {isWriting&&<Writing lang={lang} view={view} search={search} setSearch={setSearch}/>}
  {(aiVisited||view==='chat')&&<div hidden={view!=='chat'}><LocalAI lang={lang}/></div>}

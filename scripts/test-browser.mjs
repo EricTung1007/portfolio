@@ -123,9 +123,10 @@ try{
  await page.screenshot({path:'artifacts/ui/article.png',fullPage:true});
  await page.locator('.footer-prompt').click();const terminal=page.locator('.hidden-shell input');await terminal.fill('ls -a');await terminal.press('Enter');assert.match(await page.locator('.shell-response').innerText(),/\.answer/);await terminal.fill('cat .answer');await terminal.press('Enter');await page.locator('.shell-response a').click();await page.locator('.hidden-answer').waitFor();assert.match(await page.locator('.hidden-answer h1').innerText(),/0x2A/);await page.locator('.byte-lattice button').last().click();assert.match(await page.locator('.byte-result').innerText(),/DEC 043/);await page.goto(base+'#/punch');await page.locator('.portrait').waitFor();
  assert.equal(await page.locator('.punch-golden-banner,.retro-card-machine').count(),0);
+ await page.locator('.footer-prompt').click();const command=page.locator('.hidden-shell input');await command.fill('gravity enabled');await command.press('Enter');await page.locator('.gravity-world').waitFor();assert(await page.locator('.gravity-piece').count()>2);assert.equal(await page.locator('html').getAttribute('data-gravity'),'earth');assert(await page.locator('.brand').isVisible());await page.getByRole('link',{name:'復原重力'}).click();await page.locator('.gravity-world').waitFor({state:'detached'});assert(await page.locator('.portrait').isVisible());
  assert.equal(errors.length,0,errors.join('\n'));
  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce',userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'});
- await mobile.goto(base);await mobile.locator('.portrait').waitFor();
+ await mobile.goto(base);await mobile.locator('.portrait').waitFor();assert.match(await mobile.title(),/eric\.ipa/);
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  assert.equal(await mobile.locator('.build-cursor').count(),0);assert.equal(await mobile.locator('.cursor-trace').getAttribute('data-cells'),'0');
  await mobile.evaluate(()=>document.fonts.ready);assert(await mobile.locator('.name-block').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'mobile name fits');

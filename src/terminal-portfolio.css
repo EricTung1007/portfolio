@@ -251,3 +251,13 @@ html{scroll-behavior:auto}
 .hidden-answer .byte-result{font:12px/1.6 var(--mono);color:var(--accent);margin-bottom:26px}
 .hidden-answer>p:not(.byte-result){max-width:52ch;margin:18px 0;font:16px/1.65 var(--body)}
 .hidden-answer>.prompt:last-child{display:inline-block;margin-top:12px}
+
+/* Opt-in physics mode. Original DOM stays mounted and unchanged for exact restoration. */
+html[data-gravity] main,html[data-gravity] .site-footer,html[data-gravity] .site-header nav,html[data-gravity] .preferences{visibility:hidden;pointer-events:none}
+html[data-gravity] .site-header{background:transparent;border-color:transparent;pointer-events:none}
+html[data-gravity] .site-header::after{display:none}
+html[data-gravity] .brand{pointer-events:auto;position:relative;z-index:1}
+html[data-gravity] .cursor-trace{display:none}
+.gravity-world{position:fixed;inset:0;z-index:9;overflow:hidden;touch-action:none;user-select:none;cursor:grab}
+.gravity-world:active{cursor:grabbing}
+.gravity-piece{pointer-events:auto;will-change:transform;contain:layout paint;cursor:inherit}

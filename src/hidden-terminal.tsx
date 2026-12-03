@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {shellCommand,type ShellResult} from './easter-eggs.js';
+import {shellCommand,applyShellEffect,type ShellResult} from './easter-eggs.js';
 export function FooterPrompt({lang}:{lang:'en'|'zh'}){
  const [open,setOpen]=useState(false),[input,setInput]=useState(''),[output,setOutput]=useState<ShellResult|null>(null);
  const field=useRef<HTMLInputElement>(null),toggle=useRef<HTMLButtonElement>(null);
@@ -8,7 +8,7 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
  const close=()=>{setOpen(false);setInput('');setOutput(null);requestAnimationFrame(()=>toggle.current?.focus());};
  return <section className="footer-terminal">
   <button ref={toggle} className="footer-prompt" type="button" aria-label={zh?'終端機提示符':'Terminal prompt'} aria-expanded={open} onClick={()=>open?close():setOpen(true)}>eric@local:~$ <span className="caret" aria-hidden="true">_</span></button>
-  {open&&<form className="hidden-shell" onSubmit={e=>{e.preventDefault();if(!input.trim())return;const result=shellCommand(input,lang);setInput('');if(result?.action==='exit'){close();return;}setOutput(result?.action==='clear'?null:result);}} onKeyDown={e=>{if(e.key==='Escape'&&!e.nativeEvent.isComposing){e.preventDefault();close();}}}>
+  {open&&<form className="hidden-shell" onSubmit={e=>{e.preventDefault();if(!input.trim())return;const result=shellCommand(input,lang);setInput('');if(result?.action==='exit'){close();return;}if(applyShellEffect(result?.action))return;setOutput(result?.action==='clear'?null:result);}} onKeyDown={e=>{if(e.key==='Escape'&&!e.nativeEvent.isComposing){e.preventDefault();close();}}}>
    <label><span>$</span><input ref={field} aria-label={zh?'本地終端機指令':'Local shell command'} value={input} onChange={e=>setInput(e.target.value)} autoComplete="off" spellCheck={false} enterKeyHint="go"/></label>
    {output&&<section className="shell-response" role="status"><pre>{output.text}</pre>{output.href&&<a href={output.href}>{output.label} ↗</a>}</section>}
   </form>}

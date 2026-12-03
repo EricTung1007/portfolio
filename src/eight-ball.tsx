@@ -26,7 +26,7 @@ function eight(x:number,y:number){
  return top||bottom;
 }
 const blackRamp=' .,:;-=+*#%@';
-export function EightBall({lang,state='idle',stream,loadProgress=0,roll:rollRequest=0,onRolled}:{lang:Lang;state?:BallState;stream?:BallStream;loadProgress?:number;roll?:number;onRolled?:()=>void}){
+export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false,roll:rollRequest=0,onRolled}:{lang:Lang;state?:BallState;stream?:BallStream;loadProgress?:number;orbital?:boolean;roll?:number;onRolled?:()=>void}){
  const instrument=stream!==undefined;
  const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled,loadProgress});
  live.current={state,stream,onRolled,loadProgress};
@@ -69,7 +69,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,roll:rollRequ
    c!.dataset.contactGlow=glow.light.toFixed(3);
    const pending=([oracle.current.gate,frontAim.current.gate]).some(g=>g.since!==null&&!g.revealed);
    const revealPending=oracle.current.answer!==null&&now-oracle.current.at<680;
-   const animated=lightMoving||(motionActive&&!pausedNow)||position.active||position.reset||!!position.rollStart||pending||revealPending||(model.state==='thinking'&&(flow.current.head<(model.stream?.characters??0)||!flow.current.active))||(model.state!=='thinking'&&(flow.current.active||flow.current.glyphs.length>0))||Math.abs(position.x)+Math.abs(position.y)>.07;
+   const animated=(orbital&&!pausedNow)||lightMoving||(motionActive&&!pausedNow)||position.active||position.reset||!!position.rollStart||pending||revealPending||(model.state==='thinking'&&(flow.current.head<(model.stream?.characters??0)||!flow.current.active))||(model.state!=='thinking'&&(flow.current.active||flow.current.glyphs.length>0))||Math.abs(position.x)+Math.abs(position.y)>.07;
    const key=[w,h,dpr,ink,paper,accent,document.fonts.status,model.state,model.stream?.chunks,model.stream?.characters,model.loadProgress,pausedNow,stop.current,glow.light,glow.px,glow.py,position.active,...position.q].join('|');
    if(!animated&&paintKey===key)return;
    paintKey=key;c!.dataset.paintCount=String(++paintCount);
@@ -78,7 +78,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,roll:rollRequ
    const p=pose.current,active=live.current.state==='thinking',loading=live.current.state==='loading',still=stop.current||reduced.matches;
    if(!still)time+=dt;
    const isInstrument=live.current.stream!==undefined;
-   p.r=Math.min(w*(isInstrument ? .45 : .345),h*(isInstrument ? .465 : .44));const R=p.r;
+   p.r=orbital?Math.min(w*.265,h*.265):Math.min(w*(isInstrument ? .45 : .345),h*(isInstrument ? .465 : .44));const R=p.r;
    c!.dataset.ballDiameter=String(Math.round(2*R));
    if(p.reset){const target=p.turnBack?back:identity;p.q=still?target:slerp(p.q,target,Math.min(1,dt*12));if(Math.abs(p.q[p.turnBack?1:3])>.9999){p.q=target;p.reset=false;}}
    if(p.rollStart){
@@ -104,7 +104,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,roll:rollRequ
    const drain=now-f.ended,draining=!active&&!still&&f.glyphs.length>0&&drain>=0&&drain<DRAIN_MS;
    if(!active&&!draining){f.glyphs=[];f.head=f.count;}
    const o=oracle.current,backDot=-inverseRotate(p.q,0,0,1)[2];
-   const blocked=(!isInstrument&&(active||loading||draining))||p.active||!!p.rollStart||p.reset||stop.current;
+   const blocked=orbital||(!isInstrument&&(active||loading||draining))||p.active||!!p.rollStart||p.reset||stop.current;
    const previous=o.gate;o.gate=advanceOracle(previous,now,backDot,Math.hypot(p.vx,p.vy,p.vz),blocked);
    if(previous.revealed&&!o.gate.revealed){o.answer=null;o.align=false;setFortune(null);}
    if(!previous.revealed&&o.gate.revealed){if(!isInstrument){o.answer=randomAnswerIndex();setFortune(o.answer);}o.at=now;o.align=true;p.vx=0;p.vy=0;p.vz=0;}
@@ -122,7 +122,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,roll:rollRequ
    const aimProgress=!o.gate.revealed&&o.gate.since!==null?clamp((now-o.gate.since)/AIM_DWELL,0,1):o.gate.revealed?1:0;
    const targetX=p.active?clamp(p.dx*.055,-13,13):0,targetY=p.active?clamp(p.dy*.055,-13,13):0;
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);if(!p.active&&Math.abs(p.x)+Math.abs(p.y)<.07){p.x=0;p.y=0;}
-   const cx=w/2+p.x,cy=h*.49+p.y;
+   const cx=w/2+p.x,cy=h*.49+p.y+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055):0);
    const size=isInstrument?clamp(R/16,6.0,12):clamp(w/91,6.0,9.6);
    ctx.font='600 '+size+'px '+textureFont;const cw=ctx.measureText('M').width,ch=size*1.14;ctx.textAlign='center';ctx.textBaseline='middle';
    // Ray-cast every terminal character cell onto the visible hemisphere. The white
@@ -136,6 +136,11 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,roll:rollRequ
    const stress=p.active&&!still?Math.min(.035,Math.hypot(p.dx,p.dy)/R*.014)*(.75+.5*glow.pressure):0;
    const direction=Math.hypot(p.dx,p.dy)||1,axisX=Math.abs(p.dx)/direction,axisY=Math.abs(p.dy)/direction;
    const stretchX=1+stress*(axisX-.55*axisY),stretchY=1+stress*(axisY-.55*axisX);
+   const ringText='LOCAL FIRST / 0x2A / FREE TO THINK / 010101 / ';const ringCount=orbital?(still?ringText.length:Math.min(ringText.length,Math.floor(time*19))):0;
+   const orbitGlyphs:{x:number;y:number;z:number;glyph:string;alpha:number}[]=[];
+   if(orbital){for(let i=0;i<ringCount;i++){const a=i/ringText.length*Math.PI*2+(still?0:Math.max(0,time-ringText.length/19)*.23),radius=1.63;const u=Math.cos(a)*radius,v=Math.sin(a)*radius;const world=forwardRotate(p.q,u*.94-v*.19,u*.34+v*.52,v*.83);const [x,y,z]=world;if(x*x+y*y<1&&z<Math.sqrt(1-x*x-y*y))continue;orbitGlyphs.push({x,y,z,glyph:ringText[i],alpha:clamp(.54+z*.20,.25,.94)*clamp((ringCount-i)*.7,0,1)});}orbitGlyphs.sort((a,b)=>a.z-b.z);}
+   const drawRing=(front:boolean)=>{ctx.save();ctx.font='600 '+clamp(R*.105,8,14)+'px '+textureFont;ctx.fillStyle=accent;for(const g of orbitGlyphs){if((g.z>=0)!==front)continue;ctx.globalAlpha=g.alpha;ctx.fillText(g.glyph,cx+g.x*R,cy+g.y*R);}ctx.restore();};
+   if(orbital)drawRing(false);
    const startX=Math.floor((cx-R*1.10)/cw)*cw,endX=cx+R*1.10,startY=Math.floor((cy-R*1.10)/ch)*ch,endY=cy+R*1.10;
    ctx.fillStyle=ink;
    for(let y=startY;y<endY;y+=ch)for(let x=startX;x<endX;x+=cw){
@@ -223,21 +228,22 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,roll:rollRequ
    c!.dataset.modelWindow=isInstrument?surfaceText:'';
    c!.dataset.loadProgress=String(model.loadProgress);
    c!.dataset.tapeVisible=String(moving.length);
+   if(orbital){drawRing(true);c!.dataset.ringTyped=String(ringCount);c!.dataset.ringVisible=String(orbitGlyphs.length);c!.dataset.ringPose=p.q.map(v=>v.toFixed(3)).join(',');}
    // Sparse character shadow, anchored to the ball instead of emitted particles.
-   ctx.fillStyle=ink;for(let i=-16;i<=16;i++){const f=1-(i/17)**2;ctx.globalAlpha=f*.17;ctx.fillText(i%4===0?':':'.',cx+i*R/21,Math.min(h-5,cy+R*1.10));}
+   ctx.fillStyle=ink;for(let i=orbital?17:-16;i<=16;i++){const f=1-(i/17)**2;ctx.globalAlpha=f*.17;ctx.fillText(i%4===0?':':'.',cx+i*R/21,Math.min(h-5,cy+R*1.10));}
    ctx.globalAlpha=1;
    c!.dataset.streamPhase=active?'in':draining?'out':'idle';
    c!.dataset.oraclePhase=oracle.current.gate.revealed?'revealed':oracle.current.gate.since!==null?'aiming':'idle';
   }
   frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);io.disconnect();mo.disconnect();};
- },[lang]);
- function touchSurface(e:{clientX:number;clientY:number;pointerType:string;pressure:number},node:HTMLCanvasElement){const r=node.getBoundingClientRect(),p=pose.current,g=contact.current;const x=(e.clientX-r.left-r.width/2-p.x)/Math.max(1,p.r),y=(e.clientY-r.top-r.height*.49-p.y)/Math.max(1,p.r);g.x=clamp(x,-1,1);g.y=clamp(y,-1,1);g.pressure=e.pointerType==='mouse' ? .5:clamp(e.pressure||.5,0,1);g.target=contactGlow(x,y);return Math.hypot(x,y)<=1.12;}
+ },[lang,orbital]);
+ function touchSurface(e:{clientX:number;clientY:number;pointerType:string;pressure:number},node:HTMLCanvasElement){const r=node.getBoundingClientRect(),p=pose.current,g=contact.current;const x=(e.clientX-r.left-r.width/2-p.x)/Math.max(1,p.r),y=(e.clientY-r.top-r.height*.49-p.y)/Math.max(1,p.r);g.x=clamp(x,-1,1);g.y=clamp(y,-1,1);g.pressure=e.pointerType==='mouse' ? .5:clamp(e.pressure||.5,0,1);g.target=contactGlow(x,y);return Math.hypot(x,y)<=(orbital?1.8:1.12);}
  function finish(cancelled=false){const p=pose.current;if(!p.active)return;p.active=false;contact.current.target=0;const factor=cancelled||stop.current||matchMedia('(prefers-reduced-motion: reduce)').matches?0:releaseSpin(1,0,performance.now()-p.lastT).vx;p.vx*=factor;p.vy*=factor;p.vz*=factor;setDragging(false);setFeedback(lang==='zh'?'已釋放':'Released');}
  function rotateBy(x:number,y:number){contact.current.target=0;interruptAim();const p=pose.current;p.reset=false;p.vx=0;p.vy=0;p.vz=0;p.q=roll(p.q,x,y);setFeedback(lang==='zh'?'已旋轉':'Rotated');}
  function reset(){clearOracle();const p=pose.current;p.turnBack=instrument;p.reset=true;p.vx=0;p.vy=0;p.vz=0;setFeedback(lang==='zh'?'已復位':'Reset');}
  function flip(){if(instrument||rolling||pose.current.active)return;const p=pose.current;const dot=inverseRotate(p.q,0,0,1)[2];clearOracle();p.turnBack=dot>=0;p.reset=true;p.vx=0;p.vy=0;p.vz=0;}
  const modelLabel={idle:lang==='zh'?'未載入':'not loaded',loading:lang==='zh'?'載入中':'loading',thinking:lang==='zh'?'生成中':'generating',ready:lang==='zh'?'就緒':'ready',error:lang==='zh'?'載入失敗':'error'}[state];
- return <div className="ball-stage">
+ return <div className={orbital?"ball-stage orbital-stage":"ball-stage"}>
   <canvas ref={canvas} className={'ball-canvas '+(dragging?'dragging':'')} tabIndex={0} role="img" aria-label={lang==='zh'?'可旋轉的三維 ASCII 八號球':'Interactive 3D ASCII eight ball'}
    onKeyDown={e=>{const keys:Record<string,[number,number]>={ArrowLeft:[-.34,0],ArrowRight:[.34,0],ArrowUp:[0,-.34],ArrowDown:[0,.34]};if(keys[e.key]){e.preventDefault();rotateBy(...keys[e.key]);}if(e.key==='Home'){e.preventDefault();reset();}if(e.key==='Enter'&&!instrument){e.preventDefault();flip();}}}
    onDoubleClick={e=>{if(instrument)return;const p=pose.current,r=e.currentTarget.getBoundingClientRect();const x=(e.clientX-r.left-r.width/2-p.x)/p.r,y=(e.clientY-r.top-r.height*.49-p.y)/p.r;if(Math.hypot(x,y)<.28&&Math.abs(inverseRotate(p.q,0,0,1)[2])>.75)flip();}}
@@ -252,7 +258,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,roll:rollRequ
    }}
    onPointerUp={e=>{if(e.pointerId===pose.current.id){finish();e.currentTarget.style.cursor='grab';}}} onPointerCancel={e=>{if(e.pointerId===pose.current.id)finish(true);}} onLostPointerCapture={e=>{if(e.pointerId===pose.current.id)finish(true);}}/>
   <span className="sr-only" role="status">{instrument?modelLabel:fortune!==null?ORACLE_ANSWERS[fortune][lang==='zh'?1:0]:''}</span>
-  <div className="ball-controls"><span>{instrument?(lang==='zh'?'本地 AI':'local AI'):(lang==='zh'?'八號球 / ASCII':'8ball / ASCII')}</span><div className="ball-actions"><button onClick={()=>rotateBy(-.55,0)} aria-label={lang==='zh'?'左轉':'Rotate left'} disabled={rolling}>[&lt;]</button><button onClick={()=>rotateBy(.55,0)} aria-label={lang==='zh'?'右轉':'Rotate right'} disabled={rolling}>[&gt;]</button><button onClick={reset} disabled={rolling} aria-label={instrument?(lang==='zh'?'查看模型狀態':'Show model status'):undefined}>{instrument?(lang==='zh'?'狀態':'status'):(lang==='zh'?'復位':'reset')}</button><button aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(lang==='zh'?'繼續':'resume'):(lang==='zh'?'暫停':'pause')}</button></div></div>
-  {!instrument&&<p className="ball-help" aria-live="polite">{paused?(lang==='zh'?'已暫停':'paused'):dragging?feedback:hint==='aiming'?(lang==='zh'?'正在對準…':'aligning…'):hint==='spinning'?(lang==='zh'?'慣性旋轉中':'coasting'):fortune!==null?(ORACLE_ANSWERS[fortune][0]==='42'?'0x2A · 101010':lang==='zh'?'答案已浮現於球面':'answer revealed on surface'):(lang==='zh'?'翻向背面，短暫停留即可查看答案':'turn toward the window · pause briefly')}</p>}
+  {!orbital&&<div className="ball-controls"><span>{instrument?(lang==='zh'?'本地 AI':'local AI'):(lang==='zh'?'八號球 / ASCII':'8ball / ASCII')}</span><div className="ball-actions"><button onClick={()=>rotateBy(-.55,0)} aria-label={lang==='zh'?'左轉':'Rotate left'} disabled={rolling}>[&lt;]</button><button onClick={()=>rotateBy(.55,0)} aria-label={lang==='zh'?'右轉':'Rotate right'} disabled={rolling}>[&gt;]</button><button onClick={reset} disabled={rolling} aria-label={instrument?(lang==='zh'?'查看模型狀態':'Show model status'):undefined}>{instrument?(lang==='zh'?'狀態':'status'):(lang==='zh'?'復位':'reset')}</button><button aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(lang==='zh'?'繼續':'resume'):(lang==='zh'?'暫停':'pause')}</button></div></div>}
+  {!orbital&&!instrument&&<p className="ball-help" aria-live="polite">{paused?(lang==='zh'?'已暫停':'paused'):dragging?feedback:hint==='aiming'?(lang==='zh'?'正在對準…':'aligning…'):hint==='spinning'?(lang==='zh'?'慣性旋轉中':'coasting'):fortune!==null?(ORACLE_ANSWERS[fortune][0]==='42'?'0x2A · 101010':lang==='zh'?'答案已浮現於球面':'answer revealed on surface'):(lang==='zh'?'翻向背面，短暫停留即可查看答案':'turn toward the window · pause briefly')}</p>}
  </div>;
 }

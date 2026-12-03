@@ -14,3 +14,5 @@ assert.equal(shellCommand('exit','en').action,'exit');
 console.log('PASS read-only hidden shell, actual uptime and public checksum, isolated profile questions');
 
 assert.equal(shellCommand('gravity enabled','en',true).action,'gravity');assert.equal(shellCommand('gravity moon','zh').action,'moon');assert.equal(shellCommand('gravity zero','en',true).action,'zero');assert.equal(shellCommand('what is gravity?','en',true),null);
+
+assert.equal(shellCommand('reverse gravity','en',true).action,'reverse');assert.equal(shellCommand('cat .dream','en',true).href,'#/writing/.dream');assert.equal(shellCommand('time travel','en',true).href,'#/writing/.history');assert.equal(shellCommand('sudo','en',true).text,'You are already free.');assert.equal(shellCommand('cat .morse','en',true).action,'morse');

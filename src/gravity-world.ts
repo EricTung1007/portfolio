@@ -1,5 +1,8 @@
 import {stepGravity,type Body} from './gravity-physics.js';
-export type GravityMode='earth'|'moon'|'zero';
+import {createRoot} from 'react-dom/client';
+import {createElement} from 'react';
+import {EightBall} from './eight-ball.js';
+export type GravityMode='earth'|'moon'|'zero'|'reverse';
 const selector='h1,h2,h3,h4,p,li,blockquote,pre,table,img,canvas,button,input,select,textarea,a,.record-number,.record-meta,.record-stack,.prompt,.current-role,.chat-toolbar-label,.rpg-speaker,.search-count,.byte-result';
 const props=['font','font-family','font-size','font-weight','font-style','line-height','letter-spacing','color','background-color','border','border-radius','padding','text-decoration','text-align','white-space','overflow-wrap','word-break','object-fit','box-shadow','opacity'];
 type Piece=Body&{el:HTMLElement};
@@ -9,9 +12,9 @@ export function startGravity(mode:GravityMode,reset:()=>void){
  const brand=document.querySelector<HTMLElement>('.brand');
  const ceiling=Math.max(0,(brand?.getBoundingClientRect().bottom??36)+6);
  const w=innerWidth,h=innerHeight;
- const selected=Array.from(document.querySelectorAll<HTMLElement>('main '+selector.replaceAll(',',',main ')+',.site-header nav a,.preferences button,.site-footer '+selector.replaceAll(',',',.site-footer ')));
+ const selected=Array.from(document.querySelectorAll<HTMLElement>('main '+selector.split(',').join(',main ')+',.site-header nav a,.preferences button,.site-footer '+selector.split(',').join(',.site-footer ')));
  const visible=selected.filter(el=>{
-  if(el.closest('[hidden],.sr-only,.build-ink,.build-cursor')||el===brand)return false;
+  if(el.closest('[hidden],.sr-only,.build-ink,.build-cursor')||el===brand||(mode==='zero'&&el.closest('.ball-stage')))return false;
   const r=el.getBoundingClientRect(),s=getComputedStyle(el);
   return r.width>2&&r.height>2&&r.bottom>0&&r.top<h&&r.right>0&&r.left<w&&s.visibility==='visible'&&s.display!=='none'&&Number(s.opacity)>0;
  });
@@ -37,11 +40,13 @@ export function startGravity(mode:GravityMode,reset:()=>void){
   const p:Piece={el,x:left,y:top,w:width,h:height,vx:Math.sin(pieces.length*2.4)*22,vy:mode==='zero'?Math.cos(pieces.length*1.7)*32:0};
   el.style.transform='translate3d('+p.x+'px,'+p.y+'px,0)';layer.append(el);pieces.push(p);
  }
- if(!pieces.length)return ()=>{};
+ if(!pieces.length&&mode!=='zero')return ()=>{};
  document.body.append(layer);document.documentElement.dataset.gravity=mode;
+ let orbitRoot:ReturnType<typeof createRoot>|null=null;
+ if(mode==='zero'){const holder=document.createElement('div');holder.className='gravity-orbit';layer.append(holder);orbitRoot=createRoot(holder);orbitRoot.render(createElement(EightBall,{lang:document.documentElement.lang.startsWith('zh')?'zh':'en',orbital:true}));}
  let frame=0,last=0,acc=0,drag:{p:Piece;id:number;dx:number;dy:number;x:number;y:number;t:number}|null=null;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const g=mode==='moon'?260:mode==='zero'?0:1500;
+ const g=mode==='moon'?260:mode==='zero'?0:mode==='reverse'?-1500:1500;
  const draw=()=>{for(const p of pieces)p.el.style.transform='translate3d('+p.x.toFixed(2)+'px,'+p.y.toFixed(2)+'px,0)';};
  if(reduced&&g){for(let i=0;i<300;i++)stepGravity(pieces,w,h,1/120,g,ceiling);draw();}
  function tick(now:number){const dt=last?Math.min(.05,(now-last)/1000):0;last=now;acc+=dt;while(acc>=1/120){stepGravity(pieces,w,h,1/120,g,ceiling);acc-=1/120;}draw();frame=requestAnimationFrame(tick);}
@@ -51,5 +56,5 @@ export function startGravity(mode:GravityMode,reset:()=>void){
  const up=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.id)return;drag.p.held=false;if(performance.now()-drag.t>100||e.type==='pointercancel'){drag.p.vx=0;drag.p.vy=0;}drag=null;};
  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();reset();}};
  layer.addEventListener('pointerdown',down);layer.addEventListener('pointermove',move);layer.addEventListener('pointerup',up);layer.addEventListener('pointercancel',up);layer.addEventListener('lostpointercapture',up);window.addEventListener('keydown',key);window.addEventListener('resize',reset);window.addEventListener('hashchange',reset);
- return()=>{cancelAnimationFrame(frame);layer.remove();delete document.documentElement.dataset.gravity;window.removeEventListener('keydown',key);window.removeEventListener('resize',reset);window.removeEventListener('hashchange',reset);};
+ return()=>{cancelAnimationFrame(frame);orbitRoot?.unmount();layer.remove();delete document.documentElement.dataset.gravity;window.removeEventListener('keydown',key);window.removeEventListener('resize',reset);window.removeEventListener('hashchange',reset);};
 }

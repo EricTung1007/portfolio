@@ -8,7 +8,7 @@ export function stepGravity(bodies:Body[],width:number,height:number,dt:number,g
  const wall=(b:Body)=>{
   if(b.x<0){b.x=0;b.vx=Math.abs(b.vx)*.27;}
   if(b.x+b.w>width){b.x=Math.max(0,width-b.w);b.vx=-Math.abs(b.vx)*.27;}
-  if(b.y<ceiling){b.y=ceiling;b.vy=Math.abs(b.vy)*.27;}
+  if(b.y<ceiling){b.y=ceiling;b.vy=Math.abs(b.vy)*.27;if(g<0){b.vx*=.8;if(Math.abs(b.vy)<12)b.vy=0;}}
   if(b.y+b.h>height){b.y=Math.max(ceiling,height-b.h);b.vy=-Math.abs(b.vy)*.22;b.vx*=.8;if(Math.abs(b.vy)<12)b.vy=0;}
  };
  for(let pass=0;pass<7;pass++){

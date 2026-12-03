@@ -7,15 +7,15 @@ import assert from 'node:assert/strict';
 const dir=mkdtempSync(join(tmpdir(),'hidden-worlds-test-'));
 try{
  const build=async entry=>{const target=join(dir,entry.split('/').pop().replace(/\.ts$/,'.mjs'));execFileSync('./node_modules/.bin/esbuild',[entry,'--bundle','--platform=node','--format=esm','--outfile='+target],{stdio:'inherit'});return import(pathToFileURL(target).href);};
- const {rack,shoot,step,settle,place,canPlace,remaining,W,H,R}=await build('src/billiards-engine.ts');
+ const {rack,shoot,step,settle,place,canPlace,remaining,computerShot,computerPlacement,W,H,R}=await build('src/billiards-engine.ts');
  let m=rack();assert.equal(m.balls.length,16);assert.equal(new Set(m.balls.map(b=>b.id)).size,16);
  for(const a of m.balls)for(const b of m.balls)if(a!==b)assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=2*R-.01);
- assert.equal(shoot(m,0,.85),true);assert.equal(shoot(m,0,.85),false);
+ assert.ok(computerShot(m));assert.equal(shoot(m,0,.85),true);assert.equal(shoot(m,0,.85),false);
  for(let i=0;i<240*30&&m.phase==='moving';i++)step(m,1/240);
  assert.notEqual(m.phase,'moving');assert.ok(m.balls.every(b=>Number.isFinite(b.x)&&Number.isFinite(b.y)&&Number.isFinite(b.vx)));
  assert.ok(m.balls.filter(b=>!b.down).every(b=>b.x>=-R&&b.x<=W+R&&b.y>=-R&&b.y<=H+R));
  m=rack();m.breaking=false;m.phase='moving';m.first=1;m.balls.find(b=>b.id===1).down=true;m.sunk=[{id:1,pocket:0}];settle(m);assert.deepEqual(m.groups,['solid','stripe']);assert.equal(m.player,0);assert.equal(remaining(m),6);
- m.phase='moving';m.first=9;m.sunk=[];m.rail.add(9);settle(m);assert.equal(m.phase,'place');assert.equal(m.player,1);assert.equal(canPlace(m,680,250),false);assert.equal(place(m,200,200),true);assert.equal(m.balls[0].down,false);
+ m.phase='moving';m.first=9;m.sunk=[];m.rail.add(9);settle(m);assert.equal(m.phase,'place');assert.equal(m.player,1);assert.equal(canPlace(m,m.balls.find(b=>b.id===8).x,m.balls.find(b=>b.id===8).y),false);assert.ok(computerPlacement(m));assert.equal(place(m,200,200),true);assert.equal(m.balls[0].down,false);
  m=rack();m.breaking=false;m.groups=['solid','stripe'];m.first=8;m.sunk=[{id:8,pocket:0}];m.balls.find(b=>b.id===8).down=true;settle(m);assert.equal(m.winner,1);
  m=rack();m.breaking=false;m.groups=['solid','stripe'];for(const b of m.balls)if(b.id>0&&b.id<8)b.down=true;m.called=2;m.first=8;m.sunk=[{id:8,pocket:2}];m.balls.find(b=>b.id===8).down=true;settle(m);assert.equal(m.winner,0);
  m=rack();m.breaking=false;m.groups=['solid','stripe'];for(const b of m.balls)if(b.id>0&&b.id<8)b.down=true;m.called=2;m.first=8;m.sunk=[{id:8,pocket:3}];m.balls.find(b=>b.id===8).down=true;settle(m);assert.equal(m.winner,1);

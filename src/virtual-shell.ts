@@ -1,6 +1,7 @@
 import {knowledge} from './data.js';
 import {localizedKnowledge} from './localization.js';
-import {getPosts} from './posts.js';
+let weeklyRows:(lang:Lang)=>string=()=>'';
+export const registerWeeklyRows=(fn:(lang:Lang)=>string)=>{weeklyRows=fn;};
 import {compareVisit,lastVisit,spoilerFile} from './visitor-memory.js';
 import type {ShellResult} from './easter-eggs.js';
 type Lang='en'|'zh';
@@ -15,7 +16,7 @@ function readFile(name:string,lang:Lang):string|null{
   case 'projects':return k.projects.map(p=>p.title+' | '+p.year+' | '+p.stack.join(', ')).join('\n');
   case 'experience':return k.experience.map(e=>e.period+' | '+e.role+' | '+e.company).join('\n');
   case 'research':return [...(k.publications??[]).map(p=>p.title+' | '+p.doi),...k.education.map(e=>e.institution+' | '+e.degree)].join('\n');
-  case 'weekly':return getPosts(lang).map(p=>p.date+' | '+p.title).join('\n');
+  case 'weekly':return weeklyRows(lang);
   default:return null;
  }
 }
@@ -31,7 +32,7 @@ export function virtualCommand(input:string,lang:Lang):ShellResult|null{
  if(q==='ls')return {text:root.filter(f=>!f.startsWith('.')).join('  ')};
  if(q==='ls -a')return {text:'.  ..  .answer  .plan  .sig  .gravity  .dream  .morse  .history  .eggs/\n'+root.filter(f=>!f.startsWith('.')).join('  ')};
  if(q==='find . -name \'.*\''||q==='find . -name ".*"')return {text:'.answer\n.plan\n.sig\n.gravity\n.dream\n.morse\n.history\n.eggs/'};
- if(q==='cat CV.pdf')return {text:'CV.pdf',href:import.meta.env?.BASE_URL+(lang==='zh'?'CV_zh_TW.pdf':'CV.pdf'),label:'CV.pdf'};
+ if(q==='cat CV.pdf')return {text:'CV.pdf',href:(import.meta.env?.BASE_URL??'./')+(lang==='zh'?'CV_zh_TW.pdf':'CV.pdf'),label:'CV.pdf'};
  const parts=pipeline(q);if(!parts)return q.includes('|')?err('syntax error'):null;
  if(parts.length===1&&!/^(cat (projects|experience|research|weekly|profile\.(en|zh))\/?|diff profile\.(en|zh) profile\.(en|zh)|ls (projects|experience|research|weekly)\/?|grep )/.test(q))return null;
  let data='';

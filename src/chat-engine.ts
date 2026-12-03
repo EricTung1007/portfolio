@@ -1,6 +1,6 @@
 import { CreateMLCEngine, CreateWebWorkerMLCEngine, type MLCEngineInterface, prebuiltAppConfig, hasModelInCache } from '@mlc-ai/web-llm';
 import {buildMessages,OUTPUT_TOKENS,type HistoryMessage} from './chat-context.js';
-import { LFM3_MODEL_ID,LFM3_RECORD } from './browser-capability.js';
+import { LFM3_MODEL_ID,LFM3_RECORD,isMobilePlatform } from './browser-capability.js';
 import { resumeText } from './resume.generated.js';
 import { AnswerFilter } from './answer-filter.js';
 
@@ -64,7 +64,7 @@ export class ChatEngine {
       if(!this.cancelled)onProgress?.(Math.round((info.progress??0)*100),info.text??'');
     }};
     let prepared:WarmWorker|null=null;
-    try{prepared=takeWorker();}catch{/* Worker creation blocked. */}
+    if(!isMobilePlatform())try{prepared=takeWorker();}catch{/* Worker creation blocked. */}
     if(prepared&&await prepared.ready){
       this.worker=prepared.worker;
       this.engine=await CreateWebWorkerMLCEngine(this.worker,this.modelId,config);
@@ -93,7 +93,7 @@ export class ChatEngine {
         model: this.modelId,
         messages: buildMessages(language,question,history,resumeText),
         stream: true,
-        extra_body:{enable_thinking:false},
+        ...(this.modelId===LFM3_MODEL_ID||this.modelId.startsWith('Qwen3.5-')?{extra_body:{enable_thinking:false}}:{}),
         temperature: this.modelId===LFM3_MODEL_ID?0.25:0.4,
         top_p: 0.9,
         repetition_penalty: 1.05,

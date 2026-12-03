@@ -53,8 +53,8 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
   const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});io.observe(c);
   function draw(now:number){
    frame=requestAnimationFrame(draw);if(!visible||document.hidden){interruptAim();last=0;pose.current.vx=0;pose.current.vy=0;return;}
-   const moving=pose.current.active||pose.current.reset||!!pose.current.rollStart||oracle.current.align||frontAim.current.align||Math.hypot(pose.current.vx,pose.current.vy)>.035;
-   if(now-last<(moving?15:24))return;
+   const motionActive=pose.current.active||pose.current.reset||!!pose.current.rollStart||oracle.current.align||frontAim.current.align||Math.hypot(pose.current.vx,pose.current.vy)>.035;
+   if(now-last<(motionActive?15:24))return;
    const dt=last?Math.min(.1,(now-last)/1000):.016;last=now;
    const rect=c!.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
    const dpr=Math.min(2,devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(h*dpr);

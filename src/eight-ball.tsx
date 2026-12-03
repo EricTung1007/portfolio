@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,type OracleGate} from './ball-behavior.js';
+import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,aimStep,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
 export type BallStream={glyphs:string[];chunks:number;characters:number};
@@ -91,13 +91,13 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    const previous=o.gate;o.gate=advanceOracle(previous,now,backDot,Math.hypot(p.vx,p.vy),blocked);
    if(previous.revealed&&!o.gate.revealed){o.answer=null;o.align=false;setFortune(null);}
    if(!previous.revealed&&o.gate.revealed){if(!isInstrument){o.answer=randomAnswerIndex();setFortune(o.answer);}o.at=now;o.align=true;p.vx=0;p.vy=0;}
-   if(o.align&&!blocked){p.q=reduced.matches?back:slerp(p.q,back,Math.min(1,dt*5));if(Math.abs(p.q[1])>.99998){p.q=back;o.align=false;}}
+   if(o.align&&!blocked){p.q=reduced.matches?back:slerp(p.q,back,aimStep(dt));if(Math.abs(p.q[1])>.99998){p.q=back;o.align=false;}}
    if(blocked&&o.align)o.align=false;
    const front=frontAim.current,wasFront=front.gate.revealed;
    front.gate=advanceOracle(front.gate,now,-backDot,Math.hypot(p.vx,p.vy),blocked);
    if(!wasFront&&front.gate.revealed){front.align=true;p.vx=0;p.vy=0;}
    if(blocked||!front.gate.revealed)front.align=false;
-   if(front.align){p.q=reduced.matches?identity:slerp(p.q,identity,Math.min(1,dt*5));if(Math.abs(p.q[3])>.99998){p.q=identity;front.align=false;}}
+   if(front.align){p.q=reduced.matches?identity:slerp(p.q,identity,aimStep(dt));if(Math.abs(p.q[3])>.99998){p.q=identity;front.align=false;}}
    c!.dataset.frontPhase=front.gate.revealed?'aligned':front.gate.since!==null?'aiming':'idle';
    const targetX=p.active?clamp(p.dx*.055,-13,13):0,targetY=p.active?clamp(p.dy*.055,-13,13):0;
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);
@@ -217,6 +217,6 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}/>
   <span className="sr-only" role="status">{instrument?modelLabel:fortune!==null?ORACLE_ANSWERS[fortune][lang==='zh'?1:0]:''}</span>
   <div className="ball-controls"><span>{instrument?(lang==='zh'?'本地 AI':'local AI'):(lang==='zh'?'八號球 / ASCII':'8ball / ASCII')}</span><div className="ball-actions"><button onClick={()=>rotateBy(-.55,0)} aria-label={lang==='zh'?'左轉':'Rotate left'} disabled={rolling}>[&lt;]</button><button onClick={()=>rotateBy(.55,0)} aria-label={lang==='zh'?'右轉':'Rotate right'} disabled={rolling}>[&gt;]</button><button onClick={reset} disabled={rolling} aria-label={instrument?(lang==='zh'?'查看模型狀態':'Show model status'):undefined}>{instrument?(lang==='zh'?'狀態':'status'):(lang==='zh'?'復位':'reset')}</button><button aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(lang==='zh'?'繼續':'resume'):(lang==='zh'?'暫停':'pause')}</button></div></div>
-  {!instrument&&<p className="ball-help" aria-live="polite">{fortune!==null?(lang==='zh'?'答案已浮現於球面':'answer revealed on surface'):feedback||(lang==='zh'?'翻到背面並靜置三秒，查看答案':'flip to the window · hold still for 3s')}</p>}
+  {!instrument&&<p className="ball-help" aria-live="polite">{fortune!==null?(lang==='zh'?'答案已浮現於球面':'answer revealed on surface'):feedback||(lang==='zh'?'翻向背面，短暫停留即可查看答案':'turn toward the window · pause briefly')}</p>}
  </div>;
 }

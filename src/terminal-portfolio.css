@@ -173,7 +173,7 @@ html[lang=zh-Hant] .record-content p,html[lang=zh-Hant] .article-body,html[lang=
 .build-care{--builder:#657848}.build-research{--builder:#756389}.build-profile{--builder:#576b88}
 :root[data-theme=dark] .build-care{--builder:#c0ce9f}:root[data-theme=dark] .build-research{--builder:#c3b4df}:root[data-theme=dark] .build-profile{--builder:#a8bddc}
 .name-block h1:has(.build-text[data-build-phase=typing])>.caret,.name-block h1:has(.build-text[data-build-phase=waiting])>.caret{visibility:hidden}
-:root{--trace-ink:#537c58}:root[data-theme=dark]{--trace-ink:#adcaa4}
+:root{--trace-ink:#303030}:root[data-theme=dark]{--trace-ink:#f1f1f1}
 .cursor-trace{position:fixed;inset:0;pointer-events:none;z-index:7;display:block;width:100vw;height:100vh}
 @media(max-width:800px){.build-cursor{font-size:9px}.build-cursor svg{width:11px;height:14px}.build-cursor b{margin-top:7px;padding:1px 3px}}
 @media(prefers-reduced-motion:reduce){.cursor-trace,.build-cursor,.build-ink{display:none!important}.build-reserve{opacity:1!important}}

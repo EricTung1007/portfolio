@@ -1,16 +1,27 @@
 import assert from 'node:assert/strict';
-import {advanceOracle,ORACLE_ANSWERS,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus} from '/tmp/ball-behavior.mjs';
+import {advanceOracle,ORACLE_ANSWERS,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,AIM_DWELL,AIM_DOT,REARM_DOT,aimStep,randomAnswerIndex} from '/tmp/ball-behavior.mjs';
 const empty={since:null,revealed:false};
 let gate=advanceOracle(empty,0,.99,0,false);
-assert(!advanceOracle(gate,2999,.99,0,false).revealed);
-gate=advanceOracle(gate,3000,.99,0,false);
+assert(!advanceOracle(gate,AIM_DWELL-1,.99,0,false).revealed);
+gate=advanceOracle(gate,AIM_DWELL,.99,0,false);
 assert(gate.revealed);
 assert(advanceOracle(gate,3100,.9,0,true).revealed);
 assert(!advanceOracle(gate,3200,.4,0,false).revealed);
 assert.equal(advanceOracle(empty,0,.99,.3,false).since,null);
-assert.equal(advanceOracle(empty,0,.8,0,false).since,null);
+assert.equal(advanceOracle(empty,0,Math.cos(40*Math.PI/180),0,false).since,0);
+assert.equal(advanceOracle(empty,0,Math.cos(46*Math.PI/180),0,false).since,null);
+assert.equal(advanceOracle(gate,1000,Math.cos(60*Math.PI/180),0,false).revealed,true);
+assert.equal(advanceOracle(gate,1000,Math.cos(66*Math.PI/180),0,false).revealed,false);
+assert.equal(AIM_DWELL,550);
+assert(Math.abs(AIM_DOT-Math.cos(Math.PI/4))<1e-9);
+assert(Math.abs(REARM_DOT-Math.cos(65*Math.PI/180))<1e-9);
+assert(Math.abs((1-aimStep(.25))**2-(1-aimStep(.5)))<1e-9);
+assert((1-aimStep(.5))*45<.2);
 assert.equal(advanceOracle(empty,0,.99,0,true).since,null);
-assert.equal(ORACLE_ANSWERS.length,20);
+assert.equal(ORACLE_ANSWERS.length,21);
+assert.deepEqual(ORACLE_ANSWERS[randomAnswerIndex(()=>20)],['42','42']);
+for(let i=0;i<ORACLE_ANSWERS.length;i++)assert.equal(randomAnswerIndex(()=>i),i);
+let draws=0;assert.equal(randomAnswerIndex(()=>draws++===0?4294967295:20),20);assert.equal(draws,2);
 for(const pair of ORACLE_ANSWERS){for(const [i,text] of pair.entries()){const lines=oracleLines(text,i===1);assert(lines.length<=3);assert(lines.every(line=>Array.from(line).length<=(i===1?5:12)));}}
 const N=1000,count=300;
 let head=tapeHead(0,count,.03);assert(head>0&&head<=count);
@@ -23,7 +34,7 @@ for(let ms=1;ms<DRAIN_MS;ms+=50){const next=drainHead(count,count,N,ms);assert(n
 assert.equal(drainHead(count,count,N,DRAIN_MS),count+N);
 assert(tapePosition(count-1,count+N,N)<0,'last glyph exits upper-left');
 assert(tapePosition(0,drainHead(count,count,N,1400),N)<tapePosition(0,count,N));
-console.log('PASS 3-second dwell, spin interruption, rearm, 20 answers, ordered FIFO glyph movement and oracle surface layout');
+console.log('PASS 550ms dwell, 45-degree capture, 65-degree rearm, spin interruption, 21 answers (including 42), ordered FIFO glyph movement and oracle surface layout');
 
 assert.equal(instrumentStatus('idle',false,false),'OFFLINE');
 assert.equal(instrumentStatus('thinking',false,false),'GENERATING');

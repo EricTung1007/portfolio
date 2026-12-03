@@ -30,7 +30,6 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
  const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled});
  live.current={state,stream,onRolled};
  const pose=useRef({q:(instrument?back:identity) as Q,dx:0,dy:0,x:0,y:0,vx:0,vy:0,r:140,active:false,id:-1,lastX:0,lastY:0,lastT:0,rollStart:0,rollFrom:identity as Q,rollSettling:false,reset:false});
- const pointer=useRef({x:0,y:0,active:false});
  const [dragging,setDragging]=useState(false),[paused,setPaused]=useState(false);
  const stop=useRef(false);stop.current=paused;
  const [rolling,setRolling]=useState(false);
@@ -105,18 +104,6 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    const cx=w/2+p.x,cy=h*.49+p.y;
    const size=isInstrument?clamp(R/16,6.0,12):clamp(w/91,6.0,9.6);
    ctx.font='600 '+size+'px '+textureFont;const cw=ctx.measureText('M').width,ch=size*1.14;ctx.textAlign='center';ctx.textBaseline='middle';
-   // Local, aligned field. Near the pointer a handful of dots become more visible;
-   // nothing follows the cursor across other sections or the rest of the site.
-   const mouse=pointer.current;
-   if(!reduced.matches&&mouse.active){
-    ctx.fillStyle=accent;
-    for(let y=ch;y<h;y+=ch*2.6)for(let x=cw;x<w;x+=cw*5.2){
-     const d=Math.hypot(x-mouse.x,y-mouse.y),radial=Math.hypot(x-cx,y-cy);
-     if(radial<R*1.08||d>115)continue;
-     const falloff=(1-d/115)**2;ctx.globalAlpha=.28*falloff;
-     ctx.fillText('.',x+(mouse.x-x)*falloff*.08,y+(mouse.y-y)*falloff*.08);
-    }
-   }
    // Ray-cast every terminal character cell onto the visible hemisphere. The white
    // disc and number eight are evaluated in object space after inverse quaternion rotation.
    const glyphs=f.glyphs;
@@ -225,10 +212,8 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
  return <div className="ball-stage">
   <canvas ref={canvas} className={'ball-canvas '+(dragging?'dragging':'')} tabIndex={0} role="img" aria-label={lang==='zh'?'可旋轉的三維 ASCII 八號球':'Interactive 3D ASCII eight ball'}
    onKeyDown={e=>{const keys:Record<string,[number,number]>={ArrowLeft:[-.34,0],ArrowRight:[.34,0],ArrowUp:[0,-.34],ArrowDown:[0,.34]};if(keys[e.key]){e.preventDefault();rotateBy(...keys[e.key]);}if(e.key==='Home'){e.preventDefault();reset();}}}
-   onPointerEnter={e=>{const r=e.currentTarget.getBoundingClientRect();pointer.current={x:e.clientX-r.left,y:e.clientY-r.top,active:true};}}
-   onPointerLeave={()=>{pointer.current.active=false;}}
    onPointerDown={e=>{if(e.button!==0||rolling)return;interruptAim();const p=pose.current;p.reset=false;p.active=true;p.id=e.pointerId;p.lastX=e.clientX;p.lastY=e.clientY;p.lastT=performance.now();p.dx=0;p.dy=0;p.vx=0;p.vy=0;setDragging(true);setFeedback(lang==='zh'?'旋轉中':'Rolling by hand');e.currentTarget.setPointerCapture(e.pointerId);}}
-   onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();pointer.current={x:e.clientX-r.left,y:e.clientY-r.top,active:true};const p=pose.current;if(!p.active||p.id!==e.pointerId)return;const dx=e.clientX-p.lastX,dy=e.clientY-p.lastY,now=performance.now(),dt=Math.max(.012,(now-p.lastT)/1000);p.q=roll(p.q,dx/p.r,dy/p.r);p.vx=clamp(dx/p.r/dt,-8,8);p.vy=clamp(dy/p.r/dt,-8,8);p.dx+=dx;p.dy+=dy;p.lastX=e.clientX;p.lastY=e.clientY;p.lastT=now;}}
+   onPointerMove={e=>{const p=pose.current;if(!p.active||p.id!==e.pointerId)return;const dx=e.clientX-p.lastX,dy=e.clientY-p.lastY,now=performance.now(),dt=Math.max(.012,(now-p.lastT)/1000);p.q=roll(p.q,dx/p.r,dy/p.r);p.vx=clamp(dx/p.r/dt,-8,8);p.vy=clamp(dy/p.r/dt,-8,8);p.dx+=dx;p.dy+=dy;p.lastX=e.clientX;p.lastY=e.clientY;p.lastT=now;}}
    onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}/>
   <span className="sr-only" role="status">{instrument?modelLabel:fortune!==null?ORACLE_ANSWERS[fortune][lang==='zh'?1:0]:''}</span>
   <div className="ball-controls"><span>{instrument?(lang==='zh'?'本地 AI':'local AI'):(lang==='zh'?'八號球 / ASCII':'8ball / ASCII')}</span><div className="ball-actions"><button onClick={()=>rotateBy(-.55,0)} aria-label={lang==='zh'?'左轉':'Rotate left'} disabled={rolling}>[&lt;]</button><button onClick={()=>rotateBy(.55,0)} aria-label={lang==='zh'?'右轉':'Rotate right'} disabled={rolling}>[&gt;]</button><button onClick={reset} disabled={rolling} aria-label={instrument?(lang==='zh'?'查看模型狀態':'Show model status'):undefined}>{instrument?(lang==='zh'?'狀態':'status'):(lang==='zh'?'復位':'reset')}</button><button aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(lang==='zh'?'繼續':'resume'):(lang==='zh'?'暫停':'hold')}</button></div>{instrument&&<span className="ball-state-label">{modelLabel}</span>}</div>

@@ -1,12 +1,26 @@
-import { CreateWebWorkerMLCEngine, type MLCEngineInterface, prebuiltAppConfig, hasModelInCache } from '@mlc-ai/web-llm';
+import { CreateMLCEngine, CreateWebWorkerMLCEngine, type MLCEngineInterface, prebuiltAppConfig, hasModelInCache } from '@mlc-ai/web-llm';
 import { knowledge } from './data.js';
 import { LFM3_MODEL_ID,LFM3_RECORD } from './browser-capability.js';
 import { resumeText } from './resume.generated.js';
+import { AnswerFilter } from './answer-filter.js';
 
 const APP_CONFIG={...prebuiltAppConfig,model_list:[...prebuiltAppConfig.model_list.filter(m=>m.model_id!==LFM3_MODEL_ID),LFM3_RECORD]};
-let warmed:Worker|null=null;
-export function warmRuntime(){if(!warmed)warmed=new Worker(new URL('./llm.worker.ts',import.meta.url),{type:'module'});}
-function takeWorker(){const worker=warmed??new Worker(new URL('./llm.worker.ts',import.meta.url),{type:'module'});warmed=null;return worker;}
+type WarmWorker={worker:Worker;ready:Promise<boolean>};
+let warmed:WarmWorker|null=null;
+function makeWorker():WarmWorker{
+ const worker=new Worker(new URL('./llm.worker.ts',import.meta.url),{type:'module'});
+ const ready=new Promise<boolean>(resolve=>{
+   const done=(ok:boolean)=>{window.clearTimeout(timer);worker.removeEventListener('message',message);worker.removeEventListener('error',failed);resolve(ok);};
+   const message=(e:MessageEvent)=>{if(e.data?.type==='portfolio-probe-result')done(e.data.webgpu===true);};
+   const failed=()=>done(false);
+   const timer=window.setTimeout(()=>done(false),15000);
+   worker.addEventListener('message',message);worker.addEventListener('error',failed,{once:true});
+   worker.postMessage({type:'portfolio-probe'});
+ });
+ return {worker,ready};
+}
+export function warmRuntime(){if(!warmed)try{warmed=makeWorker();}catch{/* same-model fallback available */}}
+function takeWorker(){const prepared=warmed;warmed=null;return prepared??makeWorker();}
 export async function modelCached(id:string){try{return await hasModelInCache(id,APP_CONFIG);}catch{return false;}}
 
 export type ChatLanguage = 'en' | 'zh';
@@ -104,14 +118,18 @@ export class ChatEngine {
       this.state = 'error';
       throw new Error('Selected model is unavailable in this browser runtime; no larger model will be loaded.');
     }
-    this.worker=takeWorker();
-    this.engine = await CreateWebWorkerMLCEngine(this.worker,this.modelId, {
-      appConfig,
-      initProgressCallback: (info) => {
-        if (this.cancelled) return;
-        onProgress?.(Math.round((info.progress ?? 0) * 100), info.text ?? '');
-      },
-    });
+    const config={appConfig,initProgressCallback:(info:{progress?:number;text?:string})=>{
+      if(!this.cancelled)onProgress?.(Math.round((info.progress??0)*100),info.text??'');
+    }};
+    let prepared:WarmWorker|null=null;
+    try{prepared=takeWorker();}catch{/* Worker creation blocked. */}
+    if(prepared&&await prepared.ready){
+      this.worker=prepared.worker;
+      this.engine=await CreateWebWorkerMLCEngine(this.worker,this.modelId,config);
+    }else{
+      prepared?.worker.terminate();
+      this.engine=await CreateMLCEngine(this.modelId,config);
+    }
     this.state = 'ready';
   }
 
@@ -125,6 +143,7 @@ export class ChatEngine {
     }
     this.state = 'generating';
     let output = '';
+    const filter=new AnswerFilter();
     try {
       const stream = await this.engine.chat.completions.create({
         model: this.modelId,
@@ -133,18 +152,18 @@ export class ChatEngine {
           { role: 'user', content: question },
         ],
         stream: true,
-        ...(this.modelId===LFM3_MODEL_ID?{}:{extra_body:{enable_thinking:false}}),
-        temperature: 0.4,
+        extra_body:{enable_thinking:false},
+        temperature: this.modelId===LFM3_MODEL_ID?0.1:0.4,
         top_p: 0.9,
         repetition_penalty: 1.05,
-        max_tokens: 512,
+        max_tokens: 1024,
       });
       for await (const chunk of stream) {
         if (this.cancelled) {
           await this.engine.interruptGenerate();
           break;
         }
-        const token = chunk.choices?.[0]?.delta?.content ?? '';
+        const token = filter.push(chunk.choices?.[0]?.delta?.content ?? '');
         if (!token) continue;
         const next = output + token;
         if (isRepeatingResponse(next)) {
@@ -158,6 +177,8 @@ export class ChatEngine {
         onStreamDelta?.(token);
         onToken(token);
       }
+      filter.finish();
+      if(!output.trim()&&!this.cancelled)throw new Error('The model did not produce a final answer.');
     } finally {
       this.state = this.cancelled ? 'not-initialized' : 'ready';
     }

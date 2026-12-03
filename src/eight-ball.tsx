@@ -64,7 +64,7 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    const targetX=p.active?clamp(p.dx*.055,-13,13):0,targetY=p.active?clamp(p.dy*.055,-13,13):0;
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);
    const cx=w/2+p.x,cy=h*.49+p.y;
-   const size=clamp(w/73,6.6,10.8),cw=size*.61,ch=size*1.13;
+   const size=clamp(w/91,6.0,9.6),cw=size*.61,ch=size*1.13;
    ctx.font='600 '+size+'px ui-monospace, monospace';ctx.textAlign='center';ctx.textBaseline='middle';
    // Local, aligned field. Near the pointer a handful of dots become more visible;
    // nothing follows the cursor across other sections or the rest of the site.
@@ -93,7 +93,7 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
     const ripple=active&&!still?Math.sin(o[1]*14+o[0]*5-time*7)*.10:0;
     const density=disc&&!number?clamp(.08+(1-light)*.23,.04,.35):clamp(.88-light*.30-spec*.52+ripple,.24,1);
     let glyph=blackRamp[Math.min(blackRamp.length-1,Math.round(density*(blackRamp.length-1)))];
-    if(disc&&number)glyph=light>.66?'#':'@';
+    if(disc&&number)glyph='@';
     if(!disc&&active&&glyphs.length&&((Math.floor(x/cw)*19+Math.floor(y/ch)*13+Math.floor(time*2))%7+7)%7<3){
      glyph=glyphs[((Math.floor(x/cw)*13+Math.floor(y/ch)*17+Math.floor(time*5))%glyphs.length+glyphs.length)%glyphs.length];
     }
@@ -117,7 +117,7 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    onPointerDown={e=>{if(e.button!==0||rolling)return;const p=pose.current;p.reset=false;p.active=true;p.id=e.pointerId;p.lastX=e.clientX;p.lastY=e.clientY;p.lastT=performance.now();p.dx=0;p.dy=0;p.vx=0;p.vy=0;setDragging(true);setFeedback(lang==='zh'?'旋轉中':'Rolling by hand');e.currentTarget.setPointerCapture(e.pointerId);}}
    onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();pointer.current={x:e.clientX-r.left,y:e.clientY-r.top,active:true};const p=pose.current;if(!p.active||p.id!==e.pointerId)return;const dx=e.clientX-p.lastX,dy=e.clientY-p.lastY,now=performance.now(),dt=Math.max(.012,(now-p.lastT)/1000);p.q=roll(p.q,dx/p.r,dy/p.r);p.vx=clamp(dx/p.r/dt,-8,8);p.vy=clamp(dy/p.r/dt,-8,8);p.dx+=dx;p.dy+=dy;p.lastX=e.clientX;p.lastY=e.clientY;p.lastT=now;}}
    onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}/>
-  <div className="ball-controls"><span>{stream?'LFM3 / '+modelLabel:'8BALL / ASCII'}</span><div className="ball-actions"><button onClick={()=>rotateBy(-.55,0)} aria-label={lang==='zh'?'左轉':'Rotate left'} disabled={rolling}>[&lt;]</button><button onClick={()=>rotateBy(.55,0)} aria-label={lang==='zh'?'右轉':'Rotate right'} disabled={rolling}>[&gt;]</button><button onClick={reset} disabled={rolling}>{lang==='zh'?'復位':'reset'}</button><button aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(lang==='zh'?'繼續':'resume'):(lang==='zh'?'暫停':'hold')}</button></div>{stream&&<span>{stream.chunks} {lang==='zh'?'串流片段':'deltas'}</span>}</div>
+  <div className="ball-controls"><span>{stream?'local AI / '+modelLabel:'8ball / ASCII'}</span><div className="ball-actions"><button onClick={()=>rotateBy(-.55,0)} aria-label={lang==='zh'?'左轉':'Rotate left'} disabled={rolling}>[&lt;]</button><button onClick={()=>rotateBy(.55,0)} aria-label={lang==='zh'?'右轉':'Rotate right'} disabled={rolling}>[&gt;]</button><button onClick={reset} disabled={rolling}>{lang==='zh'?'復位':'reset'}</button><button aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(lang==='zh'?'繼續':'resume'):(lang==='zh'?'暫停':'hold')}</button></div>{stream&&<span>{stream.chunks} {lang==='zh'?'串流片段':'deltas'}</span>}</div>
   <p className="ball-help" aria-live="polite">{feedback|| (lang==='zh'?'拖曳旋轉 / 方向鍵':'drag to roll / arrow keys')}</p>
  </div>;
 }

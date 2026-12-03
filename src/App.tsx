@@ -19,9 +19,9 @@ function getView():View{
 }
 function Home({lang}:{lang:Lang}){
  const k=knowledge;
- const [choice,setChoice]=useState<'A'|'B'|null>(null),[a,setA]=useState('Build'),[b,setB]=useState('Study');
- const [roll,setRoll]=useState(0);
- function choose(){if(!a.trim()||!b.trim())return;setChoice(null);setRoll(n=>n+1);}
+ const [choice,setChoice]=useState<string|null>(null),[a,setA]=useState(lang==='zh'?'開發':'Build'),[b,setB]=useState(lang==='zh'?'讀書':'Study');
+ const [roll,setRoll]=useState(0),[rolling,setRolling]=useState(false);
+ function choose(){if(!a.trim()||!b.trim()||rolling)return;setChoice(null);setRolling(true);setRoll(n=>n+1);}
  return <main className="shell home">
   <section className="intro">
    <div className="intro-copy">
@@ -31,11 +31,11 @@ function Home({lang}:{lang:Lang}){
     <div className="hero-links"><a className="primary" href={cv(lang)} target="_blank" rel="noopener noreferrer">{t(lang,'Read CV','查看履歷')} ↗</a><a href="#/chat">{t(lang,'Talk to local AI','與本地 AI 對話')} -&gt;</a><a href="mailto:erictung911007@gmail.com">{t(lang,'Contact','聯絡')} ↗</a></div>
    </div>
    <div className="hero-object">
-    <EightBall lang={lang} roll={roll} onRolled={()=>{const random=new Uint32Array(1);crypto.getRandomValues(random);setChoice(random[0]%2?'A':'B');}}/>
+    <EightBall lang={lang} roll={roll} onRolled={()=>{const random=new Uint32Array(1);crypto.getRandomValues(random);setChoice(random[0]%2?a:b);setRolling(false);}}/>
     <div className="decision-controls">
       <div className="decision-label"><span>./eightball</span><span>{t(lang,'A real project. A tiny demo.','實際專案的迷你展示。')}</span></div>
-      <div className="choice-inputs"><label>A <input value={a} maxLength={32} onChange={e=>{setA(e.target.value);setChoice(null);}}/></label><label>B <input value={b} maxLength={32} onChange={e=>{setB(e.target.value);setChoice(null);}}/></label><button type="button" onClick={choose} disabled={!a.trim()||!b.trim()}>{t(lang,'Roll','擲球')} ↵</button></div>
-      <output className="decision-result" aria-live="polite">{choice?'> '+(choice==='A'?a:b):t(lang,'Drag to roll the ball. Choose Roll for a random decision.','拖曳球體；按擲球隨機選擇。')}</output>
+      <div className="choice-inputs"><label>A <input value={a} disabled={rolling} maxLength={32} onChange={e=>{setA(e.target.value);setChoice(null);}}/></label><label>B <input value={b} disabled={rolling} maxLength={32} onChange={e=>{setB(e.target.value);setChoice(null);}}/></label><button type="button" onClick={choose} disabled={!a.trim()||!b.trim()||rolling}>{rolling?t(lang,'Rolling…','擲球中…'):t(lang,'Roll','擲球')} ↵</button></div>
+      <output className="decision-result" aria-live="polite">{choice?'> '+choice:rolling?t(lang,'Rolling…','擲球中…'):t(lang,'Drag to roll the ball. Choose Roll for a random decision.','拖曳球體；按擲球隨機選擇。')}</output>
     </div>
    </div>
   </section>

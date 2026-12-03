@@ -21,10 +21,10 @@ export function answerFromVerifiedProfile(question: string, language: DeskLangua
   if (has(q, ['gender','sex','pronoun','male','female','boy','girl','man or woman','how old','age','birthday','birth date','born','father','mother','parent','family','sibling','married','wife','husband','children','性別','男生','女生','是男','是女','年齡','幾歲','生日','出生','父親','母親','爸爸','媽媽','家人','家庭','婚姻','結婚','老婆','老公','孩子','兄弟姊妹'])) return unknown[language];
 
   if (has(q,['hello','hi there','hey','嗨','你好','您好','哈囉'])) {
-    return zh ? '你可以詢問 Eric 的公開資料。你可以詢問他的背景、專案、經歷、技術與學術發表，也能打開檔案抽屜查看履歷。' :
+    return zh ? '你可以詢問 Eric 的公開資料。你可以詢問他的背景、專案、經歷、技術與學術發表，也可以直接開啟 CV。' :
       'Ask about Eric’s background, projects, experience, skills or publications. His CV is available from the navigation.';
   }
-  if (has(q,['who is','who are','about eric','tell me about eric','introduce','eric 是誰','介紹 eric','關於 eric','你是誰','你是什麼'])) {
+  if (has(q,['who is','who are','about eric','tell me about eric','introduce','eric是誰','eric 是誰','介紹 eric','關於 eric','你是誰','你是什麼'])) {
     return zh
       ? 'Eric Tung 是具有國立臺灣大學護理背景的後端與 AI 開發者，專注本地 LLM 推論、RAG 與臨床流程相關軟體。他將護理實務經驗結合程式開發，設計兼顧隱私、可靠性與使用者需求的系統。'
       : 'Eric Tung is a backend and AI developer with a nursing background from National Taiwan University. His work includes local LLM inference, retrieval-augmented generation, and healthcare software designed around real clinical workflows.';
@@ -57,8 +57,8 @@ export function answerFromVerifiedProfile(question: string, language: DeskLangua
       `• Email: ${c.email}\n• GitHub: ${c.github}\n• LinkedIn: ${c.linkedin}`;
   }
   if (has(q,['resume','cv','履歷','簡歷'])) {
-    return zh ? '網站的「檔案抽屜」內有可下載的最新公開履歷（CV.pdf）。資訊台的資料會在網站重新建置時由該檔案同步。' :
-      'Open the file drawer to view Eric’s public CV.pdf. The site refreshes its extracted resume text when rebuilt.';
+    return zh ? '請使用網站導覽列的 CV 連結下載最新公開履歷。' :
+      'Use the CV link in the navigation to open Eric’s published resume.';
   }
   return null;
 }

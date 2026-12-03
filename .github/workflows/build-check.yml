@@ -33,6 +33,10 @@ jobs:
         run: |
           ./node_modules/.bin/esbuild src/trace-field.ts --bundle --platform=node --format=esm --outfile=/tmp/trace-field.mjs
           node scripts/test-trace-field.mjs
+      - name: Test hidden terminal
+        run: |
+          ./node_modules/.bin/esbuild src/easter-eggs.ts --bundle --platform=node --format=esm --outfile=/tmp/easter-eggs.mjs
+          node scripts/test-easter-eggs.mjs
       - name: Test bounded grounded chat context
         run: |
           ./node_modules/.bin/esbuild src/chat-context.ts --bundle --platform=node --format=esm --outfile=/tmp/chat-context.mjs

@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useWebLLM } from '../hooks.js';
 import type { ChatLanguage } from '../chat-engine.js';
 import { resolveProfileQuestion } from '../desk-answers.js';
+import {shellCommand} from '../easter-eggs.js';
 import {bytes,QUESTION_BYTES,MAX_HISTORY_MESSAGES,referenceFor} from '../chat-context.js';
 import { LFM3_MODEL_ID, getPlatformFlavor, recommendedTier, isMobilePlatform } from '../browser-capability.js';
 function sourceLink(source:{href:string;label:string},language:ChatLanguage){return source.href==='CV.pdf'?{label:language==='zh'?'中文履歷':'CV.pdf',href:import.meta.env.BASE_URL+(language==='zh'?'CV_zh_TW.pdf':'CV.pdf')}:source;}
 import { inspectBrowserCapability, chooseBrowserModel, type BrowserCapability, type BrowserModelTier } from '../browser-capability.js';
 
-interface MessageItem { role: 'user' | 'assistant'; content: string; generated?:boolean; failed?:boolean; related?: { label:string; href:string } | null; }
+interface MessageItem { role: 'user' | 'assistant'; content: string; generated?:boolean; failed?:boolean; shell?:boolean; related?: { label:string; href:string } | null; }
 
 const COPY = {
   en: {
@@ -99,6 +100,15 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     if (!q || busy || loading || sending.current || composing.current) return;
     if(bytes(q)>QUESTION_BYTES){setInputError(language==='zh'?'問題過長，請分段提問。':'Question too long for the local context. Split it into shorter questions.');return;}
     setInputError('');recall.current={index:-1,draft:''};followLatest.current=true;setShowLatest(false);
+    const shell=shellCommand(q,language,true);
+    if(shell){
+      setInput('');clearCopy();setSettingsOpen(false);
+      if(shell.action==='clear'){setMessages([]);return;}
+      if(shell.action==='exit')return;
+      setMessages(items=>[...items,{role:'user' as const,content:q,shell:true},{role:'assistant' as const,content:shell.text,shell:true,related:shell.href?{href:shell.href,label:shell.label??'0x2A'}:null}].slice(-MAX_HISTORY_MESSAGES));
+      return;
+    }
+    const history=messages.filter(m=>!m.shell);
     const verified=resolveProfileQuestion(q,language);
     if (verified || !active) {
       setInput('');clearCopy();setSettingsOpen(!verified&&!active);
@@ -109,7 +119,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     }
     sending.current=true;setInput('');
     clearCopy();setSettingsOpen(false);
-    setMessages(items => [...items, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: '', generated:true, related:sourceLink(referenceFor(q,messages,language),language) }].slice(-MAX_HISTORY_MESSAGES));
+    setMessages(items => [...items, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: '', generated:true, related:sourceLink(referenceFor(q,history,language),language) }].slice(-MAX_HISTORY_MESSAGES));
     onGenerationStart();
     try {
       let complete = '';
@@ -121,7 +131,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
             updated[index] = { ...updated[index], content: updated[index].content + token };
           return updated;
         });
-      }, language, onStreamDelta,messages);
+      }, language, onStreamDelta,history);
       if (complete) onAnswer?.(complete);else setMessages(items=>items.map((item,i)=>i===items.length-1?{...item,content:language==='zh'?'模型未輸出文字，請重新提問。':'The model returned no visible text. Try another question.' ,failed:true,related:null}:item));
     } catch {
       // Do not leave an empty or partial, misleading response after a runtime error.
@@ -185,9 +195,9 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {messages.length>0&&<div className="rpg-conversation" role="log" aria-live="polite" aria-busy={busy}>
         {messages.map((item, index) => (
           <div className={`rpg-message ${item.role}`} key={index}>
-            <span className="rpg-speaker">{item.role === 'user' ? (language==='zh'?'$ 你':'$ you') : item.failed?(language==='zh'?'› 提示':'› notice'):item.generated?'› AI':(language==='zh'?'› 公開資料':'› record')}</span>
+            <span className="rpg-speaker">{item.role === 'user' ? (language==='zh'?'$ 你':'$ you') : item.shell?'› shell':item.failed?(language==='zh'?'› 提示':'› notice'):item.generated?'› AI':(language==='zh'?'› 公開資料':'› record')}</span>
             <p>{item.content}{busy&&index===messages.length-1&&item.role==='assistant'&&<span className="stream-caret" aria-hidden="true">_</span>}</p>
-            {item.related && <a className="rpg-evidence" href={item.related.href} target={item.related.href.startsWith('#/')?undefined:'_blank'} rel="noopener noreferrer">{item.generated?(language==='en'?'PROFILE REFERENCE':'個人資料參考'):(language==='en'?'SOURCE':'資料來源')} · {item.related.label} ↗</a>}
+            {item.related && <a className="rpg-evidence" href={item.related.href} target={item.related.href.startsWith('#/')?undefined:'_blank'} rel="noopener noreferrer">{item.shell?'':item.generated?(language==='en'?'PROFILE REFERENCE · ':'個人資料參考 · '):(language==='en'?'SOURCE · ':'資料來源 · ')}{item.related.label} ↗</a>}
           </div>
         ))}
       </div>}

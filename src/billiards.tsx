@@ -1,12 +1,12 @@
 import {useEffect,useRef,useState} from 'react';
-import {W,H,R,pockets,rack,shoot,step,place,canPlace,remaining,type Match} from './billiards-engine.js';
+import {W,H,R,POCKET,pockets,rack,shoot,step,place,canPlace,remaining,type Match} from './billiards-engine.js';
 type Lang='en'|'zh';
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const ease=(x:number)=>1-Math.pow(1-clamp(x,0,1),4);
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElement|null;onClose:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),match=useRef<Match>(rack()),aim=useRef({angle:0,power:.72,x:220,y:250}),drag=useRef<{x:number;y:number;angle:number}|null>(null);
- const [version,setVersion]=useState(0),[power,setPower]=useState(.72),[closing,setClosing]=useState(false);
+ const [,setVersion]=useState(0),[power,setPower]=useState(.72),[closing,setClosing]=useState(false);
  const closeRef=useRef(false),callback=useRef(onClose);callback.current=onClose;
  const sourceImage=useRef<{canvas:HTMLCanvasElement;rect:DOMRect}|null>(null);
  const frameGeometry=useRef({scale:1,x:0,y:0});
@@ -26,7 +26,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    const r=c.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
    if(c.width!==Math.round(r.width*dpr)||c.height!==Math.round(r.height*dpr)){c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);}
    const w=r.width,h=r.height,style=getComputedStyle(document.documentElement),ink=style.getPropertyValue('--ink').trim(),paper=style.getPropertyValue('--paper').trim(),accent=style.getPropertyValue('--accent').trim(),line=style.getPropertyValue('--line').trim();
-   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle=paper;ctx.fillRect(0,0,w,h);
+   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle=paper;ctx.globalAlpha=p;ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
    const s=Math.max(.05,Math.min((w-30)/W,(h-38)/H)),eight=match.current.balls.find(b=>b.id===8)!;
    const src=sourceImage.current?.rect,initialRadius=src?Math.min(src.width,src.height)*.265:Math.min(w,h)*.22;
    const startScale=Math.max(s,initialRadius/R),scale=mix(startScale,s,p);

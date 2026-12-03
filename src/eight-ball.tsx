@@ -1,8 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
-import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,REARM_DOT,drainOpacity,DRAIN_MS,type OracleGate} from './ball-behavior.js';
+import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
-export type BallStream={glyphs:string[];chunks:number};
+export type BallStream={glyphs:string[];chunks:number;characters:number};
 type Q=[number,number,number,number];
 const identity:Q=[0,0,0,1];
 const back:Q=[0,1,0,0];
@@ -14,6 +14,7 @@ const mul=(a:Q,b:Q):Q=>[
  a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
 function rotation(x:number,y:number,z:number,angle:number):Q{const s=Math.sin(angle/2);return [x*s,y*s,z*s,Math.cos(angle/2)];}
 function normalized(q:Q):Q{const n=Math.hypot(...q)||1;return q.map(v=>v/n) as Q;}
+function forwardRotate(q:Q,x:number,y:number,z:number){return mul(mul(q,[x,y,z,0]),[-q[0],-q[1],-q[2],q[3]]);}
 function inverseRotate(q:Q,x:number,y:number,z:number){const v=mul(mul([-q[0],-q[1],-q[2],q[3]],[x,y,z,0]),q);return v;}
 function slerp(a:Q,b:Q,t:number):Q{let d=a.reduce((v,x,i)=>v+x*b[i],0);let target=b;if(d<0){target=b.map(x=>-x) as Q;d=-d;}if(d>.9995)return normalized(a.map((x,i)=>x+(target[i]-x)*t) as Q);const ang=Math.acos(clamp(d,-1,1)),s=Math.sin(ang);return a.map((x,i)=>(Math.sin((1-t)*ang)*x+Math.sin(t*ang)*target[i])/s) as Q;}
 function roll(q:Q,dx:number,dy:number):Q{const length=Math.hypot(dx,dy);return length?normalized(mul(rotation(-dy/length,dx/length,0,length),q)):q;}
@@ -25,7 +26,7 @@ function eight(x:number,y:number){
 }
 const blackRamp=' .,:;-=+*#%@';
 export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}:{lang:Lang;state?:BallState;stream?:BallStream;roll?:number;onRolled?:()=>void}){
- const canvas=useRef<HTMLCanvasElement>(null),answerRef=useRef<HTMLDivElement>(null),live=useRef({state,stream,onRolled});
+ const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled});
  live.current={state,stream,onRolled};
  const pose=useRef({q:identity as Q,dx:0,dy:0,x:0,y:0,vx:0,vy:0,r:140,active:false,id:-1,lastX:0,lastY:0,lastT:0,rollStart:0,rollFrom:identity as Q,rollSettling:false,reset:false});
  const pointer=useRef({x:0,y:0,active:false});
@@ -36,7 +37,7 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
  const [fortune,setFortune]=useState<number|null>(null);
  const frontAim=useRef<{gate:OracleGate;align:boolean}>({gate:{since:null,revealed:false},align:false});
  const oracle=useRef<{gate:OracleGate;answer:number|null;at:number;align:boolean}>({gate:{since:null,revealed:false},answer:null,at:0,align:false});
- const flow=useRef<{active:boolean;seen:number;glyphs:string[];ended:number;particles:{glyph:string;angle:number;start:number;out:boolean;radial:number}[]}>({active:false,seen:0,glyphs:[],ended:-Infinity,particles:[]});
+ const flow=useRef<{active:boolean;glyphs:string[];count:number;head:number;ended:number;endHead:number;capacity:number}>({active:false,glyphs:[],count:0,head:0,ended:-Infinity,endHead:0,capacity:0});
  function interruptAim(){frontAim.current={gate:{since:null,revealed:false},align:false};const o=oracle.current;o.align=false;if(!o.gate.revealed)o.gate.since=null;}
  function clearOracle(){frontAim.current={gate:{since:null,revealed:false},align:false};oracle.current={gate:{since:null,revealed:false},answer:null,at:0,align:false};setFortune(null);}
  const prevRequest=useRef(rollRequest);
@@ -69,19 +70,18 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
     // Only the inference state drives a slow autonomous roll.
     if(active||loading)p.q=roll(p.q,dt*(active ? .26 : .10),dt*.08);
    }
-   const f=flow.current;
+   const f=flow.current,src=live.current.stream;
    if(active){
-    if(!f.active){f.active=true;f.seen=0;f.ended=-Infinity;f.glyphs=[];f.particles=[];}
-    const src=live.current.stream;const count=src?.chunks??0;
-    if(count<f.seen)f.seen=0;
-    if(count>f.seen){const fresh=(src?.glyphs??[]).slice(-Math.min(8,(count-f.seen)*2));f.glyphs=src?.glyphs??[];if(!still)for(const glyph of fresh)f.particles.push({glyph,angle:Math.random()*Math.PI*2,start:now,out:false,radial:.72+Math.random()*.19});f.seen=count;}
+    if(!f.active||((src?.characters??0)<f.count)){f.active=true;f.head=0;f.count=0;f.ended=-Infinity;f.glyphs=[];}
+    f.count=src?.characters??0;f.glyphs=src?.glyphs??[];
+    f.head=still?f.count:tapeHead(f.head,f.count,dt);
    }else if(f.active){
-    f.active=false;f.ended=now;
-    if(!still)for(let i=0;i<Math.min(30,f.glyphs.length);i++)f.particles.push({glyph:f.glyphs[f.glyphs.length-1-i],angle:i*2.399963,start:now+i*34,out:true,radial:.56+(i%5)*.09});
+    // Capture the final React batch too; state and last delta may arrive together.
+    f.count=src?.characters??f.count;f.glyphs=src?.glyphs??f.glyphs;
+    f.active=false;f.ended=now;f.endHead=f.head;
    }
-   const drain=now-f.ended,draining=!active&&!still&&drain>=0&&drain<DRAIN_MS;
-   if(!active&&!draining)f.glyphs=[];
-   f.particles=f.particles.filter(g=>now-g.start<1100).slice(-48);
+   const drain=now-f.ended,draining=!active&&!still&&f.glyphs.length>0&&drain>=0&&drain<DRAIN_MS;
+   if(!active&&!draining){f.glyphs=[];f.head=f.count;}
    const o=oracle.current,backDot=-inverseRotate(p.q,0,0,1)[2];
    const blocked=active||loading||draining||p.active||!!p.rollStart||p.reset||stop.current;
    const previous=o.gate;o.gate=advanceOracle(previous,now,backDot,Math.hypot(p.vx,p.vy),blocked);
@@ -115,6 +115,10 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    // Ray-cast every terminal character cell onto the visible hemisphere. The white
    // disc and number eight are evaluated in object space after inverse quaternion rotation.
    const glyphs=f.glyphs;
+   const cells:{x:number;y:number;glyph:string;alpha:number;color:string;slot:number}[]=[];
+   const slots:{x:number;y:number;alpha:number}[]=[];
+   const hasFortune=o.answer!==null&&!active&&!loading&&!draining;
+   const reveal=hasFortune?(still?1:clamp((now-o.at)/650,0,1)):0;
    const stress=p.active&&!still?Math.min(.035,Math.hypot(p.dx,p.dy)/R*.014):0;
    const stretchX=1+stress,stretchY=1-stress*.55;
    const startX=Math.floor((cx-R*1.10)/cw)*cw,endX=cx+R*1.10,startY=Math.floor((cy-R*1.10)/ch)*ch,endY=cy+R*1.10;
@@ -123,30 +127,86 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
     const sx=(x-cx)/(R*stretchX),sy=(y-cy)/(R*stretchY),rr=sx*sx+sy*sy;if(rr>=1)continue;
     const z=Math.sqrt(1-rr),o=inverseRotate(p.q,sx,sy,z),disc=o[2]>.855,number=disc&&eight(o[0],o[1]);
     const windowFace=o[2]<-.875;
-    const triangle=windowFace&&o[1]>-.29&&o[1]<.28&&Math.abs(o[0])<(.28-o[1])*.61;
+    const triangle=windowFace&&o[1]>-.27&&o[1]<.30&&Math.abs(o[0])<(.30-o[1])*.76;
+    const rim=windowFace&&o[2]>-.90;
+    const triangleEdge=triangle&&(o[1]<-.23||Math.abs(o[0])>(.30-o[1])*.76-.035);
     const light=clamp(.38+z*.40-sx*.24-sy*.30,0,1);
     const spec=Math.pow(Math.max(0,z*.83-sx*.38-sy*.39),18);
     const ripple=active&&!still?Math.sin(o[1]*14+o[0]*5-time*7)*.10:0;
     const density=disc&&!number?clamp(.08+(1-light)*.23,.04,.35):clamp(.88-light*.30-spec*.52+ripple,.24,1);
     let glyph=blackRamp[Math.min(blackRamp.length-1,Math.round(density*(blackRamp.length-1)))];
     if(disc&&number)glyph='@';
-    if(windowFace)glyph=triangle?'#':'.';
-    const alpha=disc&&!number ? .76 :clamp(.66+z*.32,.65,1);
-    // Stable object-space cells prevent the stream texture from suddenly changing on rotation.
-    const hash=Math.abs(Math.floor((o[0]+1)*53)*19+Math.floor((o[1]+1)*53)*13+Math.floor((o[2]+1)*53)*7);
-    const amount=!disc&&!windowFace&&glyphs.length&&hash%7<3?(active?1:draining?drainOpacity(drain,(hash%101)/100):0):0;
-    ctx.fillStyle=windowFace?accent:ink;ctx.globalAlpha=alpha*(1-amount);if(ctx.globalAlpha>.01)ctx.fillText(glyph,x,y,cw*1.02);
-    if(amount>.01){ctx.fillStyle=ink;ctx.globalAlpha=alpha*amount;ctx.fillText(glyphs[hash%glyphs.length],x,y,cw*1.02);}
+    if(windowFace)glyph=rim?'=':triangleEdge?'+':triangle?(hasFortune?' ':':'):'.';
+    const alpha=windowFace?(rim ? .88 : triangleEdge ? .8 : .26):disc&&!number ? .76 :clamp(.66+z*.32,.65,1);
+    // Reading order is top-left to bottom-right on the projected character grid.
+    // The protected front eight and back window are never overwritten by model output.
+    const slot=!disc&&!windowFace?slots.length:-1;
+    if(slot>=0)slots.push({x,y,alpha});
+    cells.push({x,y,glyph,alpha,color:windowFace?accent:ink,slot});
    }
-   // Incoming and departing characters follow the same short, reversible radial paths.
-   if(!still){ctx.fillStyle=accent;for(const g of f.particles){const age=(now-g.start)/1000;if(age<0||age>=1.1)continue;const u=age/1.1,e=u*u*(3-2*u),travel=g.out?e:1-e,dist=R*(g.radial+travel*.53),angle=g.angle+(g.out?1:-1)*travel*.13;ctx.globalAlpha=.78*(g.out?1-u:Math.sin(Math.PI*u));ctx.fillText(g.glyph,cx+Math.cos(angle)*dist,cy+Math.sin(angle)*dist-8*travel);}}
+   f.capacity=slots.length;
+   if(draining)f.head=drainHead(f.endHead,f.count,f.capacity,drain);
+   // Position glyphs by absolute sequence number rather than hashing or re-shuffling.
+   // Fractional positions slide inside a row; at a wrap, a pair of short fades preserves
+   // the left-to-right reading order without a glyph flying across the entire sphere.
+   const coverage=new Float32Array(slots.length);
+   const moving:{glyph:string;x:number;y:number;alpha:number}[]=[];
+   if((active||draining)&&glyphs.length&&slots.length){
+    const first=f.count-glyphs.length;
+    for(let j=0;j<glyphs.length;j++){
+     const pos=tapePosition(first+j,f.head,slots.length),lo=Math.floor(pos),hi=lo+1,t=pos-lo;
+     if(pos<=-1||pos>=slots.length)continue;
+     const a=slots[lo],b=slots[hi],wa=1-t,wb=t;
+     if(a)coverage[lo]=Math.min(1,coverage[lo]+wa);
+     if(b)coverage[hi]=Math.min(1,coverage[hi]+wb);
+     if(a&&b&&Math.abs(a.y-b.y)<ch*.25&&b.x-a.x<cw*1.6){
+      moving.push({glyph:glyphs[j],x:a.x+(b.x-a.x)*t,y:a.y,alpha:a.alpha+(b.alpha-a.alpha)*t});
+     }else{
+      if(a&&wa>.01)moving.push({glyph:glyphs[j],x:a.x,y:a.y,alpha:a.alpha*wa});
+      if(b&&wb>.01)moving.push({glyph:glyphs[j],x:b.x,y:b.y,alpha:b.alpha*wb});
+     }
+    }
+   }
+   for(const cell of cells){
+    ctx.fillStyle=cell.color;ctx.globalAlpha=cell.alpha*(cell.slot>=0?1-coverage[cell.slot]:1);
+    if(cell.glyph!==' '&&ctx.globalAlpha>.01)ctx.fillText(cell.glyph,cell.x,cell.y,cw*1.02);
+   }
+   ctx.fillStyle=ink;
+   for(const g of moving){ctx.globalAlpha=g.alpha;ctx.fillText(g.glyph,g.x,g.y,cw*1.02);}
+   // The answer is itself a spherical texture. Each letter sits on the back
+   // hemisphere, rotates with the ball, and is foreshortened by its surface tangent.
+   // No HTML panel, billboard or background is drawn over the canvas.
+   let painted=0;
+   if(hasFortune&&o.answer!==null){
+    const lines=oracleLines(ORACLE_ANSWERS[o.answer][lang==='zh'?1:0],lang==='zh');
+    const spacing=lang==='zh' ? .137 : .066,leading=.153,font=R*(lang==='zh' ? .125 : .112);
+    ctx.font='700 '+font+'px ui-monospace, monospace';ctx.fillStyle=accent;
+    for(let row=0;row<lines.length;row++){
+     const chars=Array.from(lines[row]);
+     for(let col=0;col<chars.length;col++){
+      if(chars[col]===' ')continue;
+      const u=(col-(chars.length-1)/2)*spacing,v=(row-(lines.length-1)/2)*leading;
+      const depth=Math.sqrt(1-u*u-v*v);
+      const world=forwardRotate(p.q,-u,v,-depth);
+      if(world[2]<=.08)continue;
+      const right=forwardRotate(p.q,-1,0,u/depth),down=forwardRotate(p.q,0,1,v/depth);
+      const det=right[0]*down[1]-right[1]*down[0];if(det<=.04)continue;
+      const alpha=clamp((reveal-row*.10-col*.014)*1.65,0,1)*clamp(world[2]*2,0,1);
+      if(alpha<.01)continue;
+      ctx.save();ctx.translate(cx+world[0]*R*stretchX,cy+world[1]*R*stretchY);
+      ctx.transform(right[0]*stretchX,right[1]*stretchY,down[0]*stretchX,down[1]*stretchY,0,0);
+      ctx.globalAlpha=alpha;ctx.fillText(chars[col],0,0);ctx.restore();painted++;
+     }
+    }
+    ctx.font='600 '+size+'px ui-monospace, monospace';
+   }
+   c!.dataset.oraclePainted=String(painted);
+   c!.dataset.tapeVisible=String(moving.length);
    // Sparse character shadow, anchored to the ball instead of emitted particles.
    ctx.fillStyle=ink;for(let i=-16;i<=16;i++){const f=1-(i/17)**2;ctx.globalAlpha=f*.17;ctx.fillText(i%4===0?':':'.',cx+i*R/21,Math.min(h-5,cy+R*1.10));}
    ctx.globalAlpha=1;
    c!.dataset.streamPhase=active?'in':draining?'out':'idle';
    c!.dataset.oraclePhase=oracle.current.gate.revealed?'revealed':oracle.current.gate.since!==null?'aiming':'idle';
-   // Keep the answer readable only when the window is still nearly front-facing.
-   const el=answerRef.current;if(el){const angle=-inverseRotate(p.q,0,0,1)[2],shown=oracle.current.answer!==null&&angle>.83&&!active&&!loading&&!draining;const age=clamp((now-oracle.current.at)/750,0,1);el.style.opacity=shown?String(reduced.matches?1:age):'0';el.style.transform='translate(-50%, -50%) translateY('+ (reduced.matches?0:12*(1-age))+'px)';}
   }
   frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);io.disconnect();mo.disconnect();};
  },[lang]);
@@ -162,8 +222,8 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    onPointerDown={e=>{if(e.button!==0||rolling)return;interruptAim();const p=pose.current;p.reset=false;p.active=true;p.id=e.pointerId;p.lastX=e.clientX;p.lastY=e.clientY;p.lastT=performance.now();p.dx=0;p.dy=0;p.vx=0;p.vy=0;setDragging(true);setFeedback(lang==='zh'?'旋轉中':'Rolling by hand');e.currentTarget.setPointerCapture(e.pointerId);}}
    onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();pointer.current={x:e.clientX-r.left,y:e.clientY-r.top,active:true};const p=pose.current;if(!p.active||p.id!==e.pointerId)return;const dx=e.clientX-p.lastX,dy=e.clientY-p.lastY,now=performance.now(),dt=Math.max(.012,(now-p.lastT)/1000);p.q=roll(p.q,dx/p.r,dy/p.r);p.vx=clamp(dx/p.r/dt,-8,8);p.vy=clamp(dy/p.r/dt,-8,8);p.dx+=dx;p.dy+=dy;p.lastX=e.clientX;p.lastY=e.clientY;p.lastT=now;}}
    onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}/>
-  <div ref={answerRef} className="oracle-answer" aria-hidden="true">{fortune!==null&&<><span className="oracle-caption">8BALL / {lang==='zh'?'隨機':'random'}</span><strong>{ORACLE_ANSWERS[fortune][lang==='zh'?1:0]}</strong></>}</div>
+  <span className="sr-only" role="status">{fortune!==null?ORACLE_ANSWERS[fortune][lang==='zh'?1:0]:''}</span>
   <div className="ball-controls"><span>{stream?'local AI / '+modelLabel:'8ball / ASCII'}</span><div className="ball-actions"><button onClick={()=>rotateBy(-.55,0)} aria-label={lang==='zh'?'左轉':'Rotate left'} disabled={rolling}>[&lt;]</button><button onClick={()=>rotateBy(.55,0)} aria-label={lang==='zh'?'右轉':'Rotate right'} disabled={rolling}>[&gt;]</button><button onClick={reset} disabled={rolling}>{lang==='zh'?'復位':'reset'}</button><button aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(lang==='zh'?'繼續':'resume'):(lang==='zh'?'暫停':'hold')}</button></div>{stream&&<span>{stream.chunks} {lang==='zh'?'串流片段':'deltas'}</span>}</div>
-  <p className="ball-help" aria-live="polite">{fortune!==null?(lang==='zh'?'八號球：':'8 ball: ')+ORACLE_ANSWERS[fortune][lang==='zh'?1:0]:feedback||(lang==='zh'?'翻到背面並靜置三秒，查看答案':'flip to the window · hold still for 3s')}</p>
+  <p className="ball-help" aria-live="polite">{fortune!==null?(lang==='zh'?'答案已浮現於球面':'answer revealed on surface'):feedback||(lang==='zh'?'翻到背面並靜置三秒，查看答案':'flip to the window · hold still for 3s')}</p>
  </div>;
 }

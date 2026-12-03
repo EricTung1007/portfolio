@@ -4,6 +4,7 @@ import {knowledge} from './data.js';
 import {getPosts,getPost} from './posts.js';
 import {renderMarkdown} from './markdown.js';
 import {EightBall, type BallStream} from './eight-ball.js';
+import {GLYPH_LIMIT} from './ball-behavior.js';
 import './terminal-portfolio.css';
 type Lang='en'|'zh';
 type View='home'|'chat'|'weekly'|`post:${string}`;
@@ -28,9 +29,8 @@ function Home({lang}:{lang:Lang}){
    <div className="intro-copy">
     <div className="prompt"><span>~</span> $ whoami</div>
     <div className="name-block"><img src={base+'avatar.png'} alt="Che-Hao (Eric) Tung" className="portrait" decoding="async" fetchPriority="high"/><div><h1>Eric Tung<span className="caret" aria-hidden="true">_</span></h1><p className="role">{t(lang,'Software engineer / Registered nurse','軟體工程師 / 護理師')}</p></div></div>
-    <p className="intro-description">{t(lang,'I build local AI and software with a clinical perspective. From patient education and care workflows to everyday decision-making.','以臨床視角開發本地 AI 與軟體，從病人衛教、照護流程到日常決策。')}</p>
+    <p className="intro-description">{t(lang,'Building local AI and software with a clinical perspective.','以臨床視角開發本地 AI 與軟體。')}</p>
     <div className="hero-links"><a className="primary" href={cv(lang)} target="_blank" rel="noopener noreferrer">{t(lang,'Read CV','查看履歷')} ↗</a><a href="#/chat">{t(lang,'Talk to local AI','與本地 AI 對話')} -&gt;</a><a href="mailto:erictung911007@gmail.com">{t(lang,'Contact','聯絡')} ↗</a></div>
-    <AgentIndex lang={lang}/>
    </div>
    <div className="hero-object">
     <EightBall lang={lang} roll={roll} onRolled={()=>{const random=new Uint32Array(1);crypto.getRandomValues(random);setChoice(random[0]%2?a:b);setRolling(false);}}/>
@@ -40,6 +40,7 @@ function Home({lang}:{lang:Lang}){
       <output className="decision-result" aria-live="polite">{choice?'> '+choice:rolling?t(lang,'Rolling…','擲球中…'):t(lang,'Flip the ball and hold still for a classic answer. Roll for A/B.','翻轉八號球並靜置，取得經典答案；擲球可做 A/B 選擇。')}</output>
     </div>
    </div>
+   <AgentIndex lang={lang}/>
   </section>
   <section id="projects" tabIndex={-1} className="content-section"><div className="section-heading"><h2><span>$</span> {t(lang,'ls projects','ls projects')}</h2><span>{String(k.projects.length).padStart(2,'0')} {t(lang,'entries','項')}</span></div>
    {k.projects.map((p,i)=><article className="record" key={p.title}><span className="record-number">{String(i+1).padStart(2,'0')}</span><div className="record-content"><div className="record-meta"><span>{p.year}</span><span>{p.role}</span></div><h3>{p.title}</h3><p>{p.description.join(' ')}</p><div className="record-stack">{p.stack.map(s=><span key={s}>{s}</span>)}</div></div><div className="record-links"><a href={p.link} target="_blank" rel="noopener noreferrer">{p.link.includes('apps.apple.com')?'App Store':'GitHub'} ↗</a>{p.sourceLink&&<a href={p.sourceLink} target="_blank" rel="noopener noreferrer">Source ↗</a>}</div></article>)}
@@ -61,8 +62,8 @@ function Writing({lang,view}:{lang:Lang;view:View}){
 }
 function LocalAI({lang}:{lang:Lang}){
  const [state,setState]=useState<'idle'|'loading'|'thinking'|'ready'|'error'>('idle');
- const [stream,setStream]=useState<BallStream>({glyphs:[],chunks:0});
- return <main className="shell ai-page"><div className="ai-instrument"><header className="ai-heading"><div className="prompt">~ $ ./local-ai</div><h1>{t(lang,'Ask Eric’s portfolio.','詢問 Eric 的作品集。')}</h1><p className="muted">{t(lang,'LFM3 · runs in your browser','LFM3 · 於瀏覽器本地執行')}</p></header><EightBall lang={lang} state={state} stream={stream}/></div><div className="ai-chat"><Suspense fallback={<p className="muted">Loading interface...</p>}><Chat language={lang} onStateChange={setState} onGenerationStart={()=>setStream({glyphs:[],chunks:0})} onGenerationEnd={()=>{}} onStreamDelta={s=>setStream(old=>({chunks:old.chunks+1,glyphs:[...old.glyphs,...Array.from(s).filter(c=>!/\s/u.test(c))].slice(-256)}))}/></Suspense></div></main>;
+ const [stream,setStream]=useState<BallStream>({glyphs:[],chunks:0,characters:0});
+ return <main className="shell ai-page"><div className="ai-instrument"><header className="ai-heading"><div className="prompt">~ $ ./local-ai</div><h1>{t(lang,'Ask Eric’s portfolio.','詢問 Eric 的作品集。')}</h1><p className="muted">{t(lang,'LFM3 · runs in your browser','LFM3 · 於瀏覽器本地執行')}</p></header><EightBall lang={lang} state={state} stream={stream}/></div><div className="ai-chat"><Suspense fallback={<p className="muted">Loading interface...</p>}><Chat language={lang} onStateChange={setState} onGenerationStart={()=>setStream({glyphs:[],chunks:0,characters:0})} onGenerationEnd={()=>{}} onStreamDelta={s=>setStream(old=>{const added=Array.from(s).filter(c=>!/\s/u.test(c));return {chunks:old.chunks+1,characters:old.characters+added.length,glyphs:[...old.glyphs,...added].slice(-GLYPH_LIMIT)};})}/></Suspense></div></main>;
 }
 export default function App(){
  const [view,setView]=useState<View>(getView),[lang,setLang]=useState<Lang>(()=>localStorage.getItem('eric_language')==='zh'?'zh':'en'),[theme,setTheme]=useState<'light'|'dark'>(()=>localStorage.getItem('eric_terminal_theme')==='dark'?'dark':'light');

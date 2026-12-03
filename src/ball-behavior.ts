@@ -15,11 +15,27 @@ export function advanceOracle(gate:OracleGate,now:number,dot:number,angularSpeed
  const since=gate.since??now;
  return {since,revealed:now-since>=AIM_DWELL};
 }
-export const DRAIN_MS=2200;
-export function drainOpacity(elapsed:number,seed:number){
- const start=Math.max(0,Math.min(1,seed))*1050;
- const f=Math.max(0,Math.min(1,(elapsed-start)/(DRAIN_MS-1050)));
- return 1-f*f*(3-2*f);
+export const DRAIN_MS=2800;
+export const GLYPH_LIMIT=2048;
+/** A FIFO surface tape. Sequence numbers survive truncation of the stored suffix. */
+export function tapeHead(current:number,target:number,dt:number){
+ const lag=Math.max(0,target-current);
+ return Math.min(target,Math.max(current,target-96)+Math.min(lag,Math.max(2,lag*9)*Math.max(0,dt)));
+}
+export function drainHead(start:number,count:number,capacity:number,elapsed:number){
+ const t=Math.max(0,Math.min(1,elapsed/DRAIN_MS));
+ // Monotonic motion, gently accelerates and eases to the last departing character.
+ const eased=t*t*(3-2*t);
+ return start+(Math.max(start,count+capacity)-start)*eased;
+}
+export function tapePosition(sequence:number,head:number,capacity:number){return sequence-head+capacity;}
+export function oracleLines(text:string,zh:boolean){
+ if(zh){const chars=Array.from(text);const lines:string[]=[];for(let i=0;i<chars.length;i+=5)lines.push(chars.slice(i,i+5).join(''));return lines;}
+ const lines:string[]=[];let line='';
+ for(const word of text.toUpperCase().split(' ')){
+  if(line&&(line+' '+word).length>12){lines.push(line);line=word;}else line+=(line?' ':'')+word;
+ }
+ if(line)lines.push(line);return lines;
 }
 export function randomAnswerIndex(){
  // Rejection sampling avoids modulo bias.

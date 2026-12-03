@@ -93,6 +93,7 @@ function readFiles(files: Record<string, string>, language: PublicationLanguage)
 const english = readFiles(enFiles, 'en');
 const chinese = readFiles(zhFiles, 'zh');
 const timeline = [...english.values()].sort((a, b) => b.date.localeCompare(a.date));
+const categories:Record<string,string>={'Technology':'技術','Product Engineering':'產品工程','Journal':'日誌'};
 
 export function getPosts(language: PublicationLanguage = 'en'): Post[] {
   return timeline.map(en => {
@@ -100,7 +101,7 @@ export function getPosts(language: PublicationLanguage = 'en'): Post[] {
     const selected = zh ?? en;
     // The English article defines the stable publication section and date.
     // Translations only replace reader-facing text, not taxonomy.
-    return { ...selected, category: en.category, date: en.date, tags: en.tags, stamp: en.stamp, sources: en.sources, translated: Boolean(zh) };
+    return { ...selected, category: language==='zh'?(categories[en.category]??en.category):en.category, date: en.date, tags: en.tags, stamp: en.stamp, sources: en.sources, translated: Boolean(zh) };
   });
 }
 

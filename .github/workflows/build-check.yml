@@ -37,4 +37,8 @@ jobs:
         run: |
           ./node_modules/.bin/esbuild src/browser-capability.ts --bundle --platform=node --format=esm --outfile=/tmp/browser-capability.mjs
           node scripts/test-browser-capability.mjs
+      - name: Test profile localization coverage
+        run: |
+          ./node_modules/.bin/esbuild src/localization.ts --bundle --platform=node --format=esm --outfile=/tmp/localization.mjs
+          node scripts/test-localization.mjs
       - run: npm run build

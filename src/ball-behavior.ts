@@ -52,3 +52,22 @@ export function instrumentStatus(state:'idle'|'loading'|'thinking'|'ready'|'erro
  const values={idle:['OFFLINE','未載入'],loading:['LOADING','載入中'],thinking:['GENERATING','生成中'],done:['DONE','完成'],ready:['READY','待命'],error:['ERROR','錯誤']} as const;
  return values[label][zh?1:0];
 }
+
+
+// Free spin is independent of auto-alignment. Exact exponential integration
+// keeps the same rotation and velocity at different screen refresh rates.
+export const SPIN_DAMPING=.95,SPIN_LIMIT=10,SPIN_STOP=.035;
+export function spinStep(vx:number,vy:number,dt:number){
+ const t=Math.max(0,dt),decay=Math.exp(-SPIN_DAMPING*t),travel=-Math.expm1(-SPIN_DAMPING*t)/SPIN_DAMPING;
+ const x=vx*decay,y=vy*decay,stopped=Math.hypot(x,y)<SPIN_STOP;
+ return {dx:vx*travel,dy:vy*travel,vx:stopped?0:x,vy:stopped?0:y};
+}
+export function sampleSpin(vx:number,vy:number,dx:number,dy:number,seconds:number){
+ const dt=Math.max(.004,seconds),weight=1-Math.exp(-dt/.035);
+ const tx=dx/dt,ty=dy/dt,speed=Math.hypot(tx,ty),factor=Math.min(1,SPIN_LIMIT/(speed||1));
+ return {vx:vx+(tx*factor-vx)*weight,vy:vy+(ty*factor-vy)*weight};
+}
+export function releaseSpin(vx:number,vy:number,ageMs:number){
+ const factor=ageMs>=180?0:Math.exp(-Math.max(0,ageMs-65)/45);
+ return {vx:vx*factor,vy:vy*factor};
+}

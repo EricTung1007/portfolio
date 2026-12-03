@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {advanceOracle,ORACLE_ANSWERS,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,AIM_DWELL,AIM_DOT,REARM_DOT,aimStep,randomAnswerIndex} from '/tmp/ball-behavior.mjs';
+import {advanceOracle,ORACLE_ANSWERS,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,AIM_DWELL,AIM_DOT,REARM_DOT,aimStep,randomAnswerIndex,spinStep,sampleSpin,releaseSpin,SPIN_DAMPING} from '/tmp/ball-behavior.mjs';
 const empty={since:null,revealed:false};
 let gate=advanceOracle(empty,0,.99,0,false);
 assert(!advanceOracle(gate,AIM_DWELL-1,.99,0,false).revealed);
@@ -42,3 +42,20 @@ assert.equal(instrumentStatus('ready',true,false),'DONE');
 assert.equal(instrumentStatus('ready',false,false),'READY');
 assert.equal(instrumentStatus('error',false,true),'錯誤');
 console.log('PASS instrument status semantics');
+
+const start=6;
+assert.equal(SPIN_DAMPING,.95);
+const after=spinStep(start,0,1);
+assert(after.vx>2&&after.vx<3,'strong retained momentum after one second');
+assert(spinStep(start,0,3).vx>.3,'still spinning after three seconds');
+assert(spinStep(start,0,4).vx<.15,'slow enough for aim gate by four seconds');
+let speed=start,travel=0;
+for(let i=0;i<120;i++){const step=spinStep(speed,0,1/120);travel+=step.dx;speed=step.vx;}
+assert(Math.abs(speed-after.vx)<1e-8&&Math.abs(travel-after.dx)<1e-8,'frame-rate independent motion');
+assert.equal(spinStep(.03,0,.016).vx,0);
+assert(sampleSpin(0,0,1,0,.016).vx>0);
+assert(Math.hypot(...Object.values(sampleSpin(0,0,100,100,.016)))<=10);
+assert.equal(releaseSpin(6,0,30).vx,6);
+assert(releaseSpin(6,0,100).vx>0&&releaseSpin(6,0,100).vx<6);
+assert.equal(releaseSpin(6,0,180).vx,0);
+console.log('PASS extended inertia, exact integration, smoothed release and stationary cutoff');

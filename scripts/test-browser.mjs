@@ -38,6 +38,11 @@ try{
  await page.mouse.move(box.x+box.width*.84,box.y+box.height*.49,{steps:10});
  assert(await canvas.evaluate(el=>el.classList.contains('dragging')));await page.mouse.up();await page.waitForTimeout(150);
  assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),before,'sphere visibly rotates');
+ const releaseSpeed=Number(await canvas.getAttribute('data-spin-speed'));
+ assert(releaseSpeed>.15,'release retains angular momentum');
+ await page.waitForTimeout(700);
+ const laterSpeed=Number(await canvas.getAttribute('data-spin-speed'));
+ assert(laterSpeed>.035&&laterSpeed<releaseSpeed,'ball continues to spin with decreasing speed');
  await page.getByRole('button',{name:'reset',exact:true}).first().click();await page.waitForTimeout(450);
  const right=page.getByRole('button',{name:'Rotate right',exact:true}).first();
  for(let i=0;i<6;i++)await right.click();

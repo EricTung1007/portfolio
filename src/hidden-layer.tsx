@@ -27,6 +27,7 @@ export const moonTitle=(lang:Lang)=>{
  return t(lang,'Switch theme · ','切換主題 · ')+MOON_NAMES[lang][m.index]+' '+Math.round(m.illumination*100)+'%';
 };
 export function MoonGlyph(){
+ useEffect(()=>{const el=document.querySelector('.moon-glyph')?.closest('button');if(!el)return;const h=()=>discover('moon');el.addEventListener('pointerenter',h);el.addEventListener('focus',h);el.addEventListener('click',h);return()=>{el.removeEventListener('pointerenter',h);el.removeEventListener('focus',h);el.removeEventListener('click',h);};},[]);
  const m=moonPhase(new Date()),p=moonPath(m.fraction);
  return <svg className="moon-glyph" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
   <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.2"/>
@@ -60,7 +61,8 @@ export function PrintSheet({lang}:{lang:Lang}){
 
 /* 11. End of an article: a checksum of its source text. */
 export function ArticleEnd({body,lang}:{body:string;lang:Lang}){
- return <p className="article-end" title={t(lang,'FNV-1a of this article’s source text','本文原始文字的 FNV-1a 校驗碼')}>
+ const end=useRef<HTMLParagraphElement>(null);useEffect(()=>{if(!end.current)return;const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){discover('eof');observer.disconnect();}},{threshold:.8});observer.observe(end.current);return()=>observer.disconnect();},[]);
+ return <p ref={end} className="article-end" title={t(lang,'FNV-1a of this article’s source text','本文原始文字的 FNV-1a 校驗碼')}>
   <span aria-hidden="true">∎ EOF · fnv1a {fnv1a(body)} · {body.split('\n').length} {t(lang,'lines','行')}</span>
   <span className="sr-only">{t(lang,'End of article.','文章結束。')}</span>
  </p>;

@@ -75,7 +75,7 @@ export function BootSequence({onDone,language}:{onDone:()=>void;language:SiteLan
   },[onDone]);
   return <div className="retro-boot" role="dialog" aria-modal="true" aria-label="ERIC.EXE boot sequence" onKeyDown={e=>{if(e.key==='Escape'||e.key==='Enter')onDone();}}>
     <div className="retro-boot-screen"><span>ERIC.EXE / SYSTEM INITIALIZATION</span><h1>ERIC.EXE</h1>
-      {['INITIALIZING WORKSPACE','MOUNTING PROJECT ARCHIVE','LOADING MINERVA NODE','STARTING INFORMATION DESK','VISITOR SESSION READY'].slice(0,step+1).map((s,i)=><p key={s}>{s}<b>{i===4?'READY':'OK'}</b></p>)}
+      {['INITIALIZING WORKSPACE','MOUNTING PROJECT ARCHIVE','LOADING MINERVA NODE','PREPARING LOCAL AI','VISITOR SESSION READY'].slice(0,step+1).map((s,i)=><p key={s}>{s}<b>{i===4?'READY':'OK'}</b></p>)}
       <button type="button" onClick={onDone}>{labels(language,'SKIP / ENTER WORKSTATION','略過／進入工作站')} ↵</button>
     </div>
   </div>;
@@ -84,7 +84,7 @@ export function BootSequence({onDone,language}:{onDone:()=>void;language:SiteLan
 type DeskTarget='chat'|'portfolio'|'weekly'|'terminal'|'achievements'|'punch'|'cabinet'|'timeline'|'experiments'|'editorial'|'guestbook';
 export function InteractiveDesk({language,onOpen,visitor}:{language:SiteLanguage;onOpen:(target:DeskTarget)=>void;visitor:VisitorActions}) {
   const items:{id:DeskTarget;icon:string;en:string;zh:string;detail:string}[]=[
-    {id:'chat',icon:'▣',en:'INFORMATION DESK',zh:'資訊台',detail:'ASK ERIC'},
+    {id:'chat',icon:'▣',en:'LOCAL AI',zh:'資訊台',detail:'ASK ERIC'},
     {id:'weekly',icon:'▤',en:'THE WEEKLY',zh:'個人週刊',detail:'LATEST EDITION'},
     {id:'terminal',icon:'>_',en:'TERMINAL',zh:'終端機',detail:'ERIC.EXE'},
     {id:'portfolio',icon:'▥',en:'FILE CABINET',zh:'檔案櫃',detail:'PROJECTS / CV'},
@@ -219,7 +219,7 @@ export function TerminalWindow({language,visitor,navigate,onTheme,onLanguage,onC
       <div className="terminal-crt-frame">
         {booting ? <div className="terminal-boot" aria-live="polite">
           <h2>ERIC.EXE</h2>
-          {['POWERING VACUUM TUBES','MOUNTING PERSONNEL RECORDS','INDEXING ERICTUNG’S WEEKLY','CONNECTING TO MARK I RECORDER','MESSAGE SLOT READY','SYSTEM ONLINE'].slice(0,bootStep+1).map((line,i)=>
+          {['POWERING VACUUM TUBES','MOUNTING PERSONNEL RECORDS','INDEXING ERICTUNG’S WEEKLY','INDEXING LOCAL AI','MESSAGE SLOT READY','SYSTEM ONLINE'].slice(0,bootStep+1).map((line,i)=>
             <p key={line}>{line}<b>{i===5?'READY':'OK'}</b></p>)}
           <button type="button" onClick={finishBoot}>{labels(language,'SKIP BOOT / ENTER ↵','略過開機 / 進入 ↵')}</button>
         </div> : <>
@@ -348,7 +348,7 @@ export function PunchCard({language,visitor,onClose}:{language:SiteLanguage;visi
         window.open(guestbookUrl({alias,interest,message}), '_blank', 'noopener,noreferrer');
       }}>{labels(language,'PUBLISH MESSAGE VIA GITHUB ↗','前往 GitHub 發布留言 ↗')}</button>
     </div>
-    {saved && <p role="status" className="retro-card-saved">{labels(language,'Your card is on the desk in this browser.','你的卡片已留在這台瀏覽器的桌上。')}</p>}
+    {saved && <p role="status" className="retro-card-saved">{labels(language,'Your visitor card is saved in this browser.','訪客卡已儲存於此瀏覽器。')}</p>}
     <small>{labels(language,'Saved here only. To send Eric the note, sign in to GitHub and submit the public entry.','桌上保存只限此瀏覽器。要讓 Eric 收到，請登入 GitHub 並提交公開留言。')}</small>
   </section>;
 }

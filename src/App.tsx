@@ -8,7 +8,7 @@ import { renderMarkdown } from './markdown.js';
 import { getSystemBrand } from './browser-capability.js';
 import { ArchiveRoom, type ArchiveView } from './archive.js';
 import { TerminalWindow, AchievementPanel, PunchCard, BadgeToast, useVisitor } from './retro.js';
-import { StudyScene } from './scene.js';
+
 import './motion.js';
 import './index.css';
 import './terminal-v2.css';
@@ -16,8 +16,9 @@ import './mark1.css';
 import './editorial-refinement.css';
 import { AsciiOrb, type StreamField } from './ascii-motion.js';
 import './ascii.css';
-import { IdentityWorkbench, ProjectWorkbench, SiteFeedback } from './ascii-workbench.js';
+import { ProjectWorkbench } from './ascii-workbench.js';
 import './ascii-workbench.css';
+import './intentional.css';
 
 type View = 'department' | 'desktop' | 'terminal' | 'achievements' | 'punch' | 'chat' | 'portfolio' | 'weekly' | ArchiveView | `post:${string}`;
 type Language = 'en' | 'zh';
@@ -52,12 +53,10 @@ function Hero({ setView, language }: { setView: (v: View) => void; language: Lan
   return (
     <header className="hero">
       <div className="hero-rail">
-        <div className="ascii-kicker">[ 01 / PERSONNEL ] <span>TAIPEI / TW</span></div>
-        <p className="hero-sub" style={{ marginBottom: 12 }}>{language === 'en' ? 'Che-Hao (Eric) Tung · Software Engineer & Registered Nurse' : '董哲豪 Eric Tung · 軟體工程師暨護理師'}</p>
+        <div className="profile-line"><img src={import.meta.env.BASE_URL+'avatar.png'} alt={language==='en'?'Eric Tung':'董哲豪'} className="actual-profile-photo"/><div><strong>Che-Hao (Eric) Tung</strong><small>{language==='en'?'Software engineer · Registered nurse':'軟體工程師 · 護理師'}</small></div></div>
+        
         <h1>
-          {language === 'en' ? 'Care in.' : '以照護為起點。'}
-          <br />
-          {language === 'en' ? <><span className="hl">Code out.</span></> : <span className="hl">以程式解決問題。</span>}
+          {language === 'en' ? 'Engineering with a clinical perspective.' : '以臨床視角開發軟體。'}
         </h1>
         <p className="hero-sub">
           {language === 'en'
@@ -65,13 +64,17 @@ function Hero({ setView, language }: { setView: (v: View) => void; language: Lan
             : '從護理走向軟體工程。我開發本地 AI、可靠的後端系統，以及能協助臨床與日常決策的工具。'}
         </p>
         <div className="hero-actions">
-          <a className="btn btn-primary" href={`${import.meta.env.BASE_URL}cv.html?lang=${language}`}>{language === 'en' ? 'View CV' : '查看履歷'}</a>
-          <a className="btn btn-ghost" href={`${import.meta.env.BASE_URL}${language === 'en' ? 'CV.pdf' : 'CV_zh_TW.pdf'}`} download>{language === 'en' ? 'Download PDF' : '下載履歷 PDF'}</a>
+          <a className="btn btn-primary" href={`${import.meta.env.BASE_URL}${language==='en'?'CV.pdf':'CV_zh_TW.pdf'}`}>{language === 'en' ? 'View CV' : '查看履歷'}</a>
+          
           <a className="btn btn-ghost" href="#/portfolio" onClick={(e) => { e.preventDefault(); document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' }); }}>{language === 'en' ? 'See my projects' : '查看專案作品'}</a>
-          <button className="btn btn-ghost" onClick={() => setView('chat')}>{language === 'en' ? 'Ask the AI desk' : '詢問 AI 資訊台'}</button>
+          <button className="btn btn-ghost" onClick={() => setView('chat')}>{language === 'en' ? 'Ask local AI' : '詢問本地 AI'}</button>
         </div>
       </div>
-      <IdentityWorkbench language={language} navigate={setView}/>
+      <div className="home-index"><div className="index-header"><span>{language==='en'?'EXPLORE MY WORK':'探索我的作品'}</span><span>01–04</span></div>{[
+        {num:'01',art:'{ }',en:'Software & AI',zh:'軟體與 AI',target:'projects'},
+        {num:'02',art:'[+]',en:'Clinical background',zh:'臨床背景',target:'about'},
+        {num:'03',art:'[=]',en:'Published research',zh:'研究成果',target:'research'}
+      ].map(item=><a key={item.num} href="#/portfolio" onClick={e=>{e.preventDefault();document.getElementById(item.target)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}}><span className="index-glyph" aria-hidden="true">{item.art}</span><span>{language==='en'?item.en:item.zh}</span><span aria-hidden="true">-&gt;</span></a>)}<a href="#/chat" onClick={e=>{e.preventDefault();setView('chat');}}><span className="index-glyph" aria-hidden="true">&gt;_</span><span>{language==='en'?'Run an AI model locally':'執行本地 AI 模型'}</span><span aria-hidden="true">-&gt;</span></a></div>
     </header>
   );
 }
@@ -200,7 +203,7 @@ function Portfolio({ theme, setView, language }: { theme: string; setView: (v: V
           <div className="fact"><dt>{language === 'en' ? 'Education' : '教育背景'}</dt><dd>{education.map((e) => `${e.institution}, ${e.degree}`).join(' · ')}</dd></div>
           <div className="fact" id="research"><dt>{language === 'en' ? 'Publications' : '學術發表'}</dt><dd>{(publications ?? []).map(p=><div key={p.title}>{p.doi?<a href={p.doi} target="_blank" rel="noopener noreferrer">{p.title} ↗</a>:p.title}<div>{p.journal} · {p.year}</div></div>)}</dd></div>
           <div className="fact"><dt>{language === 'en' ? 'Focus' : '技術方向'}</dt><dd>{(skills.ai_tools ?? []).slice(0, 5).join(', ')}</dd></div>
-          <div className="fact"><dt>{language === 'en' ? 'Download' : '下載'}</dt><dd><a href={`${import.meta.env.BASE_URL}CV.pdf`} download>English PDF</a> · <a href={`${import.meta.env.BASE_URL}CV_zh_TW.pdf`} download>繁體中文 PDF</a> · <a href={`${import.meta.env.BASE_URL}cv.html?lang=${language}`} target="_blank" rel="noopener noreferrer">{language === 'en' ? 'Preview' : '線上預覽'}</a></dd></div>
+          <div className="fact"><dt>{language === 'en' ? 'Download' : '下載'}</dt><dd><a href={`${import.meta.env.BASE_URL}CV.pdf`} download>English PDF</a> · <a href={`${import.meta.env.BASE_URL}CV_zh_TW.pdf`} download>繁體中文 PDF</a></dd></div>
         </dl>
       </section>
 
@@ -281,21 +284,19 @@ export default function App() {
   const [deskBusy, setDeskBusy] = useState(false);
   const [deskStream,setDeskStream]=useState<StreamField>({glyphs:[],chunks:0});
   const [deskState, setDeskState] = useState<'idle'|'loading'|'thinking'|'ready'|'error'>('idle');
-  const [deskReply, setDeskReply] = useState('');
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [contactCopy,setContactCopy]=useState<'idle'|'ok'|'error'>('idle');
+
   const isChat = view === 'chat';
   const isDesktop=view==='desktop'||view==='terminal';
   const isUtility=view==='achievements'||view==='punch';
   const isPost = view.startsWith('post:');
 
-  if (view === 'department') return <><Department language={language} onNavigate={target => setView(target)} /><SiteFeedback language={language}/></>;
+  if (view === 'department') return <Department language={language} onNavigate={target => setView(target)} />;
 
   return (
     <>
       <div className="topbar">
         <a className="wordmark" href="#/portfolio" onClick={(e) => { e.preventDefault(); setView('portfolio'); }} title={language === 'en' ? 'Portfolio home' : '作品集首頁'}>{systemBrand}</a>
-        <div className="topbar-actions"><button type="button" className="topbar-ai" aria-current={view==='chat'?'page':undefined} onClick={()=>setView('chat')}>[ AI ]</button><a className="topbar-direct-cv" href={`${import.meta.env.BASE_URL}cv.html?lang=${language}`} target="_blank" rel="noopener noreferrer">{language==='en'?'CV':'履歷'} ↗</a><button className="retro-nav" type="button" aria-current={isDesktop?'page':undefined} onClick={()=>setView('desktop')}>{language==='en'?'DESKTOP':'桌面'}</button><button className="topbar-case" type="button" onClick={()=>setView('department')}>{language==='en'?'CASE 0451':'案件 0451'}</button>
+        <div className="topbar-actions"><button type="button" className="topbar-ai" aria-current={view==='chat'?'page':undefined} onClick={()=>setView('chat')}>[ AI ]</button><a className="topbar-direct-cv" href={`${import.meta.env.BASE_URL}${language==='en'?'CV.pdf':'CV_zh_TW.pdf'}`} target="_blank" rel="noopener noreferrer">{language==='en'?'CV':'履歷'} ↗</a><button className="retro-nav" type="button" aria-current={isDesktop?'page':undefined} onClick={()=>setView('desktop')}>{language==='en'?'LAB':'實驗室'}</button>
           <a className="topbar-weekly" aria-current={view==='weekly'||isPost?'page':undefined} href="#/weekly" onClick={e => { e.preventDefault(); setView('weekly'); }}>{language === 'en' ? 'WEEKLY' : '週刊'}</a>
           <div className="language-switch" role="group" aria-label="Language">
             <button type="button" className={language === 'en' ? 'selected' : ''} onClick={() => setLanguage('en')} aria-pressed={language === 'en'}>EN</button>
@@ -307,12 +308,23 @@ export default function App() {
         </div>
       </div>
 
-      <SiteFeedback language={language}/>
+
       <BadgeToast name={visitor.newBadge} language={language} onDismiss={visitor.clearBadge} />
-      {isDesktop ? <StudyScene language={language} visitor={visitor} onOpen={target=>setView(target)}
-        terminal={view==='terminal' ? <TerminalWindow language={language} visitor={visitor}
-          navigate={target=>setView(target)} onTheme={t=>{setTheme(t);if(t==='dark')visitor.night();}}
-          onLanguage={setLanguage} onClose={()=>setView('desktop')} /> : null} /> : isUtility ? (
+      {isDesktop ? <main className="lab-page">
+        <header><h1>{language==='en'?'Lab':'實驗室'}</h1><p>{language==='en'?'Small interactive experiments with a purpose.':'具有明確用途的小型互動實驗。'}</p></header>
+        <nav className="lab-index" aria-label={language==='en'?'Experiments':'實驗'}>
+          {([
+            ['department','[?!]','Case 0451','案件 0451','A game about being forced into one professional category.','關於被迫歸入單一職業分類的遊戲。'],
+            ['terminal','>_','Terminal','終端機','Explore public records with commands.','透過指令探索公開資料。'],
+            ['chat','{::}','Local AI','本地 AI','Run a model directly in your browser.','直接在瀏覽器執行模型。'],
+            ['cabinet','[=]','Archive','檔案','Browse articles, notes and experiments.','瀏覽文章、筆記與實驗。'],
+            ['achievements','[*]','Achievements','探索成就','See discoveries from your visits.','查看訪客探索紀錄。'],
+            ['punch','[o]','Visitor card','訪客卡','Make a printable QR visitor card.','建立可列印的 QR 訪客卡。'],
+            ['guestbook','[+]','Guestbook','訪客簿','Leave public feedback through GitHub.','透過 GitHub 留下公開意見。']
+          ] as const).map(([target,glyph,en,zh,descriptionEn,descriptionZh])=><button type="button" key={target} onClick={()=>{visitor.visit(target);setView(target);}}><span className="lab-glyph" aria-hidden="true">{glyph}</span><span><strong>{language==='en'?en:zh}</strong><small>{language==='en'?descriptionEn:descriptionZh}</small></span><span aria-hidden="true">-&gt;</span></button>)}
+        </nav>
+        {view==='terminal'&&<TerminalWindow language={language} visitor={visitor} navigate={target=>setView(target)} onTheme={t=>{setTheme(t);if(t==='dark')visitor.night();}} onLanguage={setLanguage} onClose={()=>setView('desktop')}/>}
+      </main> : isUtility ? (
         view==='achievements' ? <AchievementPanel language={language} visitor={visitor} onClose={()=>setView('desktop')} /> :
         <PunchCard language={language} visitor={visitor} onClose={()=>setView('desktop')} />
       ) : (['cabinet','timeline','experiments','editorial','guestbook'] as string[]).includes(view) ? (
@@ -320,33 +332,10 @@ export default function App() {
           openArticle={slug=>setView(`post:${slug}`)}
           navigate={target=>setView(target)} />
       ) : isChat ? (
-        <main className="chat-layout desk-first-layout">
-          <section className="desk-cabinet desk-workstation" aria-label={language === 'en' ? 'Eric’s information desk' : 'Eric 的資訊台'}>
-                <div className="desk-work-surface">
-              <div className="desk-display">
-                <div className="ascii-ai-module"><div className="ascii-caption"><span>MINERVA / MARK I</span><span>[ + ]</span></div><AsciiOrb state={deskBusy?"thinking":deskState} stream={deskStream} language={language}/><div className="ascii-module-status" role="status">{language==="zh"?({idle:"待機",loading:"載入模型",thinking:"推論中",ready:"就緒",error:"模型錯誤"}[deskBusy?"thinking":deskState]):({idle:"STANDBY",loading:"LOADING MODEL",thinking:"INFERENCE ACTIVE",ready:"READY",error:"MODEL ERROR"}[deskBusy?"thinking":deskState])}</div></div>
-                {(deskReply || deskBusy) && <div className="mark1-speech" role="status">
-                  <p>{deskBusy ? '···' : deskReply.slice(0,190)}{!deskBusy&&deskReply.length>190?'…':''}</p>
-                </div>}
-                <button className="desk-drawer-handle" type="button" aria-expanded={drawerOpen}
-                  aria-controls="desk-file-drawer" onClick={() => setDrawerOpen(v => !v)}>
-                  <span aria-hidden="true">▤</span> {language === 'en' ? (drawerOpen ? 'CLOSE THE DRAWER' : 'OPEN THE DRAWER') : (drawerOpen ? '收起檔案抽屜' : '打開檔案抽屜')}
-                </button>
-              </div>
-              <div className="chat-main">
-                <ChatPanel language={language} onGenerationStart={() => {setDeskStream({glyphs:[],chunks:0});setDeskBusy(true);}} onGenerationEnd={() => setDeskBusy(false)} onAnswer={setDeskReply} onStateChange={setDeskState} onStreamDelta={text=>setDeskStream(old=>({chunks:old.chunks+1,glyphs:[...old.glyphs,...Array.from(text).filter(c=>!/[\s\p{C}]/u.test(c))].slice(-360)}))} />
-              </div>
-            </div>
-            {drawerOpen && (
-              <div className="desk-file-drawer desk-records" id="desk-file-drawer">
-                <div className="desk-file-title">{language === 'en' ? 'RECORD CABINET / 001' : '檔案櫃 / 001'}</div>
-                <a href={`${import.meta.env.BASE_URL}CV.pdf`} target="_blank" rel="noopener noreferrer">{language === 'en' ? '01 · Curriculum vitae' : '01 · 個人履歷'} ↗</a>
-                <a href="#/portfolio" onClick={e => { e.preventDefault(); setView('portfolio'); requestAnimationFrame(() => document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' })); }}>{language === 'en' ? '02 · Project ledger' : '02 · 專案紀錄'} ↗</a>
-                <a href="#/weekly" onClick={e => { e.preventDefault(); setView('weekly'); }}>{language === 'en' ? '03 · Weekly newspaper' : '03 · 個人週刊'} ↗</a>
-                <button type="button" onClick={async () => {try{await navigator.clipboard.writeText(knowledge.profile.contact.email);setContactCopy('ok');}catch{setContactCopy('error');}}} aria-live="polite">{contactCopy==='ok'?(language==='en'?'[ OK ] Email copied':'[ OK ] 已複製'):contactCopy==='error'?(language==='en'?'Copy failed — retry':'複製失敗，請重試'):(language==='en'?'04 · Copy contact card':'04 · 複製聯絡信箱')}</button>
-              </div>
-            )}
-          </section>
+        <main className="local-ai-page" aria-label={language==='en'?'Local AI':'本地 AI'}>
+          <div className="local-ai-heading"><h1>{language==='en'?'Local AI':'本地 AI'}</h1><p>{language==='en'?'A language model running on your device. Ask about Eric.':'在你的裝置執行語言模型，詢問關於 Eric 的問題。'}</p></div>
+          <AsciiOrb state={deskBusy?'thinking':deskState} stream={deskStream} language={language}/>
+          <ChatPanel language={language} onGenerationStart={()=>{setDeskStream({glyphs:[],chunks:0});setDeskBusy(true);}} onGenerationEnd={()=>setDeskBusy(false)} onStateChange={setDeskState} onStreamDelta={text=>setDeskStream(old=>({chunks:old.chunks+1,glyphs:[...old.glyphs,...Array.from(text).filter(c=>!/[\s\p{C}]/u.test(c))].slice(-360)}))}/>
         </main>
       ) : (
         <>

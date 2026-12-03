@@ -100,7 +100,7 @@ export function Department({language,onNavigate}:{language:Language;onNavigate:(
           <button type="button" onClick={()=>onNavigate('portfolio')}>{copy(language,'WORK','作品')}</button>
           <a href={language==='en'?RESUME:RESUME_ZH} target="_blank" rel="noreferrer">CV</a>
           <button type="button" onClick={()=>onNavigate('weekly')}>{copy(language,'WRITING','文章')}</button>
-          <button type="button" onClick={()=>onNavigate('chat')}>MARK I</button>
+          <button type="button" onClick={()=>onNavigate('chat')}>{copy(language,'LOCAL AI','本地 AI')}</button>
           <button type="button" onClick={()=>setShowRules(v=>!v)} aria-expanded={showRules}>{copy(language,'RULES','規則')}</button>
         </div>
       </header>

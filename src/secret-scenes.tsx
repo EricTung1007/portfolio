@@ -16,6 +16,8 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
    if(mode!=='billiards'&&mode!=='disassemble')return;
    if(document.documentElement.dataset.gravity)window.dispatchEvent(new Event('portfolio-gravity-reset'));
    pending.current=mode;priorFocus.current=document.activeElement as HTMLElement|null;
+   // On touch devices, close the terminal keyboard before measuring the game viewport.
+   if(priorFocus.current?.matches('input,textarea,[contenteditable]'))priorFocus.current.blur();
    if(route.current!=='home')location.hash='#/portfolio';
    let start=performance.now(),scrollStarted=false;
    const locate=(now:number)=>{
@@ -35,7 +37,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
   window.addEventListener('keydown',block);
   return()=>{document.body.style.overflow=old;delete document.documentElement.dataset.secretScene;root?.removeAttribute('inert');window.removeEventListener('keydown',block);};
  },[scene]);
- const close=()=>{setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{const f=priorFocus.current;if(f?.isConnected)f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.home .ball-canvas')?.focus({preventScroll:true});});};
+ const close=()=>{setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{const f=priorFocus.current;if(f?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.home .ball-canvas')?.focus({preventScroll:true});});};
  if(!scene)return null;
  return createPortal(scene==='billiards'?<Billiards lang={lang} source={source} onClose={close}/>:<OracleSplit lang={lang} source={source} onClose={close}/>,document.body);
 }

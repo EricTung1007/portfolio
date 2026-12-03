@@ -69,7 +69,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,roll:rollRequ
    c!.dataset.contactGlow=glow.light.toFixed(3);
    const pending=([oracle.current.gate,frontAim.current.gate]).some(g=>g.since!==null&&!g.revealed);
    const revealPending=oracle.current.answer!==null&&now-oracle.current.at<680;
-   const animated=lightMoving||(motionActive&&!pausedNow)||position.active||position.reset||!!position.rollStart||pending||revealPending||(model.state==='thinking'&&(flow.current.head<(model.stream?.characters??0)||!flow.current.active))||flow.current.glyphs.length>0||Math.abs(position.x)+Math.abs(position.y)>.07;
+   const animated=lightMoving||(motionActive&&!pausedNow)||position.active||position.reset||!!position.rollStart||pending||revealPending||(model.state==='thinking'&&(flow.current.head<(model.stream?.characters??0)||!flow.current.active))||(model.state!=='thinking'&&(flow.current.active||flow.current.glyphs.length>0))||Math.abs(position.x)+Math.abs(position.y)>.07;
    const key=[w,h,dpr,ink,paper,accent,document.fonts.status,model.state,model.stream?.chunks,model.stream?.characters,model.loadProgress,pausedNow,stop.current,glow.light,glow.px,glow.py,position.active,...position.q].join('|');
    if(!animated&&paintKey===key)return;
    paintKey=key;c!.dataset.paintCount=String(++paintCount);

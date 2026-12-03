@@ -1,5 +1,5 @@
 import { CreateMLCEngine, CreateWebWorkerMLCEngine, type MLCEngineInterface, prebuiltAppConfig, hasModelInCache } from '@mlc-ai/web-llm';
-import { knowledge } from './data.js';
+import {buildMessages,OUTPUT_TOKENS,type HistoryMessage} from './chat-context.js';
 import { LFM3_MODEL_ID,LFM3_RECORD } from './browser-capability.js';
 import { resumeText } from './resume.generated.js';
 import { AnswerFilter } from './answer-filter.js';
@@ -25,64 +25,6 @@ export async function modelCached(id:string){try{return await hasModelInCache(id
 
 export type ChatLanguage = 'en' | 'zh';
 type AppState = 'not-initialized' | 'downloading' | 'loading' | 'ready' | 'generating' | 'error';
-
-/** A small browser model has a 4K-token context, not room for the entire portfolio.
- * Keep canonical records compact and rank the additional evidence by question.
- */
-function selectResumeEvidence(question: string): string[] {
-  const keywords = question.toLowerCase().match(/[a-z0-9]{3,}|[\u4e00-\u9fff]{2,}/g) ?? [];
-  if (!keywords.length) return [];
-  return resumeText.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
-    .map((line, index) => ({
-      line: line.slice(0, 180),
-      index,
-      score: keywords.filter(term => line.toLowerCase().includes(term)).length,
-    }))
-    .filter(item => item.score > 0)
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .slice(0, 5).sort((a, b) => a.index - b.index)
-    .map(item => item.line);
-}
-
-function relevantRecords(question: string): string[] {
-  const k = knowledge;
-  const candidates = [
-    ...k.projects.map(p => p.title + ' / ' + p.role + ' / ' + p.description.slice(0, 2).join(' / ')),
-    ...k.experience.map(e => e.company + ' / ' + e.role + ' / ' + e.period),
-    ...(k.publications ?? []).map(p => p.title + ' / ' + p.journal + ' / ' + p.year),
-    ...k.faqs.map(f => f.q + ': ' + f.a_en),
-  ];
-  const keywords = question.toLowerCase().match(/[a-z0-9]{3,}|[\u4e00-\u9fff]{2,}/g) ?? [];
-  return candidates.map((record, index) => ({
-    record, index,
-    score: keywords.filter(term => record.toLowerCase().includes(term)).length,
-  })).filter(item => item.score > 0)
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .slice(0, 4).map(item => item.record.slice(0, 320));
-}
-
-function buildSystemPrompt(language: ChatLanguage, question: string): string {
-  const k = knowledge;
-  const lines = [
-    'You are a local AI assistant about Eric Tung. You are not Eric; speak about Eric in third person.',
-    'Answer clearly and with enough detail for the question using ONLY verified source facts below.',
-    'If no source supports the question, state that the information is not in the published record. Do not speculate.',
-    'Never invent family, identity, education, employment, dates, quotations or project claims.',
-    language === 'zh'
-      ? 'You MUST answer in Traditional Chinese (繁體中文), not English or Simplified Chinese.'
-      : 'You MUST answer in English.',
-    'Do not repeat a sentence, phrase or bullet. Give the answer once, then stop.',
-    'PROFILE: ' + k.profile.name + ' / ' + k.profile.tagline,
-    'EDUCATION: ' + k.education.map(e => e.institution + ' / ' + e.degree).join('; ').slice(0, 400),
-    'CONTACT: ' + k.profile.contact.email + ' / ' + k.profile.contact.github,
-    'RELEVANT VERIFIED RECORDS:',
-    ...relevantRecords(question),
-    'RELEVANT CV EXCERPTS:',
-    ...selectResumeEvidence(question),
-  ];
-  // Keep plenty of tokens available for the response and the user's question.
-  return lines.join('\n').slice(0, 2900);
-}
 
 /** Detect exact repeating segments before they become a runaway stream.
  * This is a final line of defense, not a substitute for model sampling.
@@ -133,7 +75,7 @@ export class ChatEngine {
     this.state = 'ready';
   }
 
-  async generate(question: string, onToken: (t: string) => void, language: ChatLanguage = 'en', onStreamDelta?: (text:string)=>void): Promise<void> {
+  async generate(question: string, onToken: (t: string) => void, language: ChatLanguage = 'en', onStreamDelta?: (text:string)=>void, history:HistoryMessage[]=[]): Promise<void> {
     if (!this.engine) throw new Error('Not initialized');
     if (/\b(gender|sex|pronouns?|male|female|man|woman|boy|girl|birthday|birth date|how old|married|marital status)\b|性別|男女|男生|女生|幾歲|年齡|生日|出生日期|婚姻|代名詞/i.test(question)) {
       onToken(language === 'zh'
@@ -145,18 +87,17 @@ export class ChatEngine {
     let output = '';
     const filter=new AnswerFilter();
     try {
+      // Release previous KV sequence before rebuilding the bounded window.
+      await this.engine.resetChat();
       const stream = await this.engine.chat.completions.create({
         model: this.modelId,
-        messages: [
-          { role: 'system', content: buildSystemPrompt(language, question) },
-          { role: 'user', content: question },
-        ],
+        messages: buildMessages(language,question,history,resumeText),
         stream: true,
         extra_body:{enable_thinking:false},
-        temperature: this.modelId===LFM3_MODEL_ID?0.1:0.4,
+        temperature: this.modelId===LFM3_MODEL_ID?0.25:0.4,
         top_p: 0.9,
         repetition_penalty: 1.05,
-        max_tokens: 1024,
+        max_tokens: OUTPUT_TOKENS,
       });
       for await (const chunk of stream) {
         if (this.cancelled) {

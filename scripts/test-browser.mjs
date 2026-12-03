@@ -33,6 +33,9 @@ try{
  await page.screenshot({path:'artifacts/ui/oracle.png',fullPage:true});
  await page.getByRole('button',{name:'reset',exact:true}).first().click();await page.waitForTimeout(650);
  assert.equal(await canvas.getAttribute('data-oracle-phase'),'idle');
+ await right.click();
+ await page.getByRole('button',{name:'Rotate left',exact:true}).first().click();
+ await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.frontPhase==='aligned');
  await page.getByRole('button',{name:'Roll ↵',exact:true}).click();
  await page.waitForFunction(()=>/^> /.test(document.querySelector('.decision-result')?.textContent??''));
  assert.match(await page.locator('.decision-result').innerText(),/^> (Build|Study)$/);

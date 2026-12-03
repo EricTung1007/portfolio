@@ -34,10 +34,11 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
  const [rolling,setRolling]=useState(false);
  const [feedback,setFeedback]=useState('');
  const [fortune,setFortune]=useState<number|null>(null);
+ const frontAim=useRef<{gate:OracleGate;align:boolean}>({gate:{since:null,revealed:false},align:false});
  const oracle=useRef<{gate:OracleGate;answer:number|null;at:number;align:boolean}>({gate:{since:null,revealed:false},answer:null,at:0,align:false});
  const flow=useRef<{active:boolean;seen:number;glyphs:string[];ended:number;particles:{glyph:string;angle:number;start:number;out:boolean;radial:number}[]}>({active:false,seen:0,glyphs:[],ended:-Infinity,particles:[]});
- function interruptAim(){const o=oracle.current;o.align=false;if(!o.gate.revealed)o.gate.since=null;}
- function clearOracle(){oracle.current={gate:{since:null,revealed:false},answer:null,at:0,align:false};setFortune(null);}
+ function interruptAim(){frontAim.current={gate:{since:null,revealed:false},align:false};const o=oracle.current;o.align=false;if(!o.gate.revealed)o.gate.since=null;}
+ function clearOracle(){frontAim.current={gate:{since:null,revealed:false},align:false};oracle.current={gate:{since:null,revealed:false},answer:null,at:0,align:false};setFortune(null);}
  const prevRequest=useRef(rollRequest);
  useEffect(()=>{if(rollRequest===prevRequest.current)return;prevRequest.current=rollRequest;clearOracle();const p=pose.current;p.rollStart=performance.now();p.rollSettling=false;p.active=false;p.vx=0;p.vy=0;setRolling(true);setFeedback(lang==='zh'?'擲球中':'Rolling');},[rollRequest,lang]);
  useEffect(()=>{
@@ -48,7 +49,7 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
   readTheme();const mo=new MutationObserver(readTheme);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});io.observe(c);
   function draw(now:number){
-   frame=requestAnimationFrame(draw);if(!visible||document.hidden||now-last<24)return;
+   frame=requestAnimationFrame(draw);if(!visible||document.hidden){interruptAim();return;}if(now-last<24)return;
    const dt=last?Math.min(.05,(now-last)/1000):.03;last=now;
    const rect=c!.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
    const dpr=Math.min(2,devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
@@ -88,6 +89,12 @@ export function EightBall({lang,state='idle',stream,roll:rollRequest=0,onRolled}
    if(!previous.revealed&&o.gate.revealed){o.answer=randomAnswerIndex();o.at=now;o.align=true;p.vx=0;p.vy=0;setFortune(o.answer);}
    if(o.align&&!blocked){p.q=reduced.matches?back:slerp(p.q,back,Math.min(1,dt*5));if(Math.abs(p.q[1])>.99998){p.q=back;o.align=false;}}
    if(blocked&&o.align)o.align=false;
+   const front=frontAim.current,wasFront=front.gate.revealed;
+   front.gate=advanceOracle(front.gate,now,-backDot,Math.hypot(p.vx,p.vy),blocked);
+   if(!wasFront&&front.gate.revealed){front.align=true;p.vx=0;p.vy=0;}
+   if(blocked||!front.gate.revealed)front.align=false;
+   if(front.align){p.q=reduced.matches?identity:slerp(p.q,identity,Math.min(1,dt*5));if(Math.abs(p.q[3])>.99998){p.q=identity;front.align=false;}}
+   c!.dataset.frontPhase=front.gate.revealed?'aligned':front.gate.since!==null?'aiming':'idle';
    const targetX=p.active?clamp(p.dx*.055,-13,13):0,targetY=p.active?clamp(p.dy*.055,-13,13):0;
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);
    const cx=w/2+p.x,cy=h*.49+p.y;

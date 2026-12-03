@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useWebLLM } from '../hooks.js';
 import type { ChatLanguage } from '../chat-engine.js';
-import { answerFromVerifiedProfile, unknownDeskAnswer } from '../desk-answers.js';
+import { answerFromVerifiedProfile } from '../desk-answers.js';
 import { knowledge } from '../data.js';
+import {bytes,QUESTION_BYTES,MAX_HISTORY_MESSAGES} from '../chat-context.js';
 import { LFM3_MODEL_ID } from '../browser-capability.js';
 function getEvidenceLink(q:string){if(/github|code|project|rag|ai|llm|專案|程式|系統/i.test(q))return {label:'Project portfolio',href:'#/portfolio'};if(/research|publication|paper|研究|論文|發表/i.test(q))return {label:'Research / ORCID',href:knowledge.profile.contact.orcid??knowledge.profile.contact.github};return {label:'CV.pdf',href:import.meta.env.BASE_URL+'CV.pdf'};}
 import { inspectBrowserCapability, chooseBrowserModel, type BrowserCapability, type BrowserModelTier } from '../browser-capability.js';
 
-interface MessageItem { role: 'user' | 'assistant'; content: string; generated?:boolean; related?: { label:string; href:string } | null; }
+interface MessageItem { role: 'user' | 'assistant'; content: string; generated?:boolean; failed?:boolean; related?: { label:string; href:string } | null; }
 
 const COPY = {
   en: {
@@ -42,6 +43,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [copied, setCopied] = useState(false);
+  const [inputError,setInputError]=useState('');
   const [cached,setCached]=useState<boolean|null>(null);
 
   const [tier, setTier] = useState<BrowserModelTier>('small');
@@ -80,19 +82,22 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   const handleSend = async (question = input) => {
     const q = question.trim();
     if (!q || busy || loading) return;
+    if(bytes(q)>QUESTION_BYTES){setInputError(language==='zh'?'問題過長，請分段提問。':'Question too long for the local context. Split it into shorter questions.');return;}
+    setInputError('');
     const verified = answerFromVerifiedProfile(q, language);
-    if (verified || !active) {
+    const privateDetail=/\b(gender|sex|pronouns?|birthday|birth date|marital status|how old)\b|性別|生日|年齡|婚姻/i.test(q);
+    if (!active || (privateDetail&&verified)) {
       setInput('');
       setCopied(false);
-      const response = verified ?? unknownDeskAnswer(language);
+      const response = verified ?? (language==='zh'?'載入本地 AI 後即可分析這個問題。你也可以直接查看作品與履歷。':'Load the local model to discuss this question, or browse the portfolio and CV.');
       onAnswer?.(response);
-      setMessages(items => [...items, { role: 'user', content: q },
-        { role: 'assistant', content: response, related: verified ? getEvidenceLink(q) : null }]);
+      setMessages(items => [...items, { role: 'user' as const, content: q },
+        { role: 'assistant' as const, content: response, failed:!verified, related: verified ? getEvidenceLink(q) : null }].slice(-MAX_HISTORY_MESSAGES));
       return;
     }
     setInput('');
     setCopied(false);
-    setMessages(items => [...items, { role: 'user', content: q }, { role: 'assistant', content: '', generated:true, related: verified ? getEvidenceLink(q) : null }]);
+    setMessages(items => [...items, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: '', generated:true, related:getEvidenceLink(q) }].slice(-MAX_HISTORY_MESSAGES));
     onGenerationStart();
     try {
       let complete = '';
@@ -104,7 +109,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
             updated[index] = { ...updated[index], content: updated[index].content + token };
           return updated;
         });
-      }, language, onStreamDelta);
+      }, language, onStreamDelta,messages);
       if (complete) onAnswer?.(complete);else setMessages(items=>items.map((item,i)=>i===items.length-1?{...item,content:language==='zh'?'模型未輸出文字，請重新提問。':'The model returned no visible text. Try another question.'}:item));
     } catch {
       // Do not leave an empty or partial, misleading response after a runtime error.
@@ -112,7 +117,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       setMessages(items => {
         const updated = [...items], index = updated.length - 1;
         if (updated[index]?.role === 'assistant')
-          updated[index] = { ...updated[index], content: fallback };
+          updated[index] = { ...updated[index], content: fallback, failed:true };
         return updated;
       });
       onAnswer?.(fallback);
@@ -162,9 +167,10 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
             : (!capability ? 'Checking WebGPU…' : !capability.gpuAvailable ? 'WebGPU unavailable' : 'Runs on your device · download required')}</small>
         </div>
       )}
-      {active&&<div className="model-session"><span>{language==='zh'?'模型已留在此瀏覽器分頁。':'Model retained in this browser tab.'}</span><button type="button" onClick={()=>void unload()} disabled={busy}>{language==='zh'?'釋放模型':'unload'}</button></div>}
+      {active&&<div className="model-session"><span>{language==='zh'?'本地模型 · 4K 滑動上下文':'Local model · 4K rolling context'}</span><button type="button" disabled={busy} onClick={()=>{setMessages([]);setCopied(false);}}>{language==='zh'?'清除對話':'clear chat'}</button><button type="button" onClick={()=>void unload()} disabled={busy}>{language==='zh'?'釋放模型':'unload'}</button></div>}
       {active&&<small className="model-generated-note">{language==='zh'?'回答由本地模型生成，請以履歷與來源為準。':'Responses are generated on-device; verify details against the CV and sources.'}</small>}
       {messages.length===0&&<div className="local-ai-suggestions">{t.branches.map(group=>group[0]).map(q=><button type="button" key={q} disabled={busy||loading} onClick={()=>void handleSend(q)}>{q} -&gt;</button>)}</div>}
+      {inputError&&<p role="alert" className="muted">{inputError}</p>}
       <form className="rpg-input" onSubmit={(e) => { e.preventDefault(); void handleSend(); }}>
         <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={t.placeholder} aria-label={t.placeholder} disabled={busy||loading} />
         <button type="submit" disabled={!input.trim() || busy || loading}>{t.send}</button>

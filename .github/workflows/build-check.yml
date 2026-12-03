@@ -58,4 +58,8 @@ jobs:
         run: |
           ./node_modules/.bin/esbuild src/desk-answers.ts --bundle --platform=node --format=esm --outfile=/tmp/desk-answers.mjs
           node scripts/test-desk-answers.mjs
+      - name: Test hidden-layer helpers
+        run: |
+          ./node_modules/.bin/esbuild src/hidden-helpers.ts --bundle --platform=node --format=esm --outfile=/tmp/hidden-helpers.mjs
+          node scripts/test-hidden-helpers.mjs
       - run: npm run build

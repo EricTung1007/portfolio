@@ -10,3 +10,8 @@ assert.equal(q('Why is he different from another software engineer?','en'),null)
 assert.equal(q('Can his nursing experience help a mother with prenatal education?','en'),null);
 assert(q('What is Eight Ball?','en').href.includes('apps.apple.com'));
 console.log('PASS precise factual routing and open-ended questions');
+assert.match(q('Who is the man with the eight ball on his face?','en').content,/Magritte/);
+assert.match(q('臉上有顆球的那個人是誰？','zh').content,/馬格利特/);
+assert.match(q('What is the meaning of life?','en').content,/0x2A/);
+assert(q('What is the meaning of life?','en').href.endsWith('.answer'));
+console.log('PASS Magritte and 42 answers');

@@ -1,0 +1,15 @@
+/* TEAM */
+Name: Che-Hao (Eric) Tung / 董哲豪
+Role: Software engineer, registered nurse
+Site: this one
+Location: Taiwan (UTC+8)
+
+/* THANKS */
+Geist (Vercel), SIL Open Font License
+WebLLM / MLC, for running a language model in a browser tab
+René Magritte, for the apple
+
+/* SITE */
+Stack: React, TypeScript, Vite
+Fonts: Geist Sans, Geist Mono, served locally
+Tip: try  ls -a  in the shell at the bottom of the page.

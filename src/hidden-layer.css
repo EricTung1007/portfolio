@@ -1,0 +1,68 @@
+/* Hidden layer. Nothing here changes the default screens. */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* Moon-phase theme button */
+.moon-glyph{display:block;margin:auto;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.preferences button:hover .moon-glyph{transform:rotate(-18deg)}
+
+/* Portrait: double-click shows the drawing. The wrapper keeps the original image size. */
+.portrait-wrap{position:relative;display:block;padding:0;border:0;background:none;cursor:default;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.portrait-wrap:hover:not(:disabled){background:none}
+.portrait-wrap:focus-visible{outline-offset:3px}
+.portrait-son{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;border:1px solid var(--line);background:var(--paper);animation:son-drop .46s cubic-bezier(.3,1.45,.5,1) both}
+@keyframes son-drop{from{transform:translateY(-16%);opacity:0}to{transform:none;opacity:1}}
+
+/* Footer details */
+.site-footer{flex-wrap:wrap}
+.footer-details{flex-basis:100%;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.footer-line{font-size:11px;color:var(--sub);margin:0}
+.build-toggle{border:0;background:none;padding:0;font-size:11px;color:var(--sub);cursor:default}
+.build-toggle:hover:not(:disabled){background:none;color:var(--accent)}
+.build-info{margin:0;font:11px/1.6 var(--mono);color:var(--sub);white-space:pre;overflow-x:auto;max-width:100%;border-left:1px solid var(--line);padding-left:10px}
+
+/* Article end */
+.article-end{margin-top:34px;font:11px/1.5 var(--mono);color:var(--sub);letter-spacing:.02em}
+.not-found .prompt{margin-bottom:18px}
+
+/* Dialogs, toast */
+.hl-backdrop{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:rgba(23,25,23,.38);animation:hl-fade .16s ease-out both}
+.hl-dialog{width:min(560px,100%);max-height:calc(100dvh - 40px);overflow:auto;background:var(--paper);border:1px solid var(--ink);padding:18px 20px 16px;font:13px/1.6 var(--mono)}
+.hl-dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;color:var(--accent);font-weight:700}
+.hl-dialog-head button{border:0;background:none;padding:4px 6px;color:var(--sub)}
+.sbar section{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:10px 0;border-top:1px dashed var(--line)}
+.sbar h2{font-size:11px;letter-spacing:.04em;color:var(--accent);font-weight:700}
+.sbar p{font:13px/1.6 var(--body);color:var(--ink)}
+.hl-foot{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}
+.keys{margin:0;display:grid;gap:4px}.keys div{display:grid;grid-template-columns:70px 1fr;gap:10px}.keys dt{color:var(--accent);font-weight:700}.keys dd{margin:0;color:var(--sub)}
+.hl-toast{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:10px;max-width:calc(100% - 32px);background:var(--paper);border:1px solid var(--ink);padding:7px 11px;font:12px/1.4 var(--mono);animation:hl-rise .22s ease-out both}
+.hl-toast button{border:0;border-left:1px solid var(--line);background:none;padding:2px 2px 2px 10px;color:var(--accent);font-weight:700}
+@keyframes hl-fade{from{opacity:0}to{opacity:1}}
+@keyframes hl-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* Ball instrument */
+.ball-readout{position:fixed;z-index:20;pointer-events:none;white-space:pre;font:10px/1.5 var(--mono);color:var(--accent);background:var(--paper);border:1px solid var(--line);padding:3px 7px}
+
+/* Terminal too small */
+.too-small{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:var(--paper);color:var(--ink);text-align:center}
+.too-small pre{margin:0;font:11px/1.6 var(--mono)}
+
+/* Print: the home page becomes a one-page handover sheet. */
+.print-sheet{display:none}
+@media print{
+ canvas,.site-header,.site-footer,.hl-toast,.hl-backdrop,.ball-readout{display:none!important}
+ body{background:#fff;color:#000}
+ .home{display:none!important}
+ .print-sheet{display:block;font:11pt/1.45 var(--mono);color:#000;padding:0}
+ .print-sheet header{display:flex;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:6pt;margin-bottom:8pt;font-size:12pt}
+ .print-row{display:grid;grid-template-columns:34mm 1fr;gap:8pt;padding:7pt 0;border-bottom:1px solid #000;break-inside:avoid}
+ .print-row h2{font-size:10pt;letter-spacing:.04em}
+ .print-row p{margin:0 0 3pt;font:10.5pt/1.4 var(--mono);color:#000}
+ .print-sheet footer{margin-top:10pt;font-size:9pt}
+ a{text-decoration:none}
+}
+
+@media (prefers-reduced-motion:reduce){
+ .portrait-son,.hl-backdrop,.hl-toast{animation:none}
+ .moon-glyph{transition:none}
+ .preferences button:hover .moon-glyph{transform:none}
+}

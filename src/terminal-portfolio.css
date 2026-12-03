@@ -276,3 +276,11 @@ html[data-gravity] .cursor-trace{display:none}
 .archive-revision time,.archive-revision code{color:var(--sub);font-size:12px}
 html[data-morse] .caret{animation:none!important}
 html[data-morse=on] .caret{opacity:1}html[data-morse=off] .caret{opacity:0}
+
+/* Craft pass: alignment, control contrast, narrow-screen select */
+:root{--control:#868c84}
+html[data-theme=dark]{--control:#7d857b}
+.rpg-input input,.rpg-model-selection select,.search-line{border-color:var(--control)}
+.rpg-input input:hover,.rpg-model-selection select:hover,.search-line:hover,.search-line:focus-within{border-color:var(--accent)}
+@media(min-width:801px){.ai-page{width:min(1120px,calc(100% - 72px))}}
+@media(max-width:480px){.rpg-model-selection select{width:100%;font-size:11px;text-overflow:ellipsis}}

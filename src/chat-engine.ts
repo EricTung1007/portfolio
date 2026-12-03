@@ -1,7 +1,6 @@
 import { CreateMLCEngine, CreateWebWorkerMLCEngine, type MLCEngineInterface, prebuiltAppConfig, hasModelInCache } from '@mlc-ai/web-llm';
 import {buildMessages,OUTPUT_TOKENS,type HistoryMessage} from './chat-context.js';
 import { LFM3_MODEL_ID,LFM3_RECORD,isMobilePlatform } from './browser-capability.js';
-import { resumeText } from './resume.generated.js';
 import { AnswerFilter } from './answer-filter.js';
 
 const APP_CONFIG={...prebuiltAppConfig,model_list:[...prebuiltAppConfig.model_list.filter(m=>m.model_id!==LFM3_MODEL_ID),LFM3_RECORD]};
@@ -85,7 +84,7 @@ export class ChatEngine {
       await this.engine.resetChat();
       const stream = await this.engine.chat.completions.create({
         model: this.modelId,
-        messages: buildMessages(language,question,history,resumeText),
+        messages: buildMessages(language,question,history),
         stream: true,
         ...(this.modelId===LFM3_MODEL_ID||this.modelId.startsWith('Qwen3.5-')?{extra_body:{enable_thinking:false}}:{}),
         temperature: 0,

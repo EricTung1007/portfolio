@@ -132,6 +132,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     <section className="rpg-panel" aria-label={t.desk}>
       <div className="chat-toolbar">
         <span className="chat-toolbar-label"><span aria-hidden="true">{busy?'[~]':active?'[+]':'[ ]'}</span> {busy?(language==='zh'?'生成中':'generating'):active?(language==='zh'?'本地模型就緒':'local model ready'):(language==='zh'?'公開資料查詢':'profile records')}</span>
+        {messages.length>0&&<button type="button" disabled={busy||loading} onClick={()=>{setMessages([]);setCopied(false);}}>{language==='zh'?'清除對話':'clear chat'}</button>}
         <button type="button" aria-expanded={settingsOpen} aria-controls="chat-settings" onClick={()=>{setSettingsOpen(v=>!v);if(!settingsOpen){followLatest.current=false;requestAnimationFrame(()=>{if(scrollRef.current)scrollRef.current.scrollTop=0;});}}}>{settingsOpen?'[-]':'[+]'} {language==='zh'?'模型':'model'}</button>
       </div>
       <div className="chat-scroll" ref={scrollRef} onScroll={e=>{const el=e.currentTarget;const near=el.scrollHeight-el.scrollTop-el.clientHeight<90;followLatest.current=near;setShowLatest(!near);}} aria-label={language==='zh'?'對話與模型設定':'Conversation and model settings'} tabIndex={0}>
@@ -151,7 +152,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
                 <select id="desk-model-tier" value={tier} onChange={e => setTier(e.target.value as BrowserModelTier)}>
                   <option value="small">LFM3 1.7B Q6 · {language==='zh'?'實驗性 · 約 1.46 GB 下載':'experimental · ~1.46 GB download'}</option>
                   <option value="mobile">Qwen2.5 0.5B Q4 · {language==='zh'?'行動裝置建議 / 支援中文':'mobile / multilingual'}</option>
-                  <option value="lite">SmolLM2 360M · {language==='zh'?'相容性備援':'compatibility fallback'}</option>
+                  <option value="lite">SmolLM2 360M · {language==='zh'?'低記憶體備援／英文優先':'low-memory / English-first'}</option>
                   <option value="enhanced">Qwen3.5 2B · {language==='zh'?'手動備援':'manual fallback'}</option>
                 </select>
               </div>
@@ -170,15 +171,15 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
             : (!capability ? 'Checking WebGPU…' : !capability.gpuAvailable ? 'WebGPU unavailable. On iPhone, try Safari on iOS 26 or newer. Profile lookup remains available.' : 'Runs on your device · download required')}</small>
         </div>
       )}
-      {active&&<div className="model-session"><span>{language==='zh'?'本地模型 · 4K 滑動上下文':'Local model · 4K rolling context'}</span><button type="button" disabled={busy} onClick={()=>{setMessages([]);setCopied(false);}}>{language==='zh'?'清除對話':'clear chat'}</button><button type="button" onClick={()=>{setSettingsOpen(true);void unload();}} disabled={busy}>{language==='zh'?'釋放模型':'unload'}</button></div>}
-      {active&&<small className="model-generated-note">{language==='zh'?'回答由本地模型生成，請以履歷與來源為準。':'Responses are generated on-device; verify details against the CV and sources.'}</small>}
+      {active&&<div className="model-session"><span>{language==='zh'?'本地模型 · 4K 滑動上下文':'Local model · 4K rolling context'}</span><button type="button" onClick={()=>{setSettingsOpen(true);void unload();}} disabled={busy}>{language==='zh'?'釋放模型':'unload'}</button></div>}
+      {active&&<small className="model-generated-note">{language==='zh'?'公開資料直接查詢；開放式回答由本地模型生成，請核對來源。':'Direct facts use profile records; open-ended answers are generated locally. Check the sources.'}</small>}
       </div>
       {messages.length>0&&<div className="rpg-conversation" aria-live="polite">
         {messages.map((item, index) => (
           <div className={`rpg-message ${item.role}`} key={index}>
             <span className="rpg-speaker">{item.role === 'user' ? (language==='zh'?'$ 你':'$ you') : item.generated?'› AI':(language==='zh'?'› 公開資料':'› record')}</span>
             <p>{item.content || (busy && index === messages.length - 1 ? '…' : '')}</p>
-            {item.related && <a className="rpg-evidence" href={item.related.href} target="_blank" rel="noopener noreferrer">{item.generated?(language==='en'?'PROFILE REFERENCE':'個人資料參考'):(language==='en'?'SOURCE':'資料來源')} · {item.related.label} ↗</a>}
+            {item.related && <a className="rpg-evidence" href={item.related.href} target={item.related.href.startsWith('#/')?undefined:'_blank'} rel="noopener noreferrer">{item.generated?(language==='en'?'PROFILE REFERENCE':'個人資料參考'):(language==='en'?'SOURCE':'資料來源')} · {item.related.label} ↗</a>}
           </div>
         ))}
       </div>}

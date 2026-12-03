@@ -41,4 +41,8 @@ jobs:
         run: |
           ./node_modules/.bin/esbuild src/localization.ts --bundle --platform=node --format=esm --outfile=/tmp/localization.mjs
           node scripts/test-localization.mjs
+      - name: Test factual answer routing
+        run: |
+          ./node_modules/.bin/esbuild src/desk-answers.ts --bundle --platform=node --format=esm --outfile=/tmp/desk-answers.mjs
+          node scripts/test-desk-answers.mjs
       - run: npm run build

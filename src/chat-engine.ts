@@ -1,7 +1,6 @@
 import { CreateMLCEngine, CreateWebWorkerMLCEngine, type MLCEngineInterface, prebuiltAppConfig, hasModelInCache } from '@mlc-ai/web-llm';
 import {buildMessages,OUTPUT_TOKENS,type HistoryMessage} from './chat-context.js';
 import { LFM3_MODEL_ID,LFM3_RECORD,isMobilePlatform } from './browser-capability.js';
-import { resumeText } from './resume.generated.js';
 import { AnswerFilter } from './answer-filter.js';
 
 const APP_CONFIG={...prebuiltAppConfig,model_list:[...prebuiltAppConfig.model_list.filter(m=>m.model_id!==LFM3_MODEL_ID),LFM3_RECORD]};
@@ -77,12 +76,6 @@ export class ChatEngine {
 
   async generate(question: string, onToken: (t: string) => void, language: ChatLanguage = 'en', onStreamDelta?: (text:string)=>void, history:HistoryMessage[]=[]): Promise<void> {
     if (!this.engine) throw new Error('Not initialized');
-    if (/\b(gender|sex|pronouns?|male|female|man|woman|boy|girl|birthday|birth date|how old|married|marital status)\b|性別|男女|男生|女生|幾歲|年齡|生日|出生日期|婚姻|代名詞/i.test(question)) {
-      onToken(language === 'zh'
-        ? '目前公開的個人資料沒有相關資訊，因此無法確認。請查看 Eric 的履歷或直接聯絡本人。'
-        : "Eric's published records do not verify that detail. Please check his CV or contact him.");
-      return;
-    }
     this.state = 'generating';
     let output = '';
     const filter=new AnswerFilter();
@@ -91,12 +84,12 @@ export class ChatEngine {
       await this.engine.resetChat();
       const stream = await this.engine.chat.completions.create({
         model: this.modelId,
-        messages: buildMessages(language,question,history,resumeText),
+        messages: buildMessages(language,question,history),
         stream: true,
         ...(this.modelId===LFM3_MODEL_ID||this.modelId.startsWith('Qwen3.5-')?{extra_body:{enable_thinking:false}}:{}),
-        temperature: this.modelId===LFM3_MODEL_ID?0.25:0.4,
-        top_p: 0.9,
-        repetition_penalty: 1.05,
+        temperature: 0,
+        top_p: 1,
+        repetition_penalty: 1.0,
         max_tokens: OUTPUT_TOKENS,
       });
       for await (const chunk of stream) {
@@ -109,10 +102,7 @@ export class ChatEngine {
         const next = output + token;
         if (isRepeatingResponse(next)) {
           await this.engine.interruptGenerate();
-          onToken(language === 'zh'
-            ? '\n[已中止重複輸出，請換個方式提問。]'
-            : '\n[Repetitive output stopped. Try rephrasing the question.]');
-          break;
+          throw new Error('Model produced repetitive output.');
         }
         output = next;
         onStreamDelta?.(token);

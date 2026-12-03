@@ -45,6 +45,8 @@ jobs:
               echo "::warning file=$pdf::Resume has $pages pages after LibreOffice conversion; generated PDF kept intact."
             fi
           done
+      - name: Verify generated CV facts against profile
+        run: node scripts/audit-public-cv.mjs
       - run: npm ci
       - name: Build portfolio
         env:

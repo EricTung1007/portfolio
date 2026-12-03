@@ -8,14 +8,14 @@ export function BuildText({text,agent,delay=0,duration=680,lang}:Props){
  const root=useRef<HTMLSpanElement>(null),typed=useRef<HTMLSpanElement>(null),cursor=useRef<HTMLSpanElement>(null);
  const key=lang+':'+text;
  const chars=split(text);
- const [count,setCount]=useState(()=>completed.has(key)||matchMedia('(prefers-reduced-motion: reduce)').matches?chars.length:0);
+ const [count,setCount]=useState(chars.length);
  const [running,setRunning]=useState(false);
  useEffect(()=>{
   const node=root.current;if(!node)return;
   const pref=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,timer=0,started=false,finished=false;
   const settle=()=>{if(finished)return;finished=true;cancelAnimationFrame(frame);clearTimeout(timer);observer.disconnect();completed.add(key);setCount(chars.length);setRunning(false);};
-  const interrupt=()=>{if(started)settle();};
+  const interrupt=()=>{settle();};
   const changed=()=>{if(pref.matches)settle();};
   const start=()=>{if(started||finished)return;started=true;
    if(completed.has(key)||pref.matches){settle();return;}
@@ -26,7 +26,7 @@ export function BuildText({text,agent,delay=0,duration=680,lang}:Props){
    },delay);
   };
   const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();start();}},{threshold:.12});
-  if(completed.has(key)||pref.matches){settle();}else{setCount(0);observer.observe(node);}
+  if(completed.has(key)||pref.matches){settle();}else{observer.observe(node);}
   window.addEventListener('pointerdown',interrupt,{passive:true,capture:true});
   window.addEventListener('keydown',interrupt,{capture:true});
   pref.addEventListener('change',changed);

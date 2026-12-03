@@ -66,6 +66,9 @@ try{
  const answer=page.locator('.rpg-message.assistant p').first();await answer.waitFor();
  assert.match(await answer.innerText(),/國立臺灣大學護理背景/);
  assert(!/<think>|RELEVANT VER/i.test(await answer.innerText()));
+ await page.locator('.rpg-input input').fill('他現在在哪裡工作？');await page.locator('.rpg-input button').click();
+ assert.match(await page.locator('.rpg-message.assistant p').last().innerText(),/華厚/);
+ assert(await page.getByRole('button',{name:'清除對話',exact:true}).isVisible());
  for(let i=0;i<12;i++){await page.locator('.rpg-input input').fill('Eric 是誰？');await page.locator('.rpg-input button').click();}
  const log=page.locator('.chat-scroll');
  await log.evaluate(el=>el.scrollTop=el.scrollHeight);
@@ -78,6 +81,9 @@ try{
  await page.locator('.portrait').waitFor();
  assert.match(await page.locator('#projects').innerText(),/AI 產前衛教聊天機器人/);
  assert.match(await page.locator('#experience').innerText(),/AI 工程實習生/);
+ assert.match(await page.locator('#experience').innerText(),/大腸直腸外科護理師/);
+ assert.match(await page.locator('#experience').innerText(),/華厚/);
+ assert.equal(await page.locator('a[href="https://github.com/EricTung1007/8ball"]').count(),0);
  assert.match(await page.locator('#research').innerText(),/護理學士/);
  assert.equal(await page.locator('html').getAttribute('lang'),'zh-Hant');
  await page.getByRole('link',{name:'本地 AI',exact:true}).click();

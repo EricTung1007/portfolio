@@ -253,16 +253,32 @@ html{scroll-behavior:auto}
 .hidden-answer>.prompt:last-child{display:inline-block;margin-top:12px}
 
 /* Opt-in physics mode. Original DOM stays mounted and unchanged for exact restoration. */
-html[data-gravity] main,html[data-gravity] .site-footer,html[data-gravity] .site-header nav,html[data-gravity] .preferences{visibility:hidden;pointer-events:none}
-html[data-gravity] .site-header{background:transparent;border-color:transparent;pointer-events:none}
-html[data-gravity] .site-header::after{display:none}
-html[data-gravity] .brand{pointer-events:auto;position:relative;z-index:1}
+html[data-gravity] main,html[data-gravity] .site-footer{visibility:hidden;pointer-events:none}
+html[data-gravity]:not([data-gravity-header]) .site-header nav,html[data-gravity]:not([data-gravity-header]) .preferences{visibility:hidden;pointer-events:none}
+html[data-gravity]:not([data-gravity-header]) .site-header{background:transparent;border-color:transparent;pointer-events:none}
+html[data-gravity]:not([data-gravity-header]) .site-header::after{display:none}
+html[data-gravity]:not([data-gravity-header]) .brand{pointer-events:auto;position:relative;z-index:1}
 html[data-gravity] .cursor-trace{display:none}
+.site-header{transition:background-color .35s ease,border-color .35s ease}
+html[data-gravity][data-gravity-leave] .site-header{background:var(--paper);border-color:var(--line)}
+html[data-gravity=zero][data-gravity-leave] main .ball-stage{visibility:visible;animation:gravity-fade .5s ease both}
+@keyframes gravity-fade{from{opacity:0}to{opacity:1}}
+@keyframes gravity-bar-in{from{transform:translateY(100%)}to{transform:none}}
+@keyframes gravity-bar-out{to{transform:translateY(100%)}}
+.gravity-bar{position:fixed;left:0;right:0;bottom:0;z-index:9;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:calc(38px + env(safe-area-inset-bottom));padding:0 14px env(safe-area-inset-bottom);background:var(--paper);border-top:1px solid var(--line);font:11px/1 var(--mono);color:var(--sub);animation:gravity-bar-in .52s cubic-bezier(.2,.7,.2,1) both}
+.gravity-bar.out{animation:gravity-bar-out .4s ease-in both}
+.gravity-bar button{min-height:28px;padding:0 8px;border:1px solid var(--control);background:transparent;color:var(--accent);font:inherit;cursor:pointer}
+.gravity-bar button:hover{background:var(--tint)}
+.gravity-scan{position:absolute;left:0;right:0;top:0;height:1px;background:var(--accent);pointer-events:none;z-index:1}
+.gravity-scan::after{content:'';position:absolute;left:0;right:0;bottom:1px;height:44px;background:linear-gradient(transparent,var(--tint))}
+.gravity-scan.up::after{bottom:auto;top:1px;background:linear-gradient(var(--tint),transparent)}
+.gravity-world.out .gravity-orbit{opacity:0;transition:opacity .35s ease}
+@media(prefers-reduced-motion:reduce){.site-header{transition:none}.gravity-bar,.gravity-bar.out{animation:none}}
 .gravity-world{position:fixed;inset:0;z-index:9;overflow:hidden;touch-action:none;user-select:none;cursor:grab}
 .gravity-world:active{cursor:grabbing}
 .gravity-piece{pointer-events:auto;will-change:transform;contain:layout paint;cursor:inherit}
 
-.gravity-orbit{position:absolute;left:50%;top:49%;width:min(82vw,600px,80vh);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
+.gravity-orbit{animation:gravity-fade .7s ease both;position:absolute;left:50%;top:49%;width:min(82vw,600px,80vh);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
 .gravity-orbit .orbital-stage,.gravity-orbit .ball-canvas{width:100%;height:100%;touch-action:none;pointer-events:auto}
 .dream-field{height:clamp(260px,55vw,470px);max-width:720px;position:relative;margin:24px 0;background:var(--paper)}
 .dream-field svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}

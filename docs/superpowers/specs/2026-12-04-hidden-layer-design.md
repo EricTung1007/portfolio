@@ -51,7 +51,6 @@ A visitor who finds nothing loses nothing.
 | 15 | Detected device | click brand 3 times | `deviceFilename()` |
 | 16 | Verified answers: Magritte, 42 | ask in Local AI | `desk-answers.ts` |
 | 17 | `8` rolls the ball | key `8` on home | existing `roll` prop |
-| 18 | Terminal too small | viewport < 280x180 | viewport |
 | 19 | Time zone overlap | hover/focus email in footer | `Intl` |
 | 20 | Resume reading | return to an article | localStorage |
 

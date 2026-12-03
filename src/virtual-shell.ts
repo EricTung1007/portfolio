@@ -2,12 +2,12 @@ import {knowledge} from './data.js';
 import {localizedKnowledge} from './localization.js';
 let weeklyRows:(lang:Lang)=>string=()=>'';
 export const registerWeeklyRows=(fn:(lang:Lang)=>string)=>{weeklyRows=fn;};
-import {compareVisit,lastVisit,spoilerFile} from './visitor-memory.js';
+import {compareVisit,lastVisit,spoilerFile,previousVisit,discovered} from './visitor-memory.js';
 import type {ShellResult} from './easter-eggs.js';
 type Lang='en'|'zh';
 const root=['projects/','experience/','research/','weekly/','CV.pdf','profile.en','profile.zh','.eggs/'];
 const files=['projects','experience','research','weekly','profile.en','profile.zh'];
-export const shellWords=['help','whoami','pwd','ls','ls -a','ls .eggs','cat ','cat .eggs/','tree','grep ','wc -l','diff profile.en profile.zh','find . -name \'.*\'','git blame','git diff --since-last-visit','billiards','disassemble','time travel','clear','exit',...files.map(f=>'cat '+f)];
+export const shellWords=['help','whoami','pwd','ls','ls -a','ls .eggs','cat ','cat .eggs/','tree','grep ','wc -l','diff profile.en profile.zh','find . -name \'.*\'','git blame','git diff --since-last-visit','cat .visit','billiards','disassemble','time travel','clear','exit',...files.map(f=>'cat '+f)];
 function readFile(name:string,lang:Lang):string|null{
  const f=name.replace(/^~?\//,'').replace(/\/$/,'');const k=localizedKnowledge(lang);
  switch(f){
@@ -25,6 +25,7 @@ function pipeline(s:string){const parts:string[]=[];let quote='',part='';for(con
 export function virtualCommand(input:string,lang:Lang):ShellResult|null{
  const q=input.trim().replace(/^\$\s+/,'');const zh=lang==='zh',err=(s:string)=>({text:s});
  const spoiler=spoilerFile(q,lang);if(spoiler)return spoiler;
+ if(q==='cat .visit'){const prior=lastVisit(),current=previousVisit();return {text:prior?('last session  '+new Date(prior.at).toISOString()+'\nrevision      '+prior.commit+'\nroute         '+prior.route+'\nscroll        '+Math.round(prior.scroll)+' px\nvisited articles\n'+(current?.read.join('\n')||'(none)')+'\noracle quaternion '+(current?.pose?.map(n=>n.toFixed(3)).join(' ')??'(unset)')+'\n.eggs         '+discovered().length+' found'):(zh?'沒有前次造訪紀錄。':'No previous visit.')};}
  if(q==='git blame')return {text:zh?'顯示公開履歷來源。':'Inspect provenance of public profile records.',action:'blame'};
  if(q==='git diff --since-last-visit'){const url=compareVisit(typeof __BUILD_COMMIT__==='string'?__BUILD_COMMIT__:'dev'),prior=lastVisit();return {text:!prior?(zh?'尚無前次造訪紀錄。':'No previous visit.'):url?(zh?'前次版本：':'Previous revision: ')+prior.commit:(zh?'版本未改變，或目前為開發版本。':'No revision change, or development build.'),...(url?{href:url,label:'git diff'}:{})};}
  if(q==='billiards'||q==='billiards --8ball'||q==='pool')return {text:'rack / 8ball',action:'billiards'};

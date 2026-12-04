@@ -45,11 +45,11 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
  },[]);
  useEffect(()=>{const settle=()=>{if(busy.current&&(document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)){clearTimeout(rewrite.current);busy.current=false;current.current=rememberedChinese?ZH:EN;setName(current.current);setChinese(rememberedChinese);setTyping(false);}};document.addEventListener('visibilitychange',settle);const observer=new MutationObserver(settle);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});return()=>{clearTimeout(rewrite.current);observer.disconnect();document.removeEventListener('visibilitychange',settle);};},[]);
  const changeName=()=>{
-  if(busy.current)return;
-  const next=!chinese,target=next?ZH:EN;rememberedChinese=next;setCovered(next);setFlash(false);
+  clearTimeout(rewrite.current);
+  const next=!rememberedChinese,target=next?ZH:EN;rememberedChinese=next;setCovered(next);setFlash(false);
   if(next)discover('portrait');
   window.dispatchEvent(new Event('portfolio-portrait-encounter'));
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){current.current=target;setName(target);setChinese(next);return;}
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){busy.current=false;setTyping(false);current.current=target;setName(target);setChinese(next);return;}
   busy.current=true;setTyping(true);
   const erase=()=>{if(current.current){current.current=Array.from(current.current).slice(0,-1).join('');setName(current.current);rewrite.current=window.setTimeout(erase,55);}else rewrite.current=window.setTimeout(()=>write(0),130);};
   const letters=Array.from(target);
@@ -96,5 +96,5 @@ function AmbiguousRole(){
   observer.observe(node);const sceneObserver=new MutationObserver(sync);sceneObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});reduced.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);
   return()=>{stop();observer.disconnect();sceneObserver.disconnect();reduced.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
  },[]);
- return <span ref={root} className="ambiguous-role" lang="en" aria-label="This is not an engineer. This is not a nurse."><span aria-hidden="true">This is not {!reducedMotion?<span className="role-word"><span className="role-reserve">an ENGINEER</span><span className="role-ink role-letters" data-scrambling={display.scrambling}>{display.text}</span></span>:<span className="role-static">an ENGINEER / a NURSE</span>}</span></span>;
+ return <span ref={root} className="ambiguous-role" lang="en" aria-label="This is not an engineer. This is not a nurse."><span aria-hidden="true">This is not {!reducedMotion?<span className="role-word"><span className="role-reserve">an engineer</span><span className="role-ink role-letters" data-scrambling={display.scrambling}>{display.text}</span></span>:<span className="role-static">an engineer / a nurse</span>}</span></span>;
 }

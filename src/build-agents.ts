@@ -7,6 +7,9 @@ const agents:Agent[]=['profile','eng','care','research'];
 const workers=agents.map<Worker>(agent=>({agent,cursor:null,task:null,anchor:null,phase:'waiting',point:{x:0,y:0},from:{x:0,y:0},since:0,duration:0,last:0,started:false}));
 const tasks=new Set<BuildTask>();
 const labels={profile:'識別',eng:'工程',care:'臨床',research:'研究'};
+let scrollAt=-Infinity,scrollYBefore=0,pace=1,paceUntil=0;
+const scrolling=(now:number)=>now-scrollAt<130;
+const speed=(now:number)=>now<paceUntil?pace:1;
 let frame=0,layer:HTMLDivElement|null=null,observer:MutationObserver|null=null,media:MediaQueryList|null=null,resize:ResizeObserver|null=null;
 const header=()=>Math.max(0,document.querySelector('.site-header')?.getBoundingClientRect().bottom??0);
 const blocked=()=>document.hidden||!!document.documentElement.dataset.gravity||!!document.documentElement.dataset.secretScene;
@@ -42,14 +45,14 @@ function beginMove(w:Worker,t:BuildTask,now:number){
  const target=insertion(t),first=!w.started;
  w.task=t;w.anchor=t;w.phase='moving';w.last=0;
  if(first){w.started=true;w.point={x:target.x<innerWidth/2?-100:innerWidth+100,y:clamp(target.y,header()+5,innerHeight-20)};}
- w.from={...w.point};w.since=now;w.duration=clamp(170+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.48,180,650);
+ w.from={...w.point};w.since=now;w.duration=clamp(170+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.48,180,650)/Math.sqrt(speed(now));
 }
 function wait(w:Worker,lang:'en'|'zh'){
  if(!w.started||!w.anchor)return;
  w.task=null;w.phase='waiting';w.last=0;
  const p=insertion(w.anchor),top=header()+5,bottom=Math.max(top,innerHeight-28);
  const edge=p.y<top?' ↑':p.y>bottom?' ↓':'';
- w.point={x:clamp(p.x,12,Math.max(12,innerWidth-14)),y:clamp(p.y,top,bottom)};
+ w.point={x:clamp(w.point.x,12,Math.max(12,innerWidth-14)),y:clamp(w.point.y,top,bottom)};
  render(w,lang,edge);
 }
 function tick(now:number){
@@ -62,6 +65,13 @@ function tick(now:number){
   if(!owned.length){remove(w);continue;}
   const lang=owned[0].lang,pending=owned.filter(t=>!t.done);
   if(w.cursor)w.cursor.style.visibility='visible';
+  if(scrolling(now)&&w.started&&w.cursor&&w.phase!=='leaving'){
+   if(w.task&&!w.task.done)w.task.paint(w.task.count,false);
+   w.task=null;w.phase='waiting';w.last=0;
+   // The cursor belongs to the viewport; scrolling moves the document, not the agent.
+   render(w,lang);again=true;continue;
+  }
+  if(scrolling(now)&&!w.started){again=true;continue;}
   if(w.task&&(w.task.done||!visible(w.task)||!tasks.has(w.task))){
    if(!w.task.done)w.task.paint(w.task.count,false);
    if(w.task.done&&w.task.node.isConnected)w.point=insertion(w.task);w.anchor=w.task;w.task=null;w.last=0;
@@ -69,7 +79,6 @@ function tick(now:number){
   if(!pending.length){
    if(!w.started||!w.cursor)continue;
    if(w.phase!=='leaving'){
-    if(w.anchor)w.point=insertion(w.anchor);
     w.from={...w.point};w.since=now;w.duration=clamp(300+Math.min(w.point.x,Math.max(0,innerWidth-w.point.x))*.5,350,700);w.phase='leaving';
     w.cursor.dataset.exitSide=w.point.x<innerWidth/2?'left':'right';
    }
@@ -91,7 +100,8 @@ function tick(now:number){
    render(w,lang);again=true;continue;
   }
   w.phase='typing';w.point=insertion(t);t.paint(t.count,true);
-  if(w.last)t.elapsed+=Math.min(50,Math.max(0,now-w.last));w.last=now;
+  if(w.last)t.elapsed+=Math.min(50,Math.max(0,now-w.last))*speed(now);w.last=now;
+  if(w.cursor)w.cursor.dataset.pace=String(speed(now));
   if(t.elapsed>=t.delay){
    const progress=Math.min(1,(t.elapsed-t.delay)/Math.max(1,t.duration))*t.total;
    let n=0;while(n<t.thresholds.length&&t.thresholds[n]<=progress)n++;
@@ -105,15 +115,26 @@ function tick(now:number){
 export function wake(){if(tasks.size&&!frame)frame=requestAnimationFrame(tick);}
 // Called after React commits the actual typed glyphs. Keep the visible pointer
 // on the insertion point, including at a newly wrapped line.
-export function syncBuildInsertion(id:string){const w=workers.find(w=>w.task?.id===id&&w.phase==='typing');if(w?.task&&w.cursor&&!blocked()){w.point=insertion(w.task);render(w,w.task.lang);}}
+export function syncBuildInsertion(id:string){const w=workers.find(w=>w.task?.id===id&&w.phase==='typing');if(w?.task&&w.cursor&&!blocked()&&!scrolling(performance.now())){w.point=insertion(w.task);render(w,w.task.lang);}}
+function onScroll(){
+ const y=window.scrollY,delta=Math.abs(y-scrollYBefore);if(delta<.5)return;
+ const now=performance.now(),dt=Math.max(16,Math.min(160,now-scrollAt));
+ scrollYBefore=y;scrollAt=now;
+ // A deliberate fast pass buys a short catch-up budget; a slow scroll keeps the authored cadence.
+ const boost=clamp(1+Math.max(0,delta/dt-.65)*.9,1,4);
+ pace=Math.max(now<paceUntil?pace:1,boost);
+ if(boost>1)paceUntil=now+1800;
+ wake();
+}
 function start(){
+ scrollYBefore=window.scrollY;scrollAt=-Infinity;pace=1;paceUntil=0;
  media=matchMedia('(prefers-reduced-motion: reduce)');media.addEventListener('change',wake);
  observer=new MutationObserver(wake);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene','data-theme','lang']});
  resize=new ResizeObserver(wake);resize.observe(document.body);
- window.addEventListener('scroll',wake,{passive:true,capture:true});window.addEventListener('resize',wake,{passive:true});document.addEventListener('visibilitychange',wake);void document.fonts.ready.then(wake);
+ window.addEventListener('scroll',onScroll,{passive:true,capture:true});window.addEventListener('resize',wake,{passive:true});document.addEventListener('visibilitychange',wake);void document.fonts.ready.then(wake);
 }
 function stop(){
  cancelAnimationFrame(frame);frame=0;observer?.disconnect();observer=null;resize?.disconnect();resize=null;media?.removeEventListener('change',wake);media=null;
- window.removeEventListener('scroll',wake,true);window.removeEventListener('resize',wake);document.removeEventListener('visibilitychange',wake);for(const w of workers)remove(w);
+ window.removeEventListener('scroll',onScroll,true);window.removeEventListener('resize',wake);document.removeEventListener('visibilitychange',wake);for(const w of workers)remove(w);
 }
 export function registerBuildTask(task:BuildTask){if(!tasks.size)start();tasks.add(task);wake();return()=>{tasks.delete(task);if(!tasks.size)stop();else wake();};}

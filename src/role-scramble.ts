@@ -15,8 +15,8 @@ export const roleArticle=(role:Profession)=>role==='ENGINEER'?'an':'a';
 
 
 /** The article and profession resolve as one phrase, including its single space.
- * Preserve lowercase articles and uppercase professions during the effect. */
-export const rolePhrase=(role:Profession)=>roleArticle(role)+' '+role;
+ * The complete visible phrase uses lowercase letters. */
+export const rolePhrase=(role:Profession)=>roleArticle(role)+' '+role.toLowerCase();
 export function scrambleRolePhrase(role:Profession,progress:number,random=Math.random):string{
  const target=rolePhrase(role);
  if(progress>=1)return target;

@@ -39,7 +39,6 @@ function Home({lang}:{lang:Lang}){
  const k=localizedKnowledge(lang);
  return <><main className="shell home">
   <section className="intro">
-   <div className="ball-slot" aria-hidden="true"/>
    <div className="intro-copy">
     <div className="prompt"><span>~</span> $ whoami{lang==='zh'&&' · 關於我'}</div>
     <ProfileIdentity lang={lang} base={base}/>
@@ -47,6 +46,7 @@ function Home({lang}:{lang:Lang}){
     <p className="intro-description"><BuildText lang={lang} text={t(lang,'Building local AI and software with a clinical perspective.','以臨床視角開發本地 AI 與軟體。')} agent="eng" delay={230} duration={850}/></p>
     <div className="hero-links"><a className="primary" href={cv(lang)} target="_blank" rel="noopener noreferrer">[{t(lang,'Read CV','查看履歷')}] ↗</a><a href="#/chat">./{t(lang,'Local AI','本地 AI')} -&gt;</a><a href="mailto:erictung911007@gmail.com">{t(lang,'Contact','聯絡')} ↗</a></div>
    </div>
+   <div className="ball-slot" aria-hidden="true"/>
   </section>
   <section id="projects" tabIndex={-1} className="content-section"><div className="section-heading"><h2><span>$</span> <BuildText lang={lang} text={t(lang,'ls projects','ls 作品')} agent="eng" duration={360}/></h2><span>{String(k.projects.length).padStart(2,'0')} {t(lang,'entries','項')}</span></div>
    {k.projects.map((p,i)=><article className="record" key={p.title}><span className="record-number">{String(i+1).padStart(2,'0')}</span><div className="record-content" data-provenance={'projects:'+knowledge.projects[i].title}><div className="record-meta"><span>{p.year}</span><span>{p.role}</span></div><h3><BuildText lang={lang} text={p.title} agent="eng" duration={520}/></h3><p><BuildText agent="eng" lang={lang} text={p.description.join(' ')} delay={240} duration={850}/></p><div className="record-stack">{p.stack.map(s=><span key={s}>{s}</span>)}</div></div><div className="record-links"><a href={p.link} target={p.link.startsWith('#/')?undefined:'_blank'} rel="noopener noreferrer">{p.link.startsWith('#/')?t(lang,'Research notes','研究筆記'):p.link.includes('apps.apple.com')?'App Store':'GitHub'} ↗</a>{p.sourceLink&&<a href={p.sourceLink} target="_blank" rel="noopener noreferrer">{t(lang,'Source','原始碼')} ↗</a>}</div></article>)}

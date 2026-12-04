@@ -3,7 +3,7 @@ import {discover} from './visitor-memory.js';
 import {BuildText} from './build-text.js';
 import {localizedKnowledge} from './localization.js';
 import {
- moonPhase,moonPath,MOON_NAMES,suggestRoute,fnv1a,isNight,isNursesDay,isMagritteDay as magritteDay,
+ moonPhase,moonPath,MOON_NAMES,suggestRoute,fnv1a,isMagritteDay as magritteDay,
  zoneText,dateNote as dateNoteFor,type Lang,
 } from './hidden-helpers.js';
 import './hidden-layer.css';
@@ -86,12 +86,8 @@ export function NotFound({lang,path}:{lang:Lang;path:string}){
 
 /* 2, 10, 7. Footer details: night line, calendar lines, build info. */
 export function FooterDetails({lang}:{lang:Lang}){
- const [open,setOpen]=useState(false),[info,setInfo]=useState('');const [now,setNow]=useState(()=>new Date());const lines:string[]=[];
+ const [open,setOpen]=useState(false),[info,setInfo]=useState('');const [now,setNow]=useState(()=>new Date());
  useEffect(()=>{const id=window.setInterval(()=>setNow(new Date()),60000);const wake=()=>setNow(new Date());document.addEventListener('visibilitychange',wake);return()=>{clearInterval(id);document.removeEventListener('visibilitychange',wake);};},[]);
- useEffect(()=>{if(isNight(now))discover('night');if(isNursesDay(now)||magritteDay(now))discover('calendar');},[now]);
- if(isNight(now))lines.push(t(lang,'Still up? Night shift, or just curious? Either is fine.','還沒睡？值夜班，還是只是好奇？都好。'));
- if(isNursesDay(now))lines.push(t(lang,'May 12 is International Nurses Day.','5 月 12 日是國際護師節。'));
- if(magritteDay(now))lines.push(t(lang,'November 21. Look twice.','11 月 21 日。再看一次。'));
  const toggle=()=>{
   if(document.documentElement.dataset.gravity){window.addEventListener('portfolio-gravity-restored',toggle,{once:true});window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
   if(!open){discover('build');
@@ -109,7 +105,6 @@ export function FooterDetails({lang}:{lang:Lang}){
   setOpen(o=>!o);
  };
  return <div className="footer-details">
-  {lines.map(l=><p key={l} className="footer-line">{l}</p>)}
   <button type="button" className="build-toggle" aria-expanded={open} onClick={toggle}>© {now.getFullYear()} Eric Tung</button>
   {open&&<pre className="build-info" role="status">{info}</pre>}
  </div>;
@@ -175,7 +170,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
    const out=document.createElement('div');out.className='ball-readout';out.setAttribute('aria-hidden','true');document.body.appendChild(out);
    let frame=0,prev:number[]|null=null,prevAt=0,omega=0;
    const tick=(now:number)=>{
-    if(!canvas.isConnected||document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene||canvas.closest('[hidden]')){stopProbe();return;}
+    if(!canvas.isConnected||document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene||canvas.closest('[hidden],.persistent-ball[data-background=true]')){stopProbe();return;}
     const q=(canvas.dataset.q||'0,0,0,1').split(',').map(Number),theta=2*Math.acos(Math.min(1,Math.abs(q[3])))*180/Math.PI;
     if(prev&&now>prevAt){const dot=Math.min(1,Math.abs(q.reduce((s,v,i)=>s+v*prev![i],0)));const w=2*Math.acos(dot)/((now-prevAt)/1000);omega=omega*.6+w*.4;prev=q;prevAt=now;}else if(!prev){prev=q;prevAt=now;}
     const r=canvas.getBoundingClientRect();out.style.left=Math.max(8,r.left+8)+'px';out.style.top=Math.max(8,r.bottom-48)+'px';
@@ -195,7 +190,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
    if(gAt&&now-gAt<900){const go=({w:'#/weekly',h:'#/portfolio',a:'#/chat'} as Record<string,string|undefined>)[k];gAt=0;if(go){e.preventDefault();location.hash=go;return;}}
    if(k==='g'){gAt=now;return;}
    if(k===':'&&live.current.view!=='chat'){e.preventDefault();dispatchEvent(new Event('portfolio-shell-open'));return;}
-   if(k==='8'&&live.current.view==='home'){discover('roll');dispatchEvent(new Event('portfolio-roll'));return;}
+   if(k==='8'&&live.current.view==='home'&&document.querySelector('.persistent-ball[data-background=false]')){discover('roll');dispatchEvent(new Event('portfolio-roll'));return;}
    if(k==='j'||k==='k'){
     const items=Array.from(document.querySelectorAll<HTMLElement>('.record,.post-row,.publication'));if(!items.length)return;
     const down=k==='j',target=down?items.find(el=>el.getBoundingClientRect().top>96):[...items].reverse().find(el=>el.getBoundingClientRect().top<-4);
@@ -204,7 +199,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
    }
   };
   const openSbar=()=>{discover('handover');setSbar(true);};
-  const openInstrument=()=>{const c=document.querySelector<HTMLCanvasElement>('main:not([hidden]) .ball-canvas');if(probe){stopProbe();return;}if(c&&c.getClientRects().length){c.scrollIntoView({block:'center',behavior:'instant'});startProbe(c);}};
+  const openInstrument=()=>{const c=document.querySelector<HTMLCanvasElement>('.persistent-ball[data-background=false] .ball-canvas');if(probe){stopProbe();return;}if(c&&c.getClientRects().length){c.scrollIntoView({block:'center',behavior:'instant'});startProbe(c);}};
   addEventListener('portfolio-sbar',openSbar);addEventListener('portfolio-instrument',openInstrument);
   const keyup=(e:KeyboardEvent)=>{if(e.key==='d'||e.key==='Escape')stopProbe();};
   const over=(e:Event)=>{const c=(e.target as Element|null)?.closest?.('canvas.ball-canvas');if(c)hoverBall=c as HTMLCanvasElement;};

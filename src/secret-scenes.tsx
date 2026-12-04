@@ -16,23 +16,22 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
    if(running.current||pending.current)return;
    if(mode!=='billiards'&&mode!=='disassemble')return;
    if(document.documentElement.dataset.gravity){deferred=mode;window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
-   pending.current=mode;priorFocus.current=document.activeElement as HTMLElement|null;
+   pending.current=mode;document.documentElement.dataset.ballSummon='true';priorFocus.current=document.activeElement as HTMLElement|null;
    // On touch devices, close the terminal keyboard before measuring the game viewport.
    if(priorFocus.current?.matches('input,textarea,[contenteditable]'))priorFocus.current.blur();
    if(route.current!=='home')location.hash='#/portfolio';
-   let start=performance.now(),scrollStarted=false,stable=0,lastRect='';
+   let start=performance.now(),stable=0,lastRect='';
    const locate=(now:number)=>{
-    const ball=document.querySelector<HTMLCanvasElement>('.home .hero-object .ball-canvas');
-    if(!ball||route.current!=='home'){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else pending.current=null;return;}
-    if(!scrollStarted){scrollStarted=true;start=now;const b=ball.getBoundingClientRect(),cy=b.top+(Number(ball.dataset.ballCenterY)||b.height*.49),radius=Number(ball.dataset.ballDiameter)/2||b.height*.4;if(cy-radius<0||cy+radius>innerHeight){window.scrollTo({top:scrollY+cy-innerHeight/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}}
+    const ball=document.querySelector<HTMLCanvasElement>('.persistent-ball .ball-canvas');
+    if(!ball||route.current!=='home'){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else{pending.current=null;delete document.documentElement.dataset.ballSummon;}return;}
     const r=ball.getBoundingClientRect(),cy=r.top+(Number(ball.dataset.ballCenterY)||r.height*.49),radius=Number(ball.dataset.ballDiameter)/2||r.height*.4,key=[r.left,r.top,r.width,r.height,window.visualViewport?.height].map(n=>Math.round(Number(n)||0)).join(',');if(key===lastRect)stable++;else stable=0;lastRect=key;
-    if((cy-radius>=0&&cy+radius<=innerHeight&&stable>=3&&ball.width>0&&Number(ball.dataset.ballDiameter)>0)||now-start>1100||matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if((cy-radius>=0&&cy+radius<=innerHeight&&stable>=3&&now-start>=330&&ball.width>0&&Number(ball.dataset.ballDiameter)>0)||now-start>1100||matchMedia('(prefers-reduced-motion: reduce)').matches){
      running.current=true;pending.current=null;setSource(ball);setScene(mode);discover(mode);return;
     }frame.current=requestAnimationFrame(locate);
    };frame.current=requestAnimationFrame(locate);
   };
   const resume=()=>{const next=deferred;deferred=null;if(next)activate(new CustomEvent('portfolio-scene',{detail:next}));};window.addEventListener('portfolio-gravity-restored',resume);
-  const cancelPending=(e:KeyboardEvent)=>{if(e.key==='Escape')deferred=null;if(e.key==='Escape'&&pending.current){cancelAnimationFrame(frame.current);pending.current=null;priorFocus.current?.blur();}};window.addEventListener('keydown',cancelPending,true);window.addEventListener('portfolio-scene',activate);return()=>{window.removeEventListener('portfolio-scene',activate);window.removeEventListener('portfolio-gravity-restored',resume);window.removeEventListener('keydown',cancelPending,true);cancelAnimationFrame(frame.current);};
+  const cancelPending=(e:KeyboardEvent)=>{if(e.key==='Escape')deferred=null;if(e.key==='Escape'&&pending.current){cancelAnimationFrame(frame.current);pending.current=null;delete document.documentElement.dataset.ballSummon;priorFocus.current?.blur();}};window.addEventListener('keydown',cancelPending,true);window.addEventListener('portfolio-scene',activate);return()=>{window.removeEventListener('portfolio-scene',activate);window.removeEventListener('portfolio-gravity-restored',resume);window.removeEventListener('keydown',cancelPending,true);cancelAnimationFrame(frame.current);delete document.documentElement.dataset.ballSummon;};
  },[]);
  useEffect(()=>{
   if(!scene)return;const root=document.getElementById('root');const old=document.body.style.overflow;document.body.style.overflow='hidden';document.documentElement.dataset.secretScene=scene;root?.setAttribute('inert','');
@@ -40,7 +39,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
   window.addEventListener('keydown',block);
   return()=>{document.body.style.overflow=old;delete document.documentElement.dataset.secretScene;root?.removeAttribute('inert');window.removeEventListener('keydown',block);};
  },[scene]);
- const close=(href?:string)=>{setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{if(href){location.hash=href;return;}const f=priorFocus.current;if(f?.isConnected&&f.getClientRects().length&&f.getBoundingClientRect().top>=0&&f.getBoundingClientRect().bottom<=innerHeight&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.home .ball-canvas')?.focus({preventScroll:true});});};
+ const close=(href?:string)=>{setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{delete document.documentElement.dataset.ballSummon;if(href){location.hash=href;return;}const f=priorFocus.current;if(f?.isConnected&&f.getClientRects().length&&f.getBoundingClientRect().top>=0&&f.getBoundingClientRect().bottom<=innerHeight&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.persistent-ball[data-background=false] .ball-canvas')?.focus({preventScroll:true});});};
  if(!scene)return null;
  return createPortal(scene==='billiards'?<Billiards lang={lang} source={source} onClose={close}/>:<OracleSplit lang={lang} source={source} onClose={close}/>,document.body);
 }

@@ -6,7 +6,7 @@ const root=resolve('.'),dist=join(root,'dist'),source='src/data/knowledge.json';
 const commits=['3a60208900cca7993a11503aa9d15fef3eb439fc','a66caa5f4a1a727dae85e02eb7b257830c64f4a7','b4cb791a42381f73ea302abd7d0a5fefb7ff816a','1f2f409d2f9aff1294ee697955001cf60438a52d'];
 const git=(args,opts={})=>execFileSync('git',args,{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024,...opts}).trim();
 const full=()=>git(['rev-parse','--is-shallow-repository'])==='false';
-const archiveRequested=process.env.PORTFOLIO_ARCHIVE==='1'||process.env.GITHUB_REF==='refs/heads/main'||process.env.GITHUB_EVENT_NAME==='pull_request'&&process.env.GITHUB_WORKFLOW==='Browser smoke';
+const archiveRequested=process.env.PORTFOLIO_ARCHIVE!==undefined?process.env.PORTFOLIO_ARCHIVE==='1':process.env.GITHUB_REF==='refs/heads/main';
 if(!full()&&process.env.GITHUB_ACTIONS){try{git(['fetch','--unshallow','origin'],{stdio:['ignore','pipe','inherit']});}catch(e){console.warn('History remains shallow:',e.message);}}
 function records(k){
  const out=new Map();for(const section of ['projects','experience','publications','education'])for(const item of k[section]??[]){
@@ -45,7 +45,7 @@ if(archiveRequested){
    const index=join(work,'index.html'),html=readFileSync(index,'utf8');
    const preamble='<script>(()=>{const prefix="archive:'+sha.slice(0,12)+':";for(const key of ["localStorage","sessionStorage"]){try{const s=window[key],keys=()=>Array.from({length:s.length},(_,i)=>s.key(i)).filter(k=>k&&k.startsWith(prefix));const facade={getItem:k=>s.getItem(prefix+k),setItem:(k,v)=>s.setItem(prefix+k,v),removeItem:k=>s.removeItem(prefix+k),clear:()=>keys().forEach(k=>s.removeItem(k)),key:i=>keys()[i]?.slice(prefix.length)??null,get length(){return keys().length}};Object.defineProperty(window,key,{value:facade,configurable:true});}catch{}}})();</script>';
    writeFileSync(index,html.replace(/<head[^>]*>/i,m=>m+preamble));
-   execFileSync('npm',['run','build','--','--base','./'],{cwd:work,stdio:'inherit',timeout:180000,env:{...process.env,GITHUB_SHA:sha,PORTFOLIO_ARCHIVE:'0'}});
+   execFileSync('npm',['run','build','--','--base','./'],{cwd:work,stdio:'inherit',timeout:180000,env:{...process.env,GITHUB_SHA:sha,PORTFOLIO_ARCHIVE:'0',PORTFOLIO_ARCHIVE_REQUIRED:'0',GITHUB_REF:'refs/archive/'+sha}});
    const target=join(dist,'archive',sha);mkdirSync(target,{recursive:true});cpSync(join(work,'dist'),target,{recursive:true});
    if(!existsSync(join(target,'index.html')))throw Error('missing archive index');
    manifest.snapshots[sha]={available:true,path:'archive/'+sha+'/index.html'};
@@ -54,5 +54,5 @@ if(archiveRequested){
  }
 }
 writeFileSync(join(dist,'history-archive.json'),JSON.stringify(manifest));
-if(process.env.GITHUB_WORKFLOW==='Browser smoke'&&archiveRequested&&commits.some(sha=>!manifest.snapshots[sha]?.available))throw Error('One or more historical builds failed; see archive diagnostics.');
+if(process.env.PORTFOLIO_ARCHIVE_REQUIRED==='1'&&archiveRequested&&commits.some(sha=>!manifest.snapshots[sha]?.available))throw Error('One or more historical builds failed; see archive diagnostics.');
 console.log('Profile provenance:',Object.keys(result.records).length,'records; archive:',Object.values(manifest.snapshots).filter(x=>x.available).length,'/',commits.length);

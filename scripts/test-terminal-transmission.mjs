@@ -39,7 +39,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await input.fill('gravity zero');await input.press('Enter');await page.locator('.gravity-world').waitFor();const locked=await footer.evaluate(e=>e.offsetHeight);
   await page.clock.setFixedTime(new Date('2026-11-21T05:00:00Z'));await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));assert.equal(await footer.locator('.terminal-notice').count(),2);assert.equal(await footer.evaluate(e=>e.offsetHeight),locked);
   await input.fill('gravity reset');await input.press('Enter');await page.locator('.gravity-world').waitFor({state:'detached',timeout:15000});
-  await input.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.site-footer [data-notice^=magritte]')?.dataset.phase==='sent');
+  await input.scrollIntoViewIfNeeded();const deferredNotice=footer.locator('[data-notice^=magritte]');await deferredNotice.waitFor({state:'attached'});await deferredNotice.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.site-footer [data-notice^=magritte]')?.dataset.phase==='sent');
   assert.equal(await footer.locator('.terminal-notice').count(),3);
   assert.equal(errors.length,0,errors.join('\n'));await page.close();
   console.log('PASS '+name+': shared terminal messages, visibility pause, stable geometry, draft, AI provenance, gravity deferral');

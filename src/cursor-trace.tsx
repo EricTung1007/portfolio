@@ -23,7 +23,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   const clearBall=()=>{if(lastBall){setBallTrail(lastBall,[]);lastBall=null;}};
   const syncWorld=()=>{const next=document.querySelector<HTMLElement>('.gravity-world');if(next!==world){const camera=Number(next?.dataset.camera??0);for(const c of cells.values()){if(c.physical){c.y-=oldCamera;}if(next){c.y+=camera;c.physical=true;}else{c.physical=false;c.vx=0;c.vy=0;}}world=next;oldCamera=camera;maskDirty=true;}return world;};
   const invalidate=()=>{maskDirty=true;};
-  const clear=()=>{cancelAnimationFrame(frame);frame=0;cells.clear();clearBall();last=null;lastFrame=0;ctx.clearRect(0,0,innerWidth,innerHeight);canvas.dataset.cells='0';canvas.dataset.rings='0';canvas.dataset.brushWidth='0';};
+  const clear=()=>{cancelAnimationFrame(frame);frame=0;cells.clear();clearBall();last=null;lastFrame=0;ctx.clearRect(0,0,innerWidth,innerHeight);canvas.dataset.cells='0';canvas.dataset.rings='0';canvas.dataset.brushWidth='0';canvas.dataset.mergedCells='0';};
   const resize=()=>{invalidate();clear();dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
    gridKey='';syncGrid();
   };

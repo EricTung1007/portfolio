@@ -81,7 +81,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('.persistent-ball[data-context=ai] .ball-canvas')?.dataset.modelWindow==='OFFLINE');await page.getByRole('button',{name:'Show model status'}).click();await page.waitForFunction(()=>Number(document.querySelector('.persistent-ball[data-context=ai] .ball-canvas')?.dataset.statusPainted)>0);
  const aiBall=page.locator('.persistent-ball[data-context=ai] .ball-canvas');
  assert.equal(await aiBall.getAttribute('data-oracle-painted'),'0');
- await page.getByRole('button',{name:'[+] load model',exact:true}).click();await page.locator('#desk-model-tier').waitFor();assert.match(await page.locator('#desk-model-tier option:checked').innerText(),/LFM3 1.7B/);assert(await page.locator('#desk-model-tier').evaluate(el=>{const r=el.getBoundingClientRect(),p=el.closest('.chat-scroll').getBoundingClientRect();return r.top>=p.top-1&&r.bottom<=p.bottom+1&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;}),'model select in readable foreground');
+ await page.getByRole('button',{name:'[+] load model',exact:true}).click();await page.locator('#desk-model-tier').waitFor();assert.match(await page.locator('#desk-model-tier option:checked').innerText(),/LFM3 1.7B/);await page.waitForFunction(()=>{const el=document.querySelector('#desk-model-tier');if(!el)return false;const r=el.getBoundingClientRect(),p=el.closest('.chat-scroll').getBoundingClientRect();return r.top>=p.top-1&&r.bottom<=p.bottom+1&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;});
  await page.getByRole('button',{name:'Switch language'}).click();
  await page.locator('.rpg-input input').fill('Eric 是誰？');
  await page.locator('.rpg-input button').click();

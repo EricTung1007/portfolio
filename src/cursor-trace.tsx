@@ -55,7 +55,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
     if(active){const y=c.y;moveTrace(c,dt,gx,gy,Math.max(0,innerWidth-cellX),floor,ceiling);displacement+=Math.abs(c.y-y);velocity+=c.vy;}
     if(style.glyph===0)rings++;
     ctx.globalAlpha=style.alpha;
-    ctx.drawImage(atlas,style.glyph*tileX,0,tileX,tileY,c.x,c.y-camera,cellX,cellY);
+    ctx.drawImage(atlas,style.glyph*tileX,0,tileX,tileY,c.x+(cellX-tileX/dpr)/2,c.y-camera+(cellY-tileY/dpr)/2,tileX/dpr,tileY/dpr);
    }
    ctx.globalAlpha=1;
    if(maskDirty||active||document.documentElement.dataset.secretScene){protectedLines=protectedRects();maskDirty=false;}

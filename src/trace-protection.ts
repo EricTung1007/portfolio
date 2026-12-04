@@ -23,6 +23,7 @@ export function protectedRects(includeBall=true){
  const clipping=(el:Element):DOMRect=>{
   const cached=clipCache.get(el);if(cached)return cached;
   const parent=el.parentElement;let box=parent?clipping(parent):new DOMRect(0,0,innerWidth,innerHeight);
+  if(el===document.documentElement||el===document.body){clipCache.set(el,box);return box;}
   const s=style(el),x=/^(auto|scroll|hidden|clip|overlay)$/.test(s.overflowX),y=/^(auto|scroll|hidden|clip|overlay)$/.test(s.overflowY);
   if((x||y)&&el instanceof HTMLElement){const b=el.getBoundingClientRect(),left=b.left+el.clientLeft,top=b.top+el.clientTop;
    const l=x?Math.max(box.left,left):box.left,t=y?Math.max(box.top,top):box.top,r=x?Math.min(box.right,left+el.clientWidth):box.right,d=y?Math.min(box.bottom,top+el.clientHeight):box.bottom;

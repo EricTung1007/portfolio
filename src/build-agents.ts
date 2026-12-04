@@ -63,7 +63,7 @@ type Parking={blocked:DOMRect[];occupied:DOMRect[]};
 function park(w:Worker,lang:'en'|'zh',parking:Parking){
  const c=ensure(w),label=lang==='zh'?labels[w.agent]:w.agent;
  c.dataset.phase='waiting';c.dataset.flip='true';c.dataset.parked='true';c.querySelector('b')!.textContent=label+(lang==='zh'?' · 待命':' · waiting');
- const width=c.offsetWidth,height=c.offsetHeight,top=Math.ceil(header()+8),right=innerWidth-8,bottom=innerHeight-8;
+ const top=Math.ceil(header()+8),right=innerWidth-8,bottom=innerHeight-8;
  const overlaps=(a:DOMRect,b:DOMRect)=>a.left<b.right+4&&a.right>b.left-4&&a.top<b.bottom+4&&a.bottom>b.top-4;
  const free=(box:DOMRect)=>!parking.blocked.some(b=>overlaps(box,b))&&!parking.occupied.some(b=>overlaps(box,b));
  // Prefer a tidy right-edge stack, then the left edge, then interior gaps.
@@ -114,7 +114,7 @@ function tick(now:number){
   if(!w.task){
    const next=pending.filter(visible).sort((a,b)=>a.node.compareDocumentPosition(b.node)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1)[0];
    if(next){beginMove(w,next,now);}
-   else{if(!parking){parking={blocked:protectedRects(),occupied:workers.filter(other=>other!==w&&other.cursor&&other.phase!=='waiting').map(other=>other.cursor!.getBoundingClientRect())};}wait(w,lang,parking);continue;}
+   else{if(!parking){parking={blocked:[...protectedRects(),...Array.from(tasks).filter(visible).map(t=>t.node.getBoundingClientRect())],occupied:workers.filter(other=>other!==w&&other.cursor&&other.phase!=='waiting').map(other=>other.cursor!.getBoundingClientRect())};}wait(w,lang,parking);continue;}
   }
   const t=w.task!;
   if(w.phase==='moving'){

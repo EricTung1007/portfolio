@@ -67,7 +67,7 @@ try{
  await page.waitForFunction(()=>Number(document.querySelector('.ball-canvas')?.dataset.oraclePainted)>0);
  assert.equal(await page.locator('.oracle-answer').count(),0,'oracle is drawn onto the canvas, not a popup');
  assert((await page.locator('.ball-stage .sr-only').first().textContent()).length>0);
- await page.screenshot({path:'artifacts/ui/oracle.png',fullPage:true});
+ await page.screenshot({path:'artifacts/ui/oracle.png'});
  await page.getByRole('button',{name:'reset',exact:true}).first().click();await page.waitForTimeout(650);
  assert.equal(await canvas.getAttribute('data-oracle-phase'),'idle');
  await right.click();

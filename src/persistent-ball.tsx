@@ -51,7 +51,9 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    const clip={top:Math.max(visibleTop,pane?.top??visibleTop),bottom:Math.min(visibleBottom,pane?.bottom??visibleBottom)};
    const canvas=node.querySelector('canvas');
    const object=canvas?.getBoundingClientRect()??node.getBoundingClientRect(),windowRect=slot?.getBoundingClientRect()??null;
-   const light=ballStageLight(windowRect,object,clip);
+   const diameter=Number(canvas?.dataset.ballDiameter)||object.height,center=object.top+object.height/2;
+   const sphere={top:center-diameter/2,bottom:center+diameter/2};
+   const light=ballStageLight(windowRect,sphere,clip);
    const background=!light.active;
    const depth=ai?Math.max(0,chat?.scrollTop??0):y;
    const locked=blocked();

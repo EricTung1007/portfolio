@@ -89,5 +89,5 @@ function AmbiguousRole(){
   observer.observe(node);reduced.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);
   return()=>{stop();observer.disconnect();reduced.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
  },[]);
- return <span ref={root} className="ambiguous-role" lang="en" aria-label="This is not an engineer. This is not a nurse."><span aria-hidden="true">This is not {!reducedMotion?<span className="role-word"><span className="role-reserve">an ENGINEER</span><span className="role-ink" data-scrambling={display.scrambling}>{roleArticle(display.role)} <span className="role-letters">{display.text}</span></span></span>:<span className="role-static">an ENGINEER / a NURSE</span>}</span></span>;
+ return <span ref={root} className="ambiguous-role" lang="en" aria-label="This is not an engineer. This is not a nurse."><span aria-hidden="true">This is not {!reducedMotion?<span className="role-word"><span className="role-reserve"><span className="role-article">an</span>{' '}<span>ENGINEER</span></span><span className="role-ink" data-scrambling={display.scrambling}><span className="role-article">{roleArticle(display.role)}</span>{' '}<span className="role-letters">{display.text}</span></span></span>:<span className="role-static">an ENGINEER / a NURSE</span>}</span></span>;
 }

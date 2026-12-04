@@ -46,10 +46,10 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.ambiguous-role')?.textContent?.includes('This is not'));
   await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
   await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='an ENGINEER');
-  const roleBox=await page.locator('.role-word').boundingBox();
+  const roleBox=await page.locator('.role-word').boundingBox(),engineerOrigin=await page.locator('.role-letters').boundingBox();
   await page.waitForFunction(()=>{const el=document.querySelector('.role-ink');const word=el?.querySelector('.role-letters')?.textContent;return el?.dataset.scrambling==='true'&&/^[A-Z]{5}$/.test(word??'')&&word!=='NURSE';});
   await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='a NURSE'&&document.querySelector('.role-ink')?.dataset.scrambling==='false');
-  const nurseBox=await page.locator('.role-word').boundingBox();assert(Math.abs(roleBox.width-nurseBox.width)<1&&Math.abs(roleBox.height-nurseBox.height)<1,'role substitution preserves layout');
+  const nurseBox=await page.locator('.role-word').boundingBox(),nurseOrigin=await page.locator('.role-letters').boundingBox();assert(Math.abs(roleBox.width-nurseBox.width)<1&&Math.abs(roleBox.height-nurseBox.height)<1,'role substitution preserves layout');assert(Math.abs(engineerOrigin.x-nurseOrigin.x)<1&&Math.abs(engineerOrigin.y-nurseOrigin.y)<1,'ENGINEER and NURSE share exact text origin');
   await page.waitForFunction(()=>{const el=document.querySelector('.role-ink');return el?.dataset.scrambling==='true'&&/^[A-Z]{8}$/.test(el.querySelector('.role-letters')?.textContent??'');});
   await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='an ENGINEER'&&document.querySelector('.role-ink')?.dataset.scrambling==='false');
   await page.screenshot({path:'artifacts/ui/portrait-'+name+'.png'});

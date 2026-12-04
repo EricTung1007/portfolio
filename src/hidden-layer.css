@@ -84,3 +84,8 @@
 .role-static{color:var(--accent)}
 .role-word{color:inherit}.role-letters{color:var(--accent)}
 .role-ink[data-scrambling=true] .role-letters{opacity:.82}
+
+/* Reserve the same article slot and profession origin for every scramble frame. */
+.role-reserve,.role-ink{display:inline-grid;grid-template-columns:2ch 8ch;column-gap:.65ch;align-items:baseline;font-family:var(--mono);justify-items:start}
+.role-article{justify-self:end}
+.role-letters{text-align:left}

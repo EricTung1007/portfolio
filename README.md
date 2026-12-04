@@ -79,3 +79,5 @@ Use `PORTFOLIO_ARCHIVE_REQUIRED=1 npm run build:archive` before the full smoke t
 Read the active design principles in `HANDOFF.md`, preserve ordinary portfolio navigation, and treat transitions as continuity of real objects and states. Prefer small changes with tests over a new framework. Preserve the ASCII character surface, the single real terminal caret, and the original document geometry. Update `FEATURES.md` and `HANDOFF.md` when you change a feature. Old design specs and unmounted experiments are historical references, not the current requirements.
 
 Billiards uses the same quaternion path in both directions: the captured ball rotates to an upright front-facing eight before joining the table, and returns to its saved orientation on exit. Ordinary route changes retract and assemble real terminal blocks in layout order, without page opacity fades or duplicate snapshots. The shared ball and terminal input stay mounted.
+
+Zero gravity retains the original command input without an opaque footer slab and fits the ball and orbital ring to the current visual viewport, including phone keyboard-height changes.

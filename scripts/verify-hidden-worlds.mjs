@@ -89,7 +89,9 @@ try{
   assert.ok(zoomFocus(.2,home,table,w,h).focus.radius>home.radius);assert.ok(zoomFocus(.8,home,table,w,h).focus.radius>table.radius);
   assert.equal(first.tableReveal,0);assert.equal(last.tableReveal,1);assert.equal(first.heroAlpha,1);assert.equal(last.heroAlpha,0);
  }
- const {orbitFrame}=await build('src/orbit-transition.ts');const orbit={from:{x:30,y:200,radius:20,ring:0},to:{x:200,y:100,radius:50,ring:1},start:0,duration:1000};assert.deepEqual(orbitFrame(orbit,0),orbit.from);assert.deepEqual(orbitFrame(orbit,1000),orbit.to);const half=orbitFrame(orbit,500);assert.deepEqual(half,{x:115,y:150,radius:35,ring:.5});assert.deepEqual(orbitFrame({from:half,to:orbit.from,start:500,duration:500},500),half);
+ const {orbitFrame,orbitTargetBox}=await build('src/orbit-transition.ts');const orbit={from:{x:30,y:200,radius:20,ring:0},to:{x:200,y:100,radius:50,ring:1},start:0,duration:1000};assert.deepEqual(orbitFrame(orbit,0),orbit.from);assert.deepEqual(orbitFrame(orbit,1000),orbit.to);const half=orbitFrame(orbit,500);assert.deepEqual(half,{x:115,y:150,radius:35,ring:.5});assert.deepEqual(orbitFrame({from:half,to:orbit.from,start:500,duration:500},500),half);
+ {for(const [w,h,header,dock] of [[320,568,48,450],[390,480,48,340],[390,844,48,720],[1440,900,40,795]]){const o=orbitTargetBox(0,0,w,h,header,dock),extent=o.radius*1.78;assert(o.radius>0&&o.x-extent>=0&&o.x+extent<=w&&o.y-extent>=header&&o.y+extent<=dock,'whole orbit fits actual usable viewport');}}
+
  const {approachGravity,acceleration}=await build('src/gravity-mode.ts');
  let g=0;g=approachGravity(g,acceleration.moon,1/120);assert.ok(g>0&&g<260);
  for(let i=0;i<240;i++)g=approachGravity(g,260,1/120);assert.equal(g,260);

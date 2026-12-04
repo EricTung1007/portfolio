@@ -16,10 +16,14 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   const before=await footer.boundingBox(),documentHeight=await page.evaluate(()=>document.documentElement.scrollHeight);
   await run('gravity zero');await world.waitFor();
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.site-footer')).position==='fixed');
-  assert(await footer.isVisible());assert(await input.isVisible());assert.equal((await footer.boundingBox()).height,before.height);assert.equal(await world.getAttribute('data-world-height'),String(documentHeight));
+  assert(await footer.isVisible());assert(await input.isVisible());assert.equal(await footer.evaluate(el=>getComputedStyle(el).boxShadow),'none','gravity does not create an opaque full-width footer slab');assert.equal(await footer.evaluate(el=>getComputedStyle(el).clipPath),'none');assert.equal((await footer.boundingBox()).height,before.height);assert.equal(await world.getAttribute('data-world-height'),String(documentHeight));
   assert(await input.evaluate(el=>el===window.originalShell&&el.closest('footer')===window.originalFooter),'live original terminal and footer');
   assert.equal(await world.locator('[data-source=footer-prompt],[data-source=shell-response],[data-source=shell-history-entry]').count(),0,'footer is never captured as a falling object');
   const scroll=await page.evaluate(()=>scrollY);
+  await page.waitForFunction(()=>{const o=document.querySelector('.gravity-orbit');return o?.dataset.phase==='settled'&&o.dataset.painted==='true';});
+  const orbitFits=()=>page.evaluate(()=>{const o=document.querySelector('.gravity-orbit'),c=o.querySelector('canvas'),v=visualViewport,d=o.dataset,r=Number(d.radius),x=Number(d.x),y=Number(d.y),box=c.getBoundingClientRect(),footer=document.querySelector('.site-footer').getBoundingClientRect(),bar=document.querySelector('.gravity-bar').getBoundingClientRect();return {fit:Math.abs(box.width-o.clientWidth)<1&&Math.abs(box.height-o.clientHeight)<1&&x-r>=-1&&x+r<=innerWidth+1&&y-r>=bar.bottom-1&&y+r<=footer.top+1,ring:Number(c.dataset.ringTyped),q:c.dataset.q};});
+  assert((await orbitFits()).fit,'orbit canvas and sphere share the live viewport and clear the command dock');
+  if(touch){for(const height of [480,740,700]){await page.setViewportSize({width:390,height});await page.waitForFunction(()=>document.querySelector('.gravity-orbit')?.dataset.phase==='settled');await page.waitForTimeout(500);assert((await orbitFits()).fit,'phone keyboard-height change keeps the orbital ball in the available viewport');assert(await input.evaluate(el=>el===window.originalShell));}}
   await run('pwd');assert.match(await page.locator('.gravity-bar').innerText(),/\/home\/eric|~|eric/);
   await run('gravity moon');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='moon');
   await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY-260)<1);

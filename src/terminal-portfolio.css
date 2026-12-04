@@ -342,3 +342,8 @@ html,body{overflow-x:clip}
 .footer-terminal .hidden-shell .shell-command{color:var(--accent);margin:0 0 .2em}
 .footer-terminal .hidden-shell .shell-response a,.footer-terminal .hidden-shell .shell-history-entry a{margin:0;color:var(--accent)}
 @media(pointer:coarse){.footer-terminal .footer-prompt{font-size:16px;min-height:44px;align-items:center}.footer-terminal{flex-basis:100%}.footer-terminal .shell-input-line input{font-size:16px}}
+
+.footer-terminal .shell-underline[hidden]{display:none!important}
+html[data-gravity] .gravity-piece{transform-origin:center;backface-visibility:hidden}
+html[data-gravity] .gravity-world{overscroll-behavior:none}
+@media(pointer:coarse){.gravity-bar button{min-height:44px}}

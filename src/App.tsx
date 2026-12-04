@@ -1,3 +1,4 @@
+import {syncTerminalViewport} from './terminal-viewport.js';
 import {useEffect,useLayoutEffect,useState,useRef,useCallback,lazy,Suspense,type MutableRefObject,type Dispatch,type SetStateAction} from 'react';
 import type {TerminalMessage} from './terminal-history.js';
 import {SecretScenes,VisitMemory,ProfileBlame} from './secret-scenes.js';
@@ -105,12 +106,12 @@ export default function App(){
  useEffect(()=>{
   const el=headerRef.current;if(!el)return;
   let frame=0,stageWidth=0;
-  const update=()=>{frame=0;const root=document.documentElement,height=el.getBoundingClientRect().height+'px',viewport=(window.visualViewport?.height??window.innerHeight)+'px';
-   root.style.setProperty('--terminal-viewport-bottom',Math.max(0,innerHeight-(window.visualViewport?.height??innerHeight)-(window.visualViewport?.offsetTop??0))+'px');
+  const update=()=>{frame=0;const root=document.documentElement,height=el.getBoundingClientRect().height+'px';
+   syncTerminalViewport();
    // The scene uses layout-viewport geometry, not the transient keyboard viewport.
-   if(stageWidth!==innerWidth||!matchMedia('(pointer:coarse)').matches){stageWidth=innerWidth;root.style.setProperty('--stage-viewport-height',innerHeight+'px');}if(root.style.getPropertyValue('--site-header-height')!==height)root.style.setProperty('--site-header-height',height);if(root.style.getPropertyValue('--app-viewport-height')!==viewport)root.style.setProperty('--app-viewport-height',viewport);};
+   if(stageWidth!==innerWidth||!matchMedia('(pointer:coarse)').matches){stageWidth=innerWidth;root.style.setProperty('--stage-viewport-height',innerHeight+'px');}if(root.style.getPropertyValue('--site-header-height')!==height)root.style.setProperty('--site-header-height',height);};
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
-  update();const observer=new ResizeObserver(schedule);observer.observe(el);window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);};
+  update();const observer=new ResizeObserver(schedule);observer.observe(el);window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);};
  },[]);
  useEffect(()=>{
   const previous=history.scrollRestoration;history.scrollRestoration='manual';

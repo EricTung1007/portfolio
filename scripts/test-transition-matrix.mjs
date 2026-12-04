@@ -7,7 +7,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   const page=await browser.newPage({viewport,isMobile:touch,hasTouch:touch,reducedMotion:'no-preference'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base);await page.locator('.portrait').waitFor();await page.evaluate(()=>document.fonts.ready);
-  const go=async(hash,view)=>{await page.evaluate(h=>{location.hash=h;},hash);await page.waitForFunction(v=>document.documentElement.dataset.routeView===v&&!document.documentElement.dataset.routeTransition,v);if(view==='chat')await page.locator('.ai-guide').waitFor();};
+  const go=async(hash,view)=>{await page.evaluate(h=>{location.hash=h;},hash);await page.waitForFunction(v=>document.documentElement.dataset.routeView===v&&!document.documentElement.dataset.routeTransition,view);if(view==='chat')await page.locator('.ai-guide').waitFor();};
   await go('#/weekly','weekly');const articleHash=await page.locator('.post-row').first().getAttribute('href');
   assert(articleHash?.startsWith('#/writing/'));
   const routes=[['#/portfolio','home'],['#/chat','chat'],['#/weekly','weekly'],[articleHash,'post:'+decodeURIComponent(articleHash.slice(10))],['#/writing/.answer','post:.answer'],['#/writing/.dream','post:.dream'],['#/writing/.history','post:.history'],['#/writing/__transition_missing_article__','post:__transition_missing_article__'],['#/__transition_missing_route__','missing:__transition_missing_route__']];

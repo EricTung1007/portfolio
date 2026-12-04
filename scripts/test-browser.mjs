@@ -134,7 +134,7 @@ try{
  await enter('cat .eggs/20 --spoiler');assert.match(await page.locator('.shell-response').innerText(),/billiards/);
  await enter('billiards');await page.locator('.pool-table').waitFor();await page.waitForFunction(()=>document.documentElement.dataset.secretScene==='billiards');await page.waitForTimeout(1700);
  assert(await page.locator('.pool-table').evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v!==0)));
- await page.screenshot({path:'artifacts/ui/billiards.png'});await page.locator('.scene-controls button').first().click();await page.waitForFunction(()=>/球正在移動|Balls in motion/.test(document.querySelector('.pool-score')?.textContent??''));
+ await page.screenshot({path:'artifacts/ui/billiards.png'});await page.locator('.pool-shoot').click();await page.waitForFunction(()=>/球正在移動|Balls in motion/.test(document.querySelector('.pool-score')?.textContent??''));
  await page.keyboard.press('Escape');await page.locator('.pool-table').waitFor({state:'detached'});assert.equal(await page.locator('#root').getAttribute('inert'),null);
  await enter('cat .eggs/20');assert.match(await page.locator('.shell-response').innerText(),/billiards/);
  await enter('disassemble');await page.locator('.split-canvas').waitFor();await page.waitForTimeout(1600);await page.screenshot({path:'artifacts/ui/oracle-split.png'});await page.locator('.scene-controls button').last().click();assert.match(await page.locator('.scene-controls span').innerText(),/02\/20/);await page.keyboard.press('Escape');await page.locator('.split-canvas').waitFor({state:'detached'});

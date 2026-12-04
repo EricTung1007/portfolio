@@ -78,3 +78,5 @@ The shared geometry/material modules replace separate quaternion and sphere impl
 Agent display labels remain identical between construction and physical repair through the shared role-label mapping; localization does not reset their identities or work.
 
 Latest correction: gravity-to-billiards is a suspend/borrow/return edge, not repair-first. The four gravity modes remain mounted and resume their exact simulation on exit. Gravity-to-disassemble still repairs first. Header brand uses the same route-restoration path to home at zero. See HANDOFF for current CI evidence and limitations.
+
+Motion evidence correction: the previous 282-case matrix is planned coverage, not a passed run. The fe1edea regression stopped before it. The additional early normal-motion test samples 14 origin/browser pairs in both directions, with intermediate frame geometry and quaternion checks, actual brightness endpoints and original world/canvas identity, and captures mid-transition screenshots. Human playback and physical devices remain required to certify visual continuity. Do not mark all transitions passed from a green build or endpoint-only checks.

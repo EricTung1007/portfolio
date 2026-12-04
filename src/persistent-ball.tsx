@@ -23,6 +23,7 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    maskFrame=0;if(disposed)return;
    const canvas=node.querySelector<HTMLCanvasElement>('canvas');
    if(!canvas)return;
+   if(document.documentElement.dataset.poolPending)return; // keep the last displayed frame until the pool camera owns it
    if(!motion.current.decorative||blocked()){setBallCuts(canvas,[]);node.dataset.maskRects='0';return;}
    const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;
    // Use the same real text-line geometry as the global cursor trace.

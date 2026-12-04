@@ -33,11 +33,12 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
    const active=Boolean(document.documentElement.dataset.gravity),dir=cwdRef.current;
    const result=shellCommand(cmd,lang,false,performance.now(),new Date(),dir);
    if(result?.cwd){cwdRef.current=result.cwd;setCwd(result.cwd);}
+   if(result?.action==='clear'){clear();if(active){setFrozen([]);status(zh?'已清除輸出':'Output cleared');}return;}
    if(result?.action==='exit'){clear();cwdRef.current='~';setCwd('~');field.current?.blur();return;}
    const gravityAction=['gravity','moon','zero','reverse','gravity-reset'].includes(result?.action??'');
    if(active&&['sbar','instrument','blame'].includes(result?.action??'')){queue.current.push(cmd);window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
    if(applyShellEffect(result?.action)){if(gravityAction&&matchMedia('(pointer: coarse)').matches)field.current?.blur();return;}
-   if(result?.action==='clear')setTranscript([]);else{const sequence=nextTerminalSequence();setTranscript(v=>[...v.slice(-99),{sequence,command:cmd,result,cwd:dir}]);}
+   const sequence=nextTerminalSequence();setTranscript(v=>[...v.slice(-99),{sequence,command:cmd,result,cwd:dir}]);
    if(active){status(result?.text??'');if(result?.href)window.dispatchEvent(new Event('portfolio-gravity-restore'));}
    else requestAnimationFrame(()=>field.current?.scrollIntoView({block:'nearest',behavior:'instant'}));
  };
@@ -52,9 +53,9 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
  useLayoutEffect(()=>{const el=transcriptRef.current;if(!aiMode&&!frozen&&el)el.scrollTop=el.scrollHeight;},[aiMode,transcript.length,output,frozen]);
  return <section className="footer-terminal terminal-surface" data-has-output={!aiMode&&Boolean(notices.length||rows.length||output&&!frozen)} data-focused={focused} data-repairing={repairing}>
   <form ref={form} className={"hidden-shell"+(aiMode?" rpg-input terminal-composer":"")} onSubmit={e=>{
-   e.preventDefault();if(composing.current||e.nativeEvent instanceof KeyboardEvent&&e.nativeEvent.isComposing)return;if(!input.trim())return;
-   if(aiMode){if(!aiBusy&&aiHost)void aiBridge.current?.send(input);return;}
-   const cmd=input.trim();if(commands.current[commands.current.length-1]!==cmd){commands.current=[...commands.current.slice(-99),cmd];storeHistory(commands.current);}reverse.current=null;historyIndex.current=commands.current.length;draft.current='';replaceInput('');setOutput(null);
+   e.preventDefault();if(composing.current||e.nativeEvent instanceof KeyboardEvent&&e.nativeEvent.isComposing)return;const submitted=field.current?.value??input;if(!submitted.trim())return;
+   if(aiMode){if(!aiBusy&&aiHost)void aiBridge.current?.send(submitted);return;}
+   const cmd=submitted.trim();if(commands.current[commands.current.length-1]!==cmd){commands.current=[...commands.current.slice(-99),cmd];storeHistory(commands.current);}reverse.current=null;historyIndex.current=commands.current.length;draft.current='';replaceInput('');setOutput(null);
    if('gravityLeave' in document.documentElement.dataset){queue.current.push(cmd);status(lang==='zh'?'已排入佇列；重組後執行':'Queued until reassembly completes');return;}
    execute(cmd);
   }} onKeyDown={e=>{

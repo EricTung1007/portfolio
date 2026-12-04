@@ -10,7 +10,7 @@ function readGame(){try{return deserializeMatch(localStorage.getItem(saveKey));}
 function writeGame(m:Match){try{localStorage.setItem(saveKey,serializeMatch(m));}catch{/* local persistence optional */}}
 function soloPreference(){try{return localStorage.getItem(saveKey+':mode')!=='local';}catch{return true;}}
 export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElement|null;onClose:()=>void}){
- const canvas=useRef<HTMLCanvasElement>(null),match=useRef<Match>(readGame()??rack()),aim=useRef({angle:0,power:.72,x:220,y:250}),drag=useRef<{x:number;y:number;angle:number;id:number;touch:boolean}|null>(null);
+ const [initialMatch]=useState(()=>readGame()??rack());const canvas=useRef<HTMLCanvasElement>(null),match=useRef<Match>(initialMatch),aim=useRef({angle:0,power:.72,x:220,y:250}),drag=useRef<{x:number;y:number;angle:number;id:number;touch:boolean}|null>(null);
  const [,setVersion]=useState(0),[power,setPower]=useState(.72),[closing,setClosing]=useState(false),[solo,setSolo]=useState(soloPreference),[ready,setReady]=useState(false),[touchUI,setTouchUI]=useState(()=>(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&innerWidth<=1024));
  const readyRef=useRef(false);
  useEffect(()=>{const media=matchMedia('(pointer: coarse)');const sync=()=>setTouchUI(media.matches||navigator.maxTouchPoints>0&&innerWidth<=1024);media.addEventListener('change',sync);window.addEventListener('resize',sync);return()=>{media.removeEventListener('change',sync);window.removeEventListener('resize',sync);};},[]);
@@ -25,7 +25,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
  const frameGeometry=useRef<Camera>({scale:1,x:0,y:0,vertical:false});
  const update=()=>setVersion(v=>v+1);const m=match.current;
  const zh=lang==='zh',t=(en:string,cn:string)=>zh?cn:en;
- const close=()=>{if(closeRef.current)return;closeRef.current=true;setClosing(true);};
+ const close=()=>{if(closeRef.current)return;clearTimeout(holdTimer.current);closeRef.current=true;setClosing(true);};
  useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};window.addEventListener('keydown',h,true);return()=>window.removeEventListener('keydown',h,true);},[]);
  useEffect(()=>{
   const c=canvas.current;if(!c)return;const ctx=c.getContext('2d');if(!ctx)return;
@@ -95,7 +95,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
     if(matchNow.phase==='aim'){
      const dx=Math.cos(a.angle),dy=Math.sin(a.angle),hit=firstContact(matchNow,a.angle),end=hit.d;
      if(!pendingShot.current){for(let d=R*2;d<end;d+=12)mark('.',cball.x+dx*d,cball.y+dy*d,accent,.65);mark('+',hit.x,hit.y,accent,.9);if(hit.target){const v=hit.target;for(let d=R*1.8;d<95;d+=13){const xx=v.x+v.dx*d,yy=v.y+v.dy*d;if(xx>R&&xx<W-R&&yy>R&&yy<H-R)mark(':',xx,yy,accent,.6);}}}
-     const angle=Math.atan2(layout.vertical?-dx:dy,layout.vertical?dy:dx),index=(Math.round(angle/(Math.PI/4))+8)%4,stick=['-','\\\\','|','/'][index];
+     const angle=Math.atan2(layout.vertical?-dx:dy,layout.vertical?dy:dx),index=(Math.round(angle/(Math.PI/4))+8)%4,stick=['-',String.fromCharCode(92),'|','/'][index];
      const stroke=pendingShot.current?clamp((now-pendingShot.current.at)/180,0,1):0,offset=R+5+a.power*35*(1-stroke)**2;
      for(let d=offset;d<offset+180;d+=10)mark(stick,cball.x-dx*d,cball.y-dy*d,ink,.9);
     }
@@ -113,7 +113,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
  const choose=(i:number)=>{if(!readyRef.current||cpu.current&&match.current.player===1)return;match.current.called=i;update();};
  const reset=()=>{if(!readyRef.current)return;pendingShot.current=null;setStroking(false);drag.current=null;cpuAt.current=0;rackFrom.current={at:performance.now(),balls:match.current.balls.map(b=>({...b}))};setRacking(true);match.current=rack();aim.current.angle=0;adjust(.72);save();update();};
  const canAim=ready&&!closing&&!stroking&&!racking&&m.phase==='aim'&&!(solo&&m.player===1);
- const nudge=(dir:number)=>{if(readyRef.current&&!pendingShot.current&&!rackFrom.current&&match.current.phase==='aim'&&!(cpu.current&&match.current.player===1)){aim.current.angle+=dir*Math.PI/360;update();}};
+ const nudge=(dir:number)=>{if(!closeRef.current&&readyRef.current&&!pendingShot.current&&!rackFrom.current&&match.current.phase==='aim'&&!(cpu.current&&match.current.player===1)){aim.current.angle+=dir*Math.PI/360;update();}};
  const stopNudge=()=>clearTimeout(holdTimer.current);
  const repeatNudge=(e:ReactPointerEvent<HTMLButtonElement>,dir:number)=>{e.currentTarget.setPointerCapture(e.pointerId);const run=()=>{nudge(dir);holdTimer.current=window.setTimeout(run,55);};holdTimer.current=window.setTimeout(run,350);};
  const canShoot=canAim&&(m.breaking||remaining(m)>0||m.called>=0);

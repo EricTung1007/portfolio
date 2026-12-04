@@ -137,7 +137,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const targetX=p.active?clamp(p.dx*.055,-13,13):0,targetY=p.active?clamp(p.dy*.055,-13,13):0;
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);if(!p.active&&Math.abs(p.x)+Math.abs(p.y)<.07){p.x=0;p.y=0;}
    const mx=Math.max(0,w/2-R-3),my=Math.max(0,Math.min(h*.49,h*.51)-R-3);if(Math.abs(rx)>mx){rx=clamp(rx,-mx,mx);rvx*=-.35;}if(Math.abs(ry)>my){ry=clamp(ry,-my,my);rvy*=-.35;}
-   const cx=w/2+p.x+rx,cy=h*.49+p.y+ry+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055):0);displayCenter.current={x:cx,y:cy};c.dataset.ballCenterX=String(cx);c.dataset.ballCenterY=String(cy);
+   const cx=w/2+p.x+rx,cy=h*.49+p.y+ry+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055):0);displayCenter.current={x:cx,y:cy};c!.dataset.ballCenterX=String(cx);c!.dataset.ballCenterY=String(cy);
    const size=isInstrument?clamp(R/16,6.0,12):clamp(w/91,6.0,9.6);
    ctx.font='600 '+size+'px '+textureFont;const cw=ctx.measureText('M').width,ch=size*1.14;ctx.textAlign='center';ctx.textBaseline='middle';
    // Ray-cast every terminal character cell onto the visible hemisphere. The white

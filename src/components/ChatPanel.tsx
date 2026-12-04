@@ -194,7 +194,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {active&&<div className="model-session"><span>{language==='zh'?'本地模型 · 4K 滑動上下文':'Local model · 4K rolling context'}</span><button type="button" onClick={()=>{setSettingsOpen(true);void unload();}} disabled={busy}>{language==='zh'?'釋放模型':'unload'}</button></div>}
       {active&&<small className="model-generated-note">{language==='zh'?'公開資料直接查詢；開放式回答由本地模型生成，請核對來源。':'Direct facts use profile records; open-ended answers are generated locally. Check the sources.'}</small>}
       </div>
-      {metrics&&metrics.first!==null&&<p className="model-metrics">TTFT {((metrics.first-metrics.start)/1000).toFixed(2)}s · {metrics.chars} {language==='zh'?'字元':'chars'}{metrics.end!==null&&metrics.end>metrics.first?' · '+(metrics.chars/((metrics.end-metrics.first)/1000)).toFixed(1)+' chars/s':''}</p>}
+      {metrics&&metrics.first!==null&&<p className="model-metrics">{language==='zh'?'首字':'first text'} {((metrics.first-metrics.start)/1000).toFixed(2)}s · {metrics.chars} {language==='zh'?'字元':'chars'}{metrics.end!==null&&metrics.end>metrics.first?' · '+(metrics.chars/((metrics.end-metrics.first)/1000)).toFixed(1)+' chars/s':''}</p>}
       {messages.length>0&&<div className="rpg-conversation" role="log" aria-live="polite" aria-busy={busy}>
         {messages.map((item, index) => (
           <div className={`rpg-message ${item.role}`} key={index}>
@@ -204,7 +204,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
           </div>
         ))}
       </div>}
-      {lastQuestion.current&&!busy&&!loading&&messages.at(-1)?.failed&&<button type="button" onClick={()=>{setInput(lastQuestion.current);}}>{language==='zh'?'編輯前次問題':'edit last question'}</button>}
+      {lastQuestion.current&&!busy&&!loading&&messages[messages.length-1]?.failed&&<button type="button" onClick={()=>{setInput(lastQuestion.current);}}>{language==='zh'?'編輯前次問題':'edit last question'}</button>}
       {latestAnswer && !busy && <div className="rpg-stamp-row"><button type="button" className={`rpg-stamp ${copied ? 'impressed' : ''}`} onClick={()=>void copyAnswer()} aria-label={t.copy}>{copied?(language==='zh'?'[+] 已複製':'[+] COPIED'):copyError?(language==='zh'?'[!] 複製失敗':'[!] COPY FAILED'):t.copy}</button><span className="sr-only" role="status">{copied?t.copied:copyError?(language==='zh'?'複製失敗，請手動選取文字。':'Clipboard unavailable. Select the text manually.'):''}</span></div>}
       {messages.length===0&&<div className="local-ai-suggestions">{t.branches.map(group=>group[0]).map(q=><button type="button" key={q} disabled={busy||loading} onClick={()=>void handleSend(q)}>{q} -&gt;</button>)}</div>}
       </div>

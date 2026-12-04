@@ -15,7 +15,7 @@ export function Dream({lang}:{lang:'en'|'zh'}){
  return <main className="shell writing reading dream-page"><a className="prompt" href="#/weekly">&lt;- cd weekly</a><h1>.dream</h1>
  <div className="dream-field" onPointerLeave={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}}>
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{edges.map(([a,b])=><line key={a+':'+b} x1={stars[a].x} y1={stars[a].y} x2={stars[b].x} y2={stars[b].y} className={selected===a||selected===b?'lit':''}/>)}</svg>
- {stars.map((s,i)=><a key={s.name} href={s.href} style={{left:s.x+'%',top:s.y+'%'}} className={'dream-star'+(selected===i?' lit':'')} aria-label={lang==='zh'?s.zh:s.name} onPointerEnter={e=>{if(e.pointerType==='mouse')setSelected(i);}} onFocus={()=>{if(!matchMedia('(pointer:coarse)').matches)setSelected(i);}} onBlur={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}} onClick={e=>{if(matchMedia('(pointer:coarse)').matches&&selected!==i){e.preventDefault();setSelected(i);}}>{s.g}</a>)}
+ {stars.map((s,i)=><a key={s.name} href={s.href} style={{left:s.x+'%',top:s.y+'%'}} className={'dream-star'+(selected===i?' lit':'')} aria-label={lang==='zh'?s.zh:s.name} onPointerEnter={e=>{if(e.pointerType==='mouse')setSelected(i);}} onFocus={()=>{if(!matchMedia('(pointer:coarse)').matches)setSelected(i);}} onBlur={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}} onClick={e=>{if(matchMedia('(pointer:coarse)').matches&&selected!==i){e.preventDefault();setSelected(i);}}}>{s.g}</a>)}
  <span className="dream-coordinate">{active?(lang==='zh'?active.zh:active.name)+(matchMedia('(pointer:coarse)').matches?' · '+(lang==='zh'?'再點一次開啟':'tap again to open'):''):' . . . '}</span></div>
  </main>;
 }

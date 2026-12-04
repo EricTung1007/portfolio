@@ -378,3 +378,7 @@ html[data-gravity=zero] .gravity-piece[data-source=ball-canvas]{opacity:0;pointe
 @media(pointer:coarse){.gravity-mode{min-height:44px}}
 @media(max-width:350px){.gravity-bar{padding-left:5px;padding-right:5px}.gravity-acts{gap:3px}.gravity-bar button{padding:0 4px}.gravity-mode{max-width:75px}}
 @media(prefers-reduced-motion:reduce){.gravity-orbit,.gravity-piece[data-source=ball-canvas]{transition:none}}
+
+.gravity-orbit[data-active=false]{transition:opacity .45s ease,visibility 0s .45s}
+.gravity-orbit[data-active=true]{transition:opacity .45s ease,visibility 0s}
+@media(prefers-reduced-motion:reduce){.gravity-orbit[data-active]{transition:none}}

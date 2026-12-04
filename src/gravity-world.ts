@@ -146,7 +146,7 @@ export function startGravity(mode:GravityMode,reset:()=>void):GravitySession{
  };
  const up=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.id)return;const fling=performance.now()-drag.t<110&&e.type==='pointerup';sim.release(fling?drag.vx:undefined,fling?drag.vy:undefined);drag=null;follow=mode!=='zero';};
  const wheel=(e:WheelEvent)=>{if(e.cancelable)e.preventDefault();};
- const touchScroll=(e:TouchEvent)=>{if(e.cancelable)e.preventDefault();};
+ const touchScroll=(e:TouchEvent)=>{if(e.cancelable&&!(e.target instanceof Element&&e.target.closest('select')))e.preventDefault();};
  const leave=()=>{
   if(leaving)return;leaving=true;if(reduced){reset();return;}
   cancelAnimationFrame(frame);drag=null;sim.release();layer.style.pointerEvents='none';root.dataset.gravityLeave='';layer.classList.add('out');bar.classList.add('out');

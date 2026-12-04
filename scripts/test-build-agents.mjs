@@ -17,15 +17,21 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-170,behavior:'instant'}));
   await page.waitForFunction(()=>{const e=document.querySelector('#projects .record h3 .build-text');return e?.dataset.buildPhase==='typing'&&e.querySelector('.build-typed')?.textContent?.length;});
   assert(await agent.evaluate(el=>el===window.engPointer));
-  const fixed=await agent.evaluate(el=>({x:parseFloat(el.style.left),y:parseFloat(el.style.top)}));
+  // Keep the insertion in view while scrolling continuously. Text must advance
+  // before scrolling stops, and the same worker must remain in the viewport.
+  const detail=page.locator('#projects .record p .build-text.build-eng').first();
+  await detail.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-235,behavior:'instant'}));
+  await page.waitForFunction(()=>document.querySelector('#projects .record p .build-text')?.dataset.buildPhase==='typing');
+  const during=await detail.evaluate(async el=>{
+   const initial=el.querySelector('.build-typed')?.textContent?.length??0;
+   const samples=[];for(let i=0;i<9;i++){window.scrollBy(0,4);await new Promise(r=>setTimeout(r,22));const c=document.querySelector('.build-agent-cursor[data-agent=eng]');samples.push({phase:c?.dataset.phase,scrolling:c?.dataset.scrolling,y:parseFloat(c?.style.top??'0'),count:el.dataset.buildPhase==='done'?el.textContent.length:el.querySelector('.build-typed')?.textContent?.length??0});}
+   return {initial,samples};
+  });
+  assert(during.samples.some(s=>s.scrolling==='true'&&s.count>during.initial),'typing advances during scroll');assert(during.samples.every(s=>s.y>=0&&s.y<650),'cursor stays in viewport while following work');assert(await agent.evaluate(el=>el===window.engPointer));
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='waiting');
-  const held=await agent.evaluate(el=>({x:parseFloat(el.style.left),y:parseFloat(el.style.top)}));assert(Math.hypot(held.x-fixed.x,held.y-fixed.y)<30,'scroll does not drag cursor with the document');
-  await page.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='waiting');
-  const partial=await target.locator('.build-typed').textContent();
-  await page.waitForTimeout(450);assert.equal(await target.locator('.build-typed').textContent(),partial);assert(await agent.evaluate(el=>el===window.engPointer));await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='waiting');
+  const offscreen=await detail.getAttribute('data-build-phase');if(offscreen!=='done'){const partial=await detail.locator('.build-typed').textContent();await page.waitForTimeout(300);assert.equal(await detail.locator('.build-typed').textContent(),partial,'offscreen work pauses');}
   await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-170,behavior:'instant'}));
-  await page.waitForFunction(()=>{const c=document.querySelector('.build-agent-cursor[data-agent=eng]');return c?.dataset.phase==='typing'&&Number(c.dataset.pace)>1;});
   await page.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='done');
   assert(await agent.evaluate(el=>el===window.engPointer),'resuming does not replace pointer');
   await page.evaluate(()=>{window.exitSeen=false;window.exitWithWork=false;window.exitX=[];const sample=()=>{const c=document.querySelector('.build-agent-cursor[data-agent=eng]');if(c?.dataset.phase==='leaving'){window.exitSeen=true;window.exitX.push(c.getBoundingClientRect().x);if(document.querySelector('.build-text.build-eng:not([data-build-phase=done])'))window.exitWithWork=true;}};new MutationObserver(sample).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-phase','style']});});

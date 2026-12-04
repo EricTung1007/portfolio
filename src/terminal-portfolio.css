@@ -493,9 +493,9 @@ html[data-gravity] .site-footer{height:var(--gravity-footer-locked,var(--gravity
 .ai-terminal .terminal-composer input:focus-visible{outline:0}
 
 /* The site is one stage. Only the information layer changes routes. */
-:root{--stage-viewport-height:100svh;--persistent-width:min(740px,calc(100vw - 40px));--persistent-canvas-height:clamp(220px,calc(var(--stage-viewport-height)*.52),490px);--persistent-top-gap:clamp(8px,calc(var(--stage-viewport-height)*.045),42px);--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px);--stage-clearance:calc(var(--persistent-top-gap) + var(--persistent-slot-height))}
+:root{--stage-viewport-height:100svh;--persistent-width:min(940px,calc(100vw - 12px));--persistent-canvas-height:max(110px,min(650px,calc(var(--stage-viewport-height)*.70),calc(var(--stage-viewport-height) - var(--site-header-height,66px) - 214px)));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px);--stage-clearance:max(var(--persistent-slot-height),calc(var(--stage-viewport-height) - var(--site-header-height,66px) - 160px));--persistent-top-gap:max(0px,calc((var(--stage-clearance) - var(--persistent-slot-height))/2))}
 html{scrollbar-gutter:stable}
-.persistent-ball{position:fixed;top:calc(var(--site-header-height,66px) + var(--persistent-top-gap));left:50%;right:auto;transform:translateX(-50%);width:var(--persistent-width);height:var(--persistent-slot-height);margin:0;max-width:none;z-index:2;opacity:var(--ball-opacity,1);pointer-events:none;transition:opacity .28s ease;contain:layout style}
+.persistent-ball{position:fixed;top:calc(var(--site-header-height,66px) + var(--persistent-top-gap));left:50%;right:auto;transform:translateX(-50%);width:var(--persistent-width);height:var(--persistent-slot-height);margin:0;max-width:none;z-index:2;opacity:var(--ball-opacity,.30);pointer-events:none;transition:opacity .22s ease;contain:layout style}
 .persistent-ball .ball-canvas{height:var(--persistent-canvas-height);width:100%;mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-size:100% 100%;-webkit-mask-repeat:no-repeat}
 .persistent-ball .ball-controls{justify-content:center;gap:14px;flex-wrap:wrap}
 .persistent-ball .ball-help{min-height:18px}
@@ -503,16 +503,15 @@ html{scrollbar-gutter:stable}
 .persistent-ball[data-background=true]{z-index:0;pointer-events:none}
 .persistent-ball[data-background=true] :is(.ball-canvas,.ball-controls,.ball-help,.ball-actions){pointer-events:none!important}
 .persistent-ball[data-background=true] :is(.ball-controls,.ball-help){visibility:hidden}
-.persistent-ball[data-context=home]{top:var(--home-ball-top,calc(var(--site-header-height,66px) + var(--persistent-top-gap)))}
-.persistent-ball[data-context=reading]{--ball-opacity:.075}
+
 .ball-slot{width:100%;height:var(--stage-clearance);min-width:0;pointer-events:none;flex:none}
 .home .intro{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;gap:10px;min-height:0;padding:0 0 42px;align-items:start}
-.home .intro>.ball-slot{grid-row:2;grid-column:1}
+.home .intro>.ball-slot{grid-row:2;grid-column:1;height:calc(var(--stage-clearance) + 64px)}
 .home .intro-copy{grid-row:1;grid-column:1;width:min(100%,720px);margin:0 auto;align-self:start}
 .home .intro-copy .name-block{margin-top:16px;margin-bottom:16px}
 .home .intro-copy .intro-description{max-width:64ch}
 .home .content-section{max-width:880px;margin-inline:auto}
-.ai-page{display:block;width:min(880px,calc(100% - 72px));height:calc(var(--app-viewport-height,100dvh) - var(--site-header-height,66px));min-height:0;overflow:hidden;padding:0 0 max(8px,env(safe-area-inset-bottom))}
+.ai-page{display:block;width:min(1120px,calc(100% - 72px));height:max(100px,calc(var(--app-viewport-height,100dvh) - var(--site-header-height,66px) - var(--terminal-footer-height,96px)));min-height:0;overflow:hidden;padding:0}
 .ai-page>.ai-chat{height:100%;min-height:0;max-height:none;display:flex;flex-direction:column;border:0;padding:0}
 .ai-chat>.rpg-panel{height:100%;max-height:100%;min-height:0}
 .ai-chat .chat-scroll{order:0;flex:1 1 0;min-height:0;padding:0 6px 14px 0;mask-image:none;-webkit-mask-image:none;scrollbar-gutter:stable;scroll-behavior:auto}
@@ -534,10 +533,10 @@ html[data-gravity] .persistent-ball *{pointer-events:none!important}
 html[data-secret-scene=billiards] #root .persistent-ball{opacity:var(--pool-source,1);transition:none}
 html[data-secret-scene=disassemble] #root .persistent-ball{opacity:var(--split-source,1);transition:none}
 @media(max-width:800px){
- :root{--persistent-width:min(620px,calc(100vw - 24px));--persistent-canvas-height:clamp(160px,calc(var(--stage-viewport-height)*.44),360px);--persistent-top-gap:10px;--persistent-slot-height:calc(var(--persistent-canvas-height) + 50px)}
+ :root{--persistent-width:min(740px,calc(100vw - 8px));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px)}
  .home .intro{gap:6px;padding-bottom:28px}
  .home .intro-copy .name-block{margin-top:12px;margin-bottom:12px}
- .ai-page{width:calc(100% - 32px)}
+ .ai-page{width:calc(100% - 40px)}
  .ai-chat .chat-scroll>.ai-heading{margin-bottom:8px}
  .ai-chat .ai-heading h1{font-size:19px}
  .persistent-ball .ball-controls{font-size:10px;gap:6px;padding-bottom:2px}
@@ -567,3 +566,33 @@ html[data-gravity] .builder-layer,html[data-secret-scene] .builder-layer{visibil
 :root[data-theme=dark] .article-body .benchmark-tie{color:#e2c274}
 .article-body .qwen-closing-name{display:inline-block;min-width:6ch;white-space:nowrap;font-family:var(--mono);font-weight:600;color:var(--accent)}
 @media print{.article-body .qwen-closing-name{min-width:0}.article-body .qwen-closing-ink{display:none}.article-body .qwen-closing-name::after{content:'鯤。'}}
+
+/* One real prompt and one footer dock, regardless of the terminal session. */
+html:not([data-gravity]) .site-footer{flex-wrap:wrap;gap:6px 14px;padding:10px 0 max(10px,env(safe-area-inset-bottom))}
+html:not([data-gravity]) .site-footer>.footer-terminal{flex:1 1 100%;width:100%}
+.site-footer .footer-terminal .hidden-shell{display:block}
+.site-footer .shared-prompt-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.65ch;width:100%}
+.site-footer .shared-prompt-row .footer-prompt{flex:1;min-width:0}
+.footer-terminal .shell-prompt-name{flex:0 0 min(18ch,48%);max-width:48%}
+.footer-terminal .terminal-enter{font:inherit;color:var(--accent);background:transparent;border:0;padding:0;flex:0 0 7ch;min-height:24px;text-align:right}
+.footer-terminal .terminal-enter:disabled{color:var(--sub)}
+@media(pointer:coarse){.footer-terminal .terminal-enter{min-height:44px}}
+.site-footer[data-session=ai]{background:var(--paper)}
+.ai-terminal .ai-heading h1{font:inherit;letter-spacing:0;color:var(--accent)}
+.ai-terminal .ai-heading .ai-session-caption{font:inherit;display:inline;color:var(--sub)}
+.ai-terminal .ai-heading h1{display:inline}
+.shared-terminal-transcript{display:block;min-width:0;font:inherit;overflow-wrap:anywhere}
+.shared-terminal-transcript .shell-response,.shared-terminal-transcript .shell-history-entry{margin:0 0 .65em;padding:0;border:0;font:inherit}
+.shared-terminal-transcript pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.shared-terminal-transcript .shell-command,.shared-terminal-transcript a{color:var(--accent)}
+.ai-chat .chat-scroll{padding-right:0}
+
+/* The transcript is shared across local and AI sessions, in command/reply order. */
+.shared-terminal-transcript .terminal-history{display:block;max-height:none;overflow:visible;gap:0}
+.terminal-history .rpg-message{display:block;padding:.5em 0;border:0;font:inherit}
+.terminal-history .rpg-message p,html[lang=zh-Hant] .terminal-history .rpg-message p{font:inherit;line-height:1.55;margin:.18em 0 .25em;white-space:pre-wrap;overflow-wrap:anywhere}
+.terminal-history .rpg-speaker,.terminal-history .rpg-evidence,.terminal-history .answer-copy{font:inherit}
+html:not([data-gravity]) .site-footer .gravity-transcript[data-has-ai=true]{max-height:min(32svh,280px);overflow:auto;overscroll-behavior:contain}
+.ai-terminal .chat-toolbar{font-size:12px;min-height:32px}
+.ai-chat .chat-latest{position:absolute;right:0;bottom:36px;z-index:3;background:var(--paper);border:1px solid var(--line)}
+@media(max-width:800px){.ai-terminal .chat-toolbar{font-size:11px}}

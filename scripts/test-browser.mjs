@@ -39,10 +39,11 @@ try{
  await page.evaluate(async()=>{await new Promise(r=>setTimeout(r,16));document.body.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:280,clientY:400,pointerType:'mouse'}));});
  const thin=Number(await page.locator('.cursor-trace').getAttribute('data-brush-width'));assert(wide>65&&thin<wide*.65,'velocity narrows actual brush');
  await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');
- await page.locator('#projects').scrollIntoViewIfNeeded();
+ await page.locator('#projects h2').evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-145),behavior:'instant'}));
  await page.waitForFunction(()=>document.querySelector('#projects h2 .build-text')?.dataset.buildPhase==='done');
  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  await page.screenshot({path:'artifacts/ui/home.png',fullPage:true});
+ await page.locator('.home .ball-slot').evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-(document.querySelector('.site-header')?.getBoundingClientRect().bottom??0)),behavior:'instant'}));await page.waitForFunction(()=>document.querySelector('.persistent-ball')?.dataset.background==='false');
  await page.mouse.move(10,150);await page.waitForTimeout(850);const paint=await canvas.getAttribute('data-paint-count');await page.waitForTimeout(250);assert.equal(await canvas.getAttribute('data-paint-count'),paint,'idle ball does not repaint');
  const before=await canvas.evaluate(c=>c.toDataURL());const box=await canvas.boundingBox();
  await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.waitForFunction(()=>Number(document.querySelector('.ball-canvas')?.dataset.contactGlow)>.7);await page.mouse.down();

@@ -1,4 +1,5 @@
-import {useEffect,useLayoutEffect,useState,useRef,useCallback,lazy,Suspense} from 'react';
+import {useEffect,useLayoutEffect,useState,useRef,useCallback,lazy,Suspense,type MutableRefObject,type Dispatch,type SetStateAction} from 'react';
+import type {TerminalMessage} from './terminal-history.js';
 import {SecretScenes,VisitMemory,ProfileBlame} from './secret-scenes.js';
 import {discover} from './visitor-memory.js';
 import {ProfileIdentity} from './profile-identity.js';
@@ -9,7 +10,7 @@ import {knowledge} from './data.js';
 import {localizedKnowledge} from './localization.js';
 import {getPosts,getPost} from './posts.js';
 import {ArticleBody} from './article-body.js';
-import {FooterPrompt,HiddenAnswer} from './hidden-terminal.js';
+import {FooterPrompt,HiddenAnswer,type TerminalAIBridge} from './hidden-terminal.js';
 import {Dream,HistoryArchive,MorseSignal} from './secret-worlds.js';
 import {deviceFilename} from './platform-filename.js';
 import type {GravityMode,GravitySession} from './gravity-world.js';
@@ -77,14 +78,16 @@ function Writing({lang,view,search,setSearch}:{lang:Lang;view:View;search:string
  return <main className="shell writing"><h1>{t(lang,"EricTung's Weekly",'Eric 的週刊')}</h1><label className="search-line"><span>{t(lang,'grep','grep 搜尋')}</span><input ref={searchRef} type="search" aria-label={t(lang,'Search articles','搜尋文章')} placeholder={t(lang,'Search articles','搜尋文章')} value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.nativeEvent.isComposing)return;if(e.key==='Escape'&&search){e.preventDefault();setSearch('');}else if(e.key==='ArrowDown'||e.key==='Enter'){const first=resultsRef.current?.querySelector<HTMLAnchorElement>('a');if(first){e.preventDefault();e.key==='Enter'?first.click():first.focus();}}}}/>{search&&<button type="button" className="search-clear" aria-label={t(lang,'Clear search','清除搜尋')} onClick={()=>{setSearch('');searchRef.current?.focus();}}>×</button>}<span aria-live="polite" className="search-count">{posts.length+(hiddenMatch?1:0)}</span></label>{!posts.length&&!hiddenMatch&&<p className="search-empty">{t(lang,'No matching articles. Try another keyword.','沒有符合的文章，請試試其他關鍵字。')}</p>}<div ref={resultsRef} onKeyDown={e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;const links=Array.from(resultsRef.current?.querySelectorAll('a')??[]);const i=links.indexOf(document.activeElement as HTMLAnchorElement);if(i<0)return;e.preventDefault();const next=i+(e.key==='ArrowDown'?1:-1);if(next<0)searchRef.current?.focus();else links[Math.min(next,links.length-1)]?.focus();}}>{hiddenMatch&&<a className="post-row hidden-result" href="#/writing/.answer"><time>0x2A</time><div><span>.answer</span><small>101010</small></div><span>-&gt;</span></a>}{posts.map(p=><a className="post-row" href={'#/writing/'+encodeURIComponent(p.slug)} key={p.slug}><time dateTime={p.date} title={dateNote(p.date,p.body,lang)}>{p.date}</time><div><span>{highlight(p.title)}</span><small>{highlight(p.category)}{terms.length&&terms.some(term=>!(p.title+' '+p.category+' '+p.tags.join(' ')).normalize('NFKC').toLowerCase().includes(term))?' · '+t(lang,'text / translation','內文／翻譯'):''}{lang==='zh'&&!p.translated?' · 英文原文':''}</small>{terms.length>0&&excerpt(p.body)&&<small className="search-excerpt">{highlight(excerpt(p.body))}</small>}</div><span>-&gt;</span></a>)}</div></main>;
 }
 type AIState='idle'|'loading'|'thinking'|'ready'|'error';
-function LocalAI({lang,onState,onProgress,onStream,onStart}:{lang:Lang;onState:(state:AIState)=>void;onProgress:(value:number)=>void;onStream:(text:string)=>void;onStart:()=>void}){
- return <main className="shell ai-page"><div className="ai-chat"><Suspense fallback={<p className="muted">{t(lang,'Loading interface…','正在載入介面…')}</p>}><Chat language={lang} onStateChange={onState} onLoadProgress={onProgress} onGenerationStart={onStart} onGenerationEnd={()=>{}} onStreamDelta={onStream}/></Suspense></div></main>;
+function LocalAI({lang,onState,onProgress,onStream,onStart,input,setInput,terminalBridge,onTranscriptHost,messages,setMessages}:{messages:TerminalMessage[];setMessages:Dispatch<SetStateAction<TerminalMessage[]>>;lang:Lang;onState:(state:AIState)=>void;onProgress:(value:number)=>void;onStream:(text:string)=>void;onStart:()=>void;input:string;setInput:(value:string)=>void;terminalBridge:MutableRefObject<TerminalAIBridge|null>;onTranscriptHost:(node:HTMLDivElement|null)=>void}){
+ return <main className="shell ai-page"><div className="ai-chat"><Suspense fallback={<p className="muted">{t(lang,'Loading interface…','正在載入介面…')}</p>}><Chat language={lang} messages={messages} setMessages={setMessages} input={input} setInput={setInput} terminalBridge={terminalBridge} onTranscriptHost={onTranscriptHost} onStateChange={onState} onLoadProgress={onProgress} onGenerationStart={onStart} onGenerationEnd={()=>{}} onStreamDelta={onStream}/></Suspense></div></main>;
 }
 function safePreference(key:string){try{return localStorage.getItem(key);}catch{return null;}}
 function storePreference(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* preferences optional */}}
 export default function App(){
  const [view,setView]=useState<View>(getView),[lang,setLang]=useState<Lang>(()=>safePreference('eric_language')==='zh'?'zh':'en'),[theme,setTheme]=useState<'light'|'dark'>(()=>safePreference('eric_terminal_theme')==='dark'?'dark':'light');
  const [aiVisited,setAiVisited]=useState(view==='chat');
+ const [aiDraft,setAIDraft]=useState(''),[aiHost,setAIHost]=useState<HTMLDivElement|null>(null),[aiMessages,setAIMessages]=useState<TerminalMessage[]>([]);
+ const terminalBridge=useRef<TerminalAIBridge|null>(null),footerRef=useRef<HTMLElement>(null);
  const [aiState,setAIState]=useState<AIState>('idle'),[aiProgress,setAIProgress]=useState(0),[aiStream,setAIStream]=useState<BallStream>({glyphs:[],chunks:0,characters:0});
  const beginAI=useCallback(()=>setAIStream({glyphs:[],chunks:0,characters:0}),[]);
  const streamAI=useCallback((text:string)=>setAIStream(old=>{const added=Array.from(text).filter(c=>!/\s/u.test(c));return {chunks:old.chunks+1,characters:old.characters+added.length,glyphs:[...old.glyphs,...added].slice(-GLYPH_LIMIT)};}),[]);
@@ -118,6 +121,14 @@ export default function App(){
   return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);el.style.removeProperty('--reading-progress');};
  },[reading,view,lang]);
  useEffect(()=>{if(view==='chat')setAiVisited(true);},[view]);
+ useLayoutEffect(()=>{
+  const footer=footerRef.current;if(!footer||view!=='chat'||gravity)return;
+  const root=document.documentElement;let frame=0;
+  const measure=()=>{frame=0;const height=footer.getBoundingClientRect().height+'px';if(root.style.getPropertyValue('--terminal-footer-height')!==height)root.style.setProperty('--terminal-footer-height',height);};
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};measure();
+  const observer=new ResizeObserver(schedule);observer.observe(footer);
+  return()=>{observer.disconnect();cancelAnimationFrame(frame);};
+ },[view,gravity]);
  useEffect(()=>{document.documentElement.lang=lang==='zh'?'zh-Hant':'en';storePreference('eric_language',lang);},[lang]);
  useEffect(()=>{document.documentElement.dataset.theme=theme;storePreference('eric_terminal_theme',theme);document.querySelector('meta[name=theme-color]')?.setAttribute('content',getComputedStyle(document.documentElement).getPropertyValue('--paper').trim());},[theme]);
  const isWriting=view==='weekly'||view.startsWith('post:');
@@ -127,6 +138,6 @@ export default function App(){
  {view==='home'&&<Home lang={lang}/>}
  {isWriting&&<Writing lang={lang} view={view} search={search} setSearch={setSearch}/>}
  {view.startsWith('missing:')&&<NotFound lang={lang} path={view.slice(8)}/>}
- {(aiVisited||view==='chat')&&<div hidden={view!=='chat'}><LocalAI lang={lang} onState={setAIState} onProgress={setAIProgress} onStart={beginAI} onStream={streamAI}/></div>}
- <div className="gravity-footer-spacer" aria-hidden="true"/><footer hidden={view==='chat'&&!gravity} className="shell site-footer"><FooterPrompt lang={lang}/><div><a href={knowledge.profile.contact.github} target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href={knowledge.profile.contact.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href={'mailto:'+knowledge.profile.contact.email} title={zoneNote(lang)}>{t(lang,'Email','電子郵件')} ↗</a></div><FooterDetails lang={lang}/></footer></>;
+ {(aiVisited||view==='chat')&&<div hidden={view!=='chat'}><LocalAI lang={lang} messages={aiMessages} setMessages={setAIMessages} input={aiDraft} setInput={setAIDraft} terminalBridge={terminalBridge} onTranscriptHost={setAIHost} onState={setAIState} onProgress={setAIProgress} onStart={beginAI} onStream={streamAI}/></div>}
+ <div className="gravity-footer-spacer" aria-hidden="true"/><footer ref={footerRef} data-session={view==='chat'&&!gravity?'ai':'local'} className="shell site-footer"><FooterPrompt lang={lang} aiMessages={aiMessages} aiMode={view==='chat'&&!gravity} aiDraft={aiDraft} setAIDraft={setAIDraft} aiBridge={terminalBridge} aiBusy={aiState==='thinking'||aiState==='loading'} aiHost={aiHost}/><div><a href={knowledge.profile.contact.github} target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href={knowledge.profile.contact.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href={'mailto:'+knowledge.profile.contact.email} title={zoneNote(lang)}>{t(lang,'Email','電子郵件')} ↗</a></div><FooterDetails lang={lang}/></footer></>;
 }

@@ -16,7 +16,7 @@ const base=import.meta.env.BASE_URL;
 export const isMagritteDay=()=>magritteDay(new Date());
 export const zoneNote=(lang:Lang)=>zoneText(-new Date().getTimezoneOffset(),lang);
 export const dateNote=(date:string,body:string,lang:Lang)=>dateNoteFor(date,body,lang);
-export const SON_SRC=base+'son-of-man.webp';
+export const SON_SRC=base+'portrait-son.webp';
 export const sonAlt=(lang:Lang)=>t(lang,
  'Eric’s drawing of himself in a graduation gown, an eight ball covering his face, after Magritte’s The Son of Man',
  'Eric 畫的自己：穿著畢業袍，臉被一顆八號球遮住，致敬馬格利特的《人之子》');

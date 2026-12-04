@@ -25,7 +25,7 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
  const focus=()=>field.current?.focus({preventScroll:true});
  useEffect(()=>{const h=()=>{if(!document.documentElement.dataset.gravity)form.current?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});focus();};window.addEventListener('portfolio-shell-open',h);return()=>window.removeEventListener('portfolio-shell-open',h);},[]);
  useTerminalCaret(input,selection.start,field,mirror,caret);
- useLayoutEffect(()=>{composing.current=false;syncSelection();},[aiMode]);
+ useLayoutEffect(()=>{composing.current=false;syncSelection();if(aiMode&&!document.documentElement.dataset.secretScene&&!document.documentElement.dataset.sceneHandoff){focus();const el=field.current;if(el){el.setSelectionRange(el.value.length,el.value.length);syncSelection();}}},[aiMode]);
  const replaceInput=(value:string)=>{setInput(value);setSelection({start:value.length,end:value.length});requestAnimationFrame(()=>{field.current?.setSelectionRange(value.length,value.length);syncSelection();});};
  const clear=()=>{setInput('');setSelection({start:0,end:0});setOutput(null);setTranscript([]);historyIndex.current=commands.current.length;draft.current='';};
  const status=(message:string)=>window.dispatchEvent(new CustomEvent('portfolio-gravity-output',{detail:message}));
@@ -53,7 +53,7 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
  return <section className="footer-terminal terminal-surface" data-has-output={!aiMode&&Boolean(notices.length||rows.length||output&&!frozen)} data-focused={focused} data-repairing={repairing}>
   <form ref={form} className={"hidden-shell"+(aiMode?" rpg-input terminal-composer":"")} onSubmit={e=>{
    e.preventDefault();if(composing.current||e.nativeEvent instanceof KeyboardEvent&&e.nativeEvent.isComposing)return;if(!input.trim())return;
-   if(aiMode){if(!aiBusy)void aiBridge.current?.send(input);return;}
+   if(aiMode){if(!aiBusy&&aiHost)void aiBridge.current?.send(input);return;}
    const cmd=input.trim();if(commands.current[commands.current.length-1]!==cmd){commands.current=[...commands.current.slice(-99),cmd];storeHistory(commands.current);}reverse.current=null;historyIndex.current=commands.current.length;draft.current='';replaceInput('');setOutput(null);
    if('gravityLeave' in document.documentElement.dataset){queue.current.push(cmd);status(lang==='zh'?'已排入佇列；重組後執行':'Queued until reassembly completes');return;}
    execute(cmd);
@@ -71,7 +71,7 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
    <div className="shared-prompt-row"><label className="footer-prompt" onClick={focus}>
     <span className="shell-prompt-name" aria-hidden="true">{aiMode?'eric@ai >':'eric@local:'+cwd+'$'}</span>
     <span className="shell-input-line">
-     <input ref={field} aria-label={aiMode?(zh?'詢問關於 Eric 的問題':'Ask about Eric'):(zh?'本地終端機指令':'Local shell command')} disabled={aiMode&&(aiBusy||!aiHost)} value={input} maxLength={4096} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;syncSelection();}} onChange={e=>{if(aiMode){aiBridge.current?.resetRecall();setInput(e.target.value);syncSelection();return;}reverse.current=null;if(historyIndex.current!==commands.current.length){historyIndex.current=commands.current.length;draft.current=e.target.value;}setInput(e.target.value);setOutput(null);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);discover('shell');syncSelection();}} onBlur={()=>setFocused(false)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint={aiMode?"send":"go"}/>
+     <input ref={field} aria-label={aiMode?(zh?'詢問關於 Eric 的問題':'Ask about Eric'):(zh?'本地終端機指令':'Local shell command')} disabled={aiMode&&aiBusy} value={input} maxLength={4096} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;syncSelection();}} onChange={e=>{if(aiMode){aiBridge.current?.resetRecall();setInput(e.target.value);syncSelection();return;}reverse.current=null;if(historyIndex.current!==commands.current.length){historyIndex.current=commands.current.length;draft.current=e.target.value;}setInput(e.target.value);setOutput(null);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);discover('shell');syncSelection();}} onBlur={()=>setFocused(false)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint={aiMode?"send":"go"}/>
      <span className="shell-measure" ref={mirror} aria-hidden="true"/>
      <span ref={caret} className="caret shell-underline" aria-hidden="true" hidden={aiMode&&aiBusy||focused&&selection.start!==selection.end}>_</span>
     </span>

@@ -93,6 +93,7 @@ try{
  g=approachGravity(g,-1500,1/120);assert.ok(g<260&&g>-1500);
  for(let i=0;i<240;i++)g=approachGravity(g,-1500,1/120);assert.equal(g,-1500);
  assert.equal(approachGravity(-1500,0,1/120,true),0);
+ const {trailCellOccupied}=await build('src/trace-field.ts');let dense=0,edge=0;for(let x=-50;x<50;x++)for(let y=-50;y<50;y++){dense+=Number(trailCellOccupied(x,y,.9));edge+=Number(trailCellOccupied(x,y,.2));}assert(dense>3300&&dense<5000&&edge<dense&&edge>1500,'sparse stable occupancy on unchanged lattice');
  const {moveTrace}=await build('src/trace-motion.ts');
  const glyph={x:30,y:40,vx:0,vy:0};moveTrace(glyph,.05,0,1500,200,500,0);assert.ok(glyph.y>40&&glyph.vy>0);const oldV=glyph.vy;moveTrace(glyph,.05,0,0,200,500,0);assert.equal(glyph.vy,oldV);moveTrace(glyph,.05,0,-1500,200,500,0);assert.equal(glyph.vy,0);
  const edge={x:20,y:499,vx:0,vy:200};moveTrace(edge,.05,0,1500,200,500,0);assert.equal(edge.y,500);assert.ok(edge.vy<0);

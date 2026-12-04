@@ -1,11 +1,12 @@
 // A single displayed canvas. The private backing frame preserves the complete
 // ASCII surface for scene captures. Text protection never replaces a CSS image.
 type Cut={x:number;y:number;width:number;height:number};
-type Frame={raw:HTMLCanvasElement;cuts:Cut[];key:string;painted:boolean;pending:boolean};
+export type TrailGlyph=Cut&{glyph:string;alpha:number;color:string;fontSize:number};
+type Frame={raw:HTMLCanvasElement;cuts:Cut[];trail:TrailGlyph[];key:string;painted:boolean;pending:boolean};
 const frames=new WeakMap<HTMLCanvasElement,Frame>();
 function frame(canvas:HTMLCanvasElement):Frame{
  let f=frames.get(canvas);
- if(!f){f={raw:document.createElement('canvas'),cuts:[],key:'',painted:false,pending:false};frames.set(canvas,f);}
+ if(!f){f={raw:document.createElement('canvas'),cuts:[],trail:[],key:'',painted:false,pending:false};frames.set(canvas,f);}
  return f;
 }
 export function ballBacking(canvas:HTMLCanvasElement,width:number,height:number){
@@ -22,7 +23,15 @@ function present(canvas:HTMLCanvasElement,f:Frame){
  if(canvas.width!==f.raw.width||canvas.height!==f.raw.height){canvas.width=f.raw.width;canvas.height=f.raw.height;}
  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';ctx.drawImage(f.raw,0,0);ctx.globalCompositeOperation='destination-out';
  ctx.setTransform(canvas.width/r.width,0,0,canvas.height/r.height,0,0);
- if(!document.documentElement.dataset.ballSummon)for(const cut of f.cuts)ctx.fillRect(cut.x,cut.y,cut.width,cut.height);
+ if(!document.documentElement.dataset.ballSummon){
+  // Each incoming trail cell overwrites one terminal cell, not a second layer
+  // of translucent glyphs. The immutable backing still owns the original.
+  for(const cell of f.trail)ctx.fillRect(cell.x,cell.y,cell.width,cell.height);
+  ctx.globalCompositeOperation='source-over';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const cell of f.trail){ctx.font='600 '+cell.fontSize+'px "Geist Mono", "SFMono-Regular", Consolas, monospace';ctx.fillStyle=cell.color;ctx.globalAlpha=cell.alpha;ctx.fillText(cell.glyph,cell.x+cell.width/2,cell.y+cell.height/2,cell.width*1.02);}
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-out';for(const cut of f.cuts)ctx.fillRect(cut.x,cut.y,cut.width,cut.height);
+ }
+ canvas.dataset.trailCells=String(document.documentElement.dataset.ballSummon?0:f.trail.length);
  ctx.restore();canvas.dataset.composite='synchronous';canvas.dataset.compositeFrame=String((Number(canvas.dataset.compositeFrame)||0)+1);
 }
 export function publishBallFrame(canvas:HTMLCanvasElement){const f=frame(canvas);f.painted=true;present(canvas,f);}
@@ -32,4 +41,9 @@ export function setBallCuts(canvas:HTMLCanvasElement,cuts:Cut[]){
  // Coalesce geometry updates; keep the previous complete frame until the
  // replacement is synchronously composited. No transient empty mask texture.
  if(!f.pending){f.pending=true;requestAnimationFrame(()=>{f.pending=false;present(canvas,f);});}
+}
+
+export function setBallTrail(canvas:HTMLCanvasElement,cells:TrailGlyph[]){
+ const f=frame(canvas);if(!cells.length&&!f.trail.length)return;
+ f.trail=cells;present(canvas,f);
 }

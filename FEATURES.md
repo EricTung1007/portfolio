@@ -13,7 +13,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C05 | English identity negation, full lowercase `a nurse` / `an engineer` phrase scramble, including article, fixed phrase origin | role-scramble, profile-identity | pure checks + hidden-polish |
 | C06 | Real ray-cast ASCII eight ball, drag, keyboard, inertia, resize, oracle and A/B roll | eight-ball, ball-behavior, ball-state | ball behavior + smoke; shared state across 2D/3D remains bounded |
 | C23 | Enlarged exact-center fixed viewport eight ball (43% background, inference motor), empty window below identity controls illumination and interaction, AI transcript depth, tilted scroll rotation, foreground protection clipped to real visible text, matching trail opacity, double-click/tap face alignment and cross-route continuity | persistent-ball, ball-scroll, eight-ball | pure quaternion checks and persistent-ball Chromium/WebKit; visual review pending |
-| C07 | Global cursor trace, fall under gravity, fade and protection of readable content | cursor-trace, trace-field, trace-motion, trace-protection | unit + gravity zoom; inspect orbit/scene overlap |
+| C07 | Sparse global cursor trace on the ball lattice, single-cell overwrite, fall under gravity, fade and protection of readable content | cursor-trace, trace-field, trace-motion, trace-protection | unit + gravity zoom; inspect orbit/scene overlap |
 | C22 | Shared physical footer input and dock, chronological command/reply history across routes, authored `eric@local` transmissions and `eric@ai` conversation, live model stream vs verified records | terminal-notices, terminal-transmission, hidden-terminal, ChatPanel | pure timing + terminal-transmission browsers; real GPU pending |
 | C08 | Single-line footer shell, one real caret, selection, draft, arrows, Tab, repeated Ctrl+R, IME, clear/exit | hidden-terminal, shell-history | hidden-polish, repair tests |
 | C09 | Read-only VFS: cwd, ls, tree, cat, grep, wc, diff, checksum, suggestions | virtual-shell, shell-paths, terminal-files | pure shell checks |
@@ -26,7 +26,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C16 | D20 exploded oracle, original live canvas cut at its current facing and center, pointer/keyboard, face selection, reversible close | oracle-split, secret-scenes | smoke; face/exit/rapid controls visual review |
 | C17 | Weekly full-text search, highlight/snippet, keyboard selection and route return | App, posts | smoke |
 | C18 | Article Markdown, responsive tables, line-numbered code/copy/expand, sources, resume | article-body, markdown, hidden-layer | smoke + markdown; semantic anchors not implemented |
-| C19 | Local AI profile records and WebGPU LFM3, cache/capability, worker fallback, real stream glyphs, cancel/unload | ChatPanel, hooks, chat-engine, llm.worker | pure/filter/context and profile smoke; actual GPU pending |
+| C19 | Local AI autofocus, initial guide and optional model controls, profile records and WebGPU LFM3, cache/capability, worker fallback, real stream glyphs, cancel/unload | ChatPanel, hooks, chat-engine, llm.worker | pure/filter/context and profile smoke; actual GPU pending |
 | C20 | Build metadata/provenance and executable historical snapshots | build-history, secret-scenes, secret-worlds | build + smoke; loaded-frame handoff visual review |
 | C21 | Recovery, reduced motion, focus ownership, stable scene cleanup | App, secret-scenes, gravity-world | smoke/repair/zoom; real devices pending |
 

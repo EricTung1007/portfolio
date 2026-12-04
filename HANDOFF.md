@@ -2,6 +2,12 @@
 
 Updated 2026-12-04. PR #61 merged; active work: branch `feat/fixed-oracle-continuous-terminal`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
+## Guided AI entry and single-cell trail overwrite (2026-12-04)
+
+AI entry focuses the existing footer input, including direct URL entry; draft input is usable before the lazy AI controller mounts, submission waits for the controller. The navigation click also focuses synchronously for mobile user-gesture restrictions. Browsers may still suppress the software keyboard. No second prompt or forced document scroll. The default view is a concise bilingual guide with immediate record queries, example questions, and opt-in model loading. Model settings open before the ball's reserved window and scroll to their actual region. [help] returns to guidance, [ball] targets the actual window. The ball stays centered, full-sized and interactive only in its empty window; the keyboard may reduce available space without resizing the sphere. 
+
+Trace density is now a stable sparse subset of the original projected lattice (42% core, 30% middle, 20% edge), with unchanged glyph size, origin, brush width and lifetime. Cells inside the ball canvas overwrite their original terminal cell through ball-composite; the outer canvas does not draw them again. Foreground text retains precedence. The raw unmasked ball frame is unchanged for physics, disassembly and scene transitions. Added regression checks for autofocus, guide/model visibility, sparse occupancy and absence of duplicate trail pixels. Prior ec1dbad passed build/unit and browser smoke; latest CI and real-device visual review pending.
+
 ## Stable mobile composite and visible work backlog (2026-12-04)
 
 The persistent ball now renders into an unmounted backing frame and synchronously composites text-line cuts into its one displayed canvas. This replaces per-scroll SVG data-URL masks, a plausible WebKit layer flicker source. Source captures for gravity, billiards and disassembly read the unmasked backing frame. No extra visible ball, reset of orientation or change to stage geometry. Interaction uses a narrow overlap hysteresis; opacity remains continuous. Mobile regression samples canvas dimensions, frame advancement, opacity and mask during repeated scrolling; actual iOS Safari visual review is still needed.

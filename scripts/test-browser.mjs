@@ -75,11 +75,13 @@ try{
  await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.frontPhase==='aligned');
  await page.getByRole('link',{name:'local AI',exact:true}).click();
  await page.locator('.ai-page').waitFor();
+ await page.waitForFunction(()=>document.activeElement===document.querySelector('.site-footer .hidden-shell input'));assert(await page.locator('.ai-guide').isVisible());assert(await page.locator('.local-ai-suggestions button').first().isVisible());
  assert.equal(await page.locator('.ai-heading .muted,.ai-heading .prompt').count(),0);
+ await page.getByRole('button',{name:'[ball]',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.persistent-ball')?.dataset.background==='false');
  await page.waitForFunction(()=>document.querySelector('.persistent-ball[data-context=ai] .ball-canvas')?.dataset.modelWindow==='OFFLINE');await page.getByRole('button',{name:'Show model status'}).click();await page.waitForFunction(()=>Number(document.querySelector('.persistent-ball[data-context=ai] .ball-canvas')?.dataset.statusPainted)>0);
  const aiBall=page.locator('.persistent-ball[data-context=ai] .ball-canvas');
  assert.equal(await aiBall.getAttribute('data-oracle-painted'),'0');
- assert.match(await page.locator('#desk-model-tier option:checked').innerText(),/LFM3 1.7B/);
+ await page.getByRole('button',{name:'[+] load model',exact:true}).click();await page.locator('#desk-model-tier').waitFor();assert.match(await page.locator('#desk-model-tier option:checked').innerText(),/LFM3 1.7B/);assert(await page.locator('#desk-model-tier').evaluate(el=>{const r=el.getBoundingClientRect(),p=el.closest('.chat-scroll').getBoundingClientRect();return r.top>=p.top-1&&r.bottom<=p.bottom+1&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;}),'model select in readable foreground');
  await page.getByRole('button',{name:'Switch language'}).click();
  await page.locator('.rpg-input input').fill('Eric 是誰？');
  await page.locator('.rpg-input button').click();
@@ -151,7 +153,7 @@ try{
  await mobile.screenshot({path:'artifacts/ui/mobile-home.png',fullPage:true});
  const narrow=await browser.newPage({viewport:{width:320,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'});await narrow.goto(base);await narrow.locator('.portrait').waitFor();await narrow.evaluate(()=>document.fonts.ready);assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'320px layout fits');await narrow.getByRole('button',{name:'Switch language'}).click();assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'320px Chinese layout fits');await narrow.close();
  await mobile.goto(base+'#/chat');await mobile.locator('.ai-page').waitFor();
- await mobile.locator('#desk-model-tier').waitFor();assert.equal(await mobile.locator('#desk-model-tier').inputValue(),'mobile');
+ await mobile.waitForFunction(()=>document.activeElement===document.querySelector('.site-footer .hidden-shell input'));await mobile.getByRole('button',{name:'[+] load model',exact:true}).click();await mobile.locator('#desk-model-tier').waitFor();assert.equal(await mobile.locator('#desk-model-tier').inputValue(),'mobile');
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  for(let i=0;i<8;i++){await mobile.locator('.rpg-input input').fill('Who is Eric?');await mobile.locator('.rpg-input button').click();}
  assert(await visible(mobile.locator('.persistent-ball[data-context=ai] .ball-canvas')),'mobile ball visible');

@@ -24,7 +24,7 @@ function present(canvas:HTMLCanvasElement,f:Frame,returning=false){
  if(canvas.width!==f.raw.width||canvas.height!==f.raw.height){canvas.width=f.raw.width;canvas.height=f.raw.height;}
  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';ctx.drawImage(f.raw,0,0);ctx.globalCompositeOperation='destination-out';
  ctx.setTransform(canvas.width/r.width,0,0,canvas.height/r.height,0,0);
- if(returning||!document.documentElement.dataset.ballSummon){
+ if(returning||!document.documentElement.dataset.ballSummon||document.documentElement.dataset.poolPending){
   // Each incoming trail cell overwrites one terminal cell, not a second layer
   // of translucent glyphs. The immutable backing still owns the original.
   const g=f.guard,trail=g?f.trail.filter(cell=>!g.keys.has(Math.round((cell.x+cell.width/2-g.cx)/g.cw)+','+Math.round((cell.y+cell.height/2-g.cy)/g.ch))):f.trail;

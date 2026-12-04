@@ -395,13 +395,13 @@ html[data-secret-scene] .cursor-trace{display:block;z-index:999}
 .site-footer[hidden]{display:none!important}
 .gravity-footer-spacer{display:none}
 html[data-gravity] .gravity-footer-spacer{display:block;height:var(--gravity-footer-space,0px)}
-html[data-gravity] .site-footer{position:fixed;z-index:12;left:0;right:0;bottom:var(--gravity-keyboard,0px);width:100%;max-width:none;box-sizing:border-box;padding:6px max(14px,calc((100vw - 1120px)/2)) calc(5px + env(safe-area-inset-bottom));background:var(--paper);visibility:visible;pointer-events:auto;gap:5px 14px;align-items:center}
+html[data-gravity] .site-footer{position:fixed;z-index:12;left:0;right:0;bottom:var(--terminal-viewport-bottom,0px);width:100%;max-width:none;box-sizing:border-box;padding:6px max(14px,calc((100vw - 1120px)/2)) calc(5px + env(safe-area-inset-bottom));background:var(--paper);visibility:visible;pointer-events:auto;gap:5px 14px;align-items:center}
 html[data-gravity] .site-footer>.footer-terminal{flex:1 1 100%;width:100%}
 html[data-gravity] .site-footer .gravity-transcript{display:block;max-height:min(16vh,120px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
 html[data-gravity] .site-footer .gravity-transcript:empty{display:none}
 html[data-gravity] .site-footer .gravity-transcript pre{max-height:none}
 html[data-gravity] .site-footer>div{gap:10px}
-html[data-gravity] .gravity-bar{bottom:calc(var(--gravity-footer-height,0px) + var(--gravity-keyboard,0px));z-index:12;padding-bottom:0;min-height:38px}
+html[data-gravity] .gravity-bar{bottom:calc(var(--gravity-footer-height,0px) + var(--terminal-viewport-bottom,0px));z-index:12;padding-bottom:0;min-height:38px}
 .gravity-repair-cursor{left:0;top:0;z-index:5;will-change:transform;--builder:var(--accent)}
 .gravity-repair-cursor.build-profile{--builder:#576b88}.gravity-repair-cursor.build-care{--builder:#657848}.gravity-repair-cursor.build-research{--builder:#756389}
 :root[data-theme=dark] .gravity-repair-cursor.build-profile{--builder:#a8bddc}:root[data-theme=dark] .gravity-repair-cursor.build-care{--builder:#c0ce9f}:root[data-theme=dark] .gravity-repair-cursor.build-research{--builder:#c3b4df}
@@ -698,3 +698,16 @@ html[data-gravity-suspended][data-secret-scene=billiards] .gravity-world{pointer
 html[data-gravity-suspended][data-secret-scene=billiards] .gravity-world *{pointer-events:none!important}
 .build-agent-cursor.build-profile,.gravity-repair-cursor.build-profile{--builder:var(--ink)!important}
 .build-agent-cursor.build-profile b,.gravity-repair-cursor.build-profile b{background:var(--ink);color:var(--paper)}
+
+/* Pool preparation locks input but never promotes a background ball before zoom. */
+html[data-ball-summon][data-pool-pending]:not([data-secret-scene]) .persistent-ball{opacity:var(--ball-opacity,.43);z-index:2;transition:none}
+html[data-ball-summon][data-pool-pending]:not([data-secret-scene]) .persistent-ball[data-background=true]{z-index:0}
+
+/* The compact parked team stays visible and never intercepts input. */
+.build-agent-cursor[data-parked=true] b{background:var(--paper);color:var(--builder);border:1px solid var(--builder);margin-top:0;align-self:center}
+
+/* Carried route objects are the original nodes, not animated duplicates. */
+html[data-route-transition]{overflow-x:clip}
+[data-route-reservation]{pointer-events:none!important}
+[data-route-carry]{pointer-events:none!important}
+.build-agent-cursor[data-route-stage=carry] i{visibility:visible}

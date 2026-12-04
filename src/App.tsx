@@ -1,4 +1,7 @@
-import {useEffect,useLayoutEffect,useState,useRef,useCallback,lazy,Suspense,type MutableRefObject,type Dispatch,type SetStateAction} from 'react';
+import {ChatPanel as Chat} from './components/ChatPanel.js';
+import {mountBuildAgents} from './build-agents.js';
+import {syncTerminalViewport} from './terminal-viewport.js';
+import {useEffect,useLayoutEffect,useState,useRef,useCallback,type MutableRefObject,type Dispatch,type SetStateAction} from 'react';
 import type {TerminalMessage} from './terminal-history.js';
 import {SecretScenes,VisitMemory,ProfileBlame} from './secret-scenes.js';
 import {discover} from './visitor-memory.js';
@@ -25,7 +28,7 @@ type Lang='en'|'zh';
 registerWeeklyRows(lang=>getPosts(lang).map(p=>p.date+' | '+p.title).join('\n'));
 registerWeeklyFiles(lang=>getPosts(lang));
 type View='home'|'chat'|'weekly'|`post:${string}`|`missing:${string}`;
-const Chat=lazy(()=>import('./components/ChatPanel.js').then(m=>({default:m.ChatPanel})));
+// Only model initialization/weights remain lazy; route workers carry the real interface.
 const t=(l:Lang,en:string,zh:string)=>l==='zh'?zh:en;
 const base=import.meta.env.BASE_URL;
 const cv=(l:Lang)=>base+(l==='zh'?'CV_zh_TW.pdf':'CV.pdf');
@@ -80,11 +83,12 @@ function Writing({lang,view,search,setSearch}:{lang:Lang;view:View;search:string
 }
 type AIState='idle'|'loading'|'thinking'|'ready'|'error';
 function LocalAI({lang,onState,onProgress,onStream,onStart,input,setInput,terminalBridge,onTranscriptHost,messages,setMessages}:{messages:TerminalMessage[];setMessages:Dispatch<SetStateAction<TerminalMessage[]>>;lang:Lang;onState:(state:AIState)=>void;onProgress:(value:number)=>void;onStream:(text:string)=>void;onStart:()=>void;input:string;setInput:(value:string)=>void;terminalBridge:MutableRefObject<TerminalAIBridge|null>;onTranscriptHost:(node:HTMLDivElement|null)=>void}){
- return <main className="shell ai-page"><div className="ai-chat"><Suspense fallback={<p className="muted">{t(lang,'Loading interface…','正在載入介面…')}</p>}><Chat language={lang} messages={messages} setMessages={setMessages} input={input} setInput={setInput} terminalBridge={terminalBridge} onTranscriptHost={onTranscriptHost} onStateChange={onState} onLoadProgress={onProgress} onGenerationStart={onStart} onGenerationEnd={()=>{}} onStreamDelta={onStream}/></Suspense></div></main>;
+ return <main className="shell ai-page"><div className="ai-chat"><Chat language={lang} messages={messages} setMessages={setMessages} input={input} setInput={setInput} terminalBridge={terminalBridge} onTranscriptHost={onTranscriptHost} onStateChange={onState} onLoadProgress={onProgress} onGenerationStart={onStart} onGenerationEnd={()=>{}} onStreamDelta={onStream}/></div></main>;
 }
 function safePreference(key:string){try{return localStorage.getItem(key);}catch{return null;}}
 function storePreference(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* preferences optional */}}
 export default function App(){
+ useLayoutEffect(mountBuildAgents,[]);
  const [view,setView]=useState<View>(getView),[lang,setLang]=useState<Lang>(()=>safePreference('eric_language')==='zh'?'zh':'en'),[theme,setTheme]=useState<'light'|'dark'>(()=>safePreference('eric_terminal_theme')==='dark'?'dark':'light');
  const [aiVisited,setAiVisited]=useState(view==='chat');
  const [aiDraft,setAIDraft]=useState(''),[aiHost,setAIHost]=useState<HTMLDivElement|null>(null),[aiMessages,setAIMessages]=useState<TerminalMessage[]>([]);
@@ -105,12 +109,12 @@ export default function App(){
  useEffect(()=>{
   const el=headerRef.current;if(!el)return;
   let frame=0,stageWidth=0;
-  const update=()=>{frame=0;const root=document.documentElement,height=el.getBoundingClientRect().height+'px',viewport=(window.visualViewport?.height??window.innerHeight)+'px';
-   root.style.setProperty('--terminal-viewport-bottom',Math.max(0,innerHeight-(window.visualViewport?.height??innerHeight)-(window.visualViewport?.offsetTop??0))+'px');
+  const update=()=>{frame=0;const root=document.documentElement,height=el.getBoundingClientRect().height+'px';
+   syncTerminalViewport();
    // The scene uses layout-viewport geometry, not the transient keyboard viewport.
-   if(stageWidth!==innerWidth||!matchMedia('(pointer:coarse)').matches){stageWidth=innerWidth;root.style.setProperty('--stage-viewport-height',innerHeight+'px');}if(root.style.getPropertyValue('--site-header-height')!==height)root.style.setProperty('--site-header-height',height);if(root.style.getPropertyValue('--app-viewport-height')!==viewport)root.style.setProperty('--app-viewport-height',viewport);};
+   if(stageWidth!==innerWidth||!matchMedia('(pointer:coarse)').matches){stageWidth=innerWidth;root.style.setProperty('--stage-viewport-height',innerHeight+'px');}if(root.style.getPropertyValue('--site-header-height')!==height)root.style.setProperty('--site-header-height',height);};
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
-  update();const observer=new ResizeObserver(schedule);observer.observe(el);window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);};
+  update();const observer=new ResizeObserver(schedule);observer.observe(el);window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);};
  },[]);
  useEffect(()=>{
   const previous=history.scrollRestoration;history.scrollRestoration='manual';
@@ -134,7 +138,6 @@ export default function App(){
     return;
    }
    old?.(animate);
-   if(to==='chat')void import('./components/ChatPanel.js').catch(()=>{});
    const commit=()=>{
     if(ticket!==routeTicket.current||getView()!==to)return;
     if(root.dataset.secretScene||root.dataset.gravity){routeCancel.current?.();routeCancel.current=null;go();return;}
@@ -194,7 +197,7 @@ export default function App(){
  useEffect(()=>{document.documentElement.lang=lang==='zh'?'zh-Hant':'en';storePreference('eric_language',lang);},[lang]);
  useEffect(()=>{document.documentElement.dataset.theme=theme;storePreference('eric_terminal_theme',theme);document.querySelector('meta[name=theme-color]')?.setAttribute('content',getComputedStyle(document.documentElement).getPropertyValue('--paper').trim());},[theme]);
  const isWriting=view==='weekly'||view.startsWith('post:');
- return <><SecretScenes lang={lang} view={view}/><MorseSignal/><HiddenLayer lang={lang} view={view} theme={theme} filename={filename}/><CursorTrace enabled/><header ref={headerRef} className={'site-header'+(reading?' reading-header':'')}><div className="header-inner"><a href="#/portfolio" className="brand" aria-label={t(lang,"Home · top","首頁頂端")} onClick={e=>{if(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();window.dispatchEvent(new CustomEvent('portfolio-route-restore',{detail:{hash:'#/portfolio',scroll:0}}));}}>eric<span>{filename.slice(4)}</span></a><nav aria-label={t(lang,'Navigation','導航')}><a href="#/portfolio" aria-label={t(lang,'work','作品')} aria-current={view==='home'?'page':undefined}>{t(lang,'work','作品')}</a><a href="#/chat" aria-label={t(lang,'local AI','本地 AI')} aria-current={view==='chat'?'page':undefined} onPointerEnter={()=>{void import('./components/ChatPanel.js');}} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!gravity)footerRef.current?.querySelector<HTMLInputElement>('.hidden-shell input')?.focus({preventScroll:true});}}>{t(lang,'local AI','本地 AI')}</a><a href="#/weekly" aria-label={t(lang,'writing','週刊')} aria-current={isWriting?'page':undefined}>{t(lang,'writing','週刊')}</a><a href={cv(lang)} aria-label={t(lang,'CV','履歷')} target="_blank" rel="noopener noreferrer">{t(lang,'CV','履歷')} ↗</a></nav><div className="preferences"><button aria-label={(lang==='en'?'繁 ':'EN ')+t(lang,'Switch language','切換語言')} onClick={()=>{suppressBuildAnimation();const blocks=Array.from(document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)'));const i=blocks.findIndex(b=>b.getBoundingClientRect().bottom>100),offset=i>=0?blocks[i].getBoundingClientRect().top:0;setLang(l=>l==='en'?'zh':'en');if(i>=0)requestAnimationFrame(()=>{const next=document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)')[i];if(next)window.scrollTo({top:scrollY+next.getBoundingClientRect().top-offset,behavior:'instant'});});}}>{lang==='en'?'繁':'EN'}</button><button aria-label={t(lang,'Switch theme','切換主題')} onClick={()=>setTheme(v=>v==='light'?'dark':'light')} title={moonTitle(lang)}><MoonGlyph/></button></div></div></header>
+ return <><SecretScenes lang={lang} view={view}/><MorseSignal/><HiddenLayer lang={lang} view={view} theme={theme} filename={filename}/><CursorTrace enabled/><header ref={headerRef} className={'site-header'+(reading?' reading-header':'')}><div className="header-inner"><a href="#/portfolio" className="brand" aria-label={t(lang,"Home · top","首頁頂端")} onClick={e=>{if(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();window.dispatchEvent(new CustomEvent('portfolio-route-restore',{detail:{hash:'#/portfolio',scroll:0}}));}}>eric<span>{filename.slice(4)}</span></a><nav aria-label={t(lang,'Navigation','導航')}><a href="#/portfolio" aria-label={t(lang,'work','作品')} aria-current={view==='home'?'page':undefined}>{t(lang,'work','作品')}</a><a href="#/chat" aria-label={t(lang,'local AI','本地 AI')} aria-current={view==='chat'?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!gravity)footerRef.current?.querySelector<HTMLInputElement>('.hidden-shell input')?.focus({preventScroll:true});}}>{t(lang,'local AI','本地 AI')}</a><a href="#/weekly" aria-label={t(lang,'writing','週刊')} aria-current={isWriting?'page':undefined}>{t(lang,'writing','週刊')}</a><a href={cv(lang)} aria-label={t(lang,'CV','履歷')} target="_blank" rel="noopener noreferrer">{t(lang,'CV','履歷')} ↗</a></nav><div className="preferences"><button aria-label={(lang==='en'?'繁 ':'EN ')+t(lang,'Switch language','切換語言')} onClick={()=>{suppressBuildAnimation();const blocks=Array.from(document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)'));const i=blocks.findIndex(b=>b.getBoundingClientRect().bottom>100),offset=i>=0?blocks[i].getBoundingClientRect().top:0;setLang(l=>l==='en'?'zh':'en');if(i>=0)requestAnimationFrame(()=>{const next=document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)')[i];if(next)window.scrollTo({top:scrollY+next.getBoundingClientRect().top-offset,behavior:'instant'});});}}>{lang==='en'?'繁':'EN'}</button><button aria-label={t(lang,'Switch theme','切換主題')} onClick={()=>setTheme(v=>v==='light'?'dark':'light')} title={moonTitle(lang)}><MoonGlyph/></button></div></div></header>
  <PersistentBall lang={lang} view={view} state={aiState} stream={aiStream} loadProgress={aiProgress}/>
  <VisitMemory lang={lang} view={view}/><ProfileBlame lang={lang} view={view}/>
  {view==='home'&&<Home lang={lang}/>}

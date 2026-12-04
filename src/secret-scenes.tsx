@@ -12,7 +12,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
  useEffect(()=>{
   let deferred:Scene|null=null,deferredRoute='',beforeRepairPaint=0;
   const html=document.documentElement;
-  const clearHandoff=()=>{delete html.dataset.sceneHandoff;delete html.dataset.ballSummon;};
+  const clearHandoff=()=>{delete html.dataset.sceneHandoff;delete html.dataset.ballSummon;delete html.dataset.poolPending;};
  const activate=(e:Event)=>{
    const mode=(e as CustomEvent<string>).detail;
    if(running.current||pending.current||deferred)return;
@@ -23,7 +23,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
    }
    if(html.dataset.gravity){deferred=mode;deferredRoute=location.hash;beforeRepairPaint=Number(document.querySelector<HTMLCanvasElement>('.persistent-ball canvas')?.dataset.paintCount)||0;html.dataset.sceneHandoff=mode;html.dataset.ballSummon='true';priorFocus.current=document.activeElement as HTMLElement|null;if(priorFocus.current?.matches('input,textarea,[contenteditable]'))priorFocus.current.blur();window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
    const handoff=html.dataset.sceneHandoff===mode;
-   pending.current=mode;sceneHash.current=location.hash;html.dataset.ballSummon='true';if(!handoff)priorFocus.current=document.activeElement as HTMLElement|null;
+   pending.current=mode;sceneHash.current=location.hash;if(mode==='billiards')html.dataset.poolPending='true';html.dataset.ballSummon='true';if(!handoff)priorFocus.current=document.activeElement as HTMLElement|null;
    // On touch devices, close the terminal keyboard before measuring the game viewport.
    if(priorFocus.current?.matches('input,textarea,[contenteditable]'))priorFocus.current.blur();
    // The persistent source exists on every route. No forced trip via the homepage.
@@ -36,7 +36,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
     const r=ball.getBoundingClientRect(),cy=r.top+(Number(ball.dataset.ballCenterY)||r.height*.49),radius=Number(ball.dataset.ballDiameter)/2||r.height*.4,key=[r.left,r.top,r.width,r.height,window.visualViewport?.height].map(n=>Math.round(Number(n)||0)).join(',');if(key===lastRect)stable++;else stable=0;lastRect=key;
     const viewportReady=cy-radius>=0&&cy+radius<=innerHeight&&ball.width>0&&Number(ball.dataset.ballDiameter)>0;
     const repairedFrame=!handoff||Number(ball.dataset.paintCount)>beforeRepairPaint;
-    if((viewportReady&&repairedFrame&&stable>=(handoff?1:3)&&now-start>=(handoff?0:330))||now-start>1100||matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if((viewportReady&&repairedFrame&&stable>=(mode==='billiards'?1:3))||(ball.width>0&&Number(ball.dataset.ballDiameter)>0&&(now-start>1100||matchMedia('(prefers-reduced-motion: reduce)').matches))){
      running.current=true;pending.current=null;if(mode==='billiards')html.style.setProperty('--pool-source','1');setSource(ball);setScene(mode);discover(mode);return;
     }frame.current=requestAnimationFrame(locate);
    };frame.current=requestAnimationFrame(locate);
@@ -53,7 +53,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
   window.addEventListener('keydown',block);
   return()=>{document.body.style.overflow=old;delete document.documentElement.dataset.secretScene;root?.removeAttribute('inert');window.removeEventListener('keydown',block);};
  },[scene]);
- const close=(href?:string)=>{delete document.documentElement.dataset.sceneHandoff;delete document.documentElement.dataset.ballSummon;setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{gravityReturn.current?.();gravityReturn.current=null;const changed=location.hash!==sceneHash.current;if(href&&!changed)location.hash=href;window.dispatchEvent(new Event('portfolio-scene-closed'));if(href||changed)return;const f=priorFocus.current;if(f?.isConnected&&f.getClientRects().length&&f.getBoundingClientRect().top>=0&&f.getBoundingClientRect().bottom<=innerHeight&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.persistent-ball[data-background=false] .ball-canvas')?.focus({preventScroll:true});});};
+ const close=(href?:string)=>{delete document.documentElement.dataset.sceneHandoff;delete document.documentElement.dataset.ballSummon;delete document.documentElement.dataset.poolPending;setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{gravityReturn.current?.();gravityReturn.current=null;const changed=location.hash!==sceneHash.current;if(href&&!changed)location.hash=href;window.dispatchEvent(new Event('portfolio-scene-closed'));if(href||changed)return;const f=priorFocus.current;if(f?.isConnected&&f.getClientRects().length&&f.getBoundingClientRect().top>=0&&f.getBoundingClientRect().bottom<=innerHeight&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.persistent-ball[data-background=false] .ball-canvas')?.focus({preventScroll:true});});};
  if(!scene)return null;
  return createPortal(scene==='billiards'?<Billiards lang={lang} source={source} onClose={close}/>:<OracleSplit lang={lang} source={source} onClose={close}/>,document.body);
 }

@@ -69,3 +69,7 @@ ID 18 is not registered. Never silently renumber existing eggs or count historic
 Shared object implementation and remaining visual boundaries: [TRANSITIONS.md](TRANSITIONS.md). `ball-geometry.ts`, `ball-material.ts` and `route-assembly.ts` share pose, shell/window projection and real DOM reveal; builders share exact scroll-following insertion and the common prompt uses natural width.
 
 Builder and gravity-repair display labels share `src/agent-labels.ts` (eric, engineering/工程, nursing/護理, academia/學術); internal research identity remains unchanged.
+
+Builder lifecycle: the four persistent application-owned cursors depart from and return to fixed upper-right berths, including on task-free routes. No automatic departure/removal after finishing. Reduced motion and exclusive physical scenes retain their prior ownership rules.
+
+Ordinary route transitions: the persistent builder team physically carries real visible blocks beyond the screen and back, with semantic assignments and the existing ball/input retained. The special-scene clipping path remains separate because its camera is the owner.

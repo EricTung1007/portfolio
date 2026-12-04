@@ -29,6 +29,141 @@ Vite prints the local development URL. The output is `dist/` and uses relative a
 
 The footer is a small read-only virtual shell, not a real OS shell. Local AI uses the same mounted input, caret, width and footer dock; its shared chronological command/reply transcript follows both sessions and preserves AI and shell drafts separately. AI entry focuses that input and presents immediate profile-query examples, optional model loading, and a separate interactive ball window. Try `help`, `pwd`, `ls`, `cd projects`, `ls`, or `cat profile.en`. Arrow Up/Down recall commands; Tab completes; Ctrl+R searches backwards. `ls .eggs` shows the discovery index without revealing locked entries. Gravity and games are optional experiences; the ordinary CV and navigation never require discovering them.
 
+## Terminal command reference
+
+Use the footer prompt `eric@local:~# eric.exe / portfolio
+
+Eric Tung's personal portfolio: software engineering, nursing, research, and local-first AI. The public website is a static React application with a terminal-inspired interface, bilingual content, and a collection of deliberately discoverable interactions. Its eight ball is one enlarged persistent ASCII-rendered object at the exact horizontal and vertical viewport center shared by every route. The homepage's empty window follows the identity and precedes the work; only its overlap with the stationary ball illuminates and activates it. Elsewhere the ball remains visible as a masked background (43% minimum opacity, shared with the cursor trail; hidden terminal history does not mask it). The stable displayed canvas composites foreground cuts and sparse aligned cursor-trail cell overwrites synchronously, preserving the complete private frame for scene handoffs. AI idle rotation mirrors the scroll axis by 30 degrees; real generation turns the existing sphere toward its upright status window, and disassembly separates the live source canvas without changing its facing. The interactive portrait toggles its reversible identity state on a single click/tap (or native keyboard activation), between Eric Tung and his localized real name (Che-Hao,Tung / 董哲豪), with three borderless native-ratio images. The separate automatic afterimage uses its original image and lasts 60 ms; manual portrait selection uses a separate asset.
+
+**Site:** https://erictung1007.github.io/portfolio/  
+**Start here:** [HANDOFF.md](HANDOFF.md) for the implementation and current engineering state. [FEATURES.md](FEATURES.md) is the maintained feature register (contains spoilers).
+
+## Develop locally
+
+Requirements: Node.js 22, npm, Git, and Poppler (`pdftotext`, `pdfinfo`). Install Poppler with `brew install poppler` on macOS or `sudo apt-get install poppler-utils` on Ubuntu. On Windows use WSL or add Poppler binaries to PATH. A first build may download pinned fonts and npm packages.
+
+```sh
+npm ci
+npm run dev
+npm run build
+npm run preview
+```
+
+Vite prints the local development URL. The output is `dist/` and uses relative asset URLs. `npm run build:archive` additionally builds historical Git revisions and requires access to their Git objects and dependencies. The normal build generates public-profile provenance and an archive manifest; missing historical builds are represented honestly, not replaced with fabricated screenshots. The CI build job builds the historical pages once and shares its artifact with the browser jobs. Do not manually edit `src/resume.generated.ts`: `scripts/sync-resume.mjs` extracts `public/CV.pdf`.
+
+## User-facing application
+
+| Route | Purpose |
+|---|---|
+| `#/portfolio` | Work, profile, experience, research, education and CV |
+| `#/chat` | Evidence-grounded profile questions and opt-in WebGPU local inference |
+| `#/weekly` | Bilingual weekly publications with full-text search |
+| `#/writing/<slug>` | Article reader with code/table controls and reading memory |
+
+The footer is a small read-only virtual shell, not a real OS shell. Local AI uses the same mounted input, caret, width and footer dock; its shared chronological command/reply transcript follows both sessions and preserves AI and shell drafts separately. AI entry focuses that input and presents immediate profile-query examples, optional model loading, and a separate interactive ball window. Try `help`, `pwd`, `ls`, `cd projects`, `ls`, or `cat profile.en`. Arrow Up/Down recall commands; Tab completes; Ctrl+R searches backwards. `ls .eggs` shows the discovery index without revealing locked entries. Gravity and games are optional experiences; the ordinary CV and navigation never require discovering them.
+
+. Type a command and press Enter (or tap `[enter]`). This is a read-only virtual filesystem for the portfolio, not a system shell. In Local AI (`eric@ai >`), prefix a command with a literal dollar sign and space, e.g. `$ help`, to explicitly request shell execution instead of a profile answer. Some distinctive commands are also recognized without the prefix. AI commands are unavailable while the model is loading or generating. AI command execution uses its own default home directory; persistent working-directory navigation and shell completion belong to the local prompt.
+
+### General commands
+
+| Command | Description |
+|---|---|
+| `help`, `man portfolio` | Show the built-in command help |
+| `whoami` | Display the public profile identity and tagline |
+| `pwd` | Print the current virtual directory |
+| `cd [directory]` | Change directory; no argument returns home. Use `cd ..`, `cd ~` or an absolute virtual path |
+| `ls [directory]` | List virtual files and directories |
+| `ls -a [directory]` | Include hidden files |
+| `tree`, `tree .` | Show the current directory's entries in tree form |
+| `cat <file>` | Read a public virtual file or record |
+| `grep [-i] [-F] [-n] <pattern> <file>` | Find lines containing a literal, case-insensitive pattern; `-n` adds line numbers |
+| `wc -l <file>` | Count lines in a virtual file |
+| `diff <file1> <file2>` | Compare two virtual files line by line |
+| `checksum <file>` | Compute the FNV-1a checksum of a public virtual file; not a cryptographic hash |
+| `find . -name '.*'` | List hidden entries at the virtual root (double quotes also accepted) |
+| `date` | Display the current local date and time |
+| `uptime` | Display elapsed page-session time |
+| `uname` | Display the browser/platform-derived device filename |
+| `clear` | Clear the current session's displayed command output (AI messages when explicitly used in AI) |
+| `exit` | Clear local command output, return the local shell to home and dismiss focus; in AI, dismiss the submitted command without clearing the conversation |
+
+### Virtual files
+
+| Command | Content |
+|---|---|
+| `cat profile.en` / `cat profile.zh` | English / Traditional Chinese public profile JSON |
+| `cat projects` | Project summary |
+| `cat experience` | Experience summary |
+| `cat research` | Publications and education summary |
+| `cat weekly` | Weekly publication index |
+| `cat CV.pdf` | Open the CV for the current interface language |
+| `cd projects`, `cd experience`, `cd research`, `cd weekly` | Browse individual records using `ls` and `cat <filename>` |
+| `diff profile.en profile.zh` | Compare the two public profile records |
+
+Pipelines support up to eight stages using the implemented subset of `cat`, `ls`, `grep`, `wc -l`, and `diff`. Example:
+
+```sh
+cat experience | grep AI | wc -l
+grep -n "software" profile.en
+```
+
+### Gravity
+
+| Command | Effect |
+|---|---|
+| `gravity enabled`, `gravity on` | Earth gravity |
+| `gravity moon` | Lunar gravity |
+| `gravity zero`, `gravity space` | Zero gravity / orbital mode |
+| `gravity australia`, `gravity aus`, `gravity reverse`, `reverse gravity` | Reverse gravity (AUS) |
+| `gravity reset`, `gravity off` | Repair and restore the page |
+| `cat .gravity` | Display the in-site gravity command guide |
+
+The compact terminal remains available in gravity mode. Switch modes with the command or the gravity selector. On mobile the prompt follows the keyboard. Billiards borrows the ball from the active gravity world and returns it to that world on exit.
+
+<details>
+<summary>Games, hidden commands and visitor memory (spoilers)</summary>
+
+| Command | Effect |
+|---|---|
+| `billiards`, `billiards --8ball`, `pool` | Open the ASCII eight-ball game |
+| `disassemble`, `disassemble 8ball` | Open the oracle disassembly scene |
+| `fortune` | Read an oracle answer |
+| `instrument` | Open the oracle instrument |
+| `sbar` | Open the SBAR (Situation, Background, Assessment, Recommendation) panel |
+| `moon` | Display the current lunar phase and illumination |
+| `cat .answer`, `42`, `0x2a` | Discover the hidden answer |
+| `cat .plan` | Read the design principles |
+| `cat .sig` | Display the public profile checksum and record counts |
+| `cat .dream` | Link to the hidden dream page |
+| `cat .history`, `time travel` | Link to the historical portfolio archive |
+| `cat .morse`, `morse` | Start the Morse transmission |
+| `sudo` | Return a playful response; grants no privileges |
+| `git blame` | Inspect public record provenance |
+| `git diff --since-last-visit` | Compare with the previous recorded revision, when available |
+| `cat .visit` | Display locally recorded visitor information |
+| `ls .eggs`, `ls -a .eggs`, `tree .eggs` | List discoveries without revealing locked entries |
+| `cd .eggs` | Browse the discovery directory |
+| `cat .eggs/<ID-or-name>` | Read a discovery; undiscovered entries require confirmation |
+| `cat .eggs/<ID-or-name> --spoiler` | Explicitly reveal the selected discovery |
+| `forget` | Explain what local visitor data can be cleared |
+| `forget --confirm` | Clear local visit, reading, oracle and discovery records; preserves pool saves, shell recall and language/theme preferences |
+
+</details>
+
+### Keyboard shortcuts
+
+| Shortcut | Behavior |
+|---|---|
+| Enter | Submit the current command |
+| Up / Down | Recall commands or AI prompts, depending on the active session |
+| Tab | Complete a local command or virtual path when matches exist |
+| Ctrl+R | Search local command history backwards |
+| Ctrl+L | Clear local command output |
+| Ctrl+C | Cancel the local input line when no text is selected |
+| Escape | Dismiss terminal focus, restore gravity, or close the active scene, depending on context |
+
+The reference follows the implemented handlers in [virtual-shell.ts](src/virtual-shell.ts), [easter-eggs.ts](src/easter-eggs.ts), [hidden-terminal.tsx](src/hidden-terminal.tsx), and [ChatPanel.tsx](src/components/ChatPanel.tsx). It documents supported syntax rather than promising full POSIX shell compatibility.
+
 ## Architecture
 
 | Area | Entry points |
@@ -91,3 +226,9 @@ Maintainers: [TRANSITIONS.md](TRANSITIONS.md) records the transition contract, f
 The oracle, scroll and AI motors and pool camera share quaternion geometry and the same sampled shell/window material. Normal navigation and physical scene chrome share the real block retraction/reveal primitive. Builder roles: eric (identity and recent writing), engineering/工程 (software projects), nursing/護理 (clinical/career records), academia/學術 (research, publications and education; stable internal ID: research). Typing agents track their insertion directly during scrolling; the terminal uses a natural-width prompt with one character space before the live input.
 
 The eric.exe brand returns to the home route at scroll zero. Billiards borrows and returns the actual gravity ball without repairing the suspended world; the original gravity mode and world resume on close. Hidden terminal history has neither a pointer hitbox nor a reserved physics obstacle. Four shared cursor identities (eric, engineering, nursing, academia) build and repair; repair cursors follow their actual offscreen work.
+
+The live gravity command row and AI composer share one visual-viewport bottom anchor; mobile keyboard resize and pan move the existing row without resetting the simulation.
+
+The four builder cursors are application-owned. They start in a compact upper-right dock, depart for visible work, and return to their assigned berths when waiting or finished. The same nodes remain available across normal routes even when no construction tasks are registered. Gravity and secret scenes keep their existing exclusive visual ownership; reduced motion suppresses decorative cursors.
+
+Ordinary navigation uses the existing four builders to carry actual foreground blocks outside the viewport and bring the new route in. AI uses Eric and engineering; writing uses Eric, academia and engineering; home follows its four content owners. The shared ball stays at its current pose, and the same prompt/header survive. Model inference still loads only on request.

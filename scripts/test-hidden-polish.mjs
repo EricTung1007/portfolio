@@ -43,9 +43,15 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const frames=await page.evaluate(()=>window.portraitFrames),on=frames.find(f=>f.visible),off=frames.find(f=>!f.visible&&f.at>=on.at);
   assert(on.aligned,'aligned portrait frames');assert(off.at-on.at>=100&&off.at-on.at<=400,'brief afterimage duration');
   assert.equal(await son.isVisible(),false);
-  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.ambiguous-role')?.textContent?.includes('Ceci n’est pas'));
+  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.ambiguous-role')?.textContent?.includes('This is not'));
   await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
-  await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='un infirmier');
+  await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='an ENGINEER');
+  const roleBox=await page.locator('.role-word').boundingBox();
+  await page.waitForFunction(()=>{const el=document.querySelector('.role-ink');const word=el?.querySelector('.role-letters')?.textContent;return el?.dataset.scrambling==='true'&&/^[A-Z]{5}$/.test(word??'')&&word!=='NURSE';});
+  await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='a NURSE'&&document.querySelector('.role-ink')?.dataset.scrambling==='false');
+  const nurseBox=await page.locator('.role-word').boundingBox();assert(Math.abs(roleBox.width-nurseBox.width)<1&&Math.abs(roleBox.height-nurseBox.height)<1,'role substitution preserves layout');
+  await page.waitForFunction(()=>{const el=document.querySelector('.role-ink');return el?.dataset.scrambling==='true'&&/^[A-Z]{8}$/.test(el.querySelector('.role-letters')?.textContent??'');});
+  await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='an ENGINEER'&&document.querySelector('.role-ink')?.dataset.scrambling==='false');
   await page.screenshot({path:'artifacts/ui/portrait-'+name+'.png'});
   await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
   await page.getByRole('button',{name:'Rotate left',exact:true}).tap();await wrap.evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));await page.waitForFunction(()=>window.portraitFrames.filter(f=>f.visible).length>=2);await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');

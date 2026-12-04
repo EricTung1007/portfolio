@@ -82,3 +82,5 @@
 .role-word{display:inline-grid;grid-template-areas:"word";vertical-align:baseline;color:var(--accent)}
 .role-reserve,.role-ink{grid-area:word;white-space:nowrap}.role-reserve{visibility:hidden}
 .role-static{color:var(--accent)}
+.role-word{color:inherit}.role-letters{color:var(--accent)}
+.role-ink[data-scrambling=true] .role-letters{opacity:.82}

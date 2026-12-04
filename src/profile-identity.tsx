@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {discover} from './visitor-memory.js';
 import {portraitEncounter,consumePortrait,PORTRAIT_DWELL,PORTRAIT_FLASH,PORTRAIT_RETURN_GAP,PORTRAIT_COOLDOWN} from './portrait-memory.js';
 import {SON_SRC} from './hidden-layer.js';
+import {scrambleRole,roleArticle,ROLE_TRANSITION_MS,type Profession} from './role-scramble.js';
 type Lang='en'|'zh';
 const EN='Eric Tung',ZH='董哲豪';
 export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
@@ -60,20 +61,33 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
  </button><div className="profile-name"><h1 className="identity-name" aria-label={chinese?ZH:EN} data-rewriting={typing?'true':'false'}><span className="identity-reserve" aria-hidden="true">{EN}</span><span className="identity-ink" aria-hidden="true">{name}{typing&&<span className="caret identity-caret">_</span>}</span></h1><p className="role">{chinese?<AmbiguousRole/>:role}</p></div></div>;
 }
 
-/** Only the profession changes. Keep the sentence and its width stable. */
+/** The fixed sentence stays legible while the profession resolves from random letters. */
 function AmbiguousRole(){
- const [phase,setPhase]=useState<'engineer'|'nurse'>('engineer'),[reducedMotion,setReducedMotion]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const [display,setDisplay]=useState<{role:Profession;text:string;scrambling:boolean}>({role:'ENGINEER',text:'ENGINEER',scrambling:false});
+ const [reducedMotion,setReducedMotion]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
  const root=useRef<HTMLSpanElement>(null);
  useEffect(()=>{
-  const node=root.current;if(!node)return;const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let visible=false,timer=0,step=0;
-  // Uneven, restrained substitutions evoke a terminal unable to settle on a label.
-  const durations=[1650,240,1100,280,1900,410,1250];
-  const stop=()=>clearTimeout(timer);
-  const start=()=>{stop();setReducedMotion(reduced.matches);if(!visible||document.hidden||reduced.matches)return;const next=()=>{setPhase(p=>p==='engineer'?'nurse':'engineer');timer=window.setTimeout(next,durations[++step%durations.length]);};timer=window.setTimeout(next,durations[step%durations.length]);};
-  const observer=new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);start();},{threshold:.5});observer.observe(node);
-  reduced.addEventListener('change',start);document.addEventListener('visibilitychange',start);
-  return()=>{clearTimeout(timer);observer.disconnect();reduced.removeEventListener('change',start);document.removeEventListener('visibilitychange',start);};
+  const node=root.current;if(!node)return;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let visible=false,timer=0,step=0,role:Profession='ENGINEER';
+  const holds=[2000,1750,2300,1900];
+  const stop=()=>{clearTimeout(timer);timer=0;};
+  const hold=()=>{timer=window.setTimeout(transition,holds[step++%holds.length]);};
+  function transition(){
+   const target:Profession=role==='ENGINEER'?'NURSE':'ENGINEER',from=performance.now();
+   role=target;
+   const tick=()=>{const p=Math.min(1,(performance.now()-from)/ROLE_TRANSITION_MS);
+    setDisplay({role:target,text:scrambleRole(target,p),scrambling:p<1});
+    if(p<1)timer=window.setTimeout(tick,45);else hold();
+   };tick();
+  }
+  const sync=()=>{stop();setReducedMotion(reduced.matches);
+   setDisplay({role,text:role,scrambling:false});
+   if(visible&&!document.hidden&&!reduced.matches)hold();
+  };
+  const observer=new IntersectionObserver(entries=>{const next=entries.some(e=>e.isIntersecting&&e.intersectionRatio>=.5);if(next!==visible){visible=next;sync();}},{threshold:.5});
+  observer.observe(node);reduced.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);
+  return()=>{stop();observer.disconnect();reduced.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
  },[]);
- return <span ref={root} className="ambiguous-role" aria-label="Ceci n’est ni un ingénieur ni un infirmier"><span aria-hidden="true">Ceci n’est pas {!reducedMotion?<span className="role-word"><span className="role-reserve" aria-hidden="true">un ingénieur</span><span className="role-ink">{phase==='engineer'?'un ingénieur':'un infirmier'}</span></span>:<span className="role-static">un ingénieur / un infirmier</span>}</span></span>;
+ return <span ref={root} className="ambiguous-role" lang="en" aria-label="This is not an engineer. This is not a nurse."><span aria-hidden="true">This is not {!reducedMotion?<span className="role-word"><span className="role-reserve">an ENGINEER</span><span className="role-ink" data-scrambling={display.scrambling}>{roleArticle(display.role)} <span className="role-letters">{display.text}</span></span></span>:<span className="role-static">an ENGINEER / a NURSE</span>}</span></span>;
 }

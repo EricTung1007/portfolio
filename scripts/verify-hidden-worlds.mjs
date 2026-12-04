@@ -7,6 +7,15 @@ import assert from 'node:assert/strict';
 const dir=mkdtempSync(join(tmpdir(),'hidden-worlds-test-'));
 try{
  const build=async entry=>{const target=join(dir,entry.split('/').pop().replace(/\.ts$/,'.mjs'));execFileSync('./node_modules/.bin/esbuild',[entry,'--bundle','--platform=node','--format=esm','--outfile='+target],{stdio:'inherit'});return import(pathToFileURL(target).href);};
+ const {scrambleRole,roleArticle}=await build('src/role-scramble.ts');
+ for(const role of ['ENGINEER','NURSE']){
+  const start=scrambleRole(role,0,()=>.3),middle=scrambleRole(role,.5,()=>.3);
+  assert.equal(start.length,role.length);assert.match(start,/^[A-Z]+$/);assert.notEqual(start,role);
+  assert.equal(middle.slice(0,Math.floor(role.length/2)),role.slice(0,Math.floor(role.length/2)));
+  assert.notEqual(middle,role);assert.equal(scrambleRole(role,1),role);
+ }
+ assert.equal(roleArticle('ENGINEER'),'an');assert.equal(roleArticle('NURSE'),'a');
+ console.log('PASS profession scramble resolves uppercase letters and correct English articles');
  const {rack,shoot,step,settle,place,canPlace,remaining,computerShot,computerPlacement,serializeMatch,deserializeMatch,firstContact,W,H,R}=await build('src/billiards-engine.ts');
  const {tableLayout,toScreen,toTable,aimAt}=await build('src/billiards-camera.ts');
  for(const [w,h,vertical] of [[1440,760,false],[374,600,true],[304,420,true],[600,270,false],[768,900,true]]){

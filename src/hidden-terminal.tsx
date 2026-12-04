@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {useTerminalCaret} from './terminal-caret.js';
 import {TerminalNotices,useTerminalNotices} from './terminal-transmission.js';
 import {loadHistory,storeHistory,reverseHistory} from './shell-history.js';
 import {completeShell} from './virtual-shell.js';
@@ -18,10 +19,7 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
  // The original prompt is always the input. No expanding panel or second cursor.
  const focus=()=>field.current?.focus({preventScroll:true});
  useEffect(()=>{const h=()=>{if(!document.documentElement.dataset.gravity)form.current?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});focus();};window.addEventListener('portfolio-shell-open',h);return()=>window.removeEventListener('portfolio-shell-open',h);},[]);
- useEffect(()=>{const el=field.current,m=mirror.current,c=caret.current;if(!el||!m||!c)return;
-  const position=()=>{m.textContent=input.slice(0,selection.start)||'';const x=m.getBoundingClientRect().width-el.scrollLeft;c.style.left=Math.max(0,Math.min(el.clientWidth-2,x))+'px';};
-  position();const observer=new ResizeObserver(position);observer.observe(el);el.addEventListener('scroll',position,{passive:true});document.fonts.ready.then(position);return()=>{observer.disconnect();el.removeEventListener('scroll',position);};
- },[input,selection.start]);
+ useTerminalCaret(input,selection.start,field,mirror,caret);
  const replaceInput=(value:string)=>{setInput(value);setSelection({start:value.length,end:value.length});requestAnimationFrame(()=>{field.current?.setSelectionRange(value.length,value.length);syncSelection();});};
  const clear=()=>{setInput('');setSelection({start:0,end:0});setOutput(null);setTranscript([]);historyIndex.current=commands.current.length;draft.current='';};
  const status=(message:string)=>window.dispatchEvent(new CustomEvent('portfolio-gravity-output',{detail:message}));

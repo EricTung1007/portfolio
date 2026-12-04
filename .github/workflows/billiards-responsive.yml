@@ -14,6 +14,7 @@ on:
       - 'src/gravity*'
       - 'src/hidden-terminal.tsx'
       - 'src/terminal-notices.ts'
+      - 'src/terminal-caret.ts'
       - 'src/terminal-transmission.tsx'
       - 'src/components/ChatPanel.tsx'
       - 'src/hidden-layer*'

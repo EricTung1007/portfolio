@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import {useTerminalCaret} from '../terminal-caret.js';
 import {TerminalNotices,useTerminalNotices} from '../terminal-transmission.js';
 import { useWebLLM } from '../hooks.js';
 import type { ChatLanguage } from '../chat-engine.js';
@@ -44,12 +45,16 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
 }) {
   const notices=useTerminalNotices();
   const [input, setInput] = useState('');
+  const field=useRef<HTMLInputElement>(null),mirror=useRef<HTMLSpanElement>(null),caret=useRef<HTMLSpanElement>(null);
+  const [selection,setSelection]=useState({start:0,end:0}),[focused,setFocused]=useState(false);
+  const syncSelection=()=>{const el=field.current;if(el)setSelection({start:el.selectionStart??el.value.length,end:el.selectionEnd??el.value.length});};
+  useTerminalCaret(input,selection.start,field,mirror,caret);
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [copied, setCopied] = useState(false);
   const [copyError,setCopyError]=useState(false);const copyTimer=useRef<number>(0);
   const sending=useRef(false),stopped=useRef(false),lastQuestion=useRef('');type Metrics={start:number;first:number|null;end:number|null;chars:number};const [metrics,setMetrics]=useState<Metrics|null>(null);const stats=useRef<Metrics|null>(null);
   const recall=useRef({index:-1,draft:''}),composing=useRef(false);
-  const recallInput=(direction:-1|1,node:HTMLInputElement)=>{const history=messages.filter(m=>m.role==='user').map(m=>m.content);if(!history.length)return false;const r=recall.current;if(r.index===-1){if(direction===1)return false;r.draft=input;r.index=history.length;}const next=Math.max(0,Math.min(history.length,r.index+direction));r.index=next;setInput(next===history.length?r.draft:history[next]);if(next===history.length)r.index=-1;requestAnimationFrame(()=>node.setSelectionRange(node.value.length,node.value.length));return true;};
+  const recallInput=(direction:-1|1,node:HTMLInputElement)=>{const history=messages.filter(m=>m.role==='user').map(m=>m.content);if(!history.length)return false;const r=recall.current;if(r.index===-1){if(direction===1)return false;r.draft=input;r.index=history.length;}const next=Math.max(0,Math.min(history.length,r.index+direction));r.index=next;setInput(next===history.length?r.draft:history[next]);if(next===history.length)r.index=-1;requestAnimationFrame(()=>{node.setSelectionRange(node.value.length,node.value.length);syncSelection();});return true;};
   const [inputError,setInputError]=useState('');
   const [cached,setCached]=useState<boolean|null>(null);
 
@@ -201,8 +206,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {messages.length>0&&<div className="rpg-conversation" role="log" aria-live="polite" aria-busy={busy}>
         {messages.map((item, index) => (
           <div className={`rpg-message ${item.role}`} key={index}>
-            <span className="rpg-speaker terminal-sender">{item.role==='user'?'visitor@local':item.shell?'eric@local':'eric@ai'} &gt; </span>{item.role==='assistant'&&<span className="terminal-source">{item.shell?'[shell]':item.failed?'[notice]':item.generated?'[local model]':'[record]'}</span>}
-            <p>{item.content}{busy&&index===messages.length-1&&item.role==='assistant'&&<span className="stream-caret" aria-hidden="true">_</span>}</p>{item.role==='assistant'&&item.content&&!busy&&<AnswerCopy text={item.content} language={language}/>}
+            <p><span className="rpg-speaker terminal-sender">{item.role==='user'?'visitor@local':item.shell?'eric@local':'eric@ai'} &gt; </span>{item.role==='assistant'&&<span className="terminal-source">{item.shell?'[shell]':item.failed?'[notice]':item.generated?'[local model]':'[record]'}</span>}{item.role==='assistant'?' ':''}{item.content}{busy&&index===messages.length-1&&item.role==='assistant'&&<span className="stream-caret" aria-hidden="true">_</span>}</p>{item.role==='assistant'&&item.content&&!busy&&<AnswerCopy text={item.content} language={language}/>}
             {item.related && <a className="rpg-evidence" href={item.related.href} target={item.related.href.startsWith('#/')?undefined:'_blank'} rel="noopener noreferrer">{item.shell?'':item.generated?(language==='en'?'PROFILE REFERENCE · ':'個人資料參考 · '):(language==='en'?'SOURCE · ':'資料來源 · ')}{item.related.label} ↗</a>}
           </div>
         ))}
@@ -215,7 +219,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {inputError&&<p role="alert" className="muted chat-error">{inputError}</p>}
       <form className="rpg-input terminal-composer" onSubmit={(e) => { e.preventDefault(); void handleSend(); }}>
         <label htmlFor="ai-terminal-input" className="terminal-sender">visitor@local &gt;</label>
-        <input id="ai-terminal-input" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send" value={input} onChange={e=>{recall.current.index=-1;setInput(e.target.value);}} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}} onKeyDown={e=>{if(composing.current||e.nativeEvent.isComposing||e.keyCode===229)return;if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.currentTarget.selectionStart===e.currentTarget.selectionEnd){const node=e.currentTarget;if(recall.current.index!==-1||node.selectionStart===node.value.length){if(recallInput(e.key==='ArrowUp'?-1:1,node))e.preventDefault();}}}} placeholder={t.placeholder} aria-label={t.placeholder} disabled={busy||loading} />
+        <span className="shell-input-line"><input ref={field} id="ai-terminal-input" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send" value={input} onChange={e=>{recall.current.index=-1;setInput(e.target.value);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);syncSelection();}} onBlur={()=>setFocused(false)} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;syncSelection();}} onKeyDown={e=>{if(composing.current||e.nativeEvent.isComposing||e.keyCode===229)return;if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.currentTarget.selectionStart===e.currentTarget.selectionEnd){const node=e.currentTarget;if(recall.current.index!==-1||node.selectionStart===node.value.length){if(recallInput(e.key==='ArrowUp'?-1:1,node))e.preventDefault();}}}} placeholder={t.placeholder} aria-label={t.placeholder} disabled={busy||loading} /><span className="shell-measure" ref={mirror} aria-hidden="true"/><span ref={caret} className="caret shell-underline" hidden={busy||loading||(focused&&selection.start!==selection.end)} aria-hidden="true">_</span></span>
         <button type="submit" disabled={!input.trim() || busy || loading}>[{t.send.toLowerCase()}]</button>
       </form>
     </section>

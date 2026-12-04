@@ -11,7 +11,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.clock.setFixedTime(new Date('2026-05-11T17:00:00+00:00'));
   await page.goto(base);const footer=page.locator('.site-footer'),input=footer.locator('.hidden-shell input'),notice=footer.locator('.terminal-notice').first();
   assert.equal(await footer.locator('.terminal-notice').count(),2);
-  assert.equal(await notice.locator('.terminal-sender').innerText(),'eric@local > ');
+  assert.equal(await notice.locator('.terminal-sender').textContent(),'eric@local > ');
   await page.waitForTimeout(350);assert.equal(await notice.getAttribute('data-progress'),'0.0000','offscreen notice waits');
   await input.scrollIntoViewIfNeeded();await input.fill('draft');
   await page.waitForFunction(()=>{const n=document.querySelector('.site-footer .terminal-notice');return n&&+n.dataset.progress>.1&&+n.dataset.progress<.8;});
@@ -32,7 +32,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await chat.locator('input').fill('Who is Eric?');await chat.locator('button[type=submit]').click();
   await chat.locator('.rpg-message.assistant').waitFor();assert.match(await chat.locator('.rpg-message.assistant .terminal-sender').innerText(),/eric@ai/);assert.equal(await chat.locator('.rpg-message.assistant .terminal-source').innerText(),'[record]');
   assert.equal(await chat.locator('.rpg-message.assistant p').evaluate(e=>getComputedStyle(e).fontSize),await chat.locator('input').evaluate(e=>getComputedStyle(e).fontSize));
-  await page.screenshot({path:'artifacts/ui/terminal-ai-'+name+'.png'});
+  assert.equal(await chat.locator('.terminal-composer .caret').count(),1);await page.screenshot({path:'artifacts/ui/terminal-ai-'+name+'.png'});
   await page.locator('.site-header nav a[href="#/portfolio"]').click();await footer.waitFor();assert.equal(await notice.getAttribute('data-progress'),'1.0000');assert.equal(await input.inputValue(),'draft');
   await input.fill('gravity zero');await input.press('Enter');await page.locator('.gravity-world').waitFor();const locked=await footer.evaluate(e=>e.offsetHeight);
   await page.clock.setFixedTime(new Date('2026-11-21T05:00:00Z'));await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));assert.equal(await footer.locator('.terminal-notice').count(),2);assert.equal(await footer.evaluate(e=>e.offsetHeight),locked);

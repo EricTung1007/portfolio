@@ -31,7 +31,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  if(footer&&wasHidden){if(originalStyle===null||originalStyle===undefined)footer.removeAttribute('style');else footer.setAttribute('style',originalStyle);footer.hidden=true;}
  root.style.setProperty('--gravity-footer-space',footerOccupiedHeight+'px');root.style.setProperty('--gravity-footer-locked',footerOriginalHeight+'px');root.style.setProperty('--gravity-transcript-height',transcriptHeight+'px');root.dataset.gravityHadOutput=String(hadOutput);
  // Capture the entire document, including records above and below the current viewport.
- const selected=Array.from(document.querySelectorAll<HTMLElement>('main '+selector.split(',').join(',main ')+',.site-header nav a,.preferences button,.visit-memory>span,.visit-memory>a,.visit-memory>button,.blame-banner>span,.blame-banner>button'));
+ const selected=Array.from(document.querySelectorAll<HTMLElement>('main '+selector.split(',').join(',main ')+',.persistent-ball .ball-canvas,.site-header nav a,.preferences button,.visit-memory>span,.visit-memory>a,.visit-memory>button,.blame-banner>span,.blame-banner>button'));
  const candidates=selected.filter(el=>{
   if(el.closest('[hidden],.sr-only,.build-ink,.build-cursor')||el===brand||el.classList.contains('portrait-wrap'))return false;
   if(el.matches('.portrait')){const alternate=el.parentElement?.querySelector<HTMLImageElement>('.portrait-son');if(alternate&&getComputedStyle(alternate).visibility==='visible'&&getComputedStyle(alternate).display!=='none'&&Number(getComputedStyle(alternate).opacity)>0)return false;}
@@ -76,7 +76,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    const c=document.createElement('canvas');const originalRect=original.getBoundingClientRect(),sx=original.width/originalRect.width,sy=original.height/originalRect.height;
    c.width=Math.max(1,Math.round(crop?crop.w*sx:original.width));c.height=Math.max(1,Math.round(crop?crop.h*sy:original.height));
    const ctx=c.getContext('2d');if(crop)ctx?.drawImage(original,crop.x*sx,crop.y*sy,crop.w*sx,crop.h*sy,0,0,c.width,c.height);else ctx?.drawImage(original,0,0);
-   c.style.cssText='width:100%;height:100%;display:block';el.append(c);
+   c.style.cssText='width:100%;height:100%;display:block';el.append(c);if(original.closest('.persistent-ball')){el.style.opacity=getComputedStyle(original.closest('.persistent-ball')!).opacity;requestAnimationFrame(()=>{el.style.opacity='1';});}
    }else if(isImage){
    // Keep the source image's exact content box and paint properties. The
    // physical wrapper must not add a second border or responsive image rules.
@@ -132,7 +132,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  const dockObserver=new ResizeObserver(dockLayout);if(footer)dockObserver.observe(footer);dockObserver.observe(bar);window.visualViewport?.addEventListener('resize',dockLayout);window.visualViewport?.addEventListener('scroll',dockLayout);dockLayout();
  const rendered=new WeakMap<Piece,string>();
  let drag:{p:Piece|null;id:number;x:number;y:number;t:number;vx:number;vy:number}|null=null;
- const ball=pieces.find(p=>p.el.dataset.source==='ball-canvas'),sourceBall=document.querySelector<HTMLCanvasElement>('main .ball-canvas');
+ const ball=pieces.find(p=>p.el.dataset.source==='ball-canvas'),sourceBall=document.querySelector<HTMLCanvasElement>('.persistent-ball .ball-canvas');
  let orbitRoot:ReturnType<typeof createRoot>|null=null,orbitHolder:HTMLDivElement|null=null,orbitMotion:OrbitTransition|null=null,orbitActive=false,orbitTarget=false,orbitState=canvasBallState(sourceBall);
  const geometry:OrbitGeometry={x:ball?ball.x+ball.w/2:w/2,y:ball?ball.y-camera+ball.h/2:h/2,radius:ball?ball.w/2:Math.min(w,h)*.22,ring:0};
  const showOrbit=(show:boolean)=>{

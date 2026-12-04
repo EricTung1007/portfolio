@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useState,useRef,lazy,Suspense} from 'react';
+import {useEffect,useLayoutEffect,useState,useRef,useCallback,lazy,Suspense} from 'react';
 import {SecretScenes,VisitMemory,ProfileBlame} from './secret-scenes.js';
 import {discover} from './visitor-memory.js';
 import {ProfileIdentity} from './profile-identity.js';
@@ -14,7 +14,8 @@ import {Dream,HistoryArchive,MorseSignal} from './secret-worlds.js';
 import {deviceFilename} from './platform-filename.js';
 import type {GravityMode,GravitySession} from './gravity-world.js';
 import {requestTiltPermission} from './gravity-sensor.js';
-import {EightBall, type BallStream} from './eight-ball.js';
+import type {BallStream} from './eight-ball.js';
+import {PersistentBall} from './persistent-ball.js';
 import {GLYPH_LIMIT} from './ball-behavior.js';
 import {HiddenLayer,FooterDetails,MoonGlyph,moonTitle,PrintSheet,ArticleEnd,NotFound,zoneNote,dateNote} from './hidden-layer.js';
 import './terminal-portfolio.css';
@@ -36,8 +37,6 @@ function getView():View{
 }
 function Home({lang}:{lang:Lang}){
  const k=localizedKnowledge(lang);
- const [roll,setRoll]=useState(0);
- useEffect(()=>{const h=()=>setRoll(r=>r+1);window.addEventListener('portfolio-roll',h);return()=>window.removeEventListener('portfolio-roll',h);},[]);
  return <><main className="shell home">
   <section className="intro">
    <div className="intro-copy">
@@ -47,9 +46,7 @@ function Home({lang}:{lang:Lang}){
     <p className="intro-description"><BuildText lang={lang} text={t(lang,'Building local AI and software with a clinical perspective.','以臨床視角開發本地 AI 與軟體。')} agent="eng" delay={230} duration={850}/></p>
     <div className="hero-links"><a className="primary" href={cv(lang)} target="_blank" rel="noopener noreferrer">[{t(lang,'Read CV','查看履歷')}] ↗</a><a href="#/chat">./{t(lang,'Local AI','本地 AI')} -&gt;</a><a href="mailto:erictung911007@gmail.com">{t(lang,'Contact','聯絡')} ↗</a></div>
    </div>
-   <div className="hero-object">
-    <EightBall lang={lang} roll={roll}/>
-   </div>
+   <div className="ball-slot" aria-hidden="true"/>
   </section>
   <section id="projects" tabIndex={-1} className="content-section"><div className="section-heading"><h2><span>$</span> <BuildText lang={lang} text={t(lang,'ls projects','ls 作品')} agent="eng" duration={360}/></h2><span>{String(k.projects.length).padStart(2,'0')} {t(lang,'entries','項')}</span></div>
    {k.projects.map((p,i)=><article className="record" key={p.title}><span className="record-number">{String(i+1).padStart(2,'0')}</span><div className="record-content" data-provenance={'projects:'+knowledge.projects[i].title}><div className="record-meta"><span>{p.year}</span><span>{p.role}</span></div><h3><BuildText lang={lang} text={p.title} agent="eng" duration={520}/></h3><p><BuildText lang={lang} text={p.description.join(' ')} delay={240} duration={850}/></p><div className="record-stack">{p.stack.map(s=><span key={s}>{s}</span>)}</div></div><div className="record-links"><a href={p.link} target={p.link.startsWith('#/')?undefined:'_blank'} rel="noopener noreferrer">{p.link.startsWith('#/')?t(lang,'Research notes','研究筆記'):p.link.includes('apps.apple.com')?'App Store':'GitHub'} ↗</a>{p.sourceLink&&<a href={p.sourceLink} target="_blank" rel="noopener noreferrer">{t(lang,'Source','原始碼')} ↗</a>}</div></article>)}
@@ -79,17 +76,18 @@ function Writing({lang,view,search,setSearch}:{lang:Lang;view:View;search:string
  const posts=getPosts(lang).filter(p=>{const hay=(p.title+' '+p.category+' '+p.tags.join(' ')+' '+p.body+' '+(other.get(p.slug)??'')).normalize('NFKC').toLowerCase();return terms.every(term=>hay.includes(term));});
  return <main className="shell writing"><h1>{t(lang,"EricTung's Weekly",'Eric 的週刊')}</h1><label className="search-line"><span>{t(lang,'grep','grep 搜尋')}</span><input ref={searchRef} type="search" aria-label={t(lang,'Search articles','搜尋文章')} placeholder={t(lang,'Search articles','搜尋文章')} value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.nativeEvent.isComposing)return;if(e.key==='Escape'&&search){e.preventDefault();setSearch('');}else if(e.key==='ArrowDown'||e.key==='Enter'){const first=resultsRef.current?.querySelector<HTMLAnchorElement>('a');if(first){e.preventDefault();e.key==='Enter'?first.click():first.focus();}}}}/>{search&&<button type="button" className="search-clear" aria-label={t(lang,'Clear search','清除搜尋')} onClick={()=>{setSearch('');searchRef.current?.focus();}}>×</button>}<span aria-live="polite" className="search-count">{posts.length+(hiddenMatch?1:0)}</span></label>{!posts.length&&!hiddenMatch&&<p className="search-empty">{t(lang,'No matching articles. Try another keyword.','沒有符合的文章，請試試其他關鍵字。')}</p>}<div ref={resultsRef} onKeyDown={e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;const links=Array.from(resultsRef.current?.querySelectorAll('a')??[]);const i=links.indexOf(document.activeElement as HTMLAnchorElement);if(i<0)return;e.preventDefault();const next=i+(e.key==='ArrowDown'?1:-1);if(next<0)searchRef.current?.focus();else links[Math.min(next,links.length-1)]?.focus();}}>{hiddenMatch&&<a className="post-row hidden-result" href="#/writing/.answer"><time>0x2A</time><div><span>.answer</span><small>101010</small></div><span>-&gt;</span></a>}{posts.map(p=><a className="post-row" href={'#/writing/'+encodeURIComponent(p.slug)} key={p.slug}><time dateTime={p.date} title={dateNote(p.date,p.body,lang)}>{p.date}</time><div><span>{highlight(p.title)}</span><small>{highlight(p.category)}{terms.length&&terms.some(term=>!(p.title+' '+p.category+' '+p.tags.join(' ')).normalize('NFKC').toLowerCase().includes(term))?' · '+t(lang,'text / translation','內文／翻譯'):''}{lang==='zh'&&!p.translated?' · 英文原文':''}</small>{terms.length>0&&excerpt(p.body)&&<small className="search-excerpt">{highlight(excerpt(p.body))}</small>}</div><span>-&gt;</span></a>)}</div></main>;
 }
-function LocalAI({lang}:{lang:Lang}){
- const [state,setState]=useState<'idle'|'loading'|'thinking'|'ready'|'error'>('idle');
- const [loadProgress,setLoadProgress]=useState(0);
- const [stream,setStream]=useState<BallStream>({glyphs:[],chunks:0,characters:0});
- return <main className="shell ai-page"><div className="ai-instrument"><header className="ai-heading"><h1>eric@ai</h1><p className="ai-session-caption">{t(lang,'local profile interface','本地個人資料介面')}</p></header><EightBall lang={lang} state={state} stream={stream} loadProgress={loadProgress}/></div><div className="ai-chat"><Suspense fallback={<p className="muted">{t(lang,'Loading interface…','正在載入介面…')}</p>}><Chat language={lang} onStateChange={setState} onLoadProgress={setLoadProgress} onGenerationStart={()=>setStream({glyphs:[],chunks:0,characters:0})} onGenerationEnd={()=>{}} onStreamDelta={s=>setStream(old=>{const added=Array.from(s).filter(c=>!/\s/u.test(c));return {chunks:old.chunks+1,characters:old.characters+added.length,glyphs:[...old.glyphs,...added].slice(-GLYPH_LIMIT)};})}/></Suspense></div></main>;
+type AIState='idle'|'loading'|'thinking'|'ready'|'error';
+function LocalAI({lang,onState,onProgress,onStream,onStart}:{lang:Lang;onState:(state:AIState)=>void;onProgress:(value:number)=>void;onStream:(text:string)=>void;onStart:()=>void}){
+ return <main className="shell ai-page"><div className="ball-slot" aria-hidden="true"/><div className="ai-chat"><header className="ai-heading"><h1>eric@ai</h1><p className="ai-session-caption">{t(lang,'local profile interface','本地個人資料介面')}</p></header><Suspense fallback={<p className="muted">{t(lang,'Loading interface…','正在載入介面…')}</p>}><Chat language={lang} onStateChange={onState} onLoadProgress={onProgress} onGenerationStart={onStart} onGenerationEnd={()=>{}} onStreamDelta={onStream}/></Suspense></div></main>;
 }
 function safePreference(key:string){try{return localStorage.getItem(key);}catch{return null;}}
 function storePreference(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* preferences optional */}}
 export default function App(){
  const [view,setView]=useState<View>(getView),[lang,setLang]=useState<Lang>(()=>safePreference('eric_language')==='zh'?'zh':'en'),[theme,setTheme]=useState<'light'|'dark'>(()=>safePreference('eric_terminal_theme')==='dark'?'dark':'light');
  const [aiVisited,setAiVisited]=useState(view==='chat');
+ const [aiState,setAIState]=useState<AIState>('idle'),[aiProgress,setAIProgress]=useState(0),[aiStream,setAIStream]=useState<BallStream>({glyphs:[],chunks:0,characters:0});
+ const beginAI=useCallback(()=>setAIStream({glyphs:[],chunks:0,characters:0}),[]);
+ const streamAI=useCallback((text:string)=>setAIStream(old=>{const added=Array.from(text).filter(c=>!/\s/u.test(c));return {chunks:old.chunks+1,characters:old.characters+added.length,glyphs:[...old.glyphs,...added].slice(-GLYPH_LIMIT)};}),[]);
  const [search,setSearch]=useState('');
  const routeRef=useRef(view),weeklyScroll=useRef(0),restoreScroll=useRef(0);
  const reading=view.startsWith('post:');
@@ -120,10 +118,11 @@ export default function App(){
  useEffect(()=>{document.documentElement.dataset.theme=theme;storePreference('eric_terminal_theme',theme);document.querySelector('meta[name=theme-color]')?.setAttribute('content',getComputedStyle(document.documentElement).getPropertyValue('--paper').trim());},[theme]);
  const isWriting=view==='weekly'||view.startsWith('post:');
  return <><SecretScenes lang={lang} view={view}/><MorseSignal/><HiddenLayer lang={lang} view={view} theme={theme} filename={filename}/><CursorTrace enabled/><header ref={headerRef} className={'site-header'+(view==='chat'?' ai-header':'')+(reading?' reading-header':'')}><div className="header-inner"><a href="#/portfolio" className="brand" aria-label={gravity?t(lang,"Reset gravity","復原重力"):undefined} onClick={e=>{if(gravity){e.preventDefault();window.dispatchEvent(new Event("portfolio-gravity-restore"));}}}>eric<span>{filename.slice(4)}</span></a><nav aria-label={t(lang,'Navigation','導航')}><a href="#/portfolio" aria-label={t(lang,'work','作品')} aria-current={view==='home'?'page':undefined}>{t(lang,'work','作品')}</a><a href="#/chat" aria-label={t(lang,'local AI','本地 AI')} aria-current={view==='chat'?'page':undefined} onPointerEnter={()=>{void import('./components/ChatPanel.js');}}>{t(lang,'local AI','本地 AI')}</a><a href="#/weekly" aria-label={t(lang,'writing','週刊')} aria-current={isWriting?'page':undefined}>{t(lang,'writing','週刊')}</a><a href={cv(lang)} aria-label={t(lang,'CV','履歷')} target="_blank" rel="noopener noreferrer">{t(lang,'CV','履歷')} ↗</a></nav><div className="preferences"><button aria-label={(lang==='en'?'繁 ':'EN ')+t(lang,'Switch language','切換語言')} onClick={()=>{suppressBuildAnimation();const blocks=Array.from(document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)'));const i=blocks.findIndex(b=>b.getBoundingClientRect().bottom>100),offset=i>=0?blocks[i].getBoundingClientRect().top:0;setLang(l=>l==='en'?'zh':'en');if(i>=0)requestAnimationFrame(()=>{const next=document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)')[i];if(next)window.scrollTo({top:scrollY+next.getBoundingClientRect().top-offset,behavior:'instant'});});}}>{lang==='en'?'繁':'EN'}</button><button aria-label={t(lang,'Switch theme','切換主題')} onClick={()=>setTheme(v=>v==='light'?'dark':'light')} title={moonTitle(lang)}><MoonGlyph/></button></div></div></header>
+ <PersistentBall lang={lang} view={view} state={aiState} stream={aiStream} loadProgress={aiProgress}/>
  <VisitMemory lang={lang} view={view}/><ProfileBlame lang={lang} view={view}/>
  {view==='home'&&<Home lang={lang}/>}
  {isWriting&&<Writing lang={lang} view={view} search={search} setSearch={setSearch}/>}
  {view.startsWith('missing:')&&<NotFound lang={lang} path={view.slice(8)}/>}
- {(aiVisited||view==='chat')&&<div hidden={view!=='chat'}><LocalAI lang={lang}/></div>}
+ {(aiVisited||view==='chat')&&<div hidden={view!=='chat'}><LocalAI lang={lang} onState={setAIState} onProgress={setAIProgress} onStart={beginAI} onStream={streamAI}/></div>}
  <div className="gravity-footer-spacer" aria-hidden="true"/><footer hidden={view==='chat'&&!gravity} className="shell site-footer"><FooterPrompt lang={lang}/><div><a href={knowledge.profile.contact.github} target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href={knowledge.profile.contact.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><a href={'mailto:'+knowledge.profile.contact.email} title={zoneNote(lang)}>{t(lang,'Email','電子郵件')} ↗</a></div><FooterDetails lang={lang}/></footer></>;
 }

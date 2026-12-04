@@ -1,0 +1,16 @@
+// The camera stays still. A scroll rotates the current world-space quaternion
+// about an axis tilted 30 degrees left of screen-up. No initial-pose substitution.
+export type ScrollPose=[number,number,number,number];
+export type BallScroll={distance:number;decorative:boolean};
+export const SCROLL_REVOLUTION=1800;
+export function scrollRotate(q:ScrollPose,pixels:number):ScrollPose{
+ const angle=-pixels/SCROLL_REVOLUTION*Math.PI*2,s=Math.sin(angle/2),c=Math.cos(angle/2);
+ const x=-.5*s,y=-Math.sqrt(3)/2*s,z=0;
+ const [a,b,d,w]=q;
+ const out:ScrollPose=[c*a+x*w+y*d-z*b,c*b-x*d+y*w+z*a,c*d+x*b-y*a+z*w,c*w-x*a-y*b-z*d];
+ const n=Math.hypot(...out)||1;return out.map(v=>v/n) as ScrollPose;
+}
+export function ballOpacity(scroll:number,travel:number){
+ const f=Math.max(0,Math.min(1,(scroll-8)/Math.max(1,travel)));
+ return 1-.925*f*f*(3-2*f);
+}

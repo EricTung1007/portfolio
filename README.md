@@ -57,6 +57,7 @@ cp -a dist/. /tmp/site/portfolio/
 python3 -m http.server 4173 --bind 127.0.0.1 --directory /tmp/site
 # in another terminal:
 node scripts/test-browser.mjs
+node scripts/test-persistent-ball.mjs
 node scripts/test-gravity-repair.mjs
 node scripts/test-gravity-portrait.mjs
 node scripts/test-gravity-permission.mjs

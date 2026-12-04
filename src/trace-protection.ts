@@ -1,6 +1,6 @@
 /** Protect rendered text lines, images and interactive surfaces, not entire columns.
  * This geometry is local to the page and is never transmitted. */
-export function protectedRects(){
+export function protectedRects(includeBall=true){
  const result:DOMRect[]=[];
  const gravity=document.querySelector('.gravity-world'),scene=document.querySelector('.secret-scene');
  const roots=gravity?document.querySelectorAll<HTMLElement>('.gravity-bar,.brand,.site-footer'):scene?scene.querySelectorAll<HTMLElement>('.scene-bar,.pool-score,.scene-controls,.scene-note'):document.querySelectorAll<HTMLElement>('main:not([hidden] main), .site-header, .site-footer,.hl-dialog,.visit-memory,.blame-banner,.morse-readout');
@@ -8,6 +8,7 @@ export function protectedRects(){
  const range=document.createRange();
  if(gravity){for(const el of gravity.querySelectorAll<HTMLElement>('.gravity-piece,.gravity-repair-cursor')){if(getComputedStyle(el).visibility==='hidden'||getComputedStyle(el).opacity==='0')continue;const r=el.getBoundingClientRect();if(visible(r))result.push(r);}
   const orbit=gravity.querySelector<HTMLElement>('.gravity-orbit[data-active=true]');if(orbit){const x=Number(orbit.dataset.x),y=Number(orbit.dataset.y),r=Number(orbit.dataset.radius)*(1+.78*Number(orbit.dataset.ring));if(Number.isFinite(x+y+r)&&r>0){const box=new DOMRect(x-r,y-r,2*r,2*r);if(visible(box))result.push(box);}}}
+ if(includeBall&&!gravity&&!scene){const c=document.querySelector<HTMLCanvasElement>('.persistent-ball[data-background=false] .ball-canvas');if(c){const box=c.getBoundingClientRect(),r=Number(c.dataset.ballDiameter)/2,x=box.left+Number(c.dataset.ballCenterX),y=box.top+Number(c.dataset.ballCenterY);if(Number.isFinite(x+y+r)&&r>0)result.push(new DOMRect(x-r,y-r,r*2,r*2));}}
  // Game and split artwork are composited above the trail, not masked as entire rectangles.
  for(const root of roots){
   if(!visible(root.getBoundingClientRect()))continue;

@@ -534,3 +534,13 @@ html[data-secret-scene=disassemble] #root .persistent-ball{opacity:var(--split-s
 @media(max-height:450px){:root{--persistent-canvas-height:clamp(70px,24svh,110px);--persistent-top-gap:6px;--persistent-slot-height:calc(var(--persistent-canvas-height) + 32px)}.persistent-ball .ball-help{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.persistent-ball{transition:none}}
 @media print{.persistent-ball,.ball-slot{display:none!important}}
+
+/* Exactly one moving pointer per builder. The clipped overlay never affects layout. */
+.builder-layer{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:7;contain:strict}
+.build-agent-cursor{--builder:var(--accent);pointer-events:none;will-change:top,left}
+.build-agent-cursor.build-profile{--builder:#576b88}.build-agent-cursor.build-care{--builder:#657848}.build-agent-cursor.build-research{--builder:#756389}
+:root[data-theme=dark] .build-agent-cursor.build-profile{--builder:#a8bddc}:root[data-theme=dark] .build-agent-cursor.build-care{--builder:#c0ce9f}:root[data-theme=dark] .build-agent-cursor.build-research{--builder:#c3b4df}
+.build-agent-cursor:not([data-phase=typing]) i{visibility:hidden}
+.build-agent-cursor[data-phase=waiting] b{background:var(--paper);color:var(--builder);border:1px solid var(--builder)}
+html[data-gravity] .builder-layer,html[data-secret-scene] .builder-layer{visibility:hidden}
+@media print{.builder-layer{display:none!important}}

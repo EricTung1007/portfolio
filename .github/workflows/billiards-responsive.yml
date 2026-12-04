@@ -25,6 +25,9 @@ on:
       - 'src/ball-scroll.ts'
       - 'scripts/test-persistent-ball.mjs'
       - 'src/terminal-portfolio.css'
+      - 'src/build-agents.ts'
+      - 'src/build-text.tsx'
+      - 'scripts/test-build-agents.mjs'
       - 'scripts/test-hidden-polish.mjs'
       - 'scripts/test-terminal-transmission.mjs'
       - 'scripts/test-gravity-zoom.mjs'
@@ -60,6 +63,7 @@ jobs:
           node scripts/test-gravity-permission.mjs
           node scripts/test-billiards-responsive.mjs
           node scripts/test-terminal-transmission.mjs
+          node scripts/test-build-agents.mjs
           node scripts/test-hidden-polish.mjs
           node scripts/test-gravity-zoom.mjs
       - uses: actions/upload-artifact@v4

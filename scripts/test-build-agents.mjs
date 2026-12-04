@@ -1,0 +1,40 @@
+import {chromium,webkit} from 'playwright';
+import assert from 'node:assert/strict';
+const base='http://127.0.0.1:4173/portfolio/';
+for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
+ const browser=await engine.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1080,height:650},reducedMotion:'no-preference'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);
+  const agent=page.locator('.build-agent-cursor[data-agent=eng]');
+  const tasks=page.locator('.build-text.build-eng'),first=tasks.first();
+  await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='typing');
+  await agent.evaluate(el=>{window.engPointer=el;});
+  await page.waitForFunction(()=>document.querySelector('.intro .build-text.build-eng')?.dataset.buildPhase==='done');
+  await page.waitForFunction(()=>['waiting','moving','typing'].includes(document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase));
+  assert.equal(await agent.count(),1);assert(await agent.evaluate(el=>el===window.engPointer),'same agent after finishing first chunk');
+  const target=page.locator('#projects .record h3 .build-text').first();
+  await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-170,behavior:'instant'}));
+  await page.waitForFunction(()=>{const e=document.querySelector('#projects .record h3 .build-text');return e?.dataset.buildPhase==='typing'&&e.querySelector('.build-typed')?.textContent?.length;});
+  assert(await agent.evaluate(el=>el===window.engPointer));
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  await page.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='waiting');
+  const partial=await target.locator('.build-typed').textContent();
+  await page.waitForTimeout(450);assert.equal(await target.locator('.build-typed').textContent(),partial);assert(await agent.evaluate(el=>el===window.engPointer));assert.equal(await agent.getAttribute('data-phase'),'waiting');
+  await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-170,behavior:'instant'}));
+  await page.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='done');
+  assert(await agent.evaluate(el=>el===window.engPointer),'resuming does not replace pointer');
+  await page.evaluate(()=>{window.exitSeen=false;window.exitWithWork=false;window.exitX=[];const sample=()=>{const c=document.querySelector('.build-agent-cursor[data-agent=eng]');if(c?.dataset.phase==='leaving'){window.exitSeen=true;window.exitX.push(c.getBoundingClientRect().x);if(document.querySelector('.build-text.build-eng:not([data-build-phase=done])'))window.exitWithWork=true;}};new MutationObserver(sample).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-phase','style']});});
+  // Visit every engineering chunk. No agent departs before all its chunks are complete.
+  for(let i=0;i<await tasks.count();i++){
+   const task=tasks.nth(i);if(await task.getAttribute('data-build-phase')==='done')continue;
+   await task.evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-145),behavior:'instant'}));
+   await task.waitFor();await page.waitForFunction(el=>el.dataset.buildPhase==='done',await task.elementHandle(),{timeout:15000});
+  }
+  await agent.waitFor({state:'detached',timeout:5000});
+  const exit=await page.evaluate(()=>({seen:window.exitSeen,early:window.exitWithWork,positions:window.exitX}));
+  assert(exit.seen&&!exit.early,'leave only after every assigned task');assert(exit.positions.length>3&&Math.abs(exit.positions.at(-1)-exit.positions[0])>30,'visible continuous departure');
+  assert.equal(errors.length,0,errors.join('\n'));
+  console.log('PASS '+name+': persistent agent identity, task handoff, offscreen pause/resume, final departure');
+ }finally{await browser.close();}
+}

@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useRef,useState,type RefObject} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {EightBall,type BallStream} from './eight-ball.js';
 import {ballOpacity,type BallScroll} from './ball-scroll.js';
 import {protectedRects} from './trace-protection.js';
@@ -14,14 +14,15 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
  const home=view==='home',ai=view==='chat';
  useLayoutEffect(()=>{
   const node=holder.current;if(!node)return;
-  let frame=0,maskFrame=0,lastY=scrollY,baselineReady=false,disposed=false;
+  let frame=0,maskFrame=0,lastY=scrollY,baselineReady=false,disposed=false,lastMask='';
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const original=node.querySelector<HTMLCanvasElement>('canvas');if(original){original.style.maskImage='';original.style.webkitMaskImage='';}
   const blocked=()=>!!(document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene||document.documentElement.dataset.ballSummon);
   const mask=()=>{
    maskFrame=0;if(disposed)return;
    const canvas=node.querySelector<HTMLCanvasElement>('canvas');
    if(!canvas)return;
-   if(!motion.current.decorative||blocked()){canvas.style.maskImage='';canvas.style.webkitMaskImage='';node.dataset.maskRects='0';return;}
+   if(!motion.current.decorative||blocked()){if(lastMask){canvas.style.maskImage='';canvas.style.webkitMaskImage='';lastMask='';}node.dataset.maskRects='0';return;}
    const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;
    // Use the same real text-line geometry as the global cursor trace.
    // The actual ASCII surface stays intact for scene captures.
@@ -31,7 +32,7 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    });
    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+r.width+'" height="'+r.height+'" viewBox="0 0 '+r.width+' '+r.height+'"><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="'+r.width+'" height="'+r.height+'"><rect width="100%" height="100%" fill="white"/>'+cuts.join('')+'</mask><rect width="100%" height="100%" fill="white" mask="url(#m)"/></svg>';
    const url=cuts.length?'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")':'';
-   canvas.style.maskImage=url;canvas.style.webkitMaskImage=url;node.dataset.maskRects=String(cuts.length);
+   if(url!==lastMask){canvas.style.maskImage=url;canvas.style.webkitMaskImage=url;lastMask=url;}node.dataset.maskRects=String(cuts.length);
   };
   const scheduleMask=()=>{if(!maskFrame)maskFrame=requestAnimationFrame(mask);};
   const update=()=>{

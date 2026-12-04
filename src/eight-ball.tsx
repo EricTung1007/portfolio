@@ -79,7 +79,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const rect=c!.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
    const dpr=Math.min(2,devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
    const model=live.current,position=pose.current,pausedNow=stop.current||reduced.matches,glow=contact.current;
-   if(scrollDelta){scrollApplied+=scrollDelta;if(!pausedNow){position.q=scrollRotate(position.q,scrollDelta);suppressAim.current=true;interruptAim();}}
+   if(scrollDelta){const step=pausedNow||position.active?scrollDelta:Math.abs(scrollDelta)<.2?scrollDelta:scrollDelta*(1-Math.exp(-dt*22));scrollApplied+=step;if(!pausedNow&&!position.active){position.q=scrollRotate(position.q,step);suppressAim.current=true;interruptAim();}}
    const box={x:rect.left+w/2,y:rect.top+h*.49,w,h,vw:innerWidth,vh:innerHeight};
    if(lastBox&&!persistent&&!live.current.stream&&!orbital&&!pausedNow&&!position.active&&!document.documentElement.dataset.secretScene&&(box.vw!==lastBox.vw||(!matchMedia('(pointer: coarse)').matches&&box.vh!==lastBox.vh))){
     const dx=lastBox.x-box.x,dy=lastBox.y-box.y;rx+=dx;ry+=dy;rvx+=dx*.8;rvy+=dy*.8;
@@ -104,7 +104,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const p=pose.current,active=live.current.state==='thinking',loading=live.current.state==='loading',still=stop.current||reduced.matches;
    if(!still)time+=dt;
    const isInstrument=live.current.stream!==undefined;
-   p.r=orbital?(orbitGeometry?.radius??Math.min(w*.265,h*.265)):Math.min(w*(persistent?.345:isInstrument?.45:.345),h*(persistent?.44:isInstrument?.465:.44));const R=p.r;
+   p.r=orbital?(orbitGeometry?.radius??Math.min(w*.265,h*.265)):Math.min(w*(persistent ? .345 : isInstrument ? .45 : .345),h*(persistent ? .44 : isInstrument ? .465 : .44));const R=p.r;
    c!.dataset.ballDiameter=String(Math.round(2*R));
    if(p.reset){const target=p.turnBack?back:identity;p.q=still?target:slerp(p.q,target,Math.min(1,dt*12));if(Math.abs(p.q[p.turnBack?1:3])>.9999){p.q=target;p.reset=false;}}
    if(p.rollStart){

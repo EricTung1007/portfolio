@@ -13,7 +13,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   await ball.waitFor();await page.waitForFunction(()=>+document.querySelector('.persistent-ball canvas')?.dataset.ballDiameter>0);
   const geometry=()=>ball.evaluate(c=>{const r=c.getBoundingClientRect();return {x:r.left+Number(c.dataset.ballCenterX),y:r.top+Number(c.dataset.ballCenterY),diameter:Number(c.dataset.ballDiameter)};});
   const pose=()=>ball.evaluate(c=>c.dataset.q.split(',').map(Number));
-  const anchored=await geometry();await ball.evaluate(c=>window.originalBall=c);
+  await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(150);const anchored=await geometry();await ball.evaluate(c=>window.originalBall=c);
   await holder.getByRole('button',{name:'Rotate right',exact:true}).click();await holder.getByRole('button',{name:'Rotate right',exact:true}).click();await page.waitForTimeout(120);
   const before=await pose();assert(!equalPose(before,[0,0,0,1]),'start from a deliberately rotated pose');
   await page.evaluate(()=>window.scrollTo({top:200,behavior:'instant'}));await page.waitForFunction(()=>document.querySelector('.persistent-ball')?.dataset.background==='true'&&Number(document.querySelector('.persistent-ball')?.dataset.scrollDistance)>=190);

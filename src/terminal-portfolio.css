@@ -705,3 +705,9 @@ html[data-ball-summon][data-pool-pending]:not([data-secret-scene]) .persistent-b
 
 /* The compact parked team stays visible and never intercepts input. */
 .build-agent-cursor[data-parked=true] b{background:var(--paper);color:var(--builder);border:1px solid var(--builder);margin-top:0;align-self:center}
+
+/* Carried route objects are the original nodes, not animated duplicates. */
+html[data-route-transition]{overflow-x:clip}
+[data-route-reservation]{pointer-events:none!important}
+[data-route-carry]{pointer-events:none!important}
+.build-agent-cursor[data-route-stage=carry] i{visibility:visible}

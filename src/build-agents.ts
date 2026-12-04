@@ -1,8 +1,9 @@
 import {backlogPace,MAX_BUILD_PACE} from './build-pace.js';
 import {agentLabel,type Agent} from './agent-labels.js';
 export type {Agent} from './agent-labels.js';
-type Point={x:number;y:number};
-type Phase='waiting'|'moving'|'typing'|'returning';
+export type BuilderPoint={x:number;y:number};
+type Point=BuilderPoint;
+type Phase='waiting'|'moving'|'typing'|'returning'|'packing'|'assembling';
 export type BuildTask={id:string;agent:Agent;lang:'en'|'zh';node:HTMLSpanElement;length:number;count:number;elapsed:number;delay:number;duration:number;thresholds:number[];total:number;done:boolean;paint:(count:number,running:boolean)=>void};
 type Worker={agent:Agent;cursor:HTMLSpanElement|null;task:BuildTask|null;anchor:BuildTask|null;phase:Phase;point:Point;from:Point;since:number;duration:number;last:number;started:boolean;pace:number;backlog:number};
 const agents:Agent[]=['profile','eng','care','research'];
@@ -12,6 +13,7 @@ let scrollAt=-Infinity,scrollYBefore=0,pace=1,paceUntil=0;
 const scrolling=(now:number)=>now-scrollAt<130;
 const scrollSpeed=(now:number)=>now<paceUntil?pace:1;
 const speed=(w:Worker,now:number)=>Math.max(w.pace,scrollSpeed(now));
+let routeLease:symbol|null=null;
 let mounted=false,frame=0,layer:HTMLDivElement|null=null,observer:MutationObserver|null=null,media:MediaQueryList|null=null,resize:ResizeObserver|null=null;
 const header=()=>Math.max(0,document.querySelector('.site-header')?.getBoundingClientRect().bottom??0);
 const blocked=()=>document.hidden||!!document.documentElement.dataset.gravity||!!document.documentElement.dataset.secretScene;
@@ -75,6 +77,7 @@ function park(w:Worker,lang:'en'|'zh',now:number){
 }
 function tick(now:number){
  frame=0;
+ if(routeLease)return;
  if(blocked()){for(const w of workers){if(w.task&&!w.task.done)w.task.paint(w.task.count,false);w.last=0;if(w.cursor)w.cursor.style.visibility='hidden';}return;}
  if(media?.matches){for(const t of tasks){if(!t.done){t.done=true;t.count=t.length;t.paint(t.length,false);}}for(const w of workers)remove(w);return;}
  let again=false;
@@ -121,12 +124,12 @@ function tick(now:number){
 export function wake(){if(mounted&&!frame)frame=requestAnimationFrame(tick);}
 // Called after React commits the actual typed glyphs. Keep the visible pointer
 // on the insertion point, including at a newly wrapped line.
-export function syncBuildInsertion(id:string){const w=workers.find(w=>w.task?.id===id&&w.phase==='typing');if(w?.task&&w.cursor&&!blocked()&&visible(w.task)){w.point=screenInsertion(w.task);render(w,w.task.lang);}}
+export function syncBuildInsertion(id:string){const w=workers.find(w=>w.task?.id===id&&w.phase==='typing');if(!routeLease&&w?.task&&w.cursor&&!blocked()&&visible(w.task)){w.point=screenInsertion(w.task);render(w,w.task.lang);}}
 function onScroll(){
  const y=window.scrollY,delta=Math.abs(y-scrollYBefore);if(delta<.5)return;
  const now=performance.now(),dt=Math.max(16,Math.min(160,now-scrollAt));
  scrollYBefore=y;scrollAt=now;
- if(blocked())return;
+ if(blocked()||routeLease)return;
  for(const w of workers)if(w.phase==='typing'&&w.task&&w.cursor&&visible(w.task)){follow(w,w.task);render(w,w.task.lang);}
  // A deliberate fast pass buys a short catch-up budget; a slow scroll keeps the authored cadence.
  const boost=clamp(1+Math.max(0,delta/dt-.65)*2.4,1,MAX_BUILD_PACE);
@@ -142,9 +145,41 @@ function start(){
  window.addEventListener('scroll',onScroll,{passive:true,capture:true});window.addEventListener('resize',wake,{passive:true});window.visualViewport?.addEventListener('resize',wake);window.visualViewport?.addEventListener('scroll',wake);document.addEventListener('visibilitychange',wake);void document.fonts.ready.then(wake);
 }
 function stop(){
- cancelAnimationFrame(frame);frame=0;observer?.disconnect();observer=null;resize?.disconnect();resize=null;media?.removeEventListener('change',wake);media=null;
+ cancelAnimationFrame(frame);frame=0;routeLease=null;observer?.disconnect();observer=null;resize?.disconnect();resize=null;media?.removeEventListener('change',wake);media=null;
  window.removeEventListener('scroll',onScroll,true);window.removeEventListener('resize',wake);window.visualViewport?.removeEventListener('resize',wake);window.visualViewport?.removeEventListener('scroll',wake);document.removeEventListener('visibilitychange',wake);for(const w of workers)remove(w);
 }
 /** The team belongs to the application, not to the current route's tasks. */
 export function mountBuildAgents(){mounted=true;start();wake();return()=>{mounted=false;stop();};}
 export function registerBuildTask(task:BuildTask){tasks.add(task);wake();return()=>{tasks.delete(task);wake();};}
+
+/** Borrow the original workers for a route job. Their coordinates are shared
+ * with typing, so every handoff starts from the actual current cursor. */
+export function borrowRouteBuilders(direction:'in'|'out'){
+ const lease=Symbol('route'),lang=document.documentElement.lang.startsWith('zh')?'zh':'en';
+ routeLease=lease;
+ for(const w of workers){
+  if(!w.started){w.started=true;w.phase='waiting';w.point=parkingPoint(w);}
+  if(w.task&&!w.task.done)w.task.paint(w.task.count,false);
+  w.task=null;w.last=0;w.backlog=0;w.pace=1;
+  render(w,lang);
+ }
+ const position=(agent:Agent)=>({...workers.find(w=>w.agent===agent)!.point});
+ const dock=(agent:Agent)=>parkingPoint(workers.find(w=>w.agent===agent)!);
+ const move=(agent:Agent,point:Point,stage:'travel'|'carry'|'return')=>{
+  if(routeLease!==lease)return;
+  const w=workers.find(w=>w.agent===agent)!;w.point=point;w.phase=direction==='out'?'packing':'assembling';
+  render(w,lang);w.cursor!.style.visibility='visible';w.cursor!.dataset.routeStage=stage;
+ };
+ const release=()=>{
+  if(routeLease!==lease)return;routeLease=null;
+  for(const w of workers){
+   if(w.cursor)delete w.cursor.dataset.routeStage;
+   if(w.phase==='packing'||w.phase==='assembling'){w.phase='moving';w.task=null;}
+  }
+  wake();
+ };
+ return {position,dock,move,release};
+}
+export function finishAssembledText(units:HTMLElement[]){
+ for(const t of tasks)if(!t.done&&visible(t)&&units.some(node=>node.contains(t.node))){t.done=true;t.count=t.length;t.paint(t.length,false);}
+}

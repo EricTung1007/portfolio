@@ -24,6 +24,7 @@ export function protectedRects(includeBall=true,returning=false){
   const cached=clipCache.get(el);if(cached)return cached;
   const parent=el.parentElement;let box=parent?clipping(parent):new DOMRect(0,0,innerWidth,innerHeight);
   if(el===document.documentElement||el===document.body){clipCache.set(el,box);return box;}
+  if(el instanceof HTMLElement&&el.dataset.routeCarry!==undefined){const r=el.getBoundingClientRect(),[t,z,b,l]=(el.dataset.routeCarryClip??'0,0,0,0').split(',').map(Number);box=new DOMRect(r.left+l,r.top+t,Math.max(0,r.width-l-z),Math.max(0,r.height-t-b));clipCache.set(el,box);return box;}
   const s=style(el),x=/^(auto|scroll|hidden|clip|overlay)$/.test(s.overflowX),y=/^(auto|scroll|hidden|clip|overlay)$/.test(s.overflowY);
   if((x||y)&&el instanceof HTMLElement){const b=el.getBoundingClientRect(),left=b.left+el.clientLeft,top=b.top+el.clientTop;
    const l=x?Math.max(box.left,left):box.left,t=y?Math.max(box.top,top):box.top,r=x?Math.min(box.right,left+el.clientWidth):box.right,d=y?Math.min(box.bottom,top+el.clientHeight):box.bottom;

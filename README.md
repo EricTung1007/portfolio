@@ -230,3 +230,5 @@ The eric.exe brand returns to the home route at scroll zero. Billiards borrows a
 The live gravity command row and AI composer share one visual-viewport bottom anchor; mobile keyboard resize and pan move the existing row without resetting the simulation.
 
 The four builder cursors are application-owned. They start in a compact upper-right dock, depart for visible work, and return to their assigned berths when waiting or finished. The same nodes remain available across normal routes even when no construction tasks are registered. Gravity and secret scenes keep their existing exclusive visual ownership; reduced motion suppresses decorative cursors.
+
+Ordinary navigation uses the existing four builders to carry actual foreground blocks outside the viewport and bring the new route in. AI uses Eric and engineering; writing uses Eric, academia and engineering; home follows its four content owners. The shared ball stays at its current pose, and the same prompt/header survive. Model inference still loads only on request.

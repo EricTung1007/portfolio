@@ -57,7 +57,7 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    // Hysteresis prevents repeated interaction/layer changes at the blank-window edge.
    const background=motion.current.decorative?!light.active:light.coverage<.94;
    const depth=ai?Math.max(0,chat?.scrollTop??0):y;
-   const locked=blocked();
+   const locked=blocked()||!!document.documentElement.dataset.routeTransition;
    if(baselineReady&&!locked&&!ai&&!reduced.matches&&!document.hidden)motion.current.distance+=y-lastY;
    lastY=y;baselineReady=true;
    if(motion.current.decorative!==background){motion.current.decorative=background;setDecorative(background);}
@@ -77,7 +77,7 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
   // Route restoration may scroll in the parent layout effect. Establish the
   // new origin only after that effect; never count a route jump as a gesture.
   baselineReady=false;schedule();
-  const scene=new MutationObserver(()=>{lastY=Math.max(0,scrollY);schedule();});scene.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene','data-ball-summon','data-theme','lang']});
+  const scene=new MutationObserver(()=>{lastY=Math.max(0,scrollY);schedule();});scene.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene','data-ball-summon','data-route-transition','data-theme','lang']});
   const resize=new ResizeObserver(schedule);resize.observe(node);resize.observe(document.body);const chatScroll=ai?document.querySelector('.ai-page .chat-scroll'):null;if(chatScroll)resize.observe(chatScroll);const intro=home?document.querySelector('.home .intro-copy'):null;if(intro)resize.observe(intro);const header=document.querySelector('.site-header');if(header)resize.observe(header);const slot=home?document.querySelector('.home .ball-slot'):chatScroll?.querySelector('.ball-slot');if(slot)resize.observe(slot);
   const content=new MutationObserver(()=>{if(ai)schedule();else if(motion.current.decorative)scheduleMask();});
   const main=document.querySelector('main:not([hidden] main)');if(main)content.observe(main,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open','data-build-phase']});const footer=document.querySelector('.site-footer');if(footer)content.observe(footer,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open','aria-expanded']});

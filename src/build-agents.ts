@@ -1,16 +1,18 @@
 import {protectedRects} from './trace-protection.js';
+import {backlogPace,MAX_BUILD_PACE} from './build-pace.js';
 export type Agent='profile'|'eng'|'care'|'research';
 type Point={x:number;y:number};
 type Phase='waiting'|'moving'|'typing'|'leaving';
 export type BuildTask={id:string;agent:Agent;lang:'en'|'zh';node:HTMLSpanElement;length:number;count:number;elapsed:number;delay:number;duration:number;thresholds:number[];total:number;done:boolean;paint:(count:number,running:boolean)=>void};
-type Worker={agent:Agent;cursor:HTMLSpanElement|null;task:BuildTask|null;anchor:BuildTask|null;phase:Phase;point:Point;from:Point;since:number;duration:number;last:number;started:boolean};
+type Worker={agent:Agent;cursor:HTMLSpanElement|null;task:BuildTask|null;anchor:BuildTask|null;phase:Phase;point:Point;from:Point;since:number;duration:number;last:number;started:boolean;pace:number;backlog:number};
 const agents:Agent[]=['profile','eng','care','research'];
-const workers=agents.map<Worker>(agent=>({agent,cursor:null,task:null,anchor:null,phase:'waiting',point:{x:0,y:0},from:{x:0,y:0},since:0,duration:0,last:0,started:false}));
+const workers=agents.map<Worker>(agent=>({agent,cursor:null,task:null,anchor:null,phase:'waiting',point:{x:0,y:0},from:{x:0,y:0},since:0,duration:0,last:0,started:false,pace:1,backlog:0}));
 const tasks=new Set<BuildTask>();
 const labels={profile:'識別',eng:'工程',care:'臨床',research:'研究'};
 let scrollAt=-Infinity,scrollYBefore=0,pace=1,paceUntil=0;
 const scrolling=(now:number)=>now-scrollAt<130;
-const speed=(now:number)=>now<paceUntil?pace:1;
+const scrollSpeed=(now:number)=>now<paceUntil?pace:1;
+const speed=(w:Worker,now:number)=>Math.max(w.pace,scrollSpeed(now));
 let frame=0,layer:HTMLDivElement|null=null,observer:MutationObserver|null=null,media:MediaQueryList|null=null,resize:ResizeObserver|null=null;
 const header=()=>Math.max(0,document.querySelector('.site-header')?.getBoundingClientRect().bottom??0);
 const blocked=()=>document.hidden||!!document.documentElement.dataset.gravity||!!document.documentElement.dataset.secretScene;
@@ -32,7 +34,7 @@ function follow(w:Worker,t:BuildTask,now:number){
  const target=screenInsertion(t);
  if(!scrolling(now)){w.point=target;return;}
  // The worker steers through viewport space while the document moves beneath it.
- const dx=target.x-w.point.x,dy=target.y-w.point.y,d=Math.hypot(dx,dy),step=Math.min(d,24+12*speed(now));
+ const dx=target.x-w.point.x,dy=target.y-w.point.y,d=Math.hypot(dx,dy),step=Math.min(d,24+12*speed(w,now));
  if(d>0)w.point={x:w.point.x+dx*step/d,y:w.point.y+dy*step/d};
 }
 function ensure(w:Worker){
@@ -43,10 +45,10 @@ function ensure(w:Worker){
  c.innerHTML='<i></i><svg viewBox="0 0 16 20" width="13" height="16"><path d="M1 1 1 15 5 11.5 8.5 18 11 16.5 7.5 10.5 14 10Z" fill="currentColor" stroke="var(--paper)" stroke-width="1"/></svg><b></b>';
  layer.append(c);w.cursor=c;return c;
 }
-function remove(w:Worker){w.cursor?.remove();w.cursor=null;w.task=null;w.anchor=null;w.started=false;w.phase='waiting';w.last=0;if(layer&&!layer.childElementCount){layer.remove();layer=null;}}
+function remove(w:Worker){w.cursor?.remove();w.cursor=null;w.task=null;w.anchor=null;w.started=false;w.phase='waiting';w.last=0;w.pace=1;w.backlog=0;if(layer&&!layer.childElementCount){layer.remove();layer=null;}}
 function render(w:Worker,lang:'en'|'zh',edge=''){
  const c=ensure(w),label=lang==='zh'?labels[w.agent]:w.agent;
- c.dataset.phase=w.phase;c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(performance.now()));c.dataset.task=w.task?.id??w.anchor?.id??'';c.dataset.edge=edge;
+ c.dataset.backlog=String(Math.round(w.backlog));c.dataset.phase=w.phase;c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(w,performance.now()));c.dataset.task=w.task?.id??w.anchor?.id??'';c.dataset.edge=edge;
  c.querySelector('b')!.textContent=label+(w.phase==='waiting'?(lang==='zh'?' · 待命':' · waiting')+edge:'');
  c.style.left=w.point.x+'px';c.style.top=w.point.y+'px';
  // Freeze the label orientation while moving out so the entire glyph exits
@@ -57,7 +59,7 @@ function beginMove(w:Worker,t:BuildTask,now:number){
  const target=screenInsertion(t),first=!w.started;
  w.task=t;w.anchor=t;w.phase='moving';w.last=0;
  if(first){w.started=true;w.point={x:target.x<innerWidth/2?-100:innerWidth+100,y:clamp(target.y,header()+5,innerHeight-20)};}
- w.from={...w.point};w.since=now;w.duration=clamp(170+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.48,180,650)/Math.pow(speed(now),.75);
+ w.from={...w.point};w.since=now;w.duration=clamp(170+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.48,180,650)/Math.pow(speed(w,now),.75);
 }
 type Parking={blocked:DOMRect[];occupied:DOMRect[]};
 function park(w:Worker,lang:'en'|'zh',parking:Parking){
@@ -79,7 +81,7 @@ function park(w:Worker,lang:'en'|'zh',parking:Parking){
  }
  if(!found){c.style.visibility='hidden';c.dataset.parked='unavailable';return;}
  parking.occupied.push(found);c.style.visibility='visible';w.point={x:found.right-12,y:found.top-4};c.style.left=w.point.x+'px';c.style.top=w.point.y+'px';c.dataset.edge='';
- c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(performance.now()));c.dataset.task=w.anchor?.id??'';
+ c.dataset.backlog=String(Math.round(w.backlog));c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(w,performance.now()));c.dataset.task=w.anchor?.id??'';
 }
 function wait(w:Worker,lang:'en'|'zh',parking:Parking){
  if(!w.started||!w.anchor)return;
@@ -95,6 +97,11 @@ function tick(now:number){
   const owned=[...tasks].filter(t=>t.agent===w.agent&&t.node.isConnected);
   if(!owned.length){remove(w);continue;}
   const lang=owned[0].lang,pending=owned.filter(t=>!t.done);
+  // Weight by the visible fraction, but include the earlier text in any task
+  // whose next lines are visible: the worker must reach those lines first.
+  let visibleChars=0,unfinished=0,remainingMs=0;
+  for(const t of owned){if(!visible(t))continue;const box=t.node.getBoundingClientRect(),fraction=clamp((Math.min(box.bottom,innerHeight)-Math.max(box.top,header()))/Math.max(1,box.height),0,1);visibleChars+=t.length*fraction;if(!t.done){unfinished+=(t.length-t.count)*fraction;remainingMs+=Math.max(0,t.duration+t.delay-t.elapsed);}}
+  w.backlog=remainingMs;w.pace=backlogPace(remainingMs,unfinished/Math.max(1,visibleChars),scrollSpeed(now));
   if(w.cursor){w.cursor.style.visibility='visible';delete w.cursor.dataset.parked;delete w.cursor.dataset.parkCompact;}
   if(w.task&&(w.task.done||!visible(w.task)||!tasks.has(w.task))){
    if(!w.task.done)w.task.paint(w.task.count,false);
@@ -124,8 +131,8 @@ function tick(now:number){
    render(w,lang);again=true;continue;
   }
   w.phase='typing';follow(w,t,now);t.paint(t.count,true);
-  if(w.last)t.elapsed+=Math.min(50,Math.max(0,now-w.last))*speed(now);w.last=now;
-  if(w.cursor)w.cursor.dataset.pace=String(speed(now));
+  if(w.last)t.elapsed+=Math.min(50,Math.max(0,now-w.last))*speed(w,now);w.last=now;
+  if(w.cursor)w.cursor.dataset.pace=String(speed(w,now));
   if(t.elapsed>=t.delay){
    const progress=Math.min(1,(t.elapsed-t.delay)/Math.max(1,t.duration))*t.total;
    let n=0;while(n<t.thresholds.length&&t.thresholds[n]<=progress)n++;
@@ -146,7 +153,7 @@ function onScroll(){
  scrollYBefore=y;scrollAt=now;
  if(blocked())return;
  // A deliberate fast pass buys a short catch-up budget; a slow scroll keeps the authored cadence.
- const boost=clamp(1+Math.max(0,delta/dt-.65)*2.4,1,20);
+ const boost=clamp(1+Math.max(0,delta/dt-.65)*2.4,1,MAX_BUILD_PACE);
  pace=Math.max(now<paceUntil?pace:1,boost);
  if(boost>1)paceUntil=now+1800;
  wake();

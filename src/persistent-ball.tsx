@@ -2,6 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {EightBall,type BallStream} from './eight-ball.js';
 import {ballStageLight,type BallScroll} from './ball-scroll.js';
 import {protectedRects} from './trace-protection.js';
+import {setBallCuts} from './ball-composite.js';
 type Lang='en'|'zh';
 type State='idle'|'loading'|'thinking'|'ready'|'error';
 
@@ -14,25 +15,23 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
  const home=view==='home',ai=view==='chat';
  useLayoutEffect(()=>{
   const node=holder.current;if(!node)return;
-  let frame=0,maskFrame=0,lastY=scrollY,baselineReady=false,disposed=false,lastMask='';
+  let frame=0,maskFrame=0,lastY=scrollY,baselineReady=false,disposed=false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const original=node.querySelector<HTMLCanvasElement>('canvas');if(original){original.style.maskImage='';original.style.webkitMaskImage='';}
+  
   const blocked=()=>!!(document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene||document.documentElement.dataset.ballSummon);
   const mask=()=>{
    maskFrame=0;if(disposed)return;
    const canvas=node.querySelector<HTMLCanvasElement>('canvas');
    if(!canvas)return;
-   if(!motion.current.decorative||blocked()){if(lastMask){canvas.style.maskImage='';canvas.style.webkitMaskImage='';lastMask='';}node.dataset.maskRects='0';return;}
+   if(!motion.current.decorative||blocked()){setBallCuts(canvas,[]);node.dataset.maskRects='0';return;}
    const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;
    // Use the same real text-line geometry as the global cursor trace.
    // The actual ASCII surface stays intact for scene captures.
    const cuts=protectedRects(false).filter(b=>b.right>r.left&&b.left<r.right&&b.bottom>r.top&&b.top<r.bottom).map(b=>{
     const x=Math.max(0,b.left-r.left-3),y=Math.max(0,b.top-r.top-2),w=Math.min(r.width-x,b.right-r.left+3-x),h=Math.min(r.height-y,b.bottom-r.top+2-y);
-    return '<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2" fill="black"/>';
-   });
-   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+r.width+'" height="'+r.height+'" viewBox="0 0 '+r.width+' '+r.height+'"><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="'+r.width+'" height="'+r.height+'"><rect width="100%" height="100%" fill="white"/>'+cuts.join('')+'</mask><rect width="100%" height="100%" fill="white" mask="url(#m)"/></svg>';
-   const url=cuts.length?'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")':'';
-   if(url!==lastMask){canvas.style.maskImage=url;canvas.style.webkitMaskImage=url;lastMask=url;}node.dataset.maskRects=String(cuts.length);
+    return {x,y,width:w,height:h};
+   }).filter(c=>c.width>0&&c.height>0);
+   setBallCuts(canvas,cuts);node.dataset.maskRects=String(cuts.length);
   };
   const scheduleMask=()=>{if(!maskFrame)maskFrame=requestAnimationFrame(mask);};
   let observedPane:HTMLElement|null=null,observedSlot:HTMLElement|null=null;
@@ -54,7 +53,8 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    const diameter=Number(canvas?.dataset.ballDiameter)||object.height,center=object.top+object.height/2;
    const sphere={top:center-diameter/2,bottom:center+diameter/2};
    const light=ballStageLight(windowRect,sphere,clip);
-   const background=!light.active;
+   // Hysteresis prevents repeated interaction/layer changes at the blank-window edge.
+   const background=motion.current.decorative?!light.active:light.coverage<.94;
    const depth=ai?Math.max(0,chat?.scrollTop??0):y;
    const locked=blocked();
    if(baselineReady&&!locked&&!ai&&!reduced.matches&&!document.hidden)motion.current.distance+=y-lastY;

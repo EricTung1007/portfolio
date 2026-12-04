@@ -8,7 +8,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 |---|---|---|---|
 | C01 | Work homepage, identity, current role, projects, experience, publications, education, CV | App, data, localization | browser smoke, public CV audit |
 | C02 | English/Traditional Chinese, light/dark, platform filename, favicon | App, hidden-layer, platform-filename | localization + browser smoke |
-| C03 | Profile/eng/care/research builders; one persistent cursor per agent, sequential visible task queue, continuous viewport-relative steering and typing while scrolling, velocity-based catch-up up to 20x, collision-aware corner parking, pause/resume, departure only after all assigned work | build-text, build-agents | build-agents and hidden-polish; visual pacing review |
+| C03 | Profile/eng/care/research builders; one persistent cursor per agent, sequential visible task queue, continuous viewport-relative steering and typing while scrolling, visible-backlog and velocity-based catch-up up to 20x, collision-aware corner parking, pause/resume, departure only after all assigned work | build-text, build-agents | build-agents and hidden-polish; visual pacing review |
 | C04 | Aligned portrait, repeated 180 ms afterimage after real ball use, explicit reversible double-click/tap covered portrait and name rewrite | profile-identity, portrait-memory | hidden-polish Chromium/WebKit |
 | C05 | English identity negation, full lowercase `a nurse` / `an engineer` phrase scramble, including article, fixed phrase origin | role-scramble, profile-identity | pure checks + hidden-polish |
 | C06 | Real ray-cast ASCII eight ball, drag, keyboard, inertia, resize, oracle and A/B roll | eight-ball, ball-behavior, ball-state | ball behavior + smoke; shared state across 2D/3D remains bounded |
@@ -22,7 +22,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C12 | Repair by profile, eng, care, research and eric himself; exact placement and off-screen cues | gravity-repair, gravity-world | pure plan, repair browsers |
 | C13 | Space ball moves from actual source, ring grows/retracts, same pose and reading | orbit-transition, ball-state, gravity-world | pure interpolation + zoom browsers; visual review |
 | C14 | ASCII 8-ball billiards: CPU/local 2P, rules, pocket call, foul reason, aim, touch, nudge, save | billiards-engine, billiards-camera, billiards | unit + responsive + smoke; approximate 2D physics |
-| C15 | Reversible ASCII zoom, character-surface morph, interruption/exit | billiards-transition, ascii-snapshot, secret-scenes | zoom tests; perceptual continuity manual |
+| C15 | Reversible ASCII zoom, character-surface morph, interruption/exit | billiards-transition, ascii-snapshot, secret-scenes | zoom tests; perceptual continuity manual; gravity-to-billiards handoff |
 | C16 | D20 exploded oracle, original live canvas cut at its current facing and center, pointer/keyboard, face selection, reversible close | oracle-split, secret-scenes | smoke; face/exit/rapid controls visual review |
 | C17 | Weekly full-text search, highlight/snippet, keyboard selection and route return | App, posts | smoke |
 | C18 | Article Markdown, responsive tables, line-numbered code/copy/expand, sources, resume | article-body, markdown, hidden-layer | smoke + markdown; semantic anchors not implemented |

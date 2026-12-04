@@ -1,3 +1,4 @@
+import {unmaskedBall} from './ball-composite.js';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ORACLE_ANSWERS} from './ball-behavior.js';
 
@@ -26,7 +27,7 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
   const sr=source.getBoundingClientRect(),parent=source.parentElement!.getBoundingClientRect();
   const sourceX=Number(source.dataset.ballCenterX)||sr.width/2,sourceY=Number(source.dataset.ballCenterY)||sr.height/2;
   const worldX=sr.left+sourceX,worldY=sr.top+sourceY,originalR=Number(source.dataset.ballDiameter)/2||Math.min(sr.width,sr.height)*.48;
-  const original=document.createElement('canvas');original.width=source.width;original.height=source.height;original.getContext('2d')!.drawImage(source,0,0);
+  const original=document.createElement('canvas');original.width=source.width;original.height=source.height;original.getContext('2d')!.drawImage(unmaskedBall(source),0,0);
   const savedStyle=source.getAttribute('style'),originalWidth=source.width,originalHeight=source.height;
   const facing=source.dataset.q??'',root=document.documentElement;
   root.dataset.splitLive='true';source.dataset.splitFacing=facing;

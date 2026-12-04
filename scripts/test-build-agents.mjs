@@ -15,19 +15,19 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await agent.count(),1);assert(await agent.evaluate(el=>el===window.engPointer),'same agent after finishing first chunk');
   const target=page.locator('#projects .record h3 .build-text').first();
   await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-170,behavior:'instant'}));
-  await page.waitForFunction(()=>{const e=document.querySelector('#projects .record h3 .build-text');return e?.dataset.buildPhase==='typing'&&e.querySelector('.build-typed')?.textContent?.length;});
+  await page.waitForFunction(()=>{const e=document.querySelector('#projects .record h3 .build-text');return e?.dataset.buildPhase==='done'||e?.dataset.buildPhase==='typing';});
   assert(await agent.evaluate(el=>el===window.engPointer));
   // Keep the insertion in view while scrolling continuously. Text must advance
   // before scrolling stops, and the same worker must remain in the viewport.
   const detail=page.locator('#projects .record p .build-text.build-eng').first();
   await detail.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-235,behavior:'instant'}));
-  await page.waitForFunction(()=>document.querySelector('#projects .record p .build-text')?.dataset.buildPhase==='typing');
+  await page.waitForFunction(()=>{const c=document.querySelector('.build-agent-cursor[data-agent=eng]');return c&&Number(c.dataset.backlog)>0&&Number(c.dataset.pace)>1;});
   const during=await detail.evaluate(async el=>{
-   const initial=el.querySelector('.build-typed')?.textContent?.length??0;
-   const samples=[];for(let i=0;i<9;i++){window.scrollBy(0,4);await new Promise(r=>setTimeout(r,22));const c=document.querySelector('.build-agent-cursor[data-agent=eng]');samples.push({phase:c?.dataset.phase,scrolling:c?.dataset.scrolling,y:parseFloat(c?.style.top??'0'),count:el.dataset.buildPhase==='done'?el.textContent.length:el.querySelector('.build-typed')?.textContent?.length??0});}
+   const total=()=>Array.from(document.querySelectorAll('#projects .build-text.build-eng')).reduce((n,t)=>n+(t.dataset.buildPhase==='done'?t.querySelector('.build-reserve').textContent.length:t.querySelector('.build-typed')?.textContent?.length??0),0);const initial=total();
+   const samples=[];for(let i=0;i<9;i++){window.scrollBy(0,4);await new Promise(r=>setTimeout(r,22));const c=document.querySelector('.build-agent-cursor[data-agent=eng]');samples.push({phase:c?.dataset.phase,scrolling:c?.dataset.scrolling,y:parseFloat(c?.style.top??'0'),count:total(),pace:Number(c?.dataset.pace),backlog:Number(c?.dataset.backlog)});}
    return {initial,samples};
   });
-  assert(during.samples.some(s=>s.scrolling==='true'&&s.count>during.initial),'typing advances during scroll');assert(during.samples.every(s=>s.y>=0&&s.y<650),'cursor stays in viewport while following work');assert(await agent.evaluate(el=>el===window.engPointer));
+  assert(during.samples.some(s=>s.scrolling==='true'&&s.count>during.initial),'typing advances during scroll');assert(during.samples.filter(s=>s.backlog>900).every(s=>s.pace>1),'visible unfinished queue keeps workers accelerated');assert(during.samples.every(s=>s.y>=0&&s.y<650),'cursor stays in viewport while following work');assert(await agent.evaluate(el=>el===window.engPointer));
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='waiting');
   for(const width of [1080,390,320,1080]){await page.setViewportSize({width,height:650});await page.waitForTimeout(150);const parked=await agent.evaluate(el=>{const r=el.getBoundingClientRect(),h=document.querySelector('.site-header').getBoundingClientRect();return getComputedStyle(el).visibility==='hidden'||(r.left>=0&&r.right<=innerWidth+1&&r.top>=h.bottom&&r.bottom<=innerHeight);});assert(parked,'idle parking stays clear of header and viewport edges');}

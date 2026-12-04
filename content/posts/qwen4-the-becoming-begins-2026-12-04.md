@@ -29,7 +29,7 @@ Four weeks later, on December 4, Qwen4-35B-A3B arrived as an open-weight model. 
 
 ## 01 / 35B is not the whole model
 
-The [official model card](https://huggingface.co/Qwen/Qwen4-35B-A3B) and [Hugging Face launch article](https://huggingface.co/blog/qwen4) describe a natively multimodal mixture-of-experts (MoE) model supporting text, images and video, with a native context of 1,048,576 tokens. The card describes 35B main parameters and 3B active parameters; the Hugging Face article gives a more granular estimate of roughly 3.8B active. These figures should not be treated as interchangeable precision estimates. There are also approximately 20B N-gram memory parameters and a 2B multi-token prediction module (MTP). Counting these components yields approximately 56–57B weights depending on accounting.
+The [official model card](https://huggingface.co/Qwen/Qwen4-35B-A3B) and [Hugging Face launch article](https://huggingface.co/blog/qwen4) describe a natively multimodal mixture-of-experts (MoE) model supporting text, images and video, with a native context of 1,048,576 tokens. The card describes 35B main parameters and 3B active parameters; the Hugging Face article gives a more granular estimate of roughly 3.8B active. There are also approximately 20B N-gram memory parameters and a 2B multi-token prediction module (MTP). Counting these components yields approximately 56–57B weights depending on accounting.
 
 | Component | Size or configuration | Function |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ Together, these changes redistribute costs across expert routing, recurrent stat
 
 ## 02 / All twelve release benchmarks
 
-The following matrix preserves every benchmark in the release table. Green means Qwen4 scores higher than the comparison model, red means lower, and yellow means equal. N/A indicates missing comparable data. Colors always refer to Qwen4, not the overall row winner, and do not establish statistical significance. Values are percentage-scale scores except AA-Briefcase, which uses Elo. Sources: the [model card](https://huggingface.co/Qwen/Qwen4-35B-A3B), [Unsloth](https://unsloth.ai/docs/models/qwen4) and [release-table transcription](https://cellcog.ai/blog/qwen4-35b-a3b/).
+All twelve release benchmarks are below. Green numbers mean Qwen4 leads, red means it trails, and yellow means a tie. N/A indicates missing data. Values are percentage-scale scores except AA-Briefcase (Elo). Sources: the [model card](https://huggingface.co/Qwen/Qwen4-35B-A3B), [Unsloth](https://unsloth.ai/docs/models/qwen4) and [release-table transcription](https://cellcog.ai/blog/qwen4-35b-a3b/).
 
 | Benchmark | Qwen4 35B | Qwen3.8 27B | Inkling 2 Mini | Flash-Next |
 | --- | ---: | ---: | ---: | ---: |
@@ -70,7 +70,7 @@ The following matrix preserves every benchmark in the release table. Green means
 | Chartography | **27.8** | 🟨 27.8 | 🟩 22.1 | 🟩 24.6 |
 | VideoIndex | **52.9** | 🟩 51.9 | 🟩 44.0 | 🟩 51.4 |
 
-Qwen4 leads Qwen3.8-27B on ten tests, ties one and loses one. It leads Inkling 2 Mini on eleven and ties one. Against the roughly 125B-main-parameter Flash-Next, it splits the twelve tests six to six. This is more informative than a chart highlighting only the winning results, because gains are uneven.
+Qwen4 leads Qwen3.8-27B on ten tests, ties one and loses one. It leads Inkling 2 Mini on eleven and ties one. Against the roughly 125B-main-parameter Flash-Next, it splits the twelve tests six to six.
 
 DeepSWE v1.1 measures long-horizon software engineering tasks. Qwen4 rises from 42.2 to 61.8, a 19.6-percentage-point improvement or about 46.4% relative. Tasks spanning multiple files, failed tests and corrections are closer to actual engineering than code completion alone. NL2Repo gains 9.4 points, suggesting better repository creation from requirements. But FrontierCode-AA 2.0 gains just 1.2 points and trails Flash-Next by 11.0 points. The ability to solve different kinds of engineering tasks does not develop uniformly.
 
@@ -78,11 +78,11 @@ Terminal-Bench 4.1 rises from 5.6 to 21.2, a 15.6-point increase and about 3.79 
 
 AutomationBench-AA gains 9.7 points, APEX Agents gains 11.5 points, and AA-Briefcase gains 95 Elo. These results suggest progress in workflow automation and professional knowledge work. Elo is a relative rating; a 95-point gain cannot be converted into a 6.8% increase in task success. Work360 is an internal Qwen evaluation, so it deserves a different evidentiary status from an independently maintained public leaderboard.
 
-General knowledge and perception exhibit smaller changes. GPQA falls from 89.2 to 86.9, Chartography remains at 27.8, and VideoIndex gains only one point. HealthBench Professional increases from 29.8 to 47.4, but this does not demonstrate safety for unsupervised clinical use. The most consistent generational improvements concern multistep work, not every reasoning or knowledge domain.
+General knowledge and perception exhibit smaller changes. GPQA falls from 89.2 to 86.9, Chartography remains at 27.8, and VideoIndex gains only one point. HealthBench Professional increases from 29.8 to 47.4. The most consistent generational improvements concern multistep work, not every reasoning or knowledge domain.
 
 ## 03 / Where Qwen4 intersects American closed models
 
-A single score below Qwen4 cannot establish overall equivalence. This matrix places publicly reported comparison figures collected during the preceding research into the same twelve-row structure. Different leaderboard snapshots, reasoning budgets, agent harnesses and graders may apply. These are cross-source comparisons rather than one controlled experiment; N/A is not zero. Closed-model entries whose complete original configurations could not be reobtained are provisional reference values.
+The same twelve tests place Qwen4 alongside American closed models. Scores in these comparison tables come from public leaderboard snapshots with potentially different harnesses, reasoning budgets and graders; entries without recovered original configurations remain provisional.
 
 | Benchmark | Qwen4 35B | Opus 4.8 | GPT-5.5 | Gemini 3.7 Flash | Grok 4.5 | Muse Spark 1.2 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -120,7 +120,7 @@ Opus 4.8 is a useful former-flagship reference because its DeepSWE and some term
 | Chartography | **27.8** | 🟥 66.3 | N/A | N/A | 🟥 54.2 |
 | VideoIndex | **52.9** | 🟥 74.8 | N/A | N/A | 🟥 68.1 |
 
-Sources include previously collected Artificial Analysis, Mercor, DeepSWE and other public leaderboard snapshots; these are not uniformly configured runs. In particular, the [Snorkel Terminal-Bench leaderboard](https://snorkel.ai/leaderboard/terminal-bench/) reports separate harness-dependent results, including 65.8 for Opus 5.5 using Claude Code, whereas another evaluation reports 59.6. Selecting the best results across different setups cannot establish a fair head-to-head comparison. HealthBench results may also use different graders. Qwen4-35B's release HealthBench Professional figure is 47.4, not the 60.0 reported for Qwen4-Max.
+Sources: Artificial Analysis, Mercor, DeepSWE and the [Snorkel Terminal-Bench leaderboard](https://snorkel.ai/leaderboard/terminal-bench/). Harness choice matters: Snorkel reports 65.8 for Opus 5.5 with Claude Code, compared with the 59.6 reference in this table.
 
 The gap remains especially large on FrontierCode and difficult terminal tasks. Earlier collected GPT-6.2 Astra references are 49.0 versus 16.1 on FrontierCode and 66.2 versus 21.2 on Terminal-Bench. APEX is closer, at 72.2 versus 59.0. Qwen4 has reached portions of former flagship performance, not the entire current frontier.
 
@@ -135,7 +135,7 @@ Independent evaluation is an important counterweight to the launch table. [Artif
 | DeepSeek V4 Flash | 284B | 13B | 🟩 About 53 |
 | DeepSeek V4 Pro | 1,600B | 49B | 🟥 About 63 |
 
-[DeepSeek's official architecture announcement](https://deepseek.com/en/news/v4-preview/) confirms the V4 Flash and Pro sizes. The Flash score is from the accessible Datacurve snapshot; Pro's approximate score is from previously collected public reference data, not reobtained in the same snapshot. Its narrow score difference therefore supports only approximate proximity, not a statistically established win. Qwen4 has about 56–57B weights when its memory table and MTP are included; Flash-Next also has auxiliary memory components. Main parameters are not equivalent to total download size or RAM use.
+[DeepSeek's official architecture announcement](https://deepseek.com/en/news/v4-preview/) confirms the V4 Flash and Pro sizes. Flash's DeepSWE score comes from the accessible Datacurve snapshot; Pro's approximate score is a reference from a different public snapshot. Counting Qwen4's memory table and MTP brings its full weight count to about 56–57B. Flash-Next also has auxiliary memory components.
 
 DeepSeek V4 Flash has roughly 8.1 times Qwen4's main parameters, or about five times its full weight count when Qwen4's auxiliary components are included. Qwen4 still scores about 8.8 points higher on DeepSWE. The larger V4 Pro remains slightly ahead on the collected reference. This illustrates parameter efficiency on a particular task class. Training data, training compute, inference token budgets and harness design also affect scores, so the gain cannot be attributed entirely to MoE or Engram.
 
@@ -156,7 +156,7 @@ These are not measured whole-system Mac peaks and do not include every applicati
 
 On the 32 GB M4 Mac mini, macOS, weights, the KV cache (historical attention keys and values), search tools, Python and a browser all compete for unified memory. The nominal 7.9 GB remaining after a 24.1 GB model estimate is not all available for context. A million-token native window does not imply a million-token workload at negligible cost. Prefill time, sparse-attention workspaces and SSD random-read latency still need measurements.
 
-The good news is that the [Hugging Face launch article](https://huggingface.co/blog/qwen4) confirms Apple Silicon paths using oMLX and mlx-lm. The [oMLX 0.8.5 announcement](https://www.reddit.com/r/oMLX/comments/1ych66e/omlx_085_qwen4_supporttransformers_engine_for/) explicitly announces Qwen4 support. That updates the initial uncertainty about compatibility. TurboQuant can compress KV caches in compatible attention layers, which is different from quantizing model weights. Full compatibility of the new architecture, MTP acceptance and the best Engram offload settings still need testing with exact versions and weights.
+The good news is that the [Hugging Face launch article](https://huggingface.co/blog/qwen4) confirms Apple Silicon paths using oMLX and mlx-lm. The [oMLX 0.8.5 announcement](https://www.reddit.com/r/oMLX/comments/1ych66e/omlx_085_qwen4_supporttransformers_engine_for/) explicitly announces Qwen4 support. TurboQuant can compress KV caches in compatible attention layers, which is different from quantizing model weights. Full compatibility of the new architecture, MTP acceptance and the best Engram offload settings still need testing with exact versions and weights.
 
 ## 07 / Minerva's Den: from benchmark to system engineering
 
@@ -176,15 +176,15 @@ I would compare all three models under one harness, holding tools, search source
 
 TTFT means time to first token. Prefill processes input context; decoding generates output. Their performance characteristics may be very different. The meaningful efficiency metric is total time and resources per successful task, not peak generation speed on a short prompt. Low-marginal-cost local tokens make repeated searches, offline experimentation, testing and corrections easier, but electricity, SSD wear, hardware and human verification still have costs.
 
-## 08 / Evidence boundaries and conclusion
+## 08 / Conclusion
 
-This issue uses information available on December 4, 2026. The complete twelve-item launch matrix is included. Cross-leaderboard matrices combine public snapshots gathered during the preceding research; some exact closed-model entries could not be reobtained with their full original configurations, so they remain references rather than independently reproduced measurements. Missing entries are N/A. No Qwen4 run on the M4 was reproduced for this issue, and launch results should not be assumed to carry over to 4-bit quantization. Sources are linked in the relevant paragraphs and article metadata.
+Data as of December 4, 2026.
 
 What interests me most about this release is the changing relationship between usable intelligence and affordable resources. Some work previously delegated to cloud models can increasingly be attempted on personal hardware. Models can be replaced, quantized, inspected and recombined; data need not leave the local environment for every inference; workflows can be repeatedly tested without a per-output-token API bill. This does not render closed flagships obsolete. Difficult engineering, complex terminal operation and sustained autonomous planning remain substantial gaps.
 
 For personal AI, however, the most valuable milestone is not necessarily reaching the world's highest benchmark score. Once a model crosses the practical capability threshold for a class of work, a new system becomes possible. Qwen4-35B suggests the next testable direction for Minerva's Den: combine more capable agents, longer context and low marginal inference costs on one personal computer, then use system engineering to compensate for the model's remaining weaknesses.
 
-Returning to that November poster, Zhuangzi's Kun eventually transforms into the Peng. But the story begins simply by naming the fish. Perhaps this is the stage we are witnessing: the transformation has begun, and its true capabilities remain for us to establish through engineering.
+In Zhuangzi's story, the Kun eventually transforms into the Peng. The story begins with a name.
 
 The becoming begins.
 

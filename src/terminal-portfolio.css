@@ -555,3 +555,14 @@ html[data-secret-scene=disassemble] #root .persistent-ball{opacity:var(--split-s
 .build-agent-cursor[data-phase=waiting] b{background:var(--paper);color:var(--builder);border:1px solid var(--builder)}
 html[data-gravity] .builder-layer,html[data-secret-scene] .builder-layer{visibility:hidden}
 @media print{.builder-layer{display:none!important}}
+
+
+/* Benchmark scores and the Qwen special's closing name. */
+.article-body .benchmark-win{color:#216e45}
+.article-body .benchmark-loss{color:#a83737}
+.article-body .benchmark-tie{color:#805b00}
+:root[data-theme=dark] .article-body .benchmark-win{color:#86d5a0}
+:root[data-theme=dark] .article-body .benchmark-loss{color:#ff9d96}
+:root[data-theme=dark] .article-body .benchmark-tie{color:#e2c274}
+.article-body .qwen-closing-name{display:inline-block;min-width:6ch;white-space:nowrap;font-family:var(--mono);font-weight:600;color:var(--accent)}
+@media print{.article-body .qwen-closing-name{min-width:0}.article-body .qwen-closing-ink{display:none}.article-body .qwen-closing-name::after{content:'鯤。'}}

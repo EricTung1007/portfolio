@@ -20,6 +20,14 @@ function inline(value: string): string {
     .replace(/\*([^*]+)\*/g, '<em>$1</em>');
   return text.replace(/%%CODE(\d+)%%/g, (_, n: string) => code[Number(n)]);
 }
+/** Render the score itself in the comparison color, not an adjacent symbol. */
+function tableCell(value: string): string {
+  const score = value.match(/^(🟩|🟥|🟨)\s+((?:About |約\s*)?)(\d+(?:\.\d+)?)$/u);
+  if (!score) return inline(value);
+  const outcome = score[1] === '🟩' ? 'win' : score[1] === '🟥' ? 'loss' : 'tie';
+  const label = outcome === 'win' ? 'Qwen4 leads' : outcome === 'loss' ? 'Qwen4 trails' : 'Equal score';
+  return inline(score[2]) + '<span class="benchmark-' + outcome + '" title="' + label + '">' + score[3] + '</span>';
+}
 export function renderMarkdown(md: string): string {
   const lines = md.replace(/\r\n?/g, '\n').split('\n');
   const result: string[] = [];
@@ -53,7 +61,7 @@ export function renderMarkdown(md: string): string {
       const rows: string[][] = [];
       while (i + 1 < lines.length && lines[i + 1].trim() && lines[i + 1].includes('|')) rows.push(splitCells(lines[++i]));
       result.push('<div class="post-table-shell"><div class="post-table-wrap"><table><thead><tr>' + headers.map((c) => '<th scope="col">' + inline(c) + '</th>').join('') + '</tr></thead><tbody>' +
-        rows.map((cells) => '<tr>' + headers.map((_, j) => '<td>' + inline(cells[j] ?? '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></div>');
+        rows.map((cells) => '<tr>' + headers.map((_, j) => '<td>' + tableCell(cells[j] ?? '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></div>');
       continue;
     }
     const heading = line.match(/^(#{1,6})\s+(.+)$/);

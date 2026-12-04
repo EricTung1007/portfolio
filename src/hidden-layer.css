@@ -6,11 +6,12 @@
 .preferences button:hover .moon-glyph{transform:rotate(-18deg)}
 
 /* Portrait: double-click shows the drawing. The wrapper keeps the original image size. */
-.portrait-wrap{position:relative;display:block;padding:0;border:0;background:none;cursor:default;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.portrait-wrap{position:relative;display:block;flex:0 0 auto;overflow:hidden;align-self:flex-start;padding:0;border:0;background:none;cursor:default;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .portrait-wrap:hover:not(:disabled){background:none}
 .portrait-wrap:focus-visible{outline-offset:3px}
-.portrait-son{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;border:1px solid var(--line);background:var(--paper);animation:son-drop .46s cubic-bezier(.3,1.45,.5,1) both}
-@keyframes son-drop{from{transform:translateY(-16%);opacity:0}to{transform:none;opacity:1}}
+.portrait-wrap .portrait,.portrait-wrap .portrait-son{object-fit:contain;object-position:50% 50%;background:#d9d9d9;border:1px solid var(--line);display:block;image-rendering:auto}
+.portrait-son{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;animation:son-reveal .18s ease-out both}
+@keyframes son-reveal{from{opacity:0}to{opacity:1}}
 
 /* Footer details */
 .site-footer{flex-wrap:wrap}

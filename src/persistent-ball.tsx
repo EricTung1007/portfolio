@@ -59,7 +59,7 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    lastY=y;baselineReady=true;
    if(motion.current.decorative!==background){motion.current.decorative=background;setDecorative(background);}
    node.dataset.background=String(background);
-   node.style.setProperty('--ball-opacity',String(light.opacity));
+   node.style.setProperty('--ball-opacity',String(light.opacity));document.documentElement.style.setProperty('--shared-ball-opacity',String(light.opacity));
    node.dataset.depth=String(depth);node.dataset.coverage=light.coverage.toFixed(4);
    node.dataset.scrollDistance=motion.current.distance.toFixed(3);
    node.inert=background||locked;
@@ -77,11 +77,11 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
   const scene=new MutationObserver(()=>{lastY=Math.max(0,scrollY);schedule();});scene.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene','data-ball-summon','data-theme','lang']});
   const resize=new ResizeObserver(schedule);resize.observe(node);resize.observe(document.body);const chatScroll=ai?document.querySelector('.ai-page .chat-scroll'):null;if(chatScroll)resize.observe(chatScroll);const intro=home?document.querySelector('.home .intro-copy'):null;if(intro)resize.observe(intro);const header=document.querySelector('.site-header');if(header)resize.observe(header);const slot=home?document.querySelector('.home .ball-slot'):chatScroll?.querySelector('.ball-slot');if(slot)resize.observe(slot);
   const content=new MutationObserver(()=>{if(ai)schedule();else if(motion.current.decorative)scheduleMask();});
-  const main=document.querySelector('main:not([hidden] main)');if(main)content.observe(main,{subtree:true,childList:true,characterData:true});
+  const main=document.querySelector('main:not([hidden] main)');if(main)content.observe(main,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open','data-build-phase']});const footer=document.querySelector('.site-footer');if(footer)content.observe(footer,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open','aria-expanded']});
   window.addEventListener('scroll',schedule,{passive:true,capture:true});window.addEventListener('resize',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);document.addEventListener('visibilitychange',schedule);reduced.addEventListener('change',schedule);
   void document.fonts.ready.then(()=>{if(!disposed)schedule();});
   return()=>{disposed=true;node.removeEventListener('wheel',wheel);cancelAnimationFrame(frame);cancelAnimationFrame(maskFrame);scene.disconnect();resize.disconnect();content.disconnect();window.removeEventListener('scroll',schedule,true);window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);document.removeEventListener('visibilitychange',schedule);reduced.removeEventListener('change',schedule);};
  },[view]);
  useEffect(()=>{const handler=()=>{if(route.current==='home'&&!motion.current.decorative&&!document.documentElement.dataset.gravity&&!document.documentElement.dataset.secretScene)setRoll(r=>r+1);};window.addEventListener('portfolio-roll',handler);return()=>window.removeEventListener('portfolio-roll',handler);},[]);
- return <div ref={holder} className="persistent-ball hero-object" data-context={ai?'ai':home?'home':'reading'} data-background={decorative} aria-hidden={decorative||undefined}><EightBall persistent lang={lang} decorative={decorative} scrollMotion={motion.current} state={ai?state:'idle'} stream={ai?stream:undefined} loadProgress={ai?loadProgress:0} roll={roll}/></div>;
+ return <div ref={holder} className="persistent-ball hero-object" data-context={ai?'ai':home?'home':'reading'} data-background={decorative} aria-hidden={decorative||undefined}><EightBall persistent lang={lang} decorative={decorative} scrollMotion={motion.current} state={ai||state==='thinking'?state:'idle'} stream={ai||state==='thinking'?stream:undefined} loadProgress={ai?loadProgress:0} roll={roll}/></div>;
 }

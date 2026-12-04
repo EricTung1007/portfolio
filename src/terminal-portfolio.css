@@ -603,3 +603,17 @@ html:not([data-gravity]) .site-footer[data-session=ai]{position:fixed;left:0;rig
 .shared-prompt-row{position:relative}
 html[data-split-live] .persistent-ball .ball-canvas{mask-image:none!important;-webkit-mask-image:none!important;pointer-events:none!important}
 html[data-split-live] .persistent-ball :is(.ball-controls,.ball-help){visibility:hidden}
+
+/* The trail and ball are one material layer. The same state and easing apply. */
+.cursor-trace{opacity:var(--shared-ball-opacity,.43);transition:opacity .22s ease}
+html[data-gravity] .cursor-trace,html[data-secret-scene] .cursor-trace,html[data-ball-summon] .cursor-trace{opacity:1}
+@media(prefers-reduced-motion:reduce){.cursor-trace{transition:none}}
+/* The legal/build identity never changes routes or wraps into a hidden row. */
+html:not([data-gravity]) .site-footer>.footer-details{flex:0 1 auto;margin-left:auto;align-items:flex-end;min-width:0}
+html:not([data-gravity]) .site-footer>.footer-details:has(.build-info){flex-basis:100%;align-items:flex-end}
+html:not([data-gravity]) .site-footer .build-toggle{white-space:nowrap;min-height:24px}
+html:not([data-gravity]) .site-footer>.footer-links{flex:1 1 auto;min-width:0;gap:4px 12px}
+html:not([data-gravity]) .site-footer[data-session=ai]{max-height:calc(var(--app-viewport-height,100dvh) - var(--site-header-height,66px));overflow:auto}
+@media(max-width:480px){html:not([data-gravity]) .site-footer>.footer-links{gap:4px 9px}html:not([data-gravity]) .site-footer>.footer-details{margin-left:0}}
+/* Do not clip the travelling prompt while it is interpolating into the dock. */
+html:not([data-gravity]) .site-footer[data-session=ai]:has(.shared-prompt-row[data-transitioning=true]){overflow:visible}

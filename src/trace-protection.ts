@@ -6,17 +6,40 @@ export function protectedRects(includeBall=true){
  const roots=gravity?document.querySelectorAll<HTMLElement>('.gravity-bar,.brand,.site-footer'):scene?scene.querySelectorAll<HTMLElement>('.scene-bar,.pool-score,.scene-controls,.scene-note'):document.querySelectorAll<HTMLElement>('main:not([hidden] main), .site-header, .site-footer,.hl-dialog,.visit-memory,.blame-banner,.morse-readout');
  const visible=(r:DOMRect)=>r.width>0&&r.height>0&&r.right>0&&r.bottom>0&&r.left<innerWidth&&r.top<innerHeight;
  const range=document.createRange();
- const clipped=(r:DOMRect,el:Element)=>{const scroller=el.closest('.chat-scroll');if(!scroller)return r;const b=scroller.getBoundingClientRect(),left=Math.max(r.left,b.left),top=Math.max(r.top,b.top),right=Math.min(r.right,b.right),bottom=Math.min(r.bottom,b.bottom);return new DOMRect(left,top,Math.max(0,right-left),Math.max(0,bottom-top));};
+ // Resolve every real clipping ancestor, including nested terminal history and
+ // preformatted output. Reserved layout, hidden panels and untyped text do not
+ // cast a foreground mask. Cache style/clip information per geometry pass.
+ const styles=new WeakMap<Element,CSSStyleDeclaration>();
+ const style=(el:Element)=>{let s=styles.get(el);if(!s){s=getComputedStyle(el);styles.set(el,s);}return s;};
+ const hidden=new WeakMap<Element,boolean>();
+ const isHidden=(el:Element):boolean=>{
+  const cached=hidden.get(el);if(cached!==undefined)return cached;
+  const s=style(el),parent=el.parentElement;
+  const closed=parent instanceof HTMLDetailsElement&&!parent.open&&el!==parent.querySelector(':scope > summary');
+  const value=el.hasAttribute('hidden')||el.matches('.sr-only,script,style,.shell-measure,.build-cursor')||s.display==='none'||s.visibility!=='visible'||Number(s.opacity)===0||s.contentVisibility==='hidden'||closed||!!(parent&&isHidden(parent));
+  hidden.set(el,value);return value;
+ };
+ const clipCache=new WeakMap<Element,DOMRect>();
+ const clipping=(el:Element):DOMRect=>{
+  const cached=clipCache.get(el);if(cached)return cached;
+  const parent=el.parentElement;let box=parent?clipping(parent):new DOMRect(0,0,innerWidth,innerHeight);
+  const s=style(el),x=/^(auto|scroll|hidden|clip|overlay)$/.test(s.overflowX),y=/^(auto|scroll|hidden|clip|overlay)$/.test(s.overflowY);
+  if((x||y)&&el instanceof HTMLElement){const b=el.getBoundingClientRect(),left=b.left+el.clientLeft,top=b.top+el.clientTop;
+   const l=x?Math.max(box.left,left):box.left,t=y?Math.max(box.top,top):box.top,r=x?Math.min(box.right,left+el.clientWidth):box.right,d=y?Math.min(box.bottom,top+el.clientHeight):box.bottom;
+   box=new DOMRect(l,t,Math.max(0,r-l),Math.max(0,d-t));}
+  clipCache.set(el,box);return box;
+ };
+ const clipped=(r:DOMRect,el:Element)=>{const b=clipping(el),l=Math.max(r.left,b.left),t=Math.max(r.top,b.top),right=Math.min(r.right,b.right),bottom=Math.min(r.bottom,b.bottom);return new DOMRect(l,t,Math.max(0,right-l),Math.max(0,bottom-t));};
  if(gravity){for(const el of gravity.querySelectorAll<HTMLElement>('.gravity-piece,.gravity-repair-cursor')){if(getComputedStyle(el).visibility==='hidden'||getComputedStyle(el).opacity==='0')continue;const r=el.getBoundingClientRect();if(visible(r))result.push(r);}
   const orbit=gravity.querySelector<HTMLElement>('.gravity-orbit[data-active=true]');if(orbit){const x=Number(orbit.dataset.x),y=Number(orbit.dataset.y),r=Number(orbit.dataset.radius)*(1+.78*Number(orbit.dataset.ring));if(Number.isFinite(x+y+r)&&r>0){const box=new DOMRect(x-r,y-r,2*r,2*r);if(visible(box))result.push(box);}}}
  if(includeBall&&!gravity&&!scene){const c=document.querySelector<HTMLCanvasElement>('.persistent-ball[data-background=false] .ball-canvas');if(c){const box=c.getBoundingClientRect(),r=Number(c.dataset.ballDiameter)/2,x=box.left+Number(c.dataset.ballCenterX),y=box.top+Number(c.dataset.ballCenterY);if(Number.isFinite(x+y+r)&&r>0)result.push(new DOMRect(x-r,y-r,r*2,r*2));}}
  // Game and split artwork are composited above the trail, not masked as entire rectangles.
  for(const root of roots){
-  if(!visible(root.getBoundingClientRect()))continue;
+  if(isHidden(root)||!visible(root.getBoundingClientRect()))continue;
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(node){
    if(!node.textContent?.trim())return NodeFilter.FILTER_REJECT;
    const el=node.parentElement;
-   if(!el||el.closest('[hidden],.sr-only,script,style,.build-ink,.build-cursor,.identity-reserve,.role-reserve,.terminal-unsent'))return NodeFilter.FILTER_REJECT;
+   if(!el||isHidden(el))return NodeFilter.FILTER_REJECT;
    return NodeFilter.FILTER_ACCEPT;
   }});
   for(let node=walker.nextNode();node;node=walker.nextNode()){
@@ -25,8 +48,8 @@ export function protectedRects(includeBall=true){
    range.selectNodeContents(node);
    for(const r of range.getClientRects()){const box=clipped(r,el);if(visible(box))result.push(box);}
   }
-  for(const el of root.querySelectorAll<HTMLElement>('img,svg,canvas,button,input,select,textarea,pre,table,[contenteditable]')){
-   if(el.closest('[hidden],.sr-only'))continue;
+  for(const el of root.querySelectorAll<HTMLElement>('img,svg,canvas,button,input,select,textarea,[contenteditable]')){
+   if(isHidden(el))continue;
    const r=clipped(el.getBoundingClientRect(),el);if(visible(r))result.push(r);
   }
  }

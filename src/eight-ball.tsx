@@ -36,7 +36,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
  const instrument=stream!==undefined;
  const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled,loadProgress,decorative});
  live.current={state,stream,onRolled,loadProgress,decorative};
- const suppressAim=useRef(false);
+ const suppressAim=useRef(false),manualUntil=useRef(0),tap=useRef<{at:number;x:number;y:number}|null>(null);
  const displayCenter=useRef<{x:number;y:number}|null>(null);
  const contact=useRef({x:0,y:0,target:0,light:0,px:0,py:0,pressure:.5});
  const initialState=useRef<BallSnapshot|null>(instrument&&!persistent?null:orbitState??readBallState());
@@ -102,7 +102,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    if(c!.width!==pw||c!.height!==ph){c!.width=pw;c!.height=ph;}
    const ctx=c!.getContext('2d');if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
    const p=pose.current,active=live.current.state==='thinking',loading=live.current.state==='loading',still=stop.current||reduced.matches;
-   motor=still||p.active||p.reset||p.rollStart?0:inferenceMotor(motor,persistent&&active,dt);
+   motor=still||p.active||p.reset||p.rollStart||now<manualUntil.current?0:inferenceMotor(motor,persistent&&active,dt);
    c!.dataset.inferenceSpin=motor.toFixed(3);
    if(!still)time+=dt;
    const isInstrument=live.current.stream!==undefined;
@@ -275,12 +275,12 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
  function finish(cancelled=false){const p=pose.current;if(!p.active)return;if(!cancelled&&!instrument&&!orbital&&Math.hypot(p.dx,p.dy)>=8)armPortrait();p.active=false;contact.current.target=0;const factor=cancelled||stop.current||matchMedia('(prefers-reduced-motion: reduce)').matches?0:releaseSpin(1,0,performance.now()-p.lastT).vx;p.vx*=factor;p.vy*=factor;p.vz*=factor;setDragging(false);setFeedback(lang==='zh'?'已釋放':'Released');}
  function rotateBy(x:number,y:number){if(decorative)return;suppressAim.current=false;if(!instrument&&!orbital)armPortrait();contact.current.target=0;interruptAim();const p=pose.current;p.reset=false;p.vx=0;p.vy=0;p.vz=0;p.q=roll(p.q,x,y);setFeedback(lang==='zh'?'已旋轉':'Rotated');}
  function reset(){if(decorative)return;suppressAim.current=false;clearOracle();const p=pose.current;p.turnBack=instrument;p.reset=true;p.vx=0;p.vy=0;p.vz=0;setFeedback(lang==='zh'?'已復位':'Reset');}
- function flip(){if(decorative)return;suppressAim.current=false;if(instrument||rolling||pose.current.active)return;if(!orbital)armPortrait();const p=pose.current;const dot=inverseRotate(p.q,0,0,1)[2];clearOracle();p.turnBack=dot>=0;p.reset=true;p.vx=0;p.vy=0;p.vz=0;}
+ function alignFace(){if(decorative||rolling||pose.current.active)return;const p=pose.current,dot=inverseRotate(p.q,0,0,1)[2];if(!instrument&&!orbital)armPortrait();suppressAim.current=false;interruptAim();clearOracle();p.turnBack=Math.abs(dot)>.985?dot>=0:dot<0;p.reset=true;p.vx=0;p.vy=0;p.vz=0;manualUntil.current=performance.now()+1600;setFeedback(lang==='zh'?'正在對準':'Aligning');}
  const modelLabel={idle:lang==='zh'?'未載入':'not loaded',loading:lang==='zh'?'載入中':'loading',thinking:lang==='zh'?'生成中':'generating',ready:lang==='zh'?'就緒':'ready',error:lang==='zh'?'載入失敗':'error'}[state];
  return <div className={orbital?"ball-stage orbital-stage":"ball-stage"}>
   <canvas ref={canvas} className={'ball-canvas '+(dragging?'dragging':'')} tabIndex={decorative?-1:0} role="img" aria-label={lang==='zh'?'可旋轉的三維 ASCII 八號球':'Interactive 3D ASCII eight ball'}
-   onKeyDown={e=>{if(decorative)return;const keys:Record<string,[number,number]>={ArrowLeft:[-.34,0],ArrowRight:[.34,0],ArrowUp:[0,-.34],ArrowDown:[0,.34]};if(keys[e.key]){e.preventDefault();rotateBy(...keys[e.key]);}if(e.key==='Home'){e.preventDefault();reset();}if(e.key==='Enter'&&!instrument){e.preventDefault();flip();}}}
-   onDoubleClick={e=>{if(instrument)return;const p=pose.current,r=e.currentTarget.getBoundingClientRect();const x=(e.clientX-r.left-(displayCenter.current?.x??r.width/2+p.x))/p.r,y=(e.clientY-r.top-(displayCenter.current?.y??r.height*.49+p.y))/p.r;if(Math.hypot(x,y)<.28&&Math.abs(inverseRotate(p.q,0,0,1)[2])>.75)flip();}}
+   onKeyDown={e=>{if(decorative)return;const keys:Record<string,[number,number]>={ArrowLeft:[-.34,0],ArrowRight:[.34,0],ArrowUp:[0,-.34],ArrowDown:[0,.34]};if(keys[e.key]){e.preventDefault();rotateBy(...keys[e.key]);}if(e.key==='Home'){e.preventDefault();reset();}if(e.key==='Enter'){e.preventDefault();alignFace();}}}
+   onDoubleClick={e=>{if(decorative||performance.now()-(tap.current?.at??-Infinity)<400)return;if(touchSurface({...e,pointerType:'mouse',pressure:.5,clientX:e.clientX,clientY:e.clientY},e.currentTarget)){alignFace();contact.current.target=0;}}}
    onPointerDown={e=>{if(decorative||e.button!==0||!e.isPrimary)return;const p=pose.current;if(p.active||!touchSurface(e,e.currentTarget))return;if(p.rollStart){p.rollStart=0;p.rollSettling=false;setRolling(false);}suppressAim.current=false;interruptAim();p.reset=false;p.active=true;p.id=e.pointerId;p.lastX=e.clientX;p.lastY=e.clientY;p.lastT=performance.now();p.dx=0;p.dy=0;p.vx=0;p.vy=0;p.vz=0;setDragging(true);setFeedback(lang==='zh'?'旋轉中':'Rolling by hand');e.currentTarget.setPointerCapture(e.pointerId);}}
    onPointerLeave={()=>{if(!pose.current.active)contact.current.target=0;}}
    onPointerMove={e=>{if(decorative)return;const p=pose.current;if(p.active&&p.id!==e.pointerId)return;if(!p.active&&e.pointerType==='touch')return;
@@ -290,7 +290,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     for(const point of points){const at=Math.max(p.lastT+.1,Math.min(now,now+point.timeStamp-end)),dx=point.clientX-p.lastX,dy=point.clientY-p.lastY,dt=(at-p.lastT)/1000;
      const delta=trackballDelta((p.lastX-cx)/p.r,(p.lastY-cy)/p.r,(point.clientX-cx)/p.r,(point.clientY-cy)/p.r);p.q=applyAngular(p.q,delta);[p.vx,p.vy,p.vz]=sampleAngular([p.vx,p.vy,p.vz],delta,dt);p.dx+=dx;p.dy+=dy;p.lastX=point.clientX;p.lastY=point.clientY;p.lastT=at;}
    }}
-   onPointerUp={e=>{if(e.pointerId===pose.current.id){finish();e.currentTarget.style.cursor='grab';}}} onPointerCancel={e=>{if(e.pointerId===pose.current.id)finish(true);}} onLostPointerCapture={e=>{if(e.pointerId===pose.current.id)finish(true);}}/>
+   onPointerUp={e=>{const p=pose.current;if(e.pointerId===p.id){const short=p.active&&Math.hypot(p.dx,p.dy)<9;finish();e.currentTarget.style.cursor='grab';if(e.pointerType==='touch'&&short){const now=performance.now(),previous=tap.current;if(previous&&now-previous.at<380&&Math.hypot(e.clientX-previous.x,e.clientY-previous.y)<35){alignFace();tap.current={at:now,x:Infinity,y:Infinity};}else tap.current={at:now,x:e.clientX,y:e.clientY};}}}} onPointerCancel={e=>{if(e.pointerId===pose.current.id)finish(true);}} onLostPointerCapture={e=>{if(e.pointerId===pose.current.id)finish(true);}}/>
   <span className="sr-only" role="status">{instrument?modelLabel:fortune!==null?ORACLE_ANSWERS[fortune][lang==='zh'?1:0]:''}</span>
   {!orbital&&<div className="ball-controls"><span>{instrument?(lang==='zh'?'本地 AI':'local AI'):(lang==='zh'?'八號球 / ASCII':'8ball / ASCII')}</span><div className="ball-actions"><button onClick={()=>rotateBy(-.55,0)} aria-label={lang==='zh'?'左轉':'Rotate left'} disabled={rolling}>[&lt;]</button><button onClick={()=>rotateBy(.55,0)} aria-label={lang==='zh'?'右轉':'Rotate right'} disabled={rolling}>[&gt;]</button><button onClick={reset} disabled={rolling} aria-label={instrument?(lang==='zh'?'查看模型狀態':'Show model status'):undefined}>{instrument?(lang==='zh'?'狀態':'status'):(lang==='zh'?'復位':'reset')}</button><button aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(lang==='zh'?'繼續':'resume'):(lang==='zh'?'暫停':'pause')}</button></div></div>}
   {!orbital&&!instrument&&<p className="ball-help" aria-live="polite">{paused?(lang==='zh'?'已暫停':'paused'):dragging?feedback:hint==='aiming'?(lang==='zh'?'正在對準…':'aligning…'):hint==='spinning'?(lang==='zh'?'慣性旋轉中':'coasting'):fortune!==null?(ORACLE_ANSWERS[fortune][0]==='42'?'0x2A · 101010':lang==='zh'?'答案已浮現於球面':'answer revealed on surface'):(lang==='zh'?'翻向背面，短暫停留即可查看答案':'turn toward the window · pause briefly')}</p>}

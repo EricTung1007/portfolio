@@ -530,7 +530,7 @@ html[data-ball-summon] .persistent-ball :is(.ball-controls,.ball-help){visibilit
 html[data-gravity] .persistent-ball{visibility:hidden;pointer-events:none}
 html[data-gravity] .persistent-ball *{pointer-events:none!important}
 html[data-secret-scene=billiards] #root .persistent-ball{opacity:var(--pool-source,1);transition:none}
-html[data-split-live] #root .persistent-ball,html[data-secret-scene=disassemble] #root .persistent-ball{z-index:999;opacity:1;transition:none;overflow:visible}
+html[data-split-live] #root .persistent-ball,html[data-secret-scene=disassemble] #root .persistent-ball{z-index:999;opacity:var(--split-source,1);transition:none;overflow:visible}
 @media(max-width:800px){
  :root{--persistent-width:min(820px,calc(100vw - 6px));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px)}
  .home .intro{gap:6px;padding-bottom:28px}

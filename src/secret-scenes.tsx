@@ -26,6 +26,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
    let start=performance.now(),stable=0,lastRect='';
    const locate=(now:number)=>{
     if(location.hash!==sceneHash.current){pending.current=null;clearHandoff();return;}
+    if(html.dataset.routeTransition){frame.current=requestAnimationFrame(locate);return;}
     const ball=document.querySelector<HTMLCanvasElement>('.persistent-ball .ball-canvas');
     if(!ball){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else{pending.current=null;clearHandoff();}return;}
     const r=ball.getBoundingClientRect(),cy=r.top+(Number(ball.dataset.ballCenterY)||r.height*.49),radius=Number(ball.dataset.ballDiameter)/2||r.height*.4,key=[r.left,r.top,r.width,r.height,window.visualViewport?.height].map(n=>Math.round(Number(n)||0)).join(',');if(key===lastRect)stable++;else stable=0;lastRect=key;

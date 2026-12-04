@@ -1,3 +1,5 @@
+import {sampleBallMaterial,windowGlyph} from './ball-material.js';
+import {identity,back,normalized,forwardRotate,inverseRotate,slerp,roll,applyAngular,type Q} from './ball-geometry.js';
 import {useEffect,useRef,useState} from 'react';
 import {discover,loadPose,savePose} from './visitor-memory.js';
 import {armPortrait} from './portrait-memory.js';
@@ -11,29 +13,7 @@ import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,oracleLines
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
 export type BallStream={glyphs:string[];chunks:number;characters:number};
-type Q=[number,number,number,number];
-const identity:Q=[0,0,0,1];
-const back:Q=[0,1,0,0];
 const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,x));
-const mul=(a:Q,b:Q):Q=>[
- a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
- a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],
- a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],
- a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
-function rotation(x:number,y:number,z:number,angle:number):Q{const s=Math.sin(angle/2);return [x*s,y*s,z*s,Math.cos(angle/2)];}
-function normalized(q:Q):Q{const n=Math.hypot(...q)||1;return q.map(v=>v/n) as Q;}
-function forwardRotate(q:Q,x:number,y:number,z:number){return mul(mul(q,[x,y,z,0]),[-q[0],-q[1],-q[2],q[3]]);}
-function inverseRotate(q:Q,x:number,y:number,z:number){const v=mul(mul([-q[0],-q[1],-q[2],q[3]],[x,y,z,0]),q);return v;}
-function slerp(a:Q,b:Q,t:number):Q{let d=a.reduce((v,x,i)=>v+x*b[i],0);let target=b;if(d<0){target=b.map(x=>-x) as Q;d=-d;}if(d>.9995)return normalized(a.map((x,i)=>x+(target[i]-x)*t) as Q);const ang=Math.acos(clamp(d,-1,1)),s=Math.sin(ang);return a.map((x,i)=>(Math.sin((1-t)*ang)*x+Math.sin(t*ang)*target[i])/s) as Q;}
-function roll(q:Q,dx:number,dy:number):Q{const length=Math.hypot(dx,dy);return length?normalized(mul(rotation(-dy/length,dx/length,0,length),q)):q;}
-function applyAngular(q:Q,v:[number,number,number]):Q{const a=Math.hypot(...v);return a?normalized(mul(rotation(v[0]/a,v[1]/a,v[2]/a,a),q)):q;}
-function eight(x:number,y:number){
- // Two joined oval strokes, not a screen-space overlay. Coordinates are fixed on the sphere.
- const top=Math.abs(Math.hypot(x/.125,(y+.13)/.144)-1)<.25;
- const bottom=Math.abs(Math.hypot(x/.149,(y-.135)/.16)-1)<.23;
- return top||bottom;
-}
-const blackRamp=' .,:;-=+*#%@';
 export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false,persistent=false,aiContext=false,decorative=false,scrollMotion,orbitGeometry,orbitPose,orbitState,orbitGlyphSize,roll:rollRequest=0,onRolled}:{lang:Lang;state?:BallState;stream?:BallStream;loadProgress?:number;orbital?:boolean;persistent?:boolean;aiContext?:boolean;decorative?:boolean;scrollMotion?:BallScroll;orbitGeometry?:OrbitGeometry;orbitPose?:number[];orbitState?:BallSnapshot;orbitGlyphSize?:number;roll?:number;onRolled?:()=>void}){
  const instrument=stream!==undefined;
  const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled,loadProgress,decorative,aiContext});
@@ -195,22 +175,14 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    ctx.fillStyle=ink;
    for(let y=startY;y<endY;y+=ch)for(let x=startX;x<endX;x+=cw){
     const sx=(x-cx)/(R*stretchX),sy=(y-cy)/(R*stretchY),rr=sx*sx+sy*sy;if(rr>=1)continue;
-    const z=Math.sqrt(1-rr),o=inverseRotate(p.q,sx,sy,z),disc=o[2]>.855,number=disc&&eight(o[0],o[1]);
-    const windowFace=o[2]<-.875;
-    const triangle=windowFace&&o[1]>-.27&&o[1]<.30&&Math.abs(o[0])<(.30-o[1])*.76;
-    const rim=windowFace&&o[2]>-.90;
-    const triangleEdge=triangle&&(o[1]<-.23||Math.abs(o[0])>(.30-o[1])*.76-.035);
-    const light=clamp(.38+z*.40-sx*(.24-lightShift*.30)-sy*.30,0,1);
-    const spec=Math.pow(Math.max(0,z*.83-sx*(.38-lightShift*.48)-sy*.39),10);
-    // The contact glint follows the actual point on the curved surface, not a floating particle.
+    const z=Math.sqrt(1-rr),o=inverseRotate(p.q,sx,sy,z);
+    // The contact glint is a light on the curved surface.
     const contactSpec=glow.light*.44*Math.exp(-((sx-glow.px)**2+(sy-glow.py)**2)*5.5);
-    const ripple=0;
-    const density=disc&&!number?clamp(.08+(1-light)*.23,.04,.35):clamp(.88-light*.30-spec*.72-contactSpec+ripple,.12,1);
-    let glyph=blackRamp[Math.min(blackRamp.length-1,Math.round(density*(blackRamp.length-1)))];
-    if(disc&&number)glyph='@';
-    if(windowFace)glyph=rim?'=':isInstrument?' ':triangleEdge?'+':triangle?(hasFortune?' ':':'):'.';
+    const material=sampleBallMaterial(sx,sy,z,o[0],o[1],o[2],lightShift,contactSpec);
+    const {disc,windowFace,rim,triangleEdge}=material;
+    const glyph=windowFace?windowGlyph(material,isInstrument,hasFortune):material.glyph;
     const rimLevel=isInstrument&&loading ? .26+.70*loadRim(-o[0],o[1],model.loadProgress):.60+.28*aimProgress;
-    const alpha=windowFace?(rim ? rimLevel : triangleEdge ? .58+.22*aimProgress : .26):disc&&!number ? .76 :clamp(.66+z*.32,.65,1);
+    const alpha=windowFace?(rim ? rimLevel : triangleEdge ? .58+.22*aimProgress : .26):material.alpha;
     // Keep the projected tape address stable as the sphere rotates. The
     // number disc and window are physical occluders, not deleted tape slots.
     // A token behind either is hidden, then reappears on the ordinary shell.
@@ -220,7 +192,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     if(slot>=0)slots.push({x,y,alpha:tapePriority?clamp(.66+z*.32,.65,1):alpha,protected:protectedSurface});
     cells.push({x,y,glyph,alpha,color:windowFace?accent:ink,slot});
    }
-   if(persistent||!isInstrument)rememberSurface(c!,{radius:R,size,cellWidth:cw,font:textureFont,cells:cells.map(({x,y,glyph,alpha,color})=>({x:x-cx,y:y-cy,glyph,alpha,color}))});
+   if(persistent||!isInstrument)rememberSurface(c!,{radius:R,size,cellWidth:cw,font:textureFont,instrument:isInstrument,hasFortune,cells:cells.map(({x,y,glyph,alpha,color})=>({x:x-cx,y:y-cy,glyph,alpha,color}))});
    f.capacity=slots.length;c!.dataset.tapeCapacity=String(f.capacity);
    if(draining)f.head=drainHead(f.endHead,f.count,f.capacity,drain);
    // Position glyphs by absolute sequence number rather than hashing or re-shuffling.

@@ -44,7 +44,7 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    const headerBottom=document.querySelector('.site-header')?.getBoundingClientRect().bottom??0;
    const gap=parseFloat(getComputedStyle(node).getPropertyValue('--persistent-top-gap'))||0;
    // Resolve the CSS clamp via the default fixed anchor, not parseFloat of calc().
-   const clearance=slot?slot.clientHeight-node.clientHeight:gap;
+   const clearance=slot?slot.getBoundingClientRect().height-node.getBoundingClientRect().height:gap;
    const anchor=headerBottom+Math.max(0,clearance);
    const slotTop=slot?.getBoundingClientRect().top??headerBottom;
    const travel=home&&slot?Math.max(0,slotTop+y-headerBottom):0;

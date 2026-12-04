@@ -25,6 +25,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const partial=await target.locator('.build-typed').textContent();
   await page.waitForTimeout(450);assert.equal(await target.locator('.build-typed').textContent(),partial);assert(await agent.evaluate(el=>el===window.engPointer));await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='waiting');
   await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-170,behavior:'instant'}));
+  await page.waitForFunction(()=>{const c=document.querySelector('.build-agent-cursor[data-agent=eng]');return c?.dataset.phase==='typing'&&Number(c.dataset.pace)>1;});
   await page.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='done');
   assert(await agent.evaluate(el=>el===window.engPointer),'resuming does not replace pointer');
   await page.evaluate(()=>{window.exitSeen=false;window.exitWithWork=false;window.exitX=[];const sample=()=>{const c=document.querySelector('.build-agent-cursor[data-agent=eng]');if(c?.dataset.phase==='leaving'){window.exitSeen=true;window.exitX.push(c.getBoundingClientRect().x);if(document.querySelector('.build-text.build-eng:not([data-build-phase=done])'))window.exitWithWork=true;}};new MutationObserver(sample).observe(document.body,{subtree:true,attributes:true,attributeFilter:['data-phase','style']});});

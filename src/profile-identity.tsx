@@ -43,9 +43,9 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
  },[]);
  useEffect(()=>{const settle=()=>{if(busy.current&&(document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)){clearTimeout(rewrite.current);busy.current=false;current.current=rememberedChinese?ZH:EN;setName(current.current);setChinese(rememberedChinese);setTyping(false);}};document.addEventListener('visibilitychange',settle);const observer=new MutationObserver(settle);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});return()=>{clearTimeout(rewrite.current);observer.disconnect();document.removeEventListener('visibilitychange',settle);};},[]);
  const changeName=()=>{
-  if(busy.current)return;
-  const next=!chinese,target=next?ZH:EN;rememberedChinese=next;
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){current.current=target;setName(target);setChinese(next);return;}
+  clearTimeout(rewrite.current);
+  const next=!rememberedChinese,target=next?ZH:EN;rememberedChinese=next;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){busy.current=false;setTyping(false);current.current=target;setName(target);setChinese(next);return;}
   busy.current=true;setTyping(true);
   const erase=()=>{if(current.current){current.current=Array.from(current.current).slice(0,-1).join('');setName(current.current);rewrite.current=window.setTimeout(erase,55);}else rewrite.current=window.setTimeout(()=>write(0),130);};
   const letters=Array.from(target);

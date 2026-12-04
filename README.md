@@ -81,3 +81,5 @@ Read the active design principles in `HANDOFF.md`, preserve ordinary portfolio n
 Billiards uses the same quaternion path in both directions: the captured ball rotates to an upright front-facing eight before joining the table, and returns to its saved orientation on exit. Ordinary route changes retract and assemble real terminal blocks in layout order, without page opacity fades or duplicate snapshots. The shared ball and terminal input stay mounted.
 
 Zero gravity retains the original command input without an opaque footer slab and fits the ball and orbital ring to the current visual viewport, including phone keyboard-height changes.
+
+Real AI token flow takes priority over automatic rotation from its first visible glyph through the final drain; the waiting-for-first-token state can still spin.

@@ -2,6 +2,10 @@
 
 Updated 2026-12-04. PR #61 merged; active work: branch `feat/fixed-oracle-continuous-terminal`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
+## AI token-flow priority (2026-12-04)
+
+Real token arrival and the drain phase now own the projected lattice before the inference motor is evaluated. The pre-token waiting state may still spin, but the first actual glyph cancels motor velocity and automatic inertial rolling without changing the current quaternion. The final glyph drain retains this priority; manual drag or explicit alignment remains available, and release no longer adds competing inertia while the tape is active. No simulated tokens or changes to model output. Added deterministic first-token, drain and pre-token motor tests. Actual model-stream visual review remains required.
+
 ## Gravity zero viewport and terminal continuity (2026-12-04)
 
 The zero-gravity orbit now targets the actual visual viewport between header and terminal dock, with room for the full tilted ring. Keyboard and viewport-height changes retarget from the current geometry, without resetting the quaternion. The original physical sphere remains visible until the orbital canvas paints; the motion begins on that first frame. The orbital stage and canvas use identical full-layer geometry, the projected glyph size is retained from the original sphere, and collapse waits for the final radius and ring-free frame before copying it into the rigid body. Continuous orbital geometry does not have an independent bob or drag offset. The real terminal input remains available and unchanged, with measured docking motion, no viewport-wide opaque shadow or clipping slab; frozen history may be scrolled. Fixed AI footer is excluded from document-flow space accounting, and AI layout stays measured during gravity. Added resize/viewport-fit and live-footer regression checks. Physical iOS keyboard and device-orientation review still required.

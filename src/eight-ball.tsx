@@ -6,7 +6,7 @@ import {ballSnapshot,readBallState,writeBallState,type BallSnapshot} from './bal
 import {scrollRotate,type BallScroll} from './ball-scroll.js';
 import {rememberSurface} from './ascii-snapshot.js';
 import {ballBacking,publishBallFrame} from './ball-composite.js';
-import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,inferenceMotor,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
+import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,inferenceMotor,tokenFlowOwnsSurface,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
 export type BallStream={glyphs:string[];chunks:number;characters:number};
@@ -106,25 +106,6 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    if(target.width!==pw||target.height!==ph){target.width=pw;target.height=ph;}
    const ctx=target.getContext('2d');if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
    const p=pose.current,active=live.current.state==='thinking',loading=live.current.state==='loading',still=stop.current||reduced.matches;
-   motor=sceneHandoff||still||p.active||p.reset||p.rollStart||now<manualUntil.current?0:inferenceMotor(motor,persistent&&active,dt);
-   c!.dataset.inferenceSpin=motor.toFixed(3);
-   if(!still)time+=dt;
-   const isInstrument=live.current.stream!==undefined;
-   p.r=orbital?(orbitGeometry?.radius??Math.min(w*.265,h*.265)):Math.min(w*(persistent ? .49 : isInstrument ? .45 : .345),h*(persistent ? .48 : isInstrument ? .465 : .44));const R=p.r;
-   c!.dataset.ballDiameter=String(Math.round(2*R));
-   if(p.reset){const target=p.turnBack?back:identity;p.q=still?target:slerp(p.q,target,Math.min(1,dt*12));if(Math.abs(p.q[p.turnBack?1:3])>.9999){p.q=target;p.reset=false;}}
-   if(p.rollStart){
-    const age=(now-p.rollStart)/1000;
-    if(reduced.matches||age>=1.15){p.q=identity;p.rollStart=0;p.rollSettling=false;setRolling(false);setFeedback(lang==='zh'?'選擇完成':'Decision made');live.current.onRolled?.();}
-    else if(age<.68){p.q=roll(p.q,dt*(8-5*age),dt*2.4);}
-    else{if(!p.rollSettling){p.rollFrom=p.q;p.rollSettling=true;}const f=clamp((age-.68)/.47,0,1);p.q=slerp(p.rollFrom,identity,1-(1-f)**3);}
-   }else if(!p.active&&!p.reset&&!still){
-    const step=angularStep([p.vx,p.vy,p.vz],dt);[p.vx,p.vy,p.vz]=step.velocity;p.q=applyAngular(p.q,step.delta);
-    // Real inference kicks the existing sphere into a fast, tilted-axis roll.
-    // It continues even behind transcript text and before the first token.
-    if(motor>0)p.q=applyAngular(p.q,[-.34*motor*dt,.90*motor*dt,.27*motor*dt]);
-    else if(!sceneHandoff&&(persistent||!isInstrument)&&loading)p.q=roll(p.q,dt*.10,dt*.08);
-   }
    const f=flow.current,src=live.current.stream;
    if(active){
     if(!f.active||((src?.characters??0)<f.count)){f.active=true;f.head=0;f.count=0;f.ended=-Infinity;f.glyphs=[];}
@@ -137,6 +118,30 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    }
    const drain=now-f.ended,draining=!active&&!still&&f.glyphs.length>0&&drain>=0&&drain<DRAIN_MS;
    if(!active&&!draining){f.glyphs=[];f.head=f.count;}
+   // Real incoming and draining characters own the projected lattice before
+   // the motor is evaluated. Before the first token the inference roll is
+   // still useful; once the tape starts, the quaternion remains readable.
+   const tapePriority=tokenFlowOwnsSurface(active,draining,f.glyphs.length);
+   c!.dataset.motionOwner=tapePriority?'tokens':'ball';
+   motor=sceneHandoff||still||p.active||p.reset||p.rollStart||now<manualUntil.current?0:inferenceMotor(motor,persistent&&active,dt,tapePriority);
+   c!.dataset.inferenceSpin=motor.toFixed(3);
+   if(!still)time+=dt;
+   const isInstrument=live.current.stream!==undefined;
+   p.r=orbital?(orbitGeometry?.radius??Math.min(w*.265,h*.265)):Math.min(w*(persistent ? .49 : isInstrument ? .45 : .345),h*(persistent ? .48 : isInstrument ? .465 : .44));const R=p.r;
+   c!.dataset.ballDiameter=String(Math.round(2*R));
+   if(p.reset){const target=p.turnBack?back:identity;p.q=still?target:slerp(p.q,target,Math.min(1,dt*12));if(Math.abs(p.q[p.turnBack?1:3])>.9999){p.q=target;p.reset=false;}}
+   if(p.rollStart){
+    const age=(now-p.rollStart)/1000;
+    if(reduced.matches||age>=1.15){p.q=identity;p.rollStart=0;p.rollSettling=false;setRolling(false);setFeedback(lang==='zh'?'選擇完成':'Decision made');live.current.onRolled?.();}
+    else if(age<.68){p.q=roll(p.q,dt*(8-5*age),dt*2.4);}
+    else{if(!p.rollSettling){p.rollFrom=p.q;p.rollSettling=true;}const f=clamp((age-.68)/.47,0,1);p.q=slerp(p.rollFrom,identity,1-(1-f)**3);}
+   }else if(!p.active&&!p.reset&&!still){
+    if(tapePriority){p.vx=p.vy=p.vz=0;}else{const step=angularStep([p.vx,p.vy,p.vz],dt);[p.vx,p.vy,p.vz]=step.velocity;p.q=applyAngular(p.q,step.delta);}
+    // Real inference kicks the existing sphere into a fast, tilted-axis roll.
+    // It continues even behind transcript text and before the first token.
+    if(motor>0)p.q=applyAngular(p.q,[-.34*motor*dt,.90*motor*dt,.27*motor*dt]);
+    else if(!tapePriority&&!sceneHandoff&&(persistent||!isInstrument)&&loading)p.q=roll(p.q,dt*.10,dt*.08);
+   }
    const o=oracle.current,backDot=-inverseRotate(p.q,0,0,1)[2];
    const quiet=!!(persistent&&(sceneHandoff||model.decorative||isInstrument||suppressAim.current));
    const blocked=quiet||orbital||(!isInstrument&&(active||loading||draining))||p.active||!!p.rollStart||p.reset||stop.current;

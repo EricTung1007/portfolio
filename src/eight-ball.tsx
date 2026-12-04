@@ -71,7 +71,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   readTheme();lightShift=lightFrom=lightTo=lightDark();const mo=new MutationObserver(()=>{readTheme();lightFrom=lightShift;lightTo=lightDark();themeAt=performance.now();});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});io.observe(c);
   function draw(now:number){
-   frame=requestAnimationFrame(draw);if(!orbital&&(persistent||!live.current.stream)&&(document.documentElement.dataset.secretScene||document.documentElement.dataset.gravity||document.documentElement.dataset.splitLive)){last=0;return;}if((!visible&&paintCount>0)||document.hidden){interruptAim();last=0;paintKey='';pose.current.vx=0;pose.current.vy=0;pose.current.vz=0;contact.current.target=0;contact.current.light=0;return;}
+   frame=requestAnimationFrame(draw);if(!orbital&&(persistent||!live.current.stream)&&(document.documentElement.dataset.secretScene||document.documentElement.dataset.gravity||document.documentElement.dataset.splitLive)){last=0;paintKey='';return;}if((!visible&&paintCount>0)||document.hidden){interruptAim();last=0;paintKey='';pose.current.vx=0;pose.current.vy=0;pose.current.vz=0;contact.current.target=0;contact.current.light=0;return;}
    const sceneHandoff=!!document.documentElement.dataset.sceneHandoff&&!orbital&&persistent;
    if(sceneHandoff)scrollApplied=scrollMotion?.distance??scrollApplied;
    const scrollDelta=(scrollMotion?.distance??scrollApplied)-scrollApplied;

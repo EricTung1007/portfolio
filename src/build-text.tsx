@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,useState,useId} from 'react';
-import {registerBuildTask,type Agent,type BuildTask} from './build-agents.js';
+import {registerBuildTask,syncBuildInsertion,type Agent,type BuildTask} from './build-agents.js';
 const completed=new Set<string>(),partial=new Map<string,{count:number;elapsed:number}>();
 let suppressUntil=0;
 const returning=(()=>{try{return Boolean(localStorage.getItem('eric_visit_v2'));}catch{return false;}})();
@@ -18,7 +18,7 @@ export function BuildText({text,agent='profile',delay=0,duration=680,lang,replay
   const languageChanged=previousLanguage.current!==lang;previousLanguage.current=lang;
   const done=completed.has(key)||matchMedia('(prefers-reduced-motion: reduce)').matches||languageChanged||replay>0||performance.now()<suppressUntil||!chars.length;
   if(done){completed.add(key);setCount(chars.length);setRunning(false);return;}
-  const saved=partial.get(key),task:BuildTask={id,agent,lang,node,length:chars.length,count:saved?.count??0,elapsed:saved?.elapsed??0,delay:delay*(returning?.65:1),duration:duration*(returning?.72:1),thresholds,total,done:false,paint:(n,active)=>{
+  const saved=partial.get(key),task:BuildTask={id,agent,lang,node,length:chars.length,count:saved?.count??0,elapsed:saved?.elapsed??0,delay:delay*(returning ? .65 : 1),duration:duration*(returning ? .72 : 1),thresholds,total,done:false,paint:(n,active)=>{
    setCount(n);setRunning(active);
    if(n>=chars.length){completed.add(key);partial.delete(key);}else partial.set(key,{count:n,elapsed:task.elapsed});
   }};
@@ -26,6 +26,7 @@ export function BuildText({text,agent='profile',delay=0,duration=680,lang,replay
   const unregister=registerBuildTask(task);
   return()=>{if(!task.done)partial.set(key,{count:task.count,elapsed:task.elapsed});unregister();};
  },[key,delay,duration,id]);
+ useLayoutEffect(()=>{syncBuildInsertion(id);},[count,running,id]);
  const complete=count>=chars.length;
  return <span ref={root} className={'build-text build-'+agent} data-build-task={id} data-build-phase={complete?'done':running?'typing':'waiting'}>
   <span className="build-reserve">{text}</span>

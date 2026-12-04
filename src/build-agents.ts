@@ -64,7 +64,7 @@ function tick(now:number){
   if(w.cursor)w.cursor.style.visibility='visible';
   if(w.task&&(w.task.done||!visible(w.task)||!tasks.has(w.task))){
    if(!w.task.done)w.task.paint(w.task.count,false);
-   w.anchor=w.task;w.task=null;w.last=0;
+   if(w.task.done&&w.task.node.isConnected)w.point=insertion(w.task);w.anchor=w.task;w.task=null;w.last=0;
   }
   if(!pending.length){
    if(!w.started||!w.cursor)continue;
@@ -90,7 +90,7 @@ function tick(now:number){
    if(p>=1){w.phase='typing';w.last=now;t.paint(t.count,true);}
    render(w,lang);again=true;continue;
   }
-  w.phase='typing';w.point=insertion(t);
+  w.phase='typing';w.point=insertion(t);t.paint(t.count,true);
   if(w.last)t.elapsed+=Math.min(50,Math.max(0,now-w.last));w.last=now;
   if(t.elapsed>=t.delay){
    const progress=Math.min(1,(t.elapsed-t.delay)/Math.max(1,t.duration))*t.total;
@@ -102,7 +102,10 @@ function tick(now:number){
  }
  if(again)wake();
 }
-export function wake(){if(!frame)frame=requestAnimationFrame(tick);}
+export function wake(){if(tasks.size&&!frame)frame=requestAnimationFrame(tick);}
+// Called after React commits the actual typed glyphs. Keep the visible pointer
+// on the insertion point, including at a newly wrapped line.
+export function syncBuildInsertion(id:string){const w=workers.find(w=>w.task?.id===id&&w.phase==='typing');if(w?.task&&w.cursor&&!blocked()){w.point=insertion(w.task);render(w,w.task.lang);}}
 function start(){
  media=matchMedia('(prefers-reduced-motion: reduce)');media.addEventListener('change',wake);
  observer=new MutationObserver(wake);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene','data-theme','lang']});

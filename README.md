@@ -63,6 +63,7 @@ node scripts/test-gravity-portrait.mjs
 node scripts/test-gravity-permission.mjs
 node scripts/test-billiards-responsive.mjs
 node scripts/test-terminal-transmission.mjs
+node scripts/test-build-agents.mjs
 node scripts/test-hidden-polish.mjs
 node scripts/test-gravity-zoom.mjs
 ```

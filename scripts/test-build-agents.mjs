@@ -7,7 +7,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const page=await browser.newPage({viewport:{width:1080,height:650},reducedMotion:'no-preference'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);
   const agent=page.locator('.build-agent-cursor[data-agent=eng]');
-  const tasks=page.locator('.build-text.build-eng'),first=tasks.first();
+  const tasks=page.locator('.build-text.build-eng');
   await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='typing');
   await agent.evaluate(el=>{window.engPointer=el;});
   await page.waitForFunction(()=>document.querySelector('.intro .build-text.build-eng')?.dataset.buildPhase==='done');
@@ -20,7 +20,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await page.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='waiting');
   const partial=await target.locator('.build-typed').textContent();
-  await page.waitForTimeout(450);assert.equal(await target.locator('.build-typed').textContent(),partial);assert(await agent.evaluate(el=>el===window.engPointer));assert.equal(await agent.getAttribute('data-phase'),'waiting');
+  await page.waitForTimeout(450);assert.equal(await target.locator('.build-typed').textContent(),partial);assert(await agent.evaluate(el=>el===window.engPointer));await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='waiting');
   await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-170,behavior:'instant'}));
   await page.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='done');
   assert(await agent.evaluate(el=>el===window.engPointer),'resuming does not replace pointer');

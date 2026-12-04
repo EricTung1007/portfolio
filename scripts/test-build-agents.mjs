@@ -13,7 +13,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.evaluate(()=>scrollTo(0,0));
   const agent=page.locator('.build-agent-cursor[data-agent=eng]');
   const tasks=page.locator('.build-text.build-eng');
-  await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='typing');
+  await page.waitForFunction(()=>{const c=document.querySelector('.build-agent-cursor[data-agent=eng]'),t=document.querySelector('.intro .build-text.build-eng');return c&&(c.dataset.phase==='typing'||t?.dataset.buildPhase==='done');});
   await agent.evaluate(el=>{window.engPointer=el;});
   await page.waitForFunction(()=>document.querySelector('.intro .build-text.build-eng')?.dataset.buildPhase==='done');
   await page.waitForFunction(()=>['waiting','moving','typing'].includes(document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase));

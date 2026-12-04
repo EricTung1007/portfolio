@@ -48,11 +48,14 @@ for(const [name,engine,viewport,touch] of [
   assert.equal(await world.getAttribute('data-pieces'),initial.count);
   await mode.selectOption('zero');await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY)<1);
   await page.screenshot({path:'artifacts/ui/gravity-mode-'+name+'.png'});
-  await page.evaluate(()=>{window.handoffFrames=[];const capture=()=>{const g=document.querySelector('.gravity-world'),c=document.querySelector('.persistent-ball canvas'),p=document.querySelector('.pool-transition'),h=document.documentElement;window.handoffFrames.push({t:performance.now(),gravity:!!g,repair:g?.dataset.repair,scene:h.dataset.sceneHandoff,pool:p?.dataset.progress,opacity:Number(getComputedStyle(c.parentElement.parentElement).opacity),scroll:scrollY,q:c.dataset.q});if(!p?.dataset.progress)requestAnimationFrame(capture);};requestAnimationFrame(capture);});
-  await run('billiards');await world.waitFor({state:'detached'});
-  await page.waitForFunction(y=>Math.abs(scrollY-y)<2,initial.scroll);
-  assert.notEqual(await page.locator('html').evaluate(el=>el.style.overflow),'hidden');
-  const overlay=page.locator('.pool-transition'),table=page.locator('.pool-table');await overlay.waitFor();await page.waitForFunction(()=>window.handoffFrames.some(f=>f.pool!==undefined));const handoff=await page.evaluate(()=>window.handoffFrames);const firstHome=handoff.find(f=>!f.gravity),firstPool=handoff.find(f=>f.pool!==undefined);assert(firstHome&&firstPool&&firstPool.t-firstHome.t<250,'repair flows into zoom without the ordinary summon delay');assert(handoff.filter(f=>!f.gravity&&f.pool===undefined).every(f=>f.opacity>.98),'no dim intermediate oracle');assert(Math.abs(firstPool.scroll-initial.scroll)<2,'no route or document jump');const q1=firstHome.q.split(',').map(Number),q2=firstPool.q.split(',').map(Number);assert(Math.abs(q1.reduce((n,v,i)=>n+v*q2[i],0))>.9999,'restored orientation remains fixed through the handoff');
+  await page.waitForFunction(()=>document.querySelector('.gravity-orbit')?.dataset.phase==='settled');
+  await page.evaluate(()=>{window.savedGravity=document.querySelector('.gravity-world');window.savedOrbit=document.querySelector('.gravity-orbit canvas');});
+  const begin=Date.now();await run('billiards');
+  const overlay=page.locator('.pool-transition'),table=page.locator('.pool-table');await overlay.waitFor();assert(Date.now()-begin<1800,'pool begins without repairing the page');assert.equal(await world.getAttribute('data-suspended'),'true');assert(await world.evaluate(el=>el===window.savedGravity));
+  const frozen=await world.locator('.gravity-piece').evaluateAll(nodes=>nodes.map(n=>n.style.transform));
+  const q1=(await page.locator('.gravity-orbit canvas').getAttribute('data-q')).split(',').map(Number);
+  await page.waitForFunction(()=>window.zoomFrames.some(f=>f.p>0));
+  assert.deepEqual(await world.locator('.gravity-piece').evaluateAll(nodes=>nodes.map(n=>n.style.transform)),frozen,'world remains frozen while camera owns ball');
   await page.waitForFunction(()=>{const p=+document.querySelector('.pool-transition').dataset.progress;return p>=.43&&p<=.56;});
   await page.screenshot({path:'artifacts/ui/zoom-in-'+name+'.png'});
   await page.waitForFunction(()=>document.querySelector('.pool-table')?.dataset.ready==='true');
@@ -72,7 +75,7 @@ for(const [name,engine,viewport,touch] of [
   assert(beforeTable&&entryDot(beforeTable.q,upright)>.99999,'orientation settles at zoom peak');assert(entered.some(f=>f.p>.12&&f.p<.40&&f.r>first.r&&f.spin>.1&&f.spin<.9&&entryDot(f.q,upright)<.99),'zoom and physical rotation overlap on approach');
   assert.equal(await table.getAttribute('data-orientation'),touch?'portrait':'landscape');
   if(!touch){await page.mouse.move(35,100);await page.mouse.move(200,180,{steps:12});assert.equal(await page.locator('.cursor-trace').getAttribute('data-cells'),'0');assert.equal(await page.locator('.cursor-trace').evaluate(el=>getComputedStyle(el).display),'none');}
-  const capturedPose=await page.locator('.persistent-ball canvas').getAttribute('data-q');
+  const capturedPose=await page.locator('.gravity-orbit canvas').getAttribute('data-q');
   await page.locator('.pool-shoot').click();await page.waitForFunction(()=>+document.querySelector('.pool-table').dataset.shots===1);
   await page.locator('.scene-bar button').click();
   await page.waitForFunction(()=>{const p=+document.querySelector('.pool-transition').dataset.progress;return p>=.43&&p<=.56;});
@@ -84,8 +87,8 @@ for(const [name,engine,viewport,touch] of [
   assert(Math.hypot(startOut.x-startOut.tx,startOut.y-startOut.ty)<15,'exit zoom starts on table eight ball');
   assert(peakOut.r>startOut.tr*10,'exit zooms into table eight ball');
   assert(Math.hypot(lastOut.x-lastOut.hx,lastOut.y-lastOut.hy)<12&&Math.abs(lastOut.r-lastOut.hr)<8,'returns to actual homepage eight ball');
-  assert(returned.some(f=>f.spin>.15&&f.spin<.85&&f.q?.every(Number.isFinite)),'visible 3D rotational return');const expected=capturedPose.split(',').map(Number);assert(lastOut.q&&Math.abs(lastOut.q.reduce((n,v,i)=>n+v*expected[i],0))>.9999&&Math.abs(lastOut.opacity-lastOut.targetOpacity)<.02,'return ends at original facing and light');assert(await page.locator('.persistent-ball canvas').evaluate(c=>c.dataset.composite==='synchronous'),'real canvas prepared before overlay removal');assert(capturedPose,'captured ball pose exists');
-  assert.equal(await page.locator('#root').getAttribute('inert'),null);assert.equal(await page.locator('html').getAttribute('data-scene-handoff'),null);assert.notEqual(await page.locator('body').evaluate(el=>el.style.overflow),'hidden');
+  assert(returned.some(f=>f.spin>.15&&f.spin<.85&&f.q?.every(Number.isFinite)),'visible 3D rotational return');const expected=capturedPose.split(',').map(Number);assert(lastOut.q&&Math.abs(lastOut.q.reduce((n,v,i)=>n+v*expected[i],0))>.9999&&Math.abs(lastOut.opacity-lastOut.targetOpacity)<.02,'return ends at original facing and light');assert(await world.evaluate(el=>el===window.savedGravity&&el.querySelector('.gravity-orbit canvas')===window.savedOrbit),'same world and same orbital ball on return');await page.waitForFunction(()=>!document.documentElement.dataset.gravitySuspended);assert.equal(await world.getAttribute('data-mode'),'zero');assert(capturedPose,'captured ball pose exists');
+  assert.equal(await page.locator('#root').getAttribute('inert'),null);assert.equal(await page.locator('html').getAttribute('data-scene-handoff'),null);assert.equal(await page.locator('body').evaluate(el=>el.style.overflow),'hidden');await page.emulateMedia({reducedMotion:'reduce'});await run('gravity off');await world.waitFor({state:'detached'});await page.emulateMedia({reducedMotion:'no-preference'});
   if(!touch){for(const route of ['#/chat','#/weekly','#/writing/.answer','#/portfolio']){await page.goto(base+route);await page.locator('.cursor-trace').waitFor();await page.mouse.move(20,100);await page.mouse.move(180,135,{steps:10});await page.waitForFunction(()=>+document.querySelector('.cursor-trace')?.dataset.cells>0);await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');}}
   await page.emulateMedia({reducedMotion:'reduce'});await run('billiards');await table.waitFor();await page.waitForFunction(()=>document.querySelector('.pool-table').dataset.ready==='true');await page.keyboard.press('Escape');await table.waitFor({state:'detached'});
   assert.equal(errors.length,0,errors.join('\n'));

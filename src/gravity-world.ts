@@ -1,3 +1,4 @@
+import {readSurface,rememberSurface} from './ascii-snapshot.js';
 import {agentLabel} from './agent-labels.js';
 import {gravityDock} from './gravity-dock.js';
 import {unmaskedBall} from './ball-composite.js';
@@ -17,7 +18,7 @@ const selector='h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,table,img,canvas,button,in
 const props=['font','font-family','font-size','font-weight','font-style','line-height','letter-spacing','color','background-color','border','border-radius','padding','text-decoration','text-align','white-space','overflow-wrap','word-break','object-fit','box-shadow'];
 type Piece=Body&{el:HTMLElement;x0:number;y0:number;agent:RepairAgent;priority?:number};
 function identityPriority(el:HTMLElement):number|undefined{if(el.matches('.identity-name'))return 0;if(el.matches('.portrait,.portrait-son,.portrait-selected'))return 1;if(el.matches('.ball-canvas'))return 2;return undefined;}
-function owner(el:HTMLElement):RepairAgent{if(identityPriority(el)!==undefined)return 'eric';const source=el.closest('.build-text')??el.querySelector('.build-text');for(const agent of repairAgents)if(source?.classList.contains('build-'+agent))return agent;if(el.closest('#experience'))return 'care';if(el.closest('#research,.publication,.writing,.reading'))return 'research';if(el.closest('#projects,.hero-object,.ai-page'))return 'eng';return 'profile';}
+function owner(el:HTMLElement):RepairAgent{if(identityPriority(el)!==undefined)return 'profile';const source=el.closest('.build-text')??el.querySelector('.build-text');for(const agent of repairAgents)if(source?.classList.contains('build-'+agent))return agent;if(el.closest('#experience'))return 'care';if(el.closest('#research,.publication,.writing,.reading'))return 'research';if(el.closest('#projects,.hero-object,.ai-page'))return 'eng';return 'profile';}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const ease=(q:number)=>1-Math.pow(1-q,3);
 export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promise<TiltPermission>):GravitySession{
@@ -120,7 +121,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  if(reduced)bar.style.animation='none';
  document.body.append(layer,bar);const barH=bar.offsetHeight;
  // The floor is at the end of the document, not at the current scroll position.
- const ceiling=0,floor=Math.max(1,originalDocumentHeight-footerOccupiedHeight),worldH=originalDocumentHeight;
+ const ceiling=0,floor=Math.max(1,originalDocumentHeight),worldH=originalDocumentHeight;
  let dockHeight=barH+footerOriginalHeight,camera=scroll0;
  const oldOverflow=document.body.style.overflow,oldRootOverflow=root.style.overflow,oldOverscroll=root.style.overscrollBehavior,oldGutter=root.style.scrollbarGutter,oldMinHeight=root.style.minHeight;
  root.style.minHeight=originalDocumentHeight+'px';
@@ -129,7 +130,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  const lockScroll=()=>{if(disposed)return;const limit=Math.max(0,root.scrollHeight-root.clientHeight),target=Math.min(scroll0,limit);if(Math.abs(scrollY-target)>.5||scrollX!==0)window.scrollTo({left:0,top:target,behavior:'instant'});};
  const sim=new GravitySimulation(pieces,w,floor,ceiling);
  layer.dataset.pieces=String(pieces.length);layer.dataset.offscreen=String(pieces.filter(p=>p.el.dataset.offscreen==='true').length);layer.dataset.worldHeight=String(worldH);
- let g=acceleration[mode],frame=0,last=0,acc=0,leaving=false,disposed=false,gy=reduced?g:0,gx=0,tiltOn=false,onTilt:((e:DeviceOrientationEvent)=>void)|null=null,tiltTimeout=0;
+ let g=acceleration[mode],frame=0,last=0,acc=0,leaving=false,disposed=false,suspended=false,gy=reduced?g:0,gx=0,tiltOn=false,onTilt:((e:DeviceOrientationEvent)=>void)|null=null,tiltTimeout=0;
  let tiltX=0,tiltY=1,permissionRequest=0,tiltHasSample=false;
  window.addEventListener('scroll',lockScroll,{passive:true});
  const dockLayout=()=>{const footerHeight=footer?.offsetHeight??0,keyboard=Math.max(0,innerHeight-(window.visualViewport?.height??innerHeight)-(window.visualViewport?.offsetTop??0));dockHeight=bar.offsetHeight+footerHeight;root.style.setProperty('--gravity-footer-height',footerHeight+'px');root.style.setProperty('--gravity-keyboard',keyboard+'px');lockScroll();};
@@ -151,7 +152,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    orbitState=rotateScreen(orbitState,ball.angle??0,ball.omega??0);sim.detach(ball);orbitActive=true;orbitPainted=false;awaitingOrbitPaint=true;ball.el.dataset.orbitHeld='true';
    orbitHolder=document.createElement('div');orbitHolder.className='gravity-orbit gravity-orbit-continuous';orbitHolder.dataset.active='true';orbitHolder.dataset.painted='false';layer.append(orbitHolder);
    orbitRoot=createRoot(orbitHolder);
-   orbitRoot.render(createElement(EightBall,{lang:zh?'zh':'en',orbital:true,orbitGeometry:geometry,orbitState,orbitGlyphSize:Number(sourceBall?.dataset.gridSize)||undefined}));
+   orbitRoot.render(createElement(EightBall,{lang:zh?'zh':'en',orbital:true,orbitGeometry:geometry,orbitState,orbitGlyphSize:Number(sourceBall?.dataset.gridSize)||undefined,orbitSourceRadius:ball.w/2}));
   }
   if(!orbitActive)return;
   const next:OrbitGeometry=show?targetOrbit():{x:geometry.x,y:geometry.y,radius:ball.w/2,ring:0};
@@ -188,7 +189,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  if(reduced&&g){const steps=Math.min(1200,Math.ceil((Math.sqrt(2*worldH/Math.abs(g))+2.5)*120));for(let i=0;i<steps;i++)sim.step(1/120,g);}
  draw();
  function tick(now:number){
-  if(document.hidden){last=0;acc=0;frame=requestAnimationFrame(tick);return;}
+  if(document.hidden||suspended){last=0;acc=0;frame=requestAnimationFrame(tick);return;}
   const dt=last?Math.min(.05,(now-last)/1000):0;last=now;acc+=dt;
   const useTilt=tiltOn&&tiltHasSample,magnitude=mode==='zero'&&useTilt?500:Math.abs(g),sign=g<0?-1:1;
   const tx=useTilt?tiltX*magnitude*sign:0,ty=useTilt?tiltY*magnitude*sign:g;
@@ -198,7 +199,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  }
  frame=requestAnimationFrame(tick);
  const down=(e:PointerEvent)=>{
-  if(leaving||drag||e.button!==0||!e.isPrimary||(e.target as Element)?.closest('.gravity-orbit'))return;
+  if(leaving||suspended||drag||e.button!==0||!e.isPrimary||(e.target as Element)?.closest('.gravity-orbit'))return;
   const p=pieces.find(v=>v.el===e.target||v.el.contains(e.target as Node))??null;
   e.preventDefault();if(!p||p.el.dataset.orbitHeld==='true')return;drag={p,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),vx:0,vy:0};
   if(p)sim.hold(p,e.clientX,e.clientY+camera);layer.setPointerCapture(e.pointerId);
@@ -211,15 +212,15 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  };
  const up=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.id)return;const fling=performance.now()-drag.t<110&&e.type==='pointerup';sim.release(fling?drag.vx:undefined,fling?drag.vy:undefined);drag=null;};
  const output=(e:Event)=>{const message=(e as CustomEvent<string>).detail;if(message){label.textContent=message.replace(/\s+/g,' ');label.title=message;label.setAttribute('aria-label',message);}};window.addEventListener('portfolio-gravity-output',output);
- const wheel=(e:WheelEvent)=>{if(e.cancelable)e.preventDefault();};
- const touchScroll=(e:TouchEvent)=>{if(e.cancelable&&!(e.target instanceof Element&&e.target.closest('select,input,textarea,.gravity-transcript')))e.preventDefault();};
+ const wheel=(e:WheelEvent)=>{if(!suspended&&e.cancelable)e.preventDefault();};
+ const touchScroll=(e:TouchEvent)=>{if(!suspended&&e.cancelable&&!(e.target instanceof Element&&e.target.closest('select,input,textarea')))e.preventDefault();};
  const leave=()=>{
-  if(leaving||disposed)return;leaving=true;root.dataset.gravityLeave='';window.dispatchEvent(new Event('portfolio-gravity-repairing'));if(reduced){if(ball){const c=orbitHolder?.querySelector<HTMLCanvasElement>('canvas');restoreBallState(c?canvasBallState(c):rotateScreen(orbitState,ball.angle??0,0));}reset();return;}
+  if(leaving||disposed||suspended)return;leaving=true;root.dataset.gravityLeave='';window.dispatchEvent(new Event('portfolio-gravity-repairing'));if(reduced){if(ball){const c=orbitHolder?.querySelector<HTMLCanvasElement>('canvas');restoreBallState(c?canvasBallState(c):rotateScreen(orbitState,ball.angle??0,0));}reset();return;}
   cancelAnimationFrame(frame);drag=null;sim.release();tiltStop();gy=gx=0;layer.style.pointerEvents='none';root.dataset.gravityLeave='';select.disabled=true;tiltBtn.disabled=true;btn.disabled=true;
   let restoredPose=false;
   const beginRepair=()=>{if(ball){/* Repair already animates the rigid body's screen angle to zero. Do not bake that discarded angle into the restored texture. */orbitState.spin=[0,0,0];restoredPose=true;}layer.classList.add('out');
   const cam0=camera,t0=performance.now(),plan=planRepair(pieces,camera,Math.max(120,h-dockHeight),w);
-  const labelFor=(agent:RepairAgent)=>agent==='eric'?'eric himself':agentLabel(agent,zh?'zh':'en');
+  const labelFor=(agent:RepairAgent)=>agentLabel(agent,zh?'zh':'en');
   const cursors=new Map(repairAgents.map(agent=>{
    const cursor=document.createElement('span');cursor.className='gravity-repair-cursor build-cursor build-'+agent;cursor.dataset.agent=agent;cursor.setAttribute('aria-hidden','true');
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 16 20');svg.setAttribute('width','13');svg.setAttribute('height','16');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M1 1 1 15 5 11.5 8.5 18 11 16.5 7.5 10.5 14 10Z');path.setAttribute('fill','currentColor');path.setAttribute('stroke','var(--paper)');path.setAttribute('stroke-width','1');svg.append(path);
@@ -232,7 +233,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    const selected=new Set(state.cursors.flatMap(c=>c.members??[]));for(const p of pieces){if(selected.has(p))p.el.dataset.repairSelected=p.agent;else delete p.el.dataset.repairSelected;}
    layer.dataset.restored=String(state.restored);label.textContent=(zh?'重組 ':'repair ')+state.restored+'/'+pieces.length;
    for(const data of state.cursors){const item=cursors.get(data.agent)!;const x=data.point.x,y=data.point.y-camera,edge=y<barH?'up':y>innerHeight-dockHeight?'down':'';
-    item.cursor.dataset.phase=data.phase;item.cursor.dataset.edge=edge;item.cursor.style.transform='translate3d('+clamp(x,4,w-110)+'px,'+clamp(y,barH+5,Math.max(barH+5,innerHeight-dockHeight-25))+'px,0)';item.cursor.style.visibility=data.phase==='done'?'hidden':'visible';item.caption.textContent=labelFor(data.agent)+(edge?(edge==='up'?' ↑':' ↓'):'')+(data.count>1?' ×'+data.count:'');
+    item.cursor.dataset.phase=data.phase;item.cursor.dataset.edge=edge;item.cursor.style.transform='translate3d('+x+'px,'+y+'px,0)';item.cursor.style.visibility=data.phase==='done'?'hidden':'visible';item.caption.textContent=labelFor(data.agent)+(edge?(edge==='up'?' ↑':' ↓'):'')+(data.count>1?' ×'+data.count:'');
     item.cursor.title=data.phase+' · '+(data.members?.[0]?.el.dataset.source??'');}
    if(state.done){if(restoredPose){restoreBallState(orbitState);
     if(root.dataset.sceneHandoff&&ball&&sourceBall){const image=ball.el.querySelector('canvas'),rect=sourceBall.getBoundingClientRect(),cx=Number(sourceBall.dataset.ballCenterX),cy=Number(sourceBall.dataset.ballCenterY),diameter=Number(sourceBall.dataset.ballDiameter),sx=sourceBall.width/Math.max(1,rect.width),sy=sourceBall.height/Math.max(1,rect.height);const ctx=sourceBall.getContext('2d');if(image&&ctx&&diameter>0&&Number.isFinite(cx+cy)){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,sourceBall.width,sourceBall.height);ctx.drawImage(image,(cx-diameter/2)*sx,(cy-diameter/2)*sy,diameter*sx,diameter*sy);ctx.restore();sourceBall.dataset.q=orbitState.q.join(',');}}
@@ -268,10 +269,35 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  };
  tiltBtn.addEventListener('click',()=>{if(tiltOn){tiltStop();return;}enableTilt(requestTiltPermission(true));});
  if(canTilt&&initialTilt)enableTilt(initialTilt);
- const setMode=(next:GravityMode)=>{if(leaving||disposed||next===mode||!gravityModes.includes(next))return;mode=next;g=acceleration[next];root.dataset.gravity=mode;select.value=mode;label.textContent=(mode==='reverse'?'AUS · ':'')+'g = '+gravityLabel[mode];sim.wake();showOrbit(mode==='zero');if(reduced){gy=g;gx=0;}draw();};
+ const setMode=(next:GravityMode)=>{if(leaving||disposed||suspended||next===mode||!gravityModes.includes(next))return;mode=next;g=acceleration[next];root.dataset.gravity=mode;select.value=mode;label.textContent=(mode==='reverse'?'AUS · ':'')+'g = '+gravityLabel[mode];sim.wake();showOrbit(mode==='zero');if(reduced){gy=g;gx=0;}draw();};
  select.addEventListener('change',()=>setMode(select.value as GravityMode));
- const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();return;}if(!(e.target instanceof HTMLElement&&e.target.closest('.gravity-bar,.gravity-orbit,.site-footer'))&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)){e.preventDefault();}};
+ // Billiards borrows only the ball; the original simulation remains alive,
+ // frozen at its exact body coordinates, velocities, orbit geometry and mode.
+ let poolProxy:HTMLCanvasElement|null=null;
+ const lendBall=(event:Event)=>{
+  if(leaving||disposed||suspended||!ball)return;
+  const accept=(event as CustomEvent<{accept:(canvas:HTMLCanvasElement,resume:()=>void)=>void}>).detail?.accept;
+  if(!accept)return;
+  let canvas=orbitPainted?orbitHolder?.querySelector<HTMLCanvasElement>('canvas')??null:null;
+  if(!canvas){
+   const image=ball.el.querySelector('canvas');if(!image)return;
+   const proxy=document.createElement('canvas');proxy.width=image.width;proxy.height=image.height;
+   const ctx=proxy.getContext('2d');if(!ctx)return;
+   const angle=ball.angle??0;ctx.translate(proxy.width/2,proxy.height/2);ctx.rotate(angle);ctx.drawImage(image,-proxy.width/2,-proxy.height/2);
+   const state=rotateScreen(orbitState,angle,ball.omega??0);
+   proxy.dataset.q=state.q.join(',');proxy.dataset.spinVector=state.spin.join(',');proxy.dataset.answer=state.answer===null?'':String(state.answer);
+   proxy.dataset.ballDiameter=String(ball.w);proxy.dataset.ballCenterX=String(ball.w/2);proxy.dataset.ballCenterY=String(ball.h/2);
+   const surface=readSurface(sourceBall);if(surface)rememberSurface(proxy,surface);
+   proxy.style.cssText='position:absolute;left:'+ball.x+'px;top:'+(ball.y-camera)+'px;width:'+ball.w+'px;height:'+ball.h+'px;opacity:0;pointer-events:none';
+   layer.append(proxy);poolProxy=proxy;canvas=proxy;
+  }
+  if(drag){sim.release();drag=null;}
+  const at=performance.now();suspended=true;root.dataset.gravitySuspended='true';layer.dataset.suspended='true';
+  accept(canvas,()=>{if(disposed||!suspended)return;poolProxy?.remove();poolProxy=null;if(orbitMotion)orbitMotion.start+=performance.now()-at;last=0;acc=0;delete root.dataset.gravitySuspended;delete layer.dataset.suspended;suspended=false;scheduleDock();});
+ };
+ window.addEventListener('portfolio-gravity-pool',lendBall);
+ const key=(e:KeyboardEvent)=>{if(suspended||root.dataset.secretScene)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();return;}if(!(e.target instanceof HTMLElement&&e.target.closest('.gravity-bar,.gravity-orbit,.site-footer'))&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)){e.preventDefault();}};
  layer.addEventListener('pointerdown',down);layer.addEventListener('pointermove',move);layer.addEventListener('pointerup',up);layer.addEventListener('pointercancel',up);layer.addEventListener('lostpointercapture',up);window.addEventListener('wheel',wheel,{passive:false,capture:true});window.addEventListener('touchmove',touchScroll,{passive:false,capture:true});
- window.addEventListener('keydown',key,true);const resize=()=>{if(innerWidth!==w||!matchMedia('(pointer:coarse)').matches)reset();else{dockLayout();scheduleDock();}};window.addEventListener('resize',resize);window.addEventListener('hashchange',leave);
- return {setMode,restore:leave,dispose:()=>{if(ball&&!leaving){const c=orbitHolder?.querySelector<HTMLCanvasElement>('canvas');restoreBallState(c?canvasBallState(c):rotateScreen(orbitState,ball.angle??0,0));}disposed=true;dock.dispose();cancelAnimationFrame(dockFrame);dockObserver.disconnect();window.visualViewport?.removeEventListener('resize',scheduleDock);window.visualViewport?.removeEventListener('scroll',scheduleDock);root.style.removeProperty('--gravity-footer-space');root.style.removeProperty('--gravity-footer-locked');root.style.removeProperty('--gravity-transcript-height');delete root.dataset.gravityHadOutput;root.style.scrollbarGutter=oldGutter;root.style.minHeight=oldMinHeight;for(const key of ['footer-width','footer-padding','footer-wrap','footer-align','terminal-flex','terminal-width'])root.style.removeProperty('--gravity-'+key);root.style.removeProperty('--gravity-footer-height');root.style.removeProperty('--gravity-keyboard');tiltStop();cancelAnimationFrame(frame);sim.dispose();orbitRoot?.unmount();layer.remove();bar.remove();document.body.style.overflow=oldOverflow;root.style.overflow=oldRootOverflow;root.style.overscrollBehavior=oldOverscroll;window.removeEventListener('scroll',lockScroll);window.removeEventListener('portfolio-gravity-output',output);window.removeEventListener('wheel',wheel,true);window.removeEventListener('touchmove',touchScroll,true);delete root.dataset.gravity;requestAnimationFrame(()=>{if(location.hash!==route0)return;window.scrollTo({top:scroll0,behavior:'instant'});if(!root.dataset.sceneHandoff&&priorFocus?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&priorFocus.matches('input,textarea')))priorFocus.focus({preventScroll:true});});delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',resize);window.removeEventListener('hashchange',leave);}};
+ window.addEventListener('keydown',key,true);const resize=()=>{if(suspended){dockLayout();return;}if(innerWidth!==w||!matchMedia('(pointer:coarse)').matches)reset();else{dockLayout();scheduleDock();}};window.addEventListener('resize',resize);window.addEventListener('hashchange',leave);
+ return {setMode,restore:leave,dispose:()=>{if(ball&&!leaving){const c=orbitHolder?.querySelector<HTMLCanvasElement>('canvas');restoreBallState(c?canvasBallState(c):rotateScreen(orbitState,ball.angle??0,0));}disposed=true;window.removeEventListener('portfolio-gravity-pool',lendBall);delete root.dataset.gravitySuspended;poolProxy?.remove();dock.dispose();cancelAnimationFrame(dockFrame);dockObserver.disconnect();window.visualViewport?.removeEventListener('resize',scheduleDock);window.visualViewport?.removeEventListener('scroll',scheduleDock);root.style.removeProperty('--gravity-footer-space');root.style.removeProperty('--gravity-footer-locked');root.style.removeProperty('--gravity-transcript-height');delete root.dataset.gravityHadOutput;root.style.scrollbarGutter=oldGutter;root.style.minHeight=oldMinHeight;for(const key of ['footer-width','footer-padding','footer-wrap','footer-align','terminal-flex','terminal-width'])root.style.removeProperty('--gravity-'+key);root.style.removeProperty('--gravity-footer-height');root.style.removeProperty('--gravity-keyboard');tiltStop();cancelAnimationFrame(frame);sim.dispose();orbitRoot?.unmount();layer.remove();bar.remove();document.body.style.overflow=oldOverflow;root.style.overflow=oldRootOverflow;root.style.overscrollBehavior=oldOverscroll;window.removeEventListener('scroll',lockScroll);window.removeEventListener('portfolio-gravity-output',output);window.removeEventListener('wheel',wheel,true);window.removeEventListener('touchmove',touchScroll,true);delete root.dataset.gravity;requestAnimationFrame(()=>{if(location.hash!==route0)return;window.scrollTo({top:scroll0,behavior:'instant'});if(!root.dataset.sceneHandoff&&priorFocus?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&priorFocus.matches('input,textarea')))priorFocus.focus({preventScroll:true});});delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',resize);window.removeEventListener('hashchange',leave);}};
 }

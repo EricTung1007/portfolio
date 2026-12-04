@@ -412,8 +412,8 @@ html[data-gravity] .gravity-bar{bottom:calc(var(--gravity-footer-height,0px) + v
 .site-footer .gravity-transcript:empty{display:none}
 
 /* The author is distinct from the colored builder agents. */
-.gravity-repair-cursor.build-eric{--builder:var(--ink);z-index:6}
-.gravity-repair-cursor.build-eric b{background:var(--ink);color:var(--paper)}
+.gravity-repair-cursor.build-profile{--builder:var(--ink);z-index:6}
+.gravity-repair-cursor.build-profile b{background:var(--ink);color:var(--paper)}
 
 /* Gravity never changes the document's length or the original footer box. */
 html[data-gravity] .site-footer{width:min(1120px,calc(100% - 72px));height:var(--gravity-footer-space);min-height:var(--gravity-footer-space);max-height:var(--gravity-footer-space);padding:24px 0 40px;gap:14px;align-items:stretch;box-shadow:0 0 0 100vmax var(--paper);clip-path:inset(0 -100vmax 0 -100vmax);overflow:hidden}
@@ -449,7 +449,7 @@ html[data-gravity] .site-footer>.footer-terminal{flex:var(--gravity-terminal-fle
 html[data-gravity] .site-footer{flex-wrap:var(--gravity-footer-wrap,nowrap);align-items:var(--gravity-footer-align,normal);padding:var(--gravity-footer-padding,24px 0 40px);width:var(--gravity-footer-width,min(1120px,calc(100% - 72px)))}
 
 .gravity-piece[data-repair-selected]{outline:1px dashed var(--accent);outline-offset:2px;z-index:3}
-.gravity-piece[data-repair-selected=eric]{outline-color:var(--ink)}
+.gravity-piece[data-repair-selected=profile]{outline-color:var(--ink)}
 .gravity-repair-cursor[data-edge]:not([data-edge=""]){opacity:.8}
 .gravity-repair-cursor[data-edge]:not([data-edge=""]) svg{opacity:.6}
 
@@ -685,3 +685,16 @@ html[data-gravity][data-gravity-dock] .site-footer>.footer-details{max-height:ca
 html[data-gravity][data-gravity-dock=compact] .site-footer :is(.gravity-transcript,.footer-links,.footer-details){visibility:hidden}
 html[data-gravity][data-gravity-dock] .site-footer .shared-prompt-row{pointer-events:auto;border-top:1px solid var(--line);background:var(--paper)}
 html[data-gravity][data-gravity-dock] .site-footer .terminal-enter{pointer-events:auto}
+
+/* The empty document reservation is not an interactive or physical obstacle. */
+html[data-gravity] .gravity-footer-spacer{pointer-events:none!important}
+html[data-gravity] .site-footer :is(.gravity-transcript,.footer-links,.footer-details),html[data-gravity] .site-footer :is(.gravity-transcript,.footer-links,.footer-details) *{pointer-events:none!important}
+html[data-gravity][data-gravity-dock=compact] .site-footer :is(.gravity-transcript,.footer-links,.footer-details){display:none!important}
+html[data-gravity] .site-footer :is(.footer-terminal,.hidden-shell){pointer-events:none}
+html[data-gravity] .site-footer .shared-prompt-row,html[data-gravity] .site-footer .shared-prompt-row :is(input,button,label){pointer-events:auto}
+html[data-gravity-suspended][data-secret-scene=billiards] .gravity-world .gravity-piece:not([data-source=ball-canvas]),html[data-gravity-suspended][data-secret-scene=billiards] .gravity-bar{clip-path:inset(0 var(--gravity-pool-cut,0%) 0 0)}
+html[data-gravity-suspended][data-secret-scene=billiards] .gravity-world :is(.gravity-piece[data-source=ball-canvas],.gravity-orbit){visibility:hidden!important;pointer-events:none!important}
+html[data-gravity-suspended][data-secret-scene=billiards] .gravity-world{pointer-events:none}
+html[data-gravity-suspended][data-secret-scene=billiards] .gravity-world *{pointer-events:none!important}
+.build-agent-cursor.build-profile,.gravity-repair-cursor.build-profile{--builder:var(--ink)!important}
+.build-agent-cursor.build-profile b,.gravity-repair-cursor.build-profile b{background:var(--ink);color:var(--paper)}

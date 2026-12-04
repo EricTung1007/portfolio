@@ -8,7 +8,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 |---|---|---|---|
 | C01 | Work homepage, identity, current role, projects, experience, publications, education, CV | App, data, localization | browser smoke, public CV audit |
 | C02 | English/Traditional Chinese, light/dark, platform filename, favicon | App, hidden-layer, platform-filename | localization + browser smoke |
-| C03 | Editorial/engineering/nursing/academia builders; one persistent cursor per agent, sequential visible task queue, continuous viewport-relative steering and typing while scrolling, visible-backlog and velocity-based catch-up up to 20x, collision-aware corner parking, pause/resume, departure only after all assigned work | build-text, build-agents | build-agents and hidden-polish; visual pacing review |
+| C03 | Eric/engineering/nursing/academia builders; one persistent cursor per agent, sequential visible task queue, continuous viewport-relative steering and typing while scrolling, visible-backlog and velocity-based catch-up up to 20x, collision-aware corner parking, pause/resume, departure only after all assigned work | build-text, build-agents | build-agents and hidden-polish; visual pacing review |
 | C04 | Aligned portrait, repeatable 60 ms afterimage after real ball use, single-click/tap or keyboard distinct selected portrait and borderless native-ratio images and reversible Eric Tung / localized real name rewrite | profile-identity, portrait-memory | hidden-polish Chromium/WebKit |
 | C05 | English identity negation, full lowercase `a nurse` / `an engineer` phrase scramble, including article, fixed phrase origin | role-scramble, profile-identity | pure checks + hidden-polish |
 | C06 | Real ray-cast ASCII eight ball, drag, keyboard, inertia, resize, oracle and A/B roll | eight-ball, ball-behavior, ball-state | ball behavior + smoke; shared state across 2D/3D remains bounded |
@@ -19,7 +19,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C09 | Read-only VFS: cwd, ls, tree, cat, grep, wc, diff, checksum, suggestions | virtual-shell, shell-paths, terminal-files | pure shell checks |
 | C10 | Earth, Moon, Space/Zero, Australia/AUS/Reverse, fixed viewport/document height and live footer | gravity-world, gravity-mode, gravity-physics | repair, portrait, zoom, gravity tests |
 | C11 | Motion permission on initial user gesture, tilt, retry/denial, orientation mapping | gravity-sensor, gravity-world | permission emulation; physical phone pending |
-| C12 | Repair by profile, eng, care, research and eric himself; exact placement and off-screen cues | gravity-repair, gravity-world | pure plan, repair browsers |
+| C12 | Repair by eric, engineering, nursing and academia; exact placement and off-screen cues | gravity-repair, gravity-world | pure plan, repair browsers |
 | C13 | Space ball moves from actual source, ring grows/retracts, same pose and reading | orbit-transition, ball-state, gravity-world | pure interpolation + zoom browsers; visual review |
 | C14 | ASCII 8-ball billiards (bidirectional 3D alignment to upright 8): CPU/local 2P, rules, pocket call, foul reason, aim, touch, nudge, save | billiards-engine, billiards-camera, billiards | unit + responsive + smoke; approximate 2D physics |
 | C15 | Reversible ASCII zoom, character-surface morph, interruption/exit | billiards-transition, ascii-snapshot, secret-scenes | zoom tests; perceptual continuity manual; gravity-to-billiards handoff |
@@ -68,4 +68,4 @@ ID 18 is not registered. Never silently renumber existing eggs or count historic
 
 Shared object implementation and remaining visual boundaries: [TRANSITIONS.md](TRANSITIONS.md). `ball-geometry.ts`, `ball-material.ts` and `route-assembly.ts` share pose, shell/window projection and real DOM reveal; builders share exact scroll-following insertion and the common prompt uses natural width.
 
-Builder and gravity-repair display labels share `src/agent-labels.ts` (editorial/編輯, engineering/工程, nursing/護理, academia/學術); internal research identity remains unchanged.
+Builder and gravity-repair display labels share `src/agent-labels.ts` (eric, engineering/工程, nursing/護理, academia/學術); internal research identity remains unchanged.

@@ -16,7 +16,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   const before=await footer.boundingBox(),documentHeight=await page.evaluate(()=>document.documentElement.scrollHeight);
   await run('gravity zero');await world.waitFor();
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.site-footer')).position==='fixed');
-  assert(await footer.isVisible());assert(await input.isVisible());assert.equal(await footer.evaluate(el=>getComputedStyle(el).boxShadow),'none','gravity does not create an opaque full-width footer slab');assert.equal(await footer.evaluate(el=>getComputedStyle(el).clipPath),'none');await page.waitForFunction(()=>document.documentElement.dataset.gravityDock==='compact');const compact=await footer.boundingBox();assert(compact.height<before.height&&compact.height<85,'history folds into a compact command row');assert.equal(await footer.locator('.gravity-transcript').evaluate(el=>el.getBoundingClientRect().height),0);assert.equal(await world.getAttribute('data-world-height'),String(documentHeight));
+  assert(await footer.isVisible());assert(await input.isVisible());assert.equal(await footer.evaluate(el=>getComputedStyle(el).boxShadow),'none','gravity does not create an opaque full-width footer slab');assert.equal(await footer.evaluate(el=>getComputedStyle(el).clipPath),'none');await page.waitForFunction(()=>document.documentElement.dataset.gravityDock==='compact');const compact=await footer.boundingBox();assert(compact.height<before.height&&compact.height<85,'history folds into a compact command row');assert.equal(await footer.locator('.gravity-transcript').evaluate(el=>el.getBoundingClientRect().height),0);assert.equal(await footer.locator('.gravity-transcript').evaluate(el=>getComputedStyle(el).display),'none');assert.equal(await world.getAttribute('data-floor'),await world.getAttribute('data-world-height'),'hidden history does not subtract a physical region');assert.equal(await world.getAttribute('data-world-height'),String(documentHeight));
   assert(await input.evaluate(el=>el===window.originalShell&&el.closest('footer')===window.originalFooter),'live original terminal and footer');
   assert.equal(await world.locator('[data-source=footer-prompt],[data-source=shell-response],[data-source=shell-history-entry]').count(),0,'footer is never captured as a falling object');
   const scroll=await page.evaluate(()=>scrollY);
@@ -41,9 +41,9 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   });
   const count=Number(await world.getAttribute('data-pieces'));
   await run('gravity reset');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.repair==='active');
-  assert.equal(await world.locator('.gravity-repair-cursor').count(),5);
-  const author=world.locator('.gravity-repair-cursor[data-agent=eric]');assert.match(await author.locator('b').textContent(),/^eric himself(?: [↑↓])?$/,'author label includes an optional off-screen direction');
-  const ownership=await world.locator('[data-repair-owner=eric]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));assert(ownership.includes('identity-name')&&ownership.includes('portrait')&&ownership.includes('ball-canvas'),'author owns identity and oracle');
+  assert.equal(await world.locator('.gravity-repair-cursor').count(),4);
+  const author=world.locator('.gravity-repair-cursor[data-agent=profile]');assert.match(await author.locator('b').textContent(),/^eric(?: [↑↓])?$/,'author label includes an optional off-screen direction');
+  const ownership=await world.locator('[data-repair-owner=profile]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));assert(ownership.includes('identity-name')&&ownership.includes('portrait')&&ownership.includes('ball-canvas'),'author owns identity and oracle');
   assert.equal(await author.evaluate(el=>getComputedStyle(el).color),await page.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--ink').trim().startsWith('#')?(()=>{const c=document.createElement('span');c.style.color='var(--ink)';document.body.append(c);const v=getComputedStyle(c).color;c.remove();return v;})():getComputedStyle(el).color));
   await page.waitForFunction(()=>document.querySelector('.gravity-repair-cursor[data-phase=drag]'));
   await page.screenshot({path:'artifacts/ui/gravity-repair-'+name+'.png'});

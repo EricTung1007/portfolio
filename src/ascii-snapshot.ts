@@ -3,7 +3,7 @@ import {sampleBallMaterial,windowGlyph,drawBallWindow,type WindowTexture} from '
 // Preserve the visible character surface, not pixels. Transitions re-render
 // each glyph at its continuously changing camera scale.
 export type AsciiGlyph={x:number;y:number;glyph:string;alpha:number;color:string};
-export type AsciiSurface={radius:number;size:number;cellWidth:number;cells:AsciiGlyph[];font:string;instrument?:boolean;hasFortune?:boolean;window?:WindowTexture};
+export type AsciiSurface={radius:number;size:number;cellWidth:number;cells:AsciiGlyph[];font:string;instrument?:boolean;hasFortune?:boolean;window?:WindowTexture;ring?:{x:number;y:number;z:number;glyph:string;alpha:number}[]};
 const surfaces=new WeakMap<HTMLCanvasElement,AsciiSurface>();
 export function rememberSurface(canvas:HTMLCanvasElement,surface:AsciiSurface){surfaces.set(canvas,surface);}
 export function readSurface(canvas:HTMLCanvasElement|null){return canvas?surfaces.get(canvas):undefined;}
@@ -32,5 +32,14 @@ export function drawTransitionSphere(ctx:CanvasRenderingContext2D,surface:AsciiS
   ctx.fillText(glyph,x+i*cw,y+j*ch,cw*1.02);
  }
  if(surface.window)drawBallWindow(ctx,surface.window,pose,x,y,radius,accent,1,1,opacity);
+ ctx.restore();
+}
+
+/** The orbital ribbon retracts into the shell along the same camera path.
+ * The original glyph order is retained; rear glyphs are physically occluded. */
+export function drawOrbitRibbon(ctx:CanvasRenderingContext2D,surface:AsciiSurface,x:number,y:number,R:number,open:number,front:boolean,accent:string){
+ if(!surface.ring?.length||open<=0)return;
+ ctx.save();ctx.font='600 '+Math.max(4,Math.min(14,R*.105))+'px '+surface.font;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=accent;
+ for(const g of surface.ring){if((g.z>=0)!==front)continue;const scale=.60+.40*open,px=g.x*scale,py=g.y*scale; if(px*px+py*py<1&&g.z<0)continue;ctx.globalAlpha=g.alpha*Math.min(1,open*5);ctx.fillText(g.glyph,x+px*R,y+py*R);}
  ctx.restore();
 }

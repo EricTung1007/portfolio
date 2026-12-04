@@ -14,7 +14,7 @@ type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
 export type BallStream={glyphs:string[];chunks:number;characters:number};
 const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,x));
-export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false,persistent=false,aiContext=false,decorative=false,scrollMotion,orbitGeometry,orbitPose,orbitState,orbitGlyphSize,roll:rollRequest=0,onRolled}:{lang:Lang;state?:BallState;stream?:BallStream;loadProgress?:number;orbital?:boolean;persistent?:boolean;aiContext?:boolean;decorative?:boolean;scrollMotion?:BallScroll;orbitGeometry?:OrbitGeometry;orbitPose?:number[];orbitState?:BallSnapshot;orbitGlyphSize?:number;roll?:number;onRolled?:()=>void}){
+export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false,persistent=false,aiContext=false,decorative=false,scrollMotion,orbitGeometry,orbitPose,orbitState,orbitGlyphSize,orbitSourceRadius,roll:rollRequest=0,onRolled}:{lang:Lang;state?:BallState;stream?:BallStream;loadProgress?:number;orbital?:boolean;persistent?:boolean;aiContext?:boolean;decorative?:boolean;scrollMotion?:BallScroll;orbitGeometry?:OrbitGeometry;orbitPose?:number[];orbitState?:BallSnapshot;orbitGlyphSize?:number;orbitSourceRadius?:number;roll?:number;onRolled?:()=>void}){
  const instrument=stream!==undefined;
  const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled,loadProgress,decorative,aiContext});
  live.current={state,stream,onRolled,loadProgress,decorative,aiContext};
@@ -53,7 +53,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   readTheme();lightShift=lightFrom=lightTo=lightDark();const mo=new MutationObserver(()=>{readTheme();lightFrom=lightShift;lightTo=lightDark();themeAt=performance.now();});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});io.observe(c);
   function draw(now:number){
-   frame=requestAnimationFrame(draw);if(!orbital&&(persistent||!live.current.stream)&&(document.documentElement.dataset.secretScene||document.documentElement.dataset.gravity||document.documentElement.dataset.splitLive)){last=0;paintKey='';return;}if((!visible&&paintCount>0)||document.hidden){interruptAim();last=0;paintKey='';pose.current.vx=0;pose.current.vy=0;pose.current.vz=0;contact.current.target=0;contact.current.light=0;return;}
+   frame=requestAnimationFrame(draw);if(orbital&&document.documentElement.dataset.gravitySuspended){last=0;return;}if(!orbital&&(persistent||!live.current.stream)&&(document.documentElement.dataset.secretScene||document.documentElement.dataset.gravity||document.documentElement.dataset.splitLive)){last=0;paintKey='';return;}if((!visible&&paintCount>0)||document.hidden){interruptAim();last=0;paintKey='';pose.current.vx=0;pose.current.vy=0;pose.current.vz=0;contact.current.target=0;contact.current.light=0;return;}
    const sceneHandoff=!!document.documentElement.dataset.sceneHandoff&&!orbital&&persistent;
    if(sceneHandoff)scrollApplied=scrollMotion?.distance??scrollApplied;
    const scrollDelta=(scrollMotion?.distance??scrollApplied)-scrollApplied;
@@ -150,7 +150,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);if(!p.active&&Math.abs(p.x)+Math.abs(p.y)<.07){p.x=0;p.y=0;}
    const mx=Math.max(0,w/2-R-3),my=Math.max(0,Math.min(h*.49,h*.51)-R-3);if(Math.abs(rx)>mx){rx=clamp(rx,-mx,mx);rvx*=-.35;}if(Math.abs(ry)>my){ry=clamp(ry,-my,my);rvy*=-.35;}
    const cx=(orbitGeometry?.x??w/2)+(orbitGeometry?0:p.x+rx),cy=(orbitGeometry?.y??h*(persistent?.5:.49))+(orbitGeometry?0:p.y+ry+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055):0));displayCenter.current={x:cx,y:cy};c!.dataset.ballCenterX=String(cx);c!.dataset.ballCenterY=String(cy);
-   const size=isInstrument&&!persistent?clamp(R/16,6.0,12):orbital&&orbitGeometry?(orbitGlyphSize??clamp(R/15,6.0,9.6)):clamp(w/91,6.0,9.6);
+   const size=isInstrument&&!persistent?clamp(R/16,6.0,12):orbital&&orbitGeometry?(orbitGlyphSize&&orbitSourceRadius?clamp(orbitGlyphSize*R/orbitSourceRadius,3,16):clamp(R/15,4,9.6)):clamp(w/91,6.0,9.6);
    ctx.font='600 '+size+'px '+textureFont;const cw=ctx.measureText('M').width,ch=size*1.14;ctx.textAlign='center';ctx.textBaseline='middle';
    if(persistent){c!.dataset.gridSize=String(size);c!.dataset.gridWidth=String(cw);c!.dataset.gridHeight=String(ch);c!.dataset.gridOriginX=String(rect.left+cx);c!.dataset.gridOriginY=String(rect.top+cy);}
    // Ray-cast every terminal character cell onto the visible hemisphere. The white
@@ -193,7 +193,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     cells.push({x,y,glyph,alpha,color:windowFace?accent:ink,slot});
    }
    const windowTexture={text:surfaceText,lang,instrument:isInstrument,reveal,font:textFont};
-   if(persistent||!isInstrument)rememberSurface(c!,{radius:R,size,cellWidth:cw,font:textureFont,instrument:isInstrument,hasFortune,window:windowTexture,cells:cells.map(({x,y,glyph,alpha,color})=>({x:x-cx,y:y-cy,glyph,alpha,color}))});
+   if(persistent||!isInstrument)rememberSurface(c!,{radius:R,size,cellWidth:cw,font:textureFont,instrument:isInstrument,hasFortune,window:windowTexture,ring:orbital?orbitGlyphs.map(g=>({...g})):undefined,cells:cells.map(({x,y,glyph,alpha,color})=>({x:x-cx,y:y-cy,glyph,alpha,color}))});
    f.capacity=slots.length;c!.dataset.tapeCapacity=String(f.capacity);
    if(draining)f.head=drainHead(f.endHead,f.count,f.capacity,drain);
    // Position glyphs by absolute sequence number rather than hashing or re-shuffling.

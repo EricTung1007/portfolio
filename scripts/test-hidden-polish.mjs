@@ -27,6 +27,15 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await input.fill('ls -a');await input.press('Enter');assert.match(await page.locator('.shell-response').innerText(),/\.eggs/);
   assert.equal(await page.locator('.footer-terminal .caret').count(),1);await input.press('ArrowUp');assert.equal(await input.inputValue(),'ls -a');
   await input.fill('clear');await input.press('Enter');assert.equal(await page.locator('.shell-response').count(),0);
+  const run=async cmd=>{await input.fill(cmd);await input.press('Enter');};
+  await run('cd projects');assert.match(await page.locator('.shell-prompt-name').innerText(),/~\/projects/);
+  await run('ls');const project=(await page.locator('.shell-response pre').last().innerText()).split('\n')[0];assert.match(project,/\.json$/);
+  await run('cat '+project);assert.match(await page.locator('.shell-response pre').last().innerText(),/"title"/);
+  await run('cd ../.eggs');await run('cat 20');assert.match(await page.locator('.shell-response').innerText(),/SPOILER WARNING/);
+  await run('cat 20 --spoiler');assert.match(await page.locator('.shell-response').innerText(),/billiards/);
+  await run('cat 20');assert.match(await page.locator('.shell-response').innerText(),/SPOILER WARNING/);
+  await run('cd ~');await run('sbar');await page.getByRole('dialog',{name:'SBAR handover'}).waitFor();await page.keyboard.press('Escape');await page.locator('.hl-dialog').waitFor({state:'detached'});
+  await run('clear');
   await input.fill('billiards');await input.press('Enter');const canvas=page.locator('.pool-table');await canvas.waitFor();await page.waitForFunction(()=>document.querySelector('.pool-table')?.dataset.ready==='true');
   assert.equal(await canvas.getAttribute('data-orientation'),'portrait','short portrait viewport');
   const g=await canvas.evaluate(el=>{const r=el.getBoundingClientRect(),d=el.dataset;return {x:r.left+Number(d.tableX),y:r.top+Number(d.tableY),s:Number(d.tableScale),diameter:Number(d.ballDiameter)}});
@@ -35,13 +44,17 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.touchscreen.tap(g.x+250*g.s,g.y+320*g.s);await shoot.tap();await page.waitForFunction(()=>Number(document.querySelector('.pool-table')?.dataset.shots)===1);
   await page.screenshot({path:'artifacts/ui/short-portrait-pool-'+name+'.png'});
   await page.locator('.scene-bar button').tap();await canvas.waitFor({state:'detached'});
+  await page.reload();await page.locator('.portrait').waitFor();await run('billiards');await canvas.waitFor();await page.waitForFunction(()=>document.querySelector('.pool-table')?.dataset.ready==='true');assert(Number(await canvas.getAttribute('data-shots'))>=1,'saved match survives reload');await page.locator('.scene-bar button').tap();await canvas.waitFor({state:'detached'});
   await page.locator('.footer-prompt').tap();await input.fill('gravity enabled');await input.press('Enter');const world=page.locator('.gravity-world');await world.waitFor();
   assert(Number(await world.getAttribute('data-offscreen'))>0,'offscreen pieces captured');
-  assert(Number(await world.getAttribute('data-pieces'))>40,'full home captured');
+  assert(Number(await world.getAttribute('data-pieces'))>40,'full home captured');assert(await page.locator('.gravity-text-line').count()>10,'physical text lines are captured');
   await page.waitForFunction(()=>Number(document.querySelector('.gravity-world')?.dataset.rotated)>10);
   await page.waitForTimeout(3500);await page.screenshot({path:'artifacts/ui/gravity-pile-'+name+'.png'});
   await page.getByRole('button',{name:'Reset page',exact:true}).tap();await world.waitFor({state:'detached'});
   assert.equal(await page.locator('html').getAttribute('data-gravity'),null);
+  await page.goto(base+'#/writing/.answer');await page.locator('.byte-lattice').waitFor();const bit=page.getByRole('button',{name:'Bit 0',exact:true});await bit.focus();await bit.press('1');assert.match(await page.locator('.byte-result').innerText(),/DEC 043/);await bit.press('0');assert.match(await page.locator('.byte-result').innerText(),/DEC 042/);
+  await page.goto(base+'#/portfolio');await page.locator('.portrait').waitFor();
+  await page.emulateMedia({reducedMotion:'reduce'});await run('morse');await page.locator('.morse-readout').waitFor();assert.match(await page.locator('.morse-readout').innerText(),/HELLO/);await page.getByRole('button',{name:'Stop signal'}).tap();await page.locator('.morse-readout').waitFor({state:'detached'});
   assert.equal(errors.length,0,errors.join('\n'));console.log('PASS '+name+': aligned portrait, single-line terminal, portrait billiards, whole-page gravity, restoration, shell paths, spoilers, SBAR, saved billiards, binary keys and Morse');
  }finally{await browser.close();}
 }

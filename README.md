@@ -27,7 +27,7 @@ Vite prints the local development URL. The output is `dist/` and uses relative a
 | `#/weekly` | Bilingual weekly publications with full-text search |
 | `#/writing/<slug>` | Article reader with code/table controls and reading memory |
 
-The footer is a small read-only virtual shell, not a real OS shell. Local AI uses the same mounted input, caret, width and footer dock; its transcript includes the actual local messages and preserves AI and shell drafts separately. Try `help`, `pwd`, `ls`, `cd projects`, `ls`, or `cat profile.en`. Arrow Up/Down recall commands; Tab completes; Ctrl+R searches backwards. `ls .eggs` shows the discovery index without revealing locked entries. Gravity and games are optional experiences; the ordinary CV and navigation never require discovering them.
+The footer is a small read-only virtual shell, not a real OS shell. Local AI uses the same mounted input, caret, width and footer dock; its shared chronological command/reply transcript follows both sessions and preserves AI and shell drafts separately. Try `help`, `pwd`, `ls`, `cd projects`, `ls`, or `cat profile.en`. Arrow Up/Down recall commands; Tab completes; Ctrl+R searches backwards. `ls .eggs` shows the discovery index without revealing locked entries. Gravity and games are optional experiences; the ordinary CV and navigation never require discovering them.
 
 ## Architecture
 

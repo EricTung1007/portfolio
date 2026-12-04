@@ -39,7 +39,7 @@ try{
  await page.evaluate(async()=>{await new Promise(r=>setTimeout(r,16));document.body.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:280,clientY:400,pointerType:'mouse'}));});
  const thin=Number(await page.locator('.cursor-trace').getAttribute('data-brush-width'));assert(wide>65&&thin<wide*.65,'velocity narrows actual brush');
  await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');
- await page.locator('#projects').scrollIntoViewIfNeeded();
+ await page.locator('#projects h2').evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-145),behavior:'instant'}));
  await page.waitForFunction(()=>document.querySelector('#projects h2 .build-text')?.dataset.buildPhase==='done');
  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  await page.screenshot({path:'artifacts/ui/home.png',fullPage:true});

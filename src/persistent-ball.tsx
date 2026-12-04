@@ -35,11 +35,14 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    if(url!==lastMask){canvas.style.maskImage=url;canvas.style.webkitMaskImage=url;lastMask=url;}node.dataset.maskRects=String(cuts.length);
   };
   const scheduleMask=()=>{if(!maskFrame)maskFrame=requestAnimationFrame(mask);};
+  let observedPane:HTMLElement|null=null,observedSlot:HTMLElement|null=null;
   const update=()=>{
    frame=0;if(disposed)return;
    const y=Math.max(0,scrollY);
    const chat=ai?document.querySelector<HTMLElement>('.ai-page .chat-scroll'):null;
    const slot=home?document.querySelector<HTMLElement>('.home .intro>.ball-slot'):chat?.querySelector<HTMLElement>('.ball-slot')??null;
+   if(chat!==observedPane){if(observedPane)resize.unobserve(observedPane);if(chat)resize.observe(chat);observedPane=chat;}
+   if(slot!==observedSlot){if(observedSlot)resize.unobserve(observedSlot);if(slot)resize.observe(slot);observedSlot=slot;}
    const headerBottom=document.querySelector('.site-header')?.getBoundingClientRect().bottom??0;
    const viewport=window.visualViewport;
    const visibleTop=Math.max(headerBottom,viewport?.offsetTop??0);

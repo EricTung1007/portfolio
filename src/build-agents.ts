@@ -56,7 +56,7 @@ function beginMove(w:Worker,t:BuildTask,now:number){
  const target=screenInsertion(t),first=!w.started;
  w.task=t;w.anchor=t;w.phase='moving';w.last=0;
  if(first){w.started=true;w.point={x:target.x<innerWidth/2?-100:innerWidth+100,y:clamp(target.y,header()+5,innerHeight-20)};}
- w.from={...w.point};w.since=now;w.duration=clamp(170+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.48,180,650)/Math.sqrt(speed(now));
+ w.from={...w.point};w.since=now;w.duration=clamp(170+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.48,180,650)/Math.pow(speed(now),.75);
 }
 function wait(w:Worker,lang:'en'|'zh'){
  if(!w.started||!w.anchor)return;
@@ -126,7 +126,7 @@ function onScroll(){
  scrollYBefore=y;scrollAt=now;
  if(blocked())return;
  // A deliberate fast pass buys a short catch-up budget; a slow scroll keeps the authored cadence.
- const boost=clamp(1+Math.max(0,delta/dt-.65)*.9,1,4);
+ const boost=clamp(1+Math.max(0,delta/dt-.65)*1.1,1,6);
  pace=Math.max(now<paceUntil?pace:1,boost);
  if(boost>1)paceUntil=now+1800;
  wake();

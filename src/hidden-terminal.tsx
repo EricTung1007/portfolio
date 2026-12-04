@@ -1,5 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState,type MutableRefObject} from 'react';
 import {createPortal} from 'react-dom';
+import {TerminalAIMessage,nextTerminalSequence,type TerminalMessage} from './terminal-history.js';
 import {useTerminalCaret} from './terminal-caret.js';
 import {TerminalNotices,useTerminalNotices} from './terminal-transmission.js';
 import {loadHistory,storeHistory,reverseHistory} from './shell-history.js';
@@ -8,16 +9,17 @@ import {discover} from './visitor-memory.js';
 import {shellCommand,applyShellEffect,type ShellResult} from './easter-eggs.js';
 
 export type TerminalAIBridge={send:(question:string)=>Promise<void>;recall:(direction:-1|1,draft:string)=>string|null;resetRecall:()=>void};
-export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiHost}:{lang:'en'|'zh';aiMode:boolean;aiDraft:string;setAIDraft:(value:string)=>void;aiBridge:MutableRefObject<TerminalAIBridge|null>;aiBusy:boolean;aiHost:HTMLDivElement|null}){
+export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiHost,aiMessages}:{aiMessages:TerminalMessage[];lang:'en'|'zh';aiMode:boolean;aiDraft:string;setAIDraft:(value:string)=>void;aiBridge:MutableRefObject<TerminalAIBridge|null>;aiBusy:boolean;aiHost:HTMLDivElement|null}){
  const [cwd,setCwd]=useState('~'),cwdRef=useRef('~');const [localInput,setLocalInput]=useState(''),[output,setOutput]=useState<ShellResult|null>(null);
  const input=aiMode?aiDraft:localInput,setInput=aiMode?setAIDraft:setLocalInput;
  const [focused,setFocused]=useState(false),[selection,setSelection]=useState({start:0,end:0});
  const transcriptRef=useRef<HTMLDivElement>(null),field=useRef<HTMLInputElement>(null),form=useRef<HTMLFormElement>(null),caret=useRef<HTMLSpanElement>(null),mirror=useRef<HTMLSpanElement>(null);
  const zh=lang==='zh',commands=useRef<string[]>(loadHistory()),historyIndex=useRef(commands.current.length),draft=useRef(''),reverse=useRef<{query:string;index:number}|null>(null),composing=useRef(false);
- type Entry={command:string;result:ShellResult|null;cwd:string};
- const [transcript,setTranscript]=useState<Entry[]>([]),[frozen,setFrozen]=useState<Entry[]|null>(null),[repairing,setRepairing]=useState(false);
+ type Entry={sequence:number;command:string;result:ShellResult|null;cwd:string};
+ const [transcript,setTranscript]=useState<Entry[]>([]),[frozen,setFrozen]=useState<Entry[]|null>(null),[repairing,setRepairing]=useState(false),[frozenAI,setFrozenAI]=useState<TerminalMessage[]|null>(null);
+ const aiEntries=useRef(aiMessages);aiEntries.current=aiMessages;
  const entries=useRef(transcript);entries.current=transcript;const queue=useRef<string[]>([]),executeRef=useRef<(cmd:string)=>void>(()=>{});
- useEffect(()=>{const start=()=>setFrozen(entries.current.slice()),repair=()=>setRepairing(true),restored=()=>{setFrozen(null);setRepairing(false);const pending=queue.current.splice(0);for(const cmd of pending)executeRef.current(cmd);};window.addEventListener('portfolio-gravity-started',start);window.addEventListener('portfolio-gravity-repairing',repair);window.addEventListener('portfolio-gravity-restored',restored);return()=>{window.removeEventListener('portfolio-gravity-started',start);window.removeEventListener('portfolio-gravity-repairing',repair);window.removeEventListener('portfolio-gravity-restored',restored);};},[]);
+ useEffect(()=>{const start=()=>{setFrozen(entries.current.slice());setFrozenAI(aiEntries.current.slice());},repair=()=>setRepairing(true),restored=()=>{setFrozen(null);setFrozenAI(null);setRepairing(false);const pending=queue.current.splice(0);for(const cmd of pending)executeRef.current(cmd);};window.addEventListener('portfolio-gravity-started',start);window.addEventListener('portfolio-gravity-repairing',repair);window.addEventListener('portfolio-gravity-restored',restored);return()=>{window.removeEventListener('portfolio-gravity-started',start);window.removeEventListener('portfolio-gravity-repairing',repair);window.removeEventListener('portfolio-gravity-restored',restored);};},[]);
  const syncSelection=()=>{const el=field.current;if(el)setSelection({start:el.selectionStart??el.value.length,end:el.selectionEnd??el.value.length});};
  // The original prompt is always the input. No expanding panel or second cursor.
  const focus=()=>field.current?.focus({preventScroll:true});
@@ -35,18 +37,20 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
    const gravityAction=['gravity','moon','zero','reverse','gravity-reset'].includes(result?.action??'');
    if(active&&['sbar','instrument','blame'].includes(result?.action??'')){queue.current.push(cmd);window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
    if(applyShellEffect(result?.action)){if(gravityAction&&matchMedia('(pointer: coarse)').matches)field.current?.blur();return;}
-   if(result?.action==='clear')setTranscript([]);else setTranscript(v=>[...v.slice(-99),{command:cmd,result,cwd:dir}]);
+   if(result?.action==='clear')setTranscript([]);else{const sequence=nextTerminalSequence();setTranscript(v=>[...v.slice(-99),{sequence,command:cmd,result,cwd:dir}]);}
    if(active){status(result?.text??'');if(result?.href)window.dispatchEvent(new Event('portfolio-gravity-restore'));}
    else requestAnimationFrame(()=>field.current?.scrollIntoView({block:'nearest',behavior:'instant'}));
  };
  executeRef.current=execute;
  const notices=useTerminalNotices();
- const visibleEntries=frozen??transcript;
- const log=<div ref={transcriptRef} className="gravity-transcript shared-terminal-transcript"><TerminalNotices entries={notices} lang={lang}/>{visibleEntries.map((entry,i)=><section key={i} className={i===visibleEntries.length-1&&(!output||frozen)?'shell-response':'shell-history-entry'}><pre className="shell-command">{'eric@local:'+entry.cwd+'$ '+entry.command}</pre>{entry.result?.text&&<pre>{entry.result.text}</pre>}{entry.result?.href&&<a href={entry.result.href}>{entry.result.label} ↗</a>}</section>)}
-   {output&&!frozen&&<section className="shell-response" role="status"><pre>{output.text}</pre>{output.href&&<a href={output.href}>{output.label} ↗</a>}</section>}
-   </div>;
- const remoteLog=aiMode&&aiHost;
- return <section className="footer-terminal terminal-surface" data-has-output={!remoteLog&&Boolean(notices.length||visibleEntries.length||output&&!frozen)} data-focused={focused} data-repairing={repairing}>
+ const visibleEntries=frozen??transcript,visibleAI=frozenAI??aiMessages;
+ const rows=[...visibleEntries.map((entry,i)=>({kind:'local' as const,entry,i,sequence:entry.sequence})),...visibleAI.map(item=>({kind:'ai' as const,item,sequence:item.sequence}))].sort((a,b)=>a.sequence-b.sequence);
+ const log=<div ref={transcriptRef} className="gravity-transcript shared-terminal-transcript" data-has-ai={visibleAI.length>0}><TerminalNotices entries={notices} lang={lang}/>
+  {rows.length>0&&<div className="rpg-conversation terminal-history" role="log" aria-live="polite" aria-busy={aiBusy&&!frozenAI}>{rows.map(row=>row.kind==='local'?<section key={row.sequence} className={row.i===visibleEntries.length-1&&(!output||frozen)?'shell-response':'shell-history-entry'}><pre className="shell-command">{'eric@local:'+row.entry.cwd+'$ '+row.entry.command}</pre>{row.entry.result?.text&&<pre>{row.entry.result.text}</pre>}{row.entry.result?.href&&<a href={row.entry.result.href}>{row.entry.result.label} ↗</a>}</section>:<TerminalAIMessage key={row.sequence} item={row.item} language={lang} streaming={aiBusy&&!frozenAI&&row.item.role==='assistant'&&row.item.sequence===visibleAI.at(-1)?.sequence}/>)}</div>}
+  {output&&!frozen&&<section className="shell-response" role="status"><pre>{output.text}</pre>{output.href&&<a href={output.href}>{output.label} ↗</a>}</section>}
+ </div>;
+ useLayoutEffect(()=>{const el=transcriptRef.current;if(!aiMode&&!frozen&&el)el.scrollTop=el.scrollHeight;},[aiMode,transcript.length,output,frozen]);
+ return <section className="footer-terminal terminal-surface" data-has-output={!aiMode&&Boolean(notices.length||rows.length||output&&!frozen)} data-focused={focused} data-repairing={repairing}>
   <form ref={form} className={"hidden-shell"+(aiMode?" rpg-input terminal-composer":"")} onSubmit={e=>{
    e.preventDefault();if(composing.current||e.nativeEvent instanceof KeyboardEvent&&e.nativeEvent.isComposing)return;if(!input.trim())return;
    if(aiMode){if(!aiBusy)void aiBridge.current?.send(input);return;}
@@ -61,9 +65,9 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
    if(e.key==='Escape'&&!document.documentElement.dataset.gravity){e.preventDefault();field.current?.blur();}
    if(e.key.toLowerCase()==='r'&&e.ctrlKey&&!e.metaKey){e.preventDefault();const prior=reverse.current,query=prior?.query??input.trim(),match=reverseHistory(commands.current,query,prior?.index??commands.current.length);if(match){reverse.current={query,index:match.index};replaceInput(match.value);}else if(frozen)status(zh?'找不到歷史指令':'No matching history');else setOutput({text:zh?'找不到歷史指令':'No matching history'});return;}
    if(e.key.toLowerCase()==='l'&&e.ctrlKey&&!e.metaKey){e.preventDefault();setTranscript([]);setOutput(null);if(frozen)status(zh?'已清除輸出':'Output cleared');}
-   if(e.key.toLowerCase()==='c'&&e.ctrlKey&&!e.metaKey&&selection.start===selection.end){e.preventDefault();setTranscript(v=>[...v.slice(-24),{command:input+'^C',result:null,cwd}]);replaceInput('');setOutput(null);}
+   if(e.key.toLowerCase()==='c'&&e.ctrlKey&&!e.metaKey&&selection.start===selection.end){e.preventDefault();const sequence=nextTerminalSequence();setTranscript(v=>[...v.slice(-24),{sequence,command:input+'^C',result:null,cwd}]);replaceInput('');setOutput(null);}
   }}>
-   {remoteLog?createPortal(log,aiHost):log}
+   {aiMode?(aiHost?createPortal(log,aiHost):null):log}
    <div className="shared-prompt-row"><label className="footer-prompt" onClick={focus}>
     <span className="shell-prompt-name" aria-hidden="true">{aiMode?'eric@ai >':'eric@local:'+cwd+'$'}</span>
     <span className="shell-input-line">

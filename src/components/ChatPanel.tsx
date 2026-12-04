@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type Dispatch, type SetStateAction } from 'react';
+import {nextTerminalSequence,type TerminalMessage} from '../terminal-history.js';
 import type {TerminalAIBridge} from '../hidden-terminal.js';
 import { useWebLLM } from '../hooks.js';
 import type { ChatLanguage } from '../chat-engine.js';
@@ -8,8 +9,6 @@ import {bytes,QUESTION_BYTES,MAX_HISTORY_MESSAGES,referenceFor} from '../chat-co
 import { LFM3_MODEL_ID, getPlatformFlavor, recommendedTier, isMobilePlatform } from '../browser-capability.js';
 function sourceLink(source:{href:string;label:string},language:ChatLanguage){return source.href==='CV.pdf'?{label:language==='zh'?'中文履歷':'CV.pdf',href:import.meta.env.BASE_URL+(language==='zh'?'CV_zh_TW.pdf':'CV.pdf')}:source;}
 import { inspectBrowserCapability, chooseBrowserModel, type BrowserCapability, type BrowserModelTier } from '../browser-capability.js';
-
-interface MessageItem { role: 'user' | 'assistant'; content: string; generated?:boolean; failed?:boolean; shell?:boolean; related?: { label:string; href:string } | null; }
 
 const COPY = {
   en: {
@@ -38,12 +37,11 @@ const COPY = {
   },
 } as const;
 
-function AnswerCopy({text,language}:{text:string;language:ChatLanguage}){const [state,setState]=useState('');const timer=useRef(0);useEffect(()=>()=>clearTimeout(timer.current),[]);return <button className="answer-copy" type="button" aria-label={language==='zh'?'複製此回答':'Copy this answer'} onClick={async()=>{try{await navigator.clipboard.writeText(text);setState('[+]');}catch{setState('[!]');}clearTimeout(timer.current);timer.current=window.setTimeout(()=>setState(''),1600);}}>{state||(language==='zh'?'[複製]':'[copy]')}</button>;}
-export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, language, onStateChange, onStreamDelta, onLoadProgress, input, setInput, terminalBridge, onTranscriptHost }: {
+export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, language, onStateChange, onStreamDelta, onLoadProgress, input, setInput, terminalBridge, onTranscriptHost, messages, setMessages }: {
+  messages:TerminalMessage[];setMessages:Dispatch<SetStateAction<TerminalMessage[]>>;
   input:string;setInput:(value:string)=>void;terminalBridge:MutableRefObject<TerminalAIBridge|null>;onTranscriptHost:(node:HTMLDivElement|null)=>void;
   onGenerationStart: () => void; onGenerationEnd: () => void; onAnswer?: (answer:string) => void; language: ChatLanguage; onStateChange?: (state:'idle'|'loading'|'thinking'|'ready'|'error')=>void; onStreamDelta?: (text:string)=>void; onLoadProgress?:(progress:number)=>void;
 }) {
-  const [messages, setMessages] = useState<MessageItem[]>([]);
   const [copied, setCopied] = useState(false);
   const [copyError,setCopyError]=useState(false);const copyTimer=useRef<number>(0);
   const sending=useRef(false),stopped=useRef(false),lastQuestion=useRef('');type Metrics={start:number;first:number|null;end:number|null;chars:number};const [metrics,setMetrics]=useState<Metrics|null>(null);const stats=useRef<Metrics|null>(null);
@@ -102,12 +100,13 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     if (!q || busy || loading || sending.current) return;
     if(bytes(q)>QUESTION_BYTES){setInputError(language==='zh'?'問題過長，請分段提問。':'Question too long for the local context. Split it into shorter questions.');return;}
     lastQuestion.current=q;setInputError('');recall.current={index:-1,draft:''};followLatest.current=true;setShowLatest(false);
+    const userSequence=nextTerminalSequence(),answerSequence=nextTerminalSequence();
     const shell=shellCommand(q,language,true);
     if(shell){
       setInput('');clearCopy();setSettingsOpen(false);
       if(shell.action==='clear'){setMessages([]);return;}
       if(shell.action==='exit'||applyShellEffect(shell.action))return;
-      setMessages(items=>[...items,{role:'user' as const,content:q,shell:true},{role:'assistant' as const,content:shell.text,shell:true,related:shell.href?{href:shell.href,label:shell.label??'0x2A'}:null}].slice(-MAX_HISTORY_MESSAGES));
+      setMessages(items=>[...items,{sequence:userSequence,role:'user' as const,content:q,shell:true},{sequence:answerSequence,role:'assistant' as const,content:shell.text,shell:true,related:shell.href?{href:shell.href,label:shell.label??'0x2A'}:null}].slice(-MAX_HISTORY_MESSAGES));
       return;
     }
     const history=messages.filter(m=>!m.shell);
@@ -116,12 +115,12 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       setInput('');clearCopy();setSettingsOpen(!verified&&!active);
       const response=verified?.content??(language==='zh'?'這個問題需要本地模型進一步理解。你也可以直接查閱履歷與作品。':'Load the local model to interpret this question, or browse the CV and projects.');
       onAnswer?.(response);
-      setMessages(items=>[...items,{role:'user' as const,content:q},{role:'assistant' as const,content:response,failed:!verified,related:verified?sourceLink(verified,language):null}].slice(-MAX_HISTORY_MESSAGES));
+      setMessages(items=>[...items,{sequence:userSequence,role:'user' as const,content:q},{sequence:answerSequence,role:'assistant' as const,content:response,failed:!verified,related:verified?sourceLink(verified,language):null}].slice(-MAX_HISTORY_MESSAGES));
       return;
     }
     sending.current=true;stopped.current=false;setInput('');stats.current={start:performance.now(),first:null,end:null,chars:0};setMetrics({...stats.current});
     clearCopy();setSettingsOpen(false);
-    setMessages(items => [...items, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: '', generated:true, related:sourceLink(referenceFor(q,history,language),language) }].slice(-MAX_HISTORY_MESSAGES));
+    setMessages(items => [...items, { sequence:userSequence,role: 'user' as const, content: q }, { sequence:answerSequence,role: 'assistant' as const, content: '', generated:true, related:sourceLink(referenceFor(q,history,language),language) }].slice(-MAX_HISTORY_MESSAGES));
     onGenerationStart();
     try {
       let complete = '';
@@ -157,7 +156,6 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       <div className="chat-scroll" ref={scrollRef} onScroll={e=>{const el=e.currentTarget;const near=el.scrollHeight-el.scrollTop-el.clientHeight<90;followLatest.current=near;setShowLatest(messages.length>0&&!near);}} aria-label={language==='zh'?'對話與模型設定':'Conversation and model settings'} tabIndex={0}>
       <div className="ball-slot" aria-hidden="true"/>
       <header className="ai-heading"><h1>eric@ai &gt; </h1><p className="ai-session-caption">{language==='zh'?'本地個人資料介面':'local profile interface'}</p></header>
-      <div ref={onTranscriptHost} className="local-transcript-host"/>
       <div id="chat-settings" hidden={!settingsOpen}>
       <p className="local-ai-intro">{t.intro}</p>
       {!active && (
@@ -197,14 +195,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {active&&<small className="model-generated-note">{language==='zh'?'公開資料直接查詢；開放式回答由本地模型生成，請核對來源。':'Direct facts use profile records; open-ended answers are generated locally. Check the sources.'}</small>}
       </div>
       {metrics&&metrics.first!==null&&<p className="model-metrics">{language==='zh'?'首字':'first text'} {((metrics.first-metrics.start)/1000).toFixed(2)}s · {metrics.chars} {language==='zh'?'字元':'chars'}{metrics.end!==null&&metrics.end>metrics.first?' · '+(metrics.chars/((metrics.end-metrics.first)/1000)).toFixed(1)+' chars/s':''}</p>}
-      {messages.length>0&&<div className="rpg-conversation" role="log" aria-live="polite" aria-busy={busy}>
-        {messages.map((item, index) => (
-          <div className={`rpg-message ${item.role}`} key={index}>
-            <p><span className="rpg-speaker terminal-sender">{item.role==='user'?'visitor@local':item.shell?'eric@local':'eric@ai'} &gt; </span>{item.role==='assistant'&&<span className="terminal-source">{item.shell?'[shell]':item.failed?'[notice]':item.generated?'[local model]':'[record]'}</span>}{item.role==='assistant'?' ':''}{item.content}{busy&&index===messages.length-1&&item.role==='assistant'&&<span className="stream-caret" aria-hidden="true">_</span>}</p>{item.role==='assistant'&&item.content&&!busy&&<AnswerCopy text={item.content} language={language}/>}
-            {item.related && <a className="rpg-evidence" href={item.related.href} target={item.related.href.startsWith('#/')?undefined:'_blank'} rel="noopener noreferrer">{item.shell?'':item.generated?(language==='en'?'PROFILE REFERENCE · ':'個人資料參考 · '):(language==='en'?'SOURCE · ':'資料來源 · ')}{item.related.label} ↗</a>}
-          </div>
-        ))}
-      </div>}
+      <div ref={onTranscriptHost} className="local-transcript-host"/>
       {lastQuestion.current&&!busy&&!loading&&messages[messages.length-1]?.failed&&<button type="button" onClick={()=>{setInput(lastQuestion.current);}}>{language==='zh'?'編輯前次問題':'edit last question'}</button>}
       {latestAnswer && !busy && <div className="rpg-stamp-row"><button type="button" className={`rpg-stamp ${copied ? 'impressed' : ''}`} onClick={()=>void copyAnswer()} aria-label={t.copy}>{copied?(language==='zh'?'[+] 已複製':'[+] COPIED'):copyError?(language==='zh'?'[!] 複製失敗':'[!] COPY FAILED'):t.copy}</button><span className="sr-only" role="status">{copied?t.copied:copyError?(language==='zh'?'複製失敗，請手動選取文字。':'Clipboard unavailable. Select the text manually.'):''}</span></div>}
       {messages.length===0&&<div className="local-ai-suggestions">{t.branches.map(group=>group[0]).map(q=><button type="button" key={q} disabled={busy||loading} onClick={()=>void handleSend(q)}>{q} -&gt;</button>)}</div>}

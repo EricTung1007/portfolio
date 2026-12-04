@@ -586,3 +586,13 @@ html:not([data-gravity]) .site-footer>.footer-terminal{flex:1 1 100%;width:100%}
 .shared-terminal-transcript pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 .shared-terminal-transcript .shell-command,.shared-terminal-transcript a{color:var(--accent)}
 .ai-chat .chat-scroll{padding-right:0}
+
+/* The transcript is shared across local and AI sessions, in command/reply order. */
+.shared-terminal-transcript .terminal-history{display:block;max-height:none;overflow:visible;gap:0}
+.terminal-history .rpg-message{padding:.5em 0;border:0;font:inherit}
+.terminal-history .rpg-message p,html[lang=zh-Hant] .terminal-history .rpg-message p{font:inherit;line-height:1.55;margin:.18em 0 .25em;white-space:pre-wrap;overflow-wrap:anywhere}
+.terminal-history .rpg-speaker,.terminal-history .rpg-evidence,.terminal-history .answer-copy{font:inherit}
+html:not([data-gravity]) .site-footer .gravity-transcript[data-has-ai=true]{max-height:min(32svh,280px);overflow:auto;overscroll-behavior:contain}
+.ai-terminal .chat-toolbar{font-size:12px;min-height:32px}
+.ai-chat .chat-latest{position:absolute;right:0;bottom:36px;z-index:3;background:var(--paper);border:1px solid var(--line)}
+@media(max-width:800px){.ai-terminal .chat-toolbar{font-size:11px}}

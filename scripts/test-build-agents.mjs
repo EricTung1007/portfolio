@@ -19,7 +19,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert(await agent.evaluate(el=>el===window.engPointer));
   // Keep the insertion in view while scrolling continuously. Text must advance
   // before scrolling stops, and the same worker must remain in the viewport.
-  const detail=page.locator('#projects .record .build-text.build-eng').nth(1);
+  const detail=page.locator('#projects .record p .build-text.build-eng').first();
   await detail.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-235,behavior:'instant'}));
   await page.waitForFunction(()=>document.querySelector('#projects .record p .build-text')?.dataset.buildPhase==='typing');
   const during=await detail.evaluate(async el=>{

@@ -28,13 +28,13 @@ import {parseFrontmatter,type PostIndexEntry} from './post-parse.js';
 // Bodies live in their own chunk. Loading starts as soon as this module runs,
 // so it is normally finished before any visitor can open an article.
 const bodies = new Map<string, string>();
-let loaded = false;
+let settled = false;
+/** Resolves once article bodies arrived, or once loading failed (bodies then stay empty). Never rejects. */
 export const postsReady: Promise<void> = import('./post-bodies.js').then(m => {
   for (const files of [m.en, m.zh]) for (const [path, md] of Object.entries(files)) bodies.set(path, parseFrontmatter(md).body);
-  loaded = true;
-});
-postsReady.catch(() => { /* routes still open; the article body stays empty */ });
-export const postsLoaded = () => loaded;
+}, () => { /* offline: routes still open with empty article bodies */ }).finally(() => { settled = true; });
+/** True once waiting for bodies can no longer help. */
+export const postsLoaded = () => settled;
 /** Views that render or search full article text. Hidden `.` pages do not. */
 export const viewNeedsPosts = (view: string) => view === 'weekly' || (view.startsWith('post:') && !view.startsWith('post:.'));
 

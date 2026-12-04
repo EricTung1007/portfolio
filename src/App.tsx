@@ -142,7 +142,7 @@ export default function App(){
     if(ticket!==routeTicket.current||getView()!==to)return;
     // Article text loads in its own chunk at boot. If a visitor is faster, hold the
     // committed route behind the finished "out" frame until it arrives.
-    if(viewNeedsPosts(to)&&!postsLoaded()){postsReady.catch(()=>{}).then(commit);return;}
+    if(viewNeedsPosts(to)&&!postsLoaded()){postsReady.then(commit);return;}
     if(root.dataset.secretScene||root.dataset.gravity){routeCancel.current?.();routeCancel.current=null;go();return;}
     routeReveal.current=animate;
     if((from==='chat'||to==='chat')&&!root.dataset.gravity){

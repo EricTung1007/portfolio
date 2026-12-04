@@ -7,6 +7,8 @@ import assert from 'node:assert/strict';
 const dir=mkdtempSync(join(tmpdir(),'hidden-worlds-test-'));
 try{
  const build=async entry=>{const target=join(dir,entry.split('/').pop().replace(/\.ts$/,'.mjs'));execFileSync('./node_modules/.bin/esbuild',[entry,'--bundle','--platform=node','--format=esm','--outfile='+target],{stdio:'inherit'});return import(pathToFileURL(target).href);};
+ const {ballSnapshot,rotateScreen,writeBallState,readBallState}=await build('src/ball-state.ts');
+ const snapshot=ballSnapshot([0,0,0,2],[1,2,3],4);assert.deepEqual(snapshot.q,[0,0,0,1]);const rotated=rotateScreen(snapshot,Math.PI/2,5);assert.ok(Math.abs(rotated.q[2]-Math.SQRT1_2)<1e-8);assert.equal(rotated.answer,4);assert.equal(rotated.spin[2],5);writeBallState(rotated);assert.deepEqual(readBallState(),rotated);
  const {scrambleRole,roleArticle}=await build('src/role-scramble.ts');
  for(const role of ['ENGINEER','NURSE']){
   const start=scrambleRole(role,0,()=>.3),middle=scrambleRole(role,.5,()=>.3);

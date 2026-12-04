@@ -23,7 +23,7 @@ for(const [name,engine,viewport,touch] of [
   const mode=page.getByRole('combobox',{name:'Gravity mode'});
   await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='zero');
   const initial=await world.evaluate(el=>({camera:el.dataset.camera,scroll:scrollY,count:el.dataset.pieces}));
-  assert.equal(Number(await world.getAttribute('data-world-height')),initialHeight,'world height fixed');assert(Math.abs((await page.locator('.site-footer').boundingBox()).height-initialBox.height)<1,'footer height fixed');
+  assert.equal(Number(await world.getAttribute('data-world-height')),initialHeight,'world height fixed');assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),initialHeight,'actual DOM document height fixed');assert(Math.abs((await page.locator('.site-footer').boundingBox()).height-initialBox.height)<1,'footer height fixed');
   await page.waitForFunction(()=>{const o=document.querySelector('.gravity-orbit');return o&&+o.dataset.ring>0&&+o.dataset.ring<.95;});
   await page.waitForFunction(()=>document.querySelector('.gravity-orbit')?.dataset.phase==='settled');
   await world.evaluate(el=>{window.testGravityWorld=el;window.testGravityPiece=el.querySelector('.gravity-piece');});
@@ -42,7 +42,7 @@ for(const [name,engine,viewport,touch] of [
   await page.waitForFunction(()=>{const d=document.querySelector('.gravity-world')?.dataset;return d?.mode==='reverse'&&+d.gravityY<260&&+d.gravityY>-1499;});
   await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY+1500)<1);
   assert.equal(await world.getAttribute('data-camera'),initial.camera,'Australia never follows falling objects');
-  assert.equal(await world.getAttribute('data-world-height'),String(initialHeight));
+  assert.equal(await world.getAttribute('data-world-height'),String(initialHeight));assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),initialHeight,'actual DOM height after Australia');
   await mode.selectOption('earth');await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY-1500)<1);
   if(!touch){await page.mouse.move(30,100);await page.mouse.move(200,150,{steps:12});await page.waitForFunction(()=>{const d=document.querySelector('.cursor-trace')?.dataset;return +d?.cells>0&&+d?.meanVY>0&&+d?.fall>0;});await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');}
   assert.equal(await world.getAttribute('data-pieces'),initial.count);

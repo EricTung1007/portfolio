@@ -447,3 +447,8 @@ html[data-gravity] .site-footer .gravity-transcript pre{overflow:hidden}
 html[data-gravity] .gravity-bar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html[data-gravity] .site-footer>.footer-terminal{flex:var(--gravity-terminal-flex,1 1 27ch);width:var(--gravity-terminal-width,auto)}
 html[data-gravity] .site-footer{flex-wrap:var(--gravity-footer-wrap,nowrap);align-items:var(--gravity-footer-align,normal);padding:var(--gravity-footer-padding,24px 0 40px);width:var(--gravity-footer-width,min(1120px,calc(100% - 72px)))}
+
+.gravity-piece[data-repair-selected]{outline:1px dashed var(--accent);outline-offset:2px;z-index:3}
+.gravity-piece[data-repair-selected=eric]{outline-color:var(--ink)}
+.gravity-repair-cursor[data-edge]:not([data-edge=""]){opacity:.8}
+.gravity-repair-cursor[data-edge]:not([data-edge=""]) svg{opacity:.6}

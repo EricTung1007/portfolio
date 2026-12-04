@@ -33,7 +33,7 @@ export function planRepair<T extends RepairBody>(pieces:T[],camera:number,viewpo
     const angle=m.a-Math.round(m.a/(Math.PI*2))*Math.PI*2;m.p.angle=angle*(1-ease((local-.24)/.76));
    }
    const lead=members[0].p;
-   return {agent:track.agent,point:{x:lead.x+lead.w*.5,y:lead.y+lead.h*.5},phase:local<.82?'drag' as const:'drop' as const,count:members.length};
+   return {agent:track.agent,point:{x:lead.x+lead.w*.5,y:lead.y+lead.h*.5},phase:local<.82?'drag' as const:'drop' as const,count:members.length,members:members.map(m=>m.p)};
   });
   const restored=tracks.reduce((n,t)=>n+t.groups.slice(0,Math.floor(Math.max(0,time)/duration)).reduce((sum,g)=>sum+g.members.length,0),0);
   return {cursors,restored,done:time>=total};

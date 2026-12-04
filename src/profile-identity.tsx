@@ -12,7 +12,7 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
   let frame=0,poll=0,visibleSince=0,flashAt=0,lastFlash=-Infinity,awaySince=0,returnReady=portraitEncounter()==='seen',ready=false,disposed=false;
   const img=alternate.current;if(img)void img.decode().then(()=>{ready=true;wake();}).catch(()=>{});
   const isVisible=()=>{const el=portrait.current;if(!el||document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)return false;const r=el.getBoundingClientRect(),top=document.querySelector('.site-header')?.getBoundingClientRect().bottom??0;
-   if(r.width<=0||r.height<=0||r.top<top||r.bottom>innerHeight||r.left<0||r.right>innerWidth)return false;
+   if(r.width<=0||r.height<=0)return false;const area=Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0))*Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,top));if(area<r.width*r.height*.75)return false;
    const at=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!at&&el.contains(at);
   };
   function tick(now:number){
@@ -25,7 +25,7 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
     if(state==='armed'||returnReady){
      if(!visibleSince)visibleSince=now;
      if(now-visibleSince>=PORTRAIT_DWELL&&now-lastFlash>=PORTRAIT_COOLDOWN){
-      visibleSince=0;returnReady=false;lastFlash=now;consumePortrait();flashAt=now;setFlash(true);discover('portrait');frame=requestAnimationFrame(tick);return;
+      visibleSince=0;returnReady=false;lastFlash=now;flashAt=now;consumePortrait();setFlash(true);discover('portrait');if(!frame)frame=requestAnimationFrame(tick);return;
      }
     }
    }else{visibleSince=0;if(!awaySince)awaySince=now;if(now-awaySince>=PORTRAIT_RETURN_GAP)returnReady=true;}

@@ -37,7 +37,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await identity.locator('.identity-caret').count(),0);
   await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
   await page.evaluate(()=>{window.portraitFrames=[];const el=document.querySelector('.portrait-wrap');new MutationObserver(()=>{if(el.dataset.afterimage==='true'){const a=el.querySelector('.portrait').getBoundingClientRect(),b=el.querySelector('.portrait-son').getBoundingClientRect();window.portraitFrames.push({at:performance.now(),visible:true,aligned:['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<1)});}else window.portraitFrames.push({at:performance.now(),visible:false});}).observe(el,{attributes:true,attributeFilter:['data-afterimage']});});
-  await page.getByRole('button',{name:'Rotate right',exact:true}).tap();await wrap.scrollIntoViewIfNeeded();
+  await page.getByRole('button',{name:'Rotate right',exact:true}).tap();await wrap.evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));
   await page.waitForFunction(()=>window.portraitFrames.some(f=>f.visible));
   await page.waitForFunction(()=>window.portraitFrames.some(f=>!f.visible));
   const frames=await page.evaluate(()=>window.portraitFrames),on=frames.find(f=>f.visible),off=frames.find(f=>!f.visible&&f.at>=on.at);
@@ -48,8 +48,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='un infirmier');
   await page.screenshot({path:'artifacts/ui/portrait-'+name+'.png'});
   await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
-  await page.getByRole('button',{name:'Rotate left',exact:true}).tap();await wrap.scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.portraitFrames.filter(f=>f.visible).length>=2);await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
-  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(900);await wrap.scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.portraitFrames.filter(f=>f.visible).length>=3);await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
+  await page.getByRole('button',{name:'Rotate left',exact:true}).tap();await wrap.evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));await page.waitForFunction(()=>window.portraitFrames.filter(f=>f.visible).length>=2);await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
+  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(900);await wrap.evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));await page.waitForFunction(()=>window.portraitFrames.filter(f=>f.visible).length>=3);await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
   const glimpses=await page.evaluate(()=>window.portraitFrames.filter(f=>f.visible).length);await page.waitForTimeout(2200);assert.equal(await page.evaluate(()=>window.portraitFrames.filter(f=>f.visible).length),glimpses,'no periodic flash while staring');
   const prompt=page.locator('.footer-prompt'),input=page.locator('.hidden-shell input');
   await prompt.scrollIntoViewIfNeeded();const initial=await prompt.boundingBox();
@@ -98,7 +98,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    await poolVisitor.locator('.pool-shoot').tap();await poolVisitor.waitForFunction(()=>Number(document.querySelector('.pool-table')?.dataset.shots)===1);
    assert.equal(await poolVisitor.evaluate(()=>sessionStorage.getItem('eric_portrait_encounter_v1')),'armed');
    await poolVisitor.locator('.scene-bar button').tap();await table.waitFor({state:'detached'});
-   await poolVisitor.locator('.portrait-wrap').scrollIntoViewIfNeeded();
+   await poolVisitor.locator('.portrait-wrap').evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));
    await poolVisitor.waitForFunction(()=>sessionStorage.getItem('eric_portrait_encounter_v1')==='seen');
    await poolVisitor.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
    assert.equal(await poolVisitor.locator('.identity-name').getAttribute('aria-label'),'Eric Tung');

@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect,useState,useRef,lazy,Suspense} from 'react';
 import {SecretScenes,VisitMemory,ProfileBlame} from './secret-scenes.js';
 import {discover} from './visitor-memory.js';
+import {ProfileIdentity} from './profile-identity.js';
 import {registerWeeklyRows,registerWeeklyFiles} from './virtual-shell.js';
 import {BuildText,suppressBuildAnimation} from './build-text.js';
 import {CursorTrace} from './cursor-trace.js';
@@ -15,7 +16,7 @@ import type {GravityMode,GravitySession} from './gravity-world.js';
 import {requestTiltPermission} from './gravity-sensor.js';
 import {EightBall, type BallStream} from './eight-ball.js';
 import {GLYPH_LIMIT} from './ball-behavior.js';
-import {HiddenLayer,FooterDetails,MoonGlyph,moonTitle,PrintSheet,ArticleEnd,NotFound,zoneNote,dateNote,isMagritteDay,SON_SRC,sonAlt} from './hidden-layer.js';
+import {HiddenLayer,FooterDetails,MoonGlyph,moonTitle,PrintSheet,ArticleEnd,NotFound,zoneNote,dateNote} from './hidden-layer.js';
 import './terminal-portfolio.css';
 type Lang='en'|'zh';
 registerWeeklyRows(lang=>getPosts(lang).map(p=>p.date+' | '+p.title).join('\n'));
@@ -35,18 +36,13 @@ function getView():View{
 }
 function Home({lang}:{lang:Lang}){
  const k=localizedKnowledge(lang);
- const [son,setSon]=useState(()=>{try{const v=sessionStorage.getItem('eric_son');if(v!==null)return v==='1';}catch{/* ignore */}return isMagritteDay();});
- const [sonCount,setSonCount]=useState(0),[roll,setRoll]=useState(0);
- const touchStart=useRef<{x:number;y:number}|null>(null),lastTap=useRef<{x:number;y:number;at:number}|null>(null),lastTouchToggle=useRef(-Infinity);
- const toggleSon=()=>{discover('portrait');setSon(v=>{const n=!v;try{sessionStorage.setItem('eric_son',n?'1':'0');}catch{/* ignore */}return n;});setSonCount(c=>c+1);};
- const preloaded=useRef(false);
- const preload=()=>{if(preloaded.current)return;preloaded.current=true;new Image().src=SON_SRC;};
+ const [roll,setRoll]=useState(0);
  useEffect(()=>{const h=()=>setRoll(r=>r+1);window.addEventListener('portfolio-roll',h);return()=>window.removeEventListener('portfolio-roll',h);},[]);
  return <><main className="shell home">
   <section className="intro">
    <div className="intro-copy">
     <div className="prompt"><span>~</span> $ whoami{lang==='zh'&&' · 關於我'}</div>
-    <div className="name-block"><button type="button" className="portrait-wrap" aria-label={son?sonAlt(lang):t(lang,'Portrait of Eric','Eric 肖像')} onDoubleClick={()=>{if(performance.now()-lastTouchToggle.current>600)toggleSon();}} onPointerDown={e=>{if(e.pointerType==='touch'&&e.isPrimary)touchStart.current={x:e.clientX,y:e.clientY};}} onPointerCancel={()=>{touchStart.current=null;lastTap.current=null;}} onPointerUp={e=>{if(e.pointerType!=='touch'||!e.isPrimary)return;const start=touchStart.current;touchStart.current=null;if(!start||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12){lastTap.current=null;return;}const now=performance.now(),prev=lastTap.current;if(prev&&now-prev.at<350&&Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<24){lastTap.current=null;lastTouchToggle.current=now;toggleSon();}else lastTap.current={x:e.clientX,y:e.clientY,at:now};}} onPointerEnter={preload} onFocus={preload} onKeyDown={e=>{if(!e.repeat&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggleSon();}}}><img src={base+'portrait.webp'} alt={son?'':'Che-Hao (Eric) Tung'} className="portrait" decoding="async" fetchPriority="high" draggable={false}/>{son&&<img key={sonCount} className="portrait-son" src={SON_SRC} alt={sonAlt(lang)} decoding="async" draggable={false}/>}</button><div><h1><BuildText lang={lang} text={son?'董哲豪':'Eric Tung'} agent="profile" duration={550} replay={sonCount}/><span className="caret" aria-hidden="true">_</span></h1><p className="role"><BuildText lang={lang} text={son?'Le fils de l’homme · ceci n’est pas Eric':t(lang,'Software engineer / Registered nurse','軟體工程師 / 護理師')} agent="care" delay={130} duration={760} replay={sonCount}/></p></div></div>
+    <ProfileIdentity lang={lang} base={base}/>
     <p className="current-role"><BuildText lang={lang} text={k.experience[0].role+' / '+k.experience[0].company} delay={180} duration={650}/></p>
     <p className="intro-description"><BuildText lang={lang} text={t(lang,'Building local AI and software with a clinical perspective.','以臨床視角開發本地 AI 與軟體。')} agent="eng" delay={230} duration={850}/></p>
     <div className="hero-links"><a className="primary" href={cv(lang)} target="_blank" rel="noopener noreferrer">[{t(lang,'Read CV','查看履歷')}] ↗</a><a href="#/chat">./{t(lang,'Local AI','本地 AI')} -&gt;</a><a href="mailto:erictung911007@gmail.com">{t(lang,'Contact','聯絡')} ↗</a></div>

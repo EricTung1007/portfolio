@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {discover,loadPose,savePose} from './visitor-memory.js';
+import {armPortrait} from './portrait-memory.js';
 import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
@@ -47,7 +48,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
  function interruptAim(){frontAim.current={gate:{since:null,revealed:false},align:false};const o=oracle.current;o.align=false;if(!o.gate.revealed)o.gate.since=null;}
  function clearOracle(){frontAim.current={gate:{since:null,revealed:false},align:false};oracle.current={gate:{since:null,revealed:false},answer:null,at:0,align:false};setFortune(null);}
  const prevRequest=useRef(rollRequest);
- useEffect(()=>{if(rollRequest===prevRequest.current)return;prevRequest.current=rollRequest;clearOracle();const p=pose.current;p.rollStart=performance.now();p.rollSettling=false;p.active=false;p.vx=0;p.vy=0;p.vz=0;setRolling(true);setFeedback(lang==='zh'?'擲球中':'Rolling');},[rollRequest,lang]);
+ useEffect(()=>{if(rollRequest===prevRequest.current)return;prevRequest.current=rollRequest;if(!instrument&&!orbital)armPortrait();clearOracle();const p=pose.current;p.rollStart=performance.now();p.rollSettling=false;p.active=false;p.vx=0;p.vy=0;p.vz=0;setRolling(true);setFeedback(lang==='zh'?'擲球中':'Rolling');},[rollRequest,lang]);
  useEffect(()=>{
   const c=canvas.current;if(!c)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -253,10 +254,10 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   frame=requestAnimationFrame(draw);return()=>{persist();window.removeEventListener('pagehide',persist);cancelAnimationFrame(frame);io.disconnect();mo.disconnect();};
  },[lang,orbital]);
  function touchSurface(e:{clientX:number;clientY:number;pointerType:string;pressure:number},node:HTMLCanvasElement){const r=node.getBoundingClientRect(),p=pose.current,g=contact.current;const x=(e.clientX-r.left-(displayCenter.current?.x??r.width/2+p.x))/Math.max(1,p.r),y=(e.clientY-r.top-(displayCenter.current?.y??r.height*.49+p.y))/Math.max(1,p.r);g.x=clamp(x,-1,1);g.y=clamp(y,-1,1);g.pressure=e.pointerType==='mouse' ? .5:clamp(e.pressure||.5,0,1);g.target=contactGlow(x,y);return Math.hypot(x,y)<=(orbital?1.8:1.12);}
- function finish(cancelled=false){const p=pose.current;if(!p.active)return;p.active=false;contact.current.target=0;const factor=cancelled||stop.current||matchMedia('(prefers-reduced-motion: reduce)').matches?0:releaseSpin(1,0,performance.now()-p.lastT).vx;p.vx*=factor;p.vy*=factor;p.vz*=factor;setDragging(false);setFeedback(lang==='zh'?'已釋放':'Released');}
- function rotateBy(x:number,y:number){contact.current.target=0;interruptAim();const p=pose.current;p.reset=false;p.vx=0;p.vy=0;p.vz=0;p.q=roll(p.q,x,y);setFeedback(lang==='zh'?'已旋轉':'Rotated');}
+ function finish(cancelled=false){const p=pose.current;if(!p.active)return;if(!cancelled&&!instrument&&!orbital&&Math.hypot(p.dx,p.dy)>=8)armPortrait();p.active=false;contact.current.target=0;const factor=cancelled||stop.current||matchMedia('(prefers-reduced-motion: reduce)').matches?0:releaseSpin(1,0,performance.now()-p.lastT).vx;p.vx*=factor;p.vy*=factor;p.vz*=factor;setDragging(false);setFeedback(lang==='zh'?'已釋放':'Released');}
+ function rotateBy(x:number,y:number){if(!instrument&&!orbital)armPortrait();contact.current.target=0;interruptAim();const p=pose.current;p.reset=false;p.vx=0;p.vy=0;p.vz=0;p.q=roll(p.q,x,y);setFeedback(lang==='zh'?'已旋轉':'Rotated');}
  function reset(){clearOracle();const p=pose.current;p.turnBack=instrument;p.reset=true;p.vx=0;p.vy=0;p.vz=0;setFeedback(lang==='zh'?'已復位':'Reset');}
- function flip(){if(instrument||rolling||pose.current.active)return;const p=pose.current;const dot=inverseRotate(p.q,0,0,1)[2];clearOracle();p.turnBack=dot>=0;p.reset=true;p.vx=0;p.vy=0;p.vz=0;}
+ function flip(){if(instrument||rolling||pose.current.active)return;if(!orbital)armPortrait();const p=pose.current;const dot=inverseRotate(p.q,0,0,1)[2];clearOracle();p.turnBack=dot>=0;p.reset=true;p.vx=0;p.vy=0;p.vz=0;}
  const modelLabel={idle:lang==='zh'?'未載入':'not loaded',loading:lang==='zh'?'載入中':'loading',thinking:lang==='zh'?'生成中':'generating',ready:lang==='zh'?'就緒':'ready',error:lang==='zh'?'載入失敗':'error'}[state];
  return <div className={orbital?"ball-stage orbital-stage":"ball-stage"}>
   <canvas ref={canvas} className={'ball-canvas '+(dragging?'dragging':'')} tabIndex={0} role="img" aria-label={lang==='zh'?'可旋轉的三維 ASCII 八號球':'Interactive 3D ASCII eight ball'}

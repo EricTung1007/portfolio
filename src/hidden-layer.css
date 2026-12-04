@@ -67,3 +67,13 @@
 .checksum-copy{font:inherit;margin-left:8px;background:transparent;border:0;color:var(--accent)}
 .provenance-note details{flex-basis:100%;max-width:100%}.provenance-note pre{white-space:pre-wrap;overflow-wrap:anywhere}
 @media print{.visit-memory,.blame-banner,.secret-scene,.morse-readout{display:none!important}.print-sheet{width:100%;max-width:190mm}.print-row{break-inside:avoid} @page{size:A4;margin:12mm}}
+
+/* Two aligned images; a single brief substitution, without motion or a reveal effect. */
+.portrait-son[data-visible=false]{visibility:hidden}
+.portrait-son[data-visible=true]{visibility:visible}
+.portrait-wrap{cursor:default}
+.identity-name{position:relative}
+.identity-reserve{visibility:hidden;white-space:nowrap}
+.identity-ink{position:absolute;left:0;top:0;white-space:nowrap}
+.identity-name .identity-caret{animation:none;display:inline;color:var(--accent)}
+.profile-name .role{min-height:1.5em}

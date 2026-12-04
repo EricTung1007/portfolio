@@ -22,7 +22,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  const selected=Array.from(document.querySelectorAll<HTMLElement>('main '+selector.split(',').join(',main ')+',.site-header nav a,.preferences button,.site-footer '+selector.split(',').join(',.site-footer ')+',.visit-memory>span,.visit-memory>a,.visit-memory>button,.blame-banner>span,.blame-banner>button'));
  const candidates=selected.filter(el=>{
   if(el.closest('[hidden],.sr-only,.build-ink,.build-cursor')||el===brand||el.classList.contains('portrait-wrap'))return false;
-  if(el.matches('.portrait')&&el.parentElement?.querySelector('.portrait-son'))return false;
+  if(el.matches('.portrait')&&el.parentElement?.querySelector('.portrait-son[data-visible=true]'))return false;
   const r=el.getBoundingClientRect(),s=getComputedStyle(el);
   return r.width>2&&r.height>2&&s.visibility==='visible'&&s.display!=='none'&&Number(s.opacity)>0;
  });

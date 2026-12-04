@@ -12,13 +12,29 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const avatar=page.locator('.portrait'),wrap=page.locator('.portrait-wrap');
   await avatar.evaluate(img=>img.decode());const original=await avatar.boundingBox();const src=await avatar.getAttribute('src');
   assert.match(src,/portrait\.webp$/);
-  // Actual touch activation; the two images occupy exactly the same rectangle.
-  await wrap.tap();await wrap.tap();const son=page.locator('.portrait-son');await son.waitFor();await son.evaluate(img=>img.decode());
-  const overlay=await son.boundingBox();for(const k of ['x','y','width','height'])assert(Math.abs(original[k]-overlay[k])<1,'aligned '+k);
-  assert.equal(await son.evaluate(el=>getComputedStyle(el).animationName),'none');
-  assert.deepEqual(await son.evaluate(el=>[el.naturalWidth,el.naturalHeight]),await avatar.evaluate(el=>[el.naturalWidth,el.naturalHeight]));
+  // Fresh visit: no picture substitution or purposeless idle cursor.
+  const son=page.locator('.portrait-son'),identity=page.locator('.identity-name');
+  await son.evaluate(img=>img.decode());assert.equal(await son.isVisible(),false);
+  assert.equal(await identity.locator('.identity-caret').count(),0);
+  await wrap.tap();await wrap.tap();
+  await page.waitForFunction(()=>document.querySelector('.identity-ink')?.textContent?.includes('董哲豪'));
+  await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
+  assert.equal(await son.isVisible(),false,'double tap rewrites name, not picture');
+  assert.equal(await identity.locator('.identity-caret').count(),0);
+  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
+  await page.evaluate(()=>{window.portraitFrames=[];const el=document.querySelector('.portrait-wrap');new MutationObserver(()=>{if(el.dataset.afterimage==='true'){const a=el.querySelector('.portrait').getBoundingClientRect(),b=el.querySelector('.portrait-son').getBoundingClientRect();window.portraitFrames.push({at:performance.now(),visible:true,aligned:['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<1)});}else window.portraitFrames.push({at:performance.now(),visible:false});}).observe(el,{attributes:true,attributeFilter:['data-afterimage']});});
+  await page.getByRole('button',{name:'Rotate right',exact:true}).tap();await wrap.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>window.portraitFrames.some(f=>f.visible));
+  await page.waitForFunction(()=>window.portraitFrames.some(f=>!f.visible));
+  const frames=await page.evaluate(()=>window.portraitFrames),on=frames.find(f=>f.visible),off=frames.find(f=>!f.visible&&f.at>=on.at);
+  assert(on.aligned,'aligned portrait frames');assert(off.at-on.at>=100&&off.at-on.at<=400,'brief afterimage duration');
+  assert.equal(await son.isVisible(),false);
+  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.profile-name .role')?.textContent==='Le Fils du huit');
+  await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
   await page.screenshot({path:'artifacts/ui/portrait-'+name+'.png'});
-  await wrap.tap();await wrap.tap();await son.waitFor({state:'detached'});
+  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
+  await page.getByRole('button',{name:'Rotate left',exact:true}).tap();await wrap.scrollIntoViewIfNeeded();await page.waitForTimeout(1000);
+  assert.equal(await page.evaluate(()=>window.portraitFrames.filter(f=>f.visible).length),1,'only one surprise per tab session');
   const prompt=page.locator('.footer-prompt'),input=page.locator('.hidden-shell input');
   await prompt.scrollIntoViewIfNeeded();const initial=await prompt.boundingBox();
   await prompt.tap();assert.equal(await input.evaluate(el=>document.activeElement===el),true);assert.equal(await page.locator('.footer-terminal .caret').count(),1);

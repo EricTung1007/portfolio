@@ -163,6 +163,8 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
         <button type="button" aria-expanded={settingsOpen} aria-controls="chat-settings" onClick={()=>{setSettingsOpen(v=>!v);if(!settingsOpen){followLatest.current=false;requestAnimationFrame(()=>{if(scrollRef.current)scrollRef.current.scrollTop=0;});}}}>{settingsOpen?'[-]':'[+]'} {language==='zh'?'模型':'model'}</button>
       </div>
       <div className="chat-scroll" ref={scrollRef} onScroll={e=>{const el=e.currentTarget;const near=el.scrollHeight-el.scrollTop-el.clientHeight<90;followLatest.current=near;setShowLatest(messages.length>0&&!near);}} aria-label={language==='zh'?'對話與模型設定':'Conversation and model settings'} tabIndex={0}>
+      <div className="ball-slot" aria-hidden="true"/>
+      <header className="ai-heading"><h1>eric@ai</h1><p className="ai-session-caption">{language==='zh'?'本地個人資料介面':'local profile interface'}</p></header>
       <TerminalNotices entries={notices} lang={language}/>
       <div id="chat-settings" hidden={!settingsOpen}>
       <p className="local-ai-intro">{t.intro}</p>

@@ -38,13 +38,19 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
   const update=()=>{
    frame=0;if(disposed)return;
    const y=Math.max(0,scrollY),canvas=node.querySelector<HTMLCanvasElement>('canvas');
-   const background=home?y>24:!ai;
+   const chat=ai?document.querySelector<HTMLElement>('.ai-page .chat-scroll'):null;
+   const depth=ai?Math.max(0,chat?.scrollTop??0):y;
+   const stageBottom=node.getBoundingClientRect().bottom,visibleBottom=(window.visualViewport?.offsetTop??0)+(window.visualViewport?.height??innerHeight);
+   const composer=ai?document.querySelector<HTMLElement>('.ai-page .terminal-composer'):null;
+   const crowded=ai&&((composer?.getBoundingClientRect().top??visibleBottom)<stageBottom+40||visibleBottom<stageBottom+72);
+   const background=home?depth>24:ai?depth>24||crowded: true;
    const locked=blocked();
    if(baselineReady&&!locked&&!ai&&!reduced.matches&&!document.hidden)motion.current.distance+=y-lastY;
    lastY=y;baselineReady=true;
    if(motion.current.decorative!==background){motion.current.decorative=background;setDecorative(background);}
    node.dataset.background=String(background);
-   node.style.setProperty('--ball-opacity',String(home?ballOpacity(y,(canvas?.clientHeight??260)*.78):ai?1:.075));
+   node.style.setProperty('--ball-opacity',String(home||ai?crowded ? .075 : ballOpacity(depth,(canvas?.clientHeight??260)*.78):.075));
+   node.dataset.depth=String(depth);node.dataset.crowded=String(crowded);
    node.dataset.scrollDistance=motion.current.distance.toFixed(3);
    node.inert=background||locked;
    if(node.inert&&node.contains(document.activeElement)) (document.activeElement as HTMLElement|null)?.blur();
@@ -55,12 +61,12 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
   // new origin only after that effect; never count a route jump as a gesture.
   baselineReady=false;schedule();
   const scene=new MutationObserver(()=>{lastY=Math.max(0,scrollY);schedule();});scene.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene','data-ball-summon','data-theme','lang']});
-  const resize=new ResizeObserver(schedule);resize.observe(node);resize.observe(document.body);
-  const content=new MutationObserver(()=>{if(motion.current.decorative)scheduleMask();});
+  const resize=new ResizeObserver(schedule);resize.observe(node);resize.observe(document.body);const chatScroll=ai?document.querySelector('.ai-page .chat-scroll'):null;if(chatScroll)resize.observe(chatScroll);
+  const content=new MutationObserver(()=>{if(ai)schedule();else if(motion.current.decorative)scheduleMask();});
   const main=document.querySelector('main:not([hidden] main)');if(main)content.observe(main,{subtree:true,childList:true,characterData:true});
-  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});document.addEventListener('visibilitychange',schedule);reduced.addEventListener('change',schedule);
+  window.addEventListener('scroll',schedule,{passive:true,capture:true});window.addEventListener('resize',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);document.addEventListener('visibilitychange',schedule);reduced.addEventListener('change',schedule);
   void document.fonts.ready.then(()=>{if(!disposed)schedule();});
-  return()=>{disposed=true;cancelAnimationFrame(frame);cancelAnimationFrame(maskFrame);scene.disconnect();resize.disconnect();content.disconnect();window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);document.removeEventListener('visibilitychange',schedule);reduced.removeEventListener('change',schedule);};
+  return()=>{disposed=true;cancelAnimationFrame(frame);cancelAnimationFrame(maskFrame);scene.disconnect();resize.disconnect();content.disconnect();window.removeEventListener('scroll',schedule,true);window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);document.removeEventListener('visibilitychange',schedule);reduced.removeEventListener('change',schedule);};
  },[view]);
  useEffect(()=>{const handler=()=>{if(route.current==='home'&&!motion.current.decorative&&!document.documentElement.dataset.gravity&&!document.documentElement.dataset.secretScene)setRoll(r=>r+1);};window.addEventListener('portfolio-roll',handler);return()=>window.removeEventListener('portfolio-roll',handler);},[]);
  return <div ref={holder} className="persistent-ball hero-object" data-context={ai?'ai':home?'home':'reading'} data-background={decorative} aria-hidden={decorative||undefined}><EightBall persistent lang={lang} decorative={decorative} scrollMotion={motion.current} state={ai?state:'idle'} stream={ai?stream:undefined} loadProgress={ai?loadProgress:0} roll={roll}/></div>;

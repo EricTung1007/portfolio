@@ -12,7 +12,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C04 | Aligned portrait, repeated 180 ms afterimage after real ball use, name rewrite | profile-identity, portrait-memory | hidden-polish Chromium/WebKit |
 | C05 | English identity negation, aligned ENGINEER/NURSE scramble | role-scramble, profile-identity | pure checks + hidden-polish |
 | C06 | Real ray-cast ASCII eight ball, drag, keyboard, inertia, resize, oracle and A/B roll | eight-ball, ball-behavior, ball-state | ball behavior + smoke; shared state across 2D/3D remains bounded |
-| C23 | Persistent viewport-anchored eight ball, tilted scroll rotation, decorative text mask and cross-route continuity | persistent-ball, ball-scroll, eight-ball | pure quaternion checks and persistent-ball Chromium/WebKit; visual review pending |
+| C23 | Centered persistent eight ball, single-column shared stage, AI transcript depth, tilted scroll rotation, foreground protection and cross-route continuity | persistent-ball, ball-scroll, eight-ball | pure quaternion checks and persistent-ball Chromium/WebKit; visual review pending |
 | C07 | Global cursor trace, fall under gravity, fade and protection of readable content | cursor-trace, trace-field, trace-motion, trace-protection | unit + gravity zoom; inspect orbit/scene overlap |
 | C22 | Shared authored `eric@local` transmissions, terminal-style `eric@ai` conversation, live model stream vs verified records | terminal-notices, terminal-transmission, hidden-terminal, ChatPanel | pure timing + terminal-transmission browsers; real GPU pending |
 | C08 | Single-line footer shell, one real caret, selection, draft, arrows, Tab, repeated Ctrl+R, IME, clear/exit | hidden-terminal, shell-history | hidden-polish, repair tests |

@@ -39,6 +39,7 @@ function Home({lang}:{lang:Lang}){
  const k=localizedKnowledge(lang);
  return <><main className="shell home">
   <section className="intro">
+   <div className="ball-slot" aria-hidden="true"/>
    <div className="intro-copy">
     <div className="prompt"><span>~</span> $ whoami{lang==='zh'&&' · 關於我'}</div>
     <ProfileIdentity lang={lang} base={base}/>
@@ -46,7 +47,6 @@ function Home({lang}:{lang:Lang}){
     <p className="intro-description"><BuildText lang={lang} text={t(lang,'Building local AI and software with a clinical perspective.','以臨床視角開發本地 AI 與軟體。')} agent="eng" delay={230} duration={850}/></p>
     <div className="hero-links"><a className="primary" href={cv(lang)} target="_blank" rel="noopener noreferrer">[{t(lang,'Read CV','查看履歷')}] ↗</a><a href="#/chat">./{t(lang,'Local AI','本地 AI')} -&gt;</a><a href="mailto:erictung911007@gmail.com">{t(lang,'Contact','聯絡')} ↗</a></div>
    </div>
-   <div className="ball-slot" aria-hidden="true"/>
   </section>
   <section id="projects" tabIndex={-1} className="content-section"><div className="section-heading"><h2><span>$</span> <BuildText lang={lang} text={t(lang,'ls projects','ls 作品')} agent="eng" duration={360}/></h2><span>{String(k.projects.length).padStart(2,'0')} {t(lang,'entries','項')}</span></div>
    {k.projects.map((p,i)=><article className="record" key={p.title}><span className="record-number">{String(i+1).padStart(2,'0')}</span><div className="record-content" data-provenance={'projects:'+knowledge.projects[i].title}><div className="record-meta"><span>{p.year}</span><span>{p.role}</span></div><h3><BuildText lang={lang} text={p.title} agent="eng" duration={520}/></h3><p><BuildText agent="eng" lang={lang} text={p.description.join(' ')} delay={240} duration={850}/></p><div className="record-stack">{p.stack.map(s=><span key={s}>{s}</span>)}</div></div><div className="record-links"><a href={p.link} target={p.link.startsWith('#/')?undefined:'_blank'} rel="noopener noreferrer">{p.link.startsWith('#/')?t(lang,'Research notes','研究筆記'):p.link.includes('apps.apple.com')?'App Store':'GitHub'} ↗</a>{p.sourceLink&&<a href={p.sourceLink} target="_blank" rel="noopener noreferrer">{t(lang,'Source','原始碼')} ↗</a>}</div></article>)}
@@ -78,7 +78,7 @@ function Writing({lang,view,search,setSearch}:{lang:Lang;view:View;search:string
 }
 type AIState='idle'|'loading'|'thinking'|'ready'|'error';
 function LocalAI({lang,onState,onProgress,onStream,onStart}:{lang:Lang;onState:(state:AIState)=>void;onProgress:(value:number)=>void;onStream:(text:string)=>void;onStart:()=>void}){
- return <main className="shell ai-page"><div className="ball-slot" aria-hidden="true"/><div className="ai-chat"><header className="ai-heading"><h1>eric@ai</h1><p className="ai-session-caption">{t(lang,'local profile interface','本地個人資料介面')}</p></header><Suspense fallback={<p className="muted">{t(lang,'Loading interface…','正在載入介面…')}</p>}><Chat language={lang} onStateChange={onState} onLoadProgress={onProgress} onGenerationStart={onStart} onGenerationEnd={()=>{}} onStreamDelta={onStream}/></Suspense></div></main>;
+ return <main className="shell ai-page"><div className="ai-chat"><Suspense fallback={<p className="muted">{t(lang,'Loading interface…','正在載入介面…')}</p>}><Chat language={lang} onStateChange={onState} onLoadProgress={onProgress} onGenerationStart={onStart} onGenerationEnd={()=>{}} onStreamDelta={onStream}/></Suspense></div></main>;
 }
 function safePreference(key:string){try{return localStorage.getItem(key);}catch{return null;}}
 function storePreference(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* preferences optional */}}
@@ -89,7 +89,7 @@ export default function App(){
  const beginAI=useCallback(()=>setAIStream({glyphs:[],chunks:0,characters:0}),[]);
  const streamAI=useCallback((text:string)=>setAIStream(old=>{const added=Array.from(text).filter(c=>!/\s/u.test(c));return {chunks:old.chunks+1,characters:old.characters+added.length,glyphs:[...old.glyphs,...added].slice(-GLYPH_LIMIT)};}),[]);
  const [search,setSearch]=useState('');
- const routeRef=useRef(view),weeklyScroll=useRef(0),restoreScroll=useRef(0);
+ const routeRef=useRef(view),weeklyScroll=useRef(0),homeScroll=useRef(0),restoreScroll=useRef(0);
  const reading=view.startsWith('post:');
  const headerRef=useRef<HTMLElement>(null);
  const [filename]=useState(deviceFilename),[gravity,setGravity]=useState(false);
@@ -97,14 +97,16 @@ export default function App(){
  useEffect(()=>{let disposed=false,request=0;const reset=()=>{request++;const hadSession=!!gravityCleanup.current;gravityCleanup.current?.dispose();gravityCleanup.current=null;gravityPending.current=null;if(!disposed){setGravity(false);if(hadSession)requestAnimationFrame(()=>window.dispatchEvent(new Event('portfolio-gravity-restored')));}};const enable=(e:Event)=>{const mode=(e as CustomEvent<GravityMode>).detail;if(!['earth','moon','zero','reverse'].includes(mode)||document.documentElement.dataset.secretScene)return;if(gravityCleanup.current){gravityCleanup.current.setMode(mode);return;}if(gravityPending.current){gravityPending.current=mode;return;}gravityPending.current=mode;const tiltPermission=requestTiltPermission();const id=++request;void import('./gravity-world.js').then(m=>{if(disposed||id!==request||!gravityPending.current)return;const next=gravityPending.current;gravityPending.current=null;gravityCleanup.current=m.startGravity(next,reset,tiltPermission);setGravity(true);window.dispatchEvent(new Event('portfolio-gravity-started'));}).catch(()=>{if(id===request)gravityPending.current=null;});};const restore=()=>{if(gravityCleanup.current)gravityCleanup.current.restore();else reset();};window.addEventListener('portfolio-gravity',enable);window.addEventListener('portfolio-gravity-restore',restore);window.addEventListener('portfolio-gravity-reset',reset);return()=>{disposed=true;reset();window.removeEventListener('portfolio-gravity',enable);window.removeEventListener('portfolio-gravity-restore',restore);window.removeEventListener('portfolio-gravity-reset',reset);};},[]);
  useEffect(()=>{
   const el=headerRef.current;if(!el)return;
-  let frame=0;
-  const update=()=>{frame=0;const root=document.documentElement,height=el.getBoundingClientRect().height+'px',viewport=(window.visualViewport?.height??window.innerHeight)+'px';if(root.style.getPropertyValue('--site-header-height')!==height)root.style.setProperty('--site-header-height',height);if(root.style.getPropertyValue('--app-viewport-height')!==viewport)root.style.setProperty('--app-viewport-height',viewport);};
+  let frame=0,stageWidth=0;
+  const update=()=>{frame=0;const root=document.documentElement,height=el.getBoundingClientRect().height+'px',viewport=(window.visualViewport?.height??window.innerHeight)+'px';
+   // The scene uses layout-viewport geometry, not the transient keyboard viewport.
+   if(stageWidth!==innerWidth||!matchMedia('(pointer:coarse)').matches){stageWidth=innerWidth;root.style.setProperty('--stage-viewport-height',innerHeight+'px');}if(root.style.getPropertyValue('--site-header-height')!==height)root.style.setProperty('--site-header-height',height);if(root.style.getPropertyValue('--app-viewport-height')!==viewport)root.style.setProperty('--app-viewport-height',viewport);};
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
   update();const observer=new ResizeObserver(schedule);observer.observe(el);window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);};
  },[]);
  useEffect(()=>{
   const previous=history.scrollRestoration;history.scrollRestoration='manual';
-  const go=()=>{const from=routeRef.current,to=getView();if(from===to)return;if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));if(from==='weekly')weeklyScroll.current=scrollY;restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:0;routeRef.current=to;setView(to);};
+  const go=()=>{const from=routeRef.current,to=getView();if(from===to)return;if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));if(from==='weekly')weeklyScroll.current=scrollY;if(from==='home')homeScroll.current=scrollY;restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;routeRef.current=to;setView(to);};
   window.addEventListener('hashchange',go);return()=>{window.removeEventListener('hashchange',go);history.scrollRestoration=previous;};
  },[]);
  useLayoutEffect(()=>{window.scrollTo({top:restoreScroll.current,behavior:'instant'});restoreScroll.current=0;},[view]);

@@ -11,7 +11,7 @@ try{
  await page.addInitScript(()=>{window.__buildObserved=false;new MutationObserver(()=>{if(document.querySelector('.build-text[data-build-phase=typing] .build-typed')?.textContent?.length)window.__buildObserved=true;}).observe(document,{subtree:true,childList:true,attributes:true,characterData:true});});
  await page.goto(base);await page.locator('.portrait').waitFor();
  await page.waitForFunction(()=>window.__buildObserved);
- await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');assert.equal(await page.locator('.identity-ink').innerText(),'Che-Hao,Tung');
+ await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');assert.equal(await page.locator('.identity-ink').innerText(),'Eric Tung');
  await page.evaluate(async()=>{await document.fonts.load('600 16px "Geist Mono"');await document.fonts.load('400 16px Geist');});
  assert(await page.evaluate(()=>Array.from(document.fonts).filter(f=>/Geist/.test(f.family)).every(f=>f.status==='loaded')&&Array.from(document.fonts).some(f=>f.family.includes('Geist Mono'))),'self-hosted typefaces loaded');
  assert.match(await page.locator('.name-block h1').evaluate(el=>getComputedStyle(el).fontFamily),/Geist Mono/);

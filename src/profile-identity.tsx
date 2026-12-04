@@ -4,11 +4,12 @@ import {portraitEncounter,consumePortrait,PORTRAIT_DWELL,PORTRAIT_FLASH,PORTRAIT
 import {SON_SRC} from './hidden-layer.js';
 import {scrambleRolePhrase,rolePhrase,ROLE_TRANSITION_MS,type Profession} from './role-scramble.js';
 type Lang='en'|'zh';
-const EN='Che-Hao,Tung',ZH='董哲豪';let rememberedChinese=false;
+const EN='Eric Tung',REAL_EN='Che-Hao,Tung',ZH='董哲豪';let rememberedChinese=false;
 export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
+ const realName=lang==='zh'?ZH:REAL_EN,latestReal=useRef(realName);latestReal.current=realName;
  const portrait=useRef<HTMLButtonElement>(null),alternate=useRef<HTMLImageElement>(null);
- const [flash,setFlash]=useState(false),[covered,setCovered]=useState(rememberedChinese),[chinese,setChinese]=useState(rememberedChinese),[typing,setTyping]=useState(false),[name,setName]=useState(rememberedChinese?ZH:EN);
- const rewrite=useRef(0),busy=useRef(false),current=useRef(rememberedChinese?ZH:EN);
+ const [flash,setFlash]=useState(false),[covered,setCovered]=useState(rememberedChinese),[chinese,setChinese]=useState(rememberedChinese),[typing,setTyping]=useState(false),[name,setName]=useState(rememberedChinese?realName:EN);
+ const rewrite=useRef(0),busy=useRef(false),current=useRef(rememberedChinese?realName:EN);
  useEffect(()=>{
   let frame=0,poll=0,visibleSince=0,flashAt=0,lastFlash=-Infinity,awaySince=0,returnReady=portraitEncounter()==='seen',ready=false,disposed=false,dwell=PORTRAIT_DWELL;
   const img=alternate.current;if(img)void img.decode().then(()=>{ready=true;wake();}).catch(()=>{});
@@ -43,10 +44,11 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
   window.addEventListener('portfolio-portrait-encounter',wake);window.addEventListener('portfolio-memory-cleared',memoryClear);document.addEventListener('visibilitychange',wake);wake();
   return()=>{disposed=true;clearTimeout(poll);cancelAnimationFrame(frame);window.removeEventListener('scroll',onViewport);window.removeEventListener('resize',onViewport);window.removeEventListener('portfolio-portrait-encounter',wake);window.removeEventListener('portfolio-memory-cleared',memoryClear);document.removeEventListener('visibilitychange',wake);};
  },[]);
- useEffect(()=>{const settle=()=>{if(busy.current&&(document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)){clearTimeout(rewrite.current);busy.current=false;current.current=rememberedChinese?ZH:EN;setName(current.current);setChinese(rememberedChinese);setTyping(false);}};document.addEventListener('visibilitychange',settle);const observer=new MutationObserver(settle);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});return()=>{clearTimeout(rewrite.current);observer.disconnect();document.removeEventListener('visibilitychange',settle);};},[]);
+ useEffect(()=>{const settle=()=>{if(busy.current&&(document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)){clearTimeout(rewrite.current);busy.current=false;current.current=rememberedChinese?latestReal.current:EN;setName(current.current);setChinese(rememberedChinese);setTyping(false);}};document.addEventListener('visibilitychange',settle);const observer=new MutationObserver(settle);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});return()=>{clearTimeout(rewrite.current);observer.disconnect();document.removeEventListener('visibilitychange',settle);};},[]);
+ useEffect(()=>{if(!rememberedChinese)return;clearTimeout(rewrite.current);busy.current=false;current.current=realName;setName(realName);setChinese(true);setTyping(false);},[realName]);
  const changeName=()=>{
   clearTimeout(rewrite.current);
-  const next=!rememberedChinese,target=next?ZH:EN;rememberedChinese=next;setCovered(next);setFlash(false);
+  const next=!rememberedChinese,target=next?realName:EN;rememberedChinese=next;setCovered(next);setFlash(false);
   if(next)discover('portrait');
   window.dispatchEvent(new Event('portfolio-portrait-encounter'));
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){busy.current=false;setTyping(false);current.current=target;setName(target);setChinese(next);return;}
@@ -62,7 +64,7 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
   <img src={base+'portrait.webp'} alt="Che-Hao (Eric) Tung" className="portrait" decoding="async" fetchPriority="high" draggable={false}/>
   <img ref={alternate} className="portrait-son" src={SON_SRC} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={flash&&!covered?'true':'false'}/>
   <img className="portrait-selected" src={base+'portrait-selected.webp'} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={covered?'true':'false'}/>
- </button><div className="profile-name"><h1 className="identity-name" aria-label={chinese?ZH:EN} data-rewriting={typing?'true':'false'}><span className="identity-reserve" aria-hidden="true">{EN}</span><span className="identity-ink" aria-hidden="true">{name}{typing&&<span className="caret identity-caret">_</span>}</span></h1><p className="role">{chinese?<AmbiguousRole/>:role}</p></div></div>;
+ </button><div className="profile-name"><h1 className="identity-name" aria-label={chinese?realName:EN} data-rewriting={typing?'true':'false'}><span className="identity-reserve" aria-hidden="true">{REAL_EN}</span><span className="identity-ink" aria-hidden="true">{name}{typing&&<span className="caret identity-caret">_</span>}</span></h1><p className="role">{chinese?<AmbiguousRole/>:role}</p></div></div>;
 }
 
 /** The fixed sentence stays legible while the complete role phrase resolves. */

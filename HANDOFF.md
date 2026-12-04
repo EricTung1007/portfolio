@@ -1,10 +1,14 @@
 # Handoff: eric.exe
 
-Updated 2026-12-04. PR #61 merged; active work: branch `feat/fixed-oracle-continuous-terminal`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
+Updated 2026-12-04. PR #64 merged; active work: PR #65, branch `feat/bidirectional-billiards-pose`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
-## AI token-flow priority (2026-12-04)
+## AI state motor and portrait refinement (2026-12-04)
 
-The inference motor remains active during waiting, generation and the final drain. Real tokens use every projected sphere cell as a stable screen-space tape, independent of the rotating front disc and rear window. This prevents material rotation from changing tape capacity or reshuffling characters. Each occupied cell replaces its shell glyph at full coverage; tokens advance by whole cells, with stable brightness independent of rotating material. The rear status label yields to the actual token flow. The sphere keeps its quaternion, shading and uncovered markings throughout. Manual drag, explicit alignment and reduced-motion preferences retain their existing precedence. Added deterministic tests for motor continuity and unique integer tape indices. Actual model-stream visual review pending.
+The existing quaternion is driven by a damped world-space motor on the AI route: .62 rad/s around screen-up tilted 30 degrees right, mirrored against the homepage left-tilted scroll axis. Real model loading and generation drive the full upright rear-window quaternion; the existing surface status displays LOADING/GENERATING and the real load rim. On completion or cancellation the idle motor resumes from that actual pose, including during the token drain. Manual drag/rotation/face alignment temporarily owns the motion; pause, reduced motion and scene handoffs retain precedence. Reduced motion aligns without animation for real generation. No decorative fake generation or reinitialization.
+
+Token addresses remain fixed across quaternion changes. The front disc and rear window occlude tokens rather than deleting/remapping slots; only ordinary shell glyphs are replaced. The status label remains visible; cursor-trail compositing yields to active token cells and the two protected faces during generation/drain. Tests cover axis, normalized continuous motion, upright alignment, resume and protected cell indices.
+
+The default portrait/name is Eric Tung in either interface language. Single-click selection shows the existing painted portrait and the actual name in the current language (Che-Hao,Tung or 董哲豪); automatic 60 ms glimpses still use the original doodle without switching the name. All three images now share their native 3:4 frame at the existing display height, with no CSS border or square letterboxing. Existing image assets unchanged. CI and actual model/device review pending.
 
 ## Gravity zero viewport and terminal continuity (2026-12-04)
 

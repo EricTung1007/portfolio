@@ -1,6 +1,6 @@
-export const repairAgents=['profile','eng','care','research'] as const;
+export const repairAgents=['eric','profile','eng','care','research'] as const;
 export type RepairAgent=typeof repairAgents[number];
-export type RepairBody={x:number;y:number;w:number;h:number;x0:number;y0:number;angle?:number;agent:RepairAgent};
+export type RepairBody={x:number;y:number;w:number;h:number;x0:number;y0:number;angle?:number;agent:RepairAgent;priority?:number};
 type Point={x:number;y:number};
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 const ease=(x:number)=>{const p=clamp(x);return p*p*(3-2*p);};
@@ -9,9 +9,9 @@ const lerp=(a:Point,b:Point,t:number)=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t)});
 const duration=820;
 export function planRepair<T extends RepairBody>(pieces:T[],camera:number,viewport:number,width:number){
  const tracks=repairAgents.map((agent,i)=>{
-  const items=pieces.filter(p=>p.agent===agent).sort((a,b)=>Math.abs(a.y-camera-viewport*.5)-Math.abs(b.y-camera-viewport*.5));
-  const size=Math.max(1,Math.ceil(items.length/5)),groups=[];
-  let previous:Point={x:width*(i+1)/5,y:camera+viewport*.42};
+  const items=pieces.filter(p=>p.agent===agent).sort((a,b)=>agent==='eric'?(a.priority??0)-(b.priority??0):Math.abs(a.y-camera-viewport*.5)-Math.abs(b.y-camera-viewport*.5));
+  const size=agent==='eric'?1:Math.max(1,Math.ceil(items.length/5)),groups=[];
+  let previous:Point={x:width*(i+1)/(repairAgents.length+1),y:camera+viewport*.42};
   for(let j=0;j<items.length;j+=size){
    const members=items.slice(j,j+size).map(p=>({p,x:p.x,y:p.y,a:p.angle??0}));
    const lead=members[0],pick={x:lead.x+lead.p.w*.5,y:lead.y+lead.p.h*.5},drop={x:lead.p.x0+lead.p.w*.5,y:lead.p.y0+lead.p.h*.5};

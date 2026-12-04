@@ -10,8 +10,9 @@ import {canUseTilt,requestTiltPermission,type TiltPermission} from './gravity-se
 export type GravitySession={dispose:()=>void;setMode:(mode:GravityMode)=>void;restore:()=>void};
 const selector='h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,table,img,canvas,button,input,select,textarea,a,label,time,hr,.record-number,.record-meta,.record-stack>span,.provenance-note>span,.prompt,.current-role,.chat-toolbar-label,.rpg-speaker,.search-count,.byte-result,.section-heading>span,.footer-prompt,.shell-response,.shell-history-entry,.ball-controls>span';
 const props=['font','font-family','font-size','font-weight','font-style','line-height','letter-spacing','color','background-color','border','border-radius','padding','text-decoration','text-align','white-space','overflow-wrap','word-break','object-fit','box-shadow'];
-type Piece=Body&{el:HTMLElement;x0:number;y0:number;agent:RepairAgent};
-function owner(el:HTMLElement):RepairAgent{const source=el.closest('.build-text')??el.querySelector('.build-text');for(const agent of repairAgents)if(source?.classList.contains('build-'+agent))return agent;if(el.closest('#experience'))return 'care';if(el.closest('#research,.publication,.writing,.reading'))return 'research';if(el.closest('#projects,.hero-object,.ai-page'))return 'eng';return 'profile';}
+type Piece=Body&{el:HTMLElement;x0:number;y0:number;agent:RepairAgent;priority?:number};
+function identityPriority(el:HTMLElement):number|undefined{if(el.matches('.identity-name'))return 0;if(el.matches('.portrait,.portrait-son'))return 1;if(el.matches('.ball-canvas'))return 2;return undefined;}
+function owner(el:HTMLElement):RepairAgent{if(identityPriority(el)!==undefined)return 'eric';const source=el.closest('.build-text')??el.querySelector('.build-text');for(const agent of repairAgents)if(source?.classList.contains('build-'+agent))return agent;if(el.closest('#experience'))return 'care';if(el.closest('#research,.publication,.writing,.reading'))return 'research';if(el.closest('#projects,.hero-object,.ai-page'))return 'eng';return 'profile';}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const ease=(q:number)=>1-Math.pow(1-q,3);
 export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promise<TiltPermission>):GravitySession{
@@ -46,7 +47,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    const i=pieces.length;
    Object.assign(el.style,{width:width+'px',height:height+'px',margin:'0',boxSizing:'border-box',overflow:'hidden',position:'absolute',left:'0',top:'0',pointerEvents:'auto',transformOrigin:'50% 50%'});
    el.dataset.originalX=String(left);el.dataset.originalY=String(top);el.dataset.originalWidth=String(rect.width);el.dataset.originalHeight=String(rect.height);el.dataset.offscreen=String(rect.bottom<=0||rect.top>=h);
-   const p:Piece={el,x:left,y:top,w:width,h:height,vx:Math.sin(i*2.4)*24,vy:mode==='zero'?Math.cos(i*1.7)*22:0,angle:0,omega:Math.sin(i*1.618)*.28,circle,x0:left,y0:top,agent:owner(original)};layer.append(el);pieces.push(p);
+   const p:Piece={el,x:left,y:top,w:width,h:height,vx:Math.sin(i*2.4)*24,vy:mode==='zero'?Math.cos(i*1.7)*22:0,angle:0,omega:Math.sin(i*1.618)*.28,circle,x0:left,y0:top,agent:owner(original),priority:identityPriority(original)};el.dataset.repairOwner=p.agent;layer.append(el);pieces.push(p);
   };
   if(!control){
    const lines=captureLines(original);
@@ -168,7 +169,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   if(leaving||disposed)return;leaving=true;if(reduced){reset();return;}
   cancelAnimationFrame(frame);drag=null;sim.release();tiltStop();gy=gx=0;layer.style.pointerEvents='none';root.dataset.gravityLeave='';layer.classList.add('out');showOrbit(false);select.disabled=true;tiltBtn.disabled=true;btn.disabled=true;
   const cam0=camera,t0=performance.now(),plan=planRepair(pieces,camera,Math.max(120,h-dockHeight),w);
-  const labels={profile:zh?'識別':'profile',eng:zh?'工程':'eng',care:zh?'臨床':'care',research:zh?'研究':'research'};
+  const labels={eric:'eric himself',profile:zh?'識別':'profile',eng:zh?'工程':'eng',care:zh?'臨床':'care',research:zh?'研究':'research'};
   const cursors=new Map(repairAgents.map(agent=>{
    const cursor=document.createElement('span');cursor.className='gravity-repair-cursor build-cursor build-'+agent;cursor.dataset.agent=agent;cursor.setAttribute('aria-hidden','true');
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 16 20');svg.setAttribute('width','13');svg.setAttribute('height','16');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M1 1 1 15 5 11.5 8.5 18 11 16.5 7.5 10.5 14 10Z');path.setAttribute('fill','currentColor');path.setAttribute('stroke','var(--paper)');path.setAttribute('stroke-width','1');svg.append(path);

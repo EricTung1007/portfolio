@@ -410,3 +410,7 @@ html[data-gravity] .gravity-bar{bottom:calc(var(--gravity-footer-height,0px) + v
 
 .site-footer .gravity-transcript{display:block;gap:0;min-width:0}
 .site-footer .gravity-transcript:empty{display:none}
+
+/* The author is distinct from the colored builder agents. */
+.gravity-repair-cursor.build-eric{--builder:var(--ink);z-index:6}
+.gravity-repair-cursor.build-eric b{background:var(--ink);color:var(--paper)}

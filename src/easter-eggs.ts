@@ -37,7 +37,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  case 'gravity moon':return {text:'g = 1.62',action:'moon'};
  case 'gravity zero':return {text:'g = 0',action:'zero'};
  case 'reverse gravity':case 'gravity reverse':return {text:'g = -9.81',action:'reverse'};
- case 'gravity reset':case 'gravity off':return {text:t('reassemble / profile · eng · care · research','重新組裝 / 識別 · 工程 · 臨床 · 研究'),action:'gravity-reset'};
+ case 'gravity reset':case 'gravity off':return {text:t('reassemble / eric himself · profile · eng · care · research','重新組裝 / eric himself · 識別 · 工程 · 臨床 · 研究'),action:'gravity-reset'};
  case 'cat .dream':return {text:'* . * . *\n./.dream',href:'#/writing/.dream',label:'.dream'};
  case 'time travel':case 'cat .history':return {text:'git log --oneline',href:'#/writing/.history',label:'.history'};
  case 'cat .morse':case 'morse':return {text:'.... . .-.. .-.. --- / transmitting HELLO',action:'morse'};

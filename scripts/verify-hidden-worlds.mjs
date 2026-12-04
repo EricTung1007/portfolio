@@ -18,7 +18,8 @@ try{
  console.log('PASS profession scramble resolves uppercase letters and correct English articles');
  const {planRepair,repairAgents}=await build('src/gravity-repair.ts');
  const bodies=repairAgents.flatMap((agent,i)=>Array.from({length:7},(_,j)=>({agent,x:20+j*12,y:300+i*40,w:20,h:10,x0:100+i*60,y0:50+j*20,angle:1.2})));
- const initial=bodies.map(p=>({...p})),repair=planRepair(bodies,0,500,800);
+ const initial=bodies.map(p=>({...p})),repair=planRepair(bodies,0,500,800);assert.equal(repairAgents.length,5);
+ const core=[{agent:'eric',priority:2,x:10,y:30,w:12,h:12,x0:70,y0:90},{agent:'eric',priority:0,x:20,y:40,w:15,h:10,x0:80,y0:100},{agent:'eric',priority:1,x:30,y:50,w:20,h:30,x0:90,y0:110}];const authorRepair=planRepair(core,0,500,800);authorRepair.step(820);assert.equal(core[1].x,core[1].x0);assert.equal(core[0].x,10);assert.equal(core[2].x,30);assert.equal(authorRepair.step(authorRepair.total).restored,3);
  const seek=repair.step(100);assert.equal(seek.cursors.every(c=>c.phase==='seek'),true);assert.deepEqual(bodies,initial);
  const dragging=repair.step(400);assert.equal(dragging.cursors.every(c=>c.phase==='drag'),true);assert.ok(bodies.some((p,i)=>p.x!==initial[i].x));
  assert.ok(repair.step(900).restored>0);

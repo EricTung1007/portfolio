@@ -15,7 +15,7 @@ try{
  const {reverseHistory}=await build('src/shell-history.ts');assert.deepEqual(reverseHistory(['ls','cat a','cat b'],'cat'),{index:2,value:'cat b'});assert.deepEqual(reverseHistory(['ls','cat a','cat b'],'cat',2),{index:1,value:'cat a'});assert.equal(reverseHistory(['ls'],'cat'),null);
  const {ballSnapshot,rotateScreen,writeBallState,readBallState}=await build('src/ball-state.ts');
  const snapshot=ballSnapshot([0,0,0,2],[1,2,3],4);assert.deepEqual(snapshot.q,[0,0,0,1]);const rotated=rotateScreen(snapshot,Math.PI/2,5);assert.ok(Math.abs(rotated.q[2]-Math.SQRT1_2)<1e-8);assert.equal(rotated.answer,4);assert.equal(rotated.spin[2],5);writeBallState(rotated);assert.deepEqual(readBallState(),rotated);
- const {scrambleRole,roleArticle}=await build('src/role-scramble.ts');
+ const {scrambleRole,roleArticle,rolePhrase,scrambleRolePhrase}=await build('src/role-scramble.ts');
  for(const role of ['ENGINEER','NURSE']){
   const start=scrambleRole(role,0,()=>.3),middle=scrambleRole(role,.5,()=>.3);
   assert.equal(start.length,role.length);assert.match(start,/^[A-Z]+$/);assert.notEqual(start,role);
@@ -23,7 +23,16 @@ try{
   assert.notEqual(middle,role);assert.equal(scrambleRole(role,1),role);
  }
  assert.equal(roleArticle('ENGINEER'),'an');assert.equal(roleArticle('NURSE'),'a');
- console.log('PASS profession scramble resolves uppercase letters and correct English articles');
+ for(const role of ['ENGINEER','NURSE']){
+  const phrase=rolePhrase(role),start=scrambleRolePhrase(role,0,()=>.3),middle=scrambleRolePhrase(role,.5,()=>.3);
+  assert.equal(start.length,phrase.length);assert.match(start,/^[a-z]{1,2} [a-z]+$/);
+  assert.notEqual(start.split(' ')[0],roleArticle(role),'the article itself scrambles');
+  assert.notEqual(start.split(' ')[1],role.toLowerCase());
+  assert.equal(middle.slice(0,Math.floor(phrase.length/2)),phrase.slice(0,Math.floor(phrase.length/2)));
+  assert.equal(scrambleRolePhrase(role,1),phrase);
+ }
+ assert.equal(rolePhrase('ENGINEER'),'an engineer');assert.equal(rolePhrase('NURSE'),'a nurse');
+ console.log('PASS profession scramble resolves complete lowercase phrases and correct English articles');
  const {planRepair,repairAgents}=await build('src/gravity-repair.ts');
  const bodies=repairAgents.flatMap((agent,i)=>Array.from({length:7},(_,j)=>({agent,x:20+j*12,y:300+i*40,w:20,h:10,x0:100+i*60,y0:50+j*20,angle:1.2})));
  const initial=bodies.map(p=>({...p})),repair=planRepair(bodies,0,500,800);assert.equal(repairAgents.length,5);

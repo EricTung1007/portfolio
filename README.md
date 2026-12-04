@@ -228,3 +228,5 @@ The oracle, scroll and AI motors and pool camera share quaternion geometry and t
 The eric.exe brand returns to the home route at scroll zero. Billiards borrows and returns the actual gravity ball without repairing the suspended world; the original gravity mode and world resume on close. Hidden terminal history has neither a pointer hitbox nor a reserved physics obstacle. Four shared cursor identities (eric, engineering, nursing, academia) build and repair; repair cursors follow their actual offscreen work.
 
 The live gravity command row and AI composer share one visual-viewport bottom anchor; mobile keyboard resize and pan move the existing row without resetting the simulation.
+
+The four builder cursors are application-owned. They start in a compact upper-right dock, depart for visible work, and return to their assigned berths when waiting or finished. The same nodes remain available across normal routes even when no construction tasks are registered. Gravity and secret scenes keep their existing exclusive visual ownership; reduced motion suppresses decorative cursors.

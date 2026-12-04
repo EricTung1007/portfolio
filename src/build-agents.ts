@@ -1,9 +1,8 @@
-import {protectedRects} from './trace-protection.js';
 import {backlogPace,MAX_BUILD_PACE} from './build-pace.js';
 import {agentLabel,type Agent} from './agent-labels.js';
 export type {Agent} from './agent-labels.js';
 type Point={x:number;y:number};
-type Phase='waiting'|'moving'|'typing'|'leaving';
+type Phase='waiting'|'moving'|'typing'|'returning';
 export type BuildTask={id:string;agent:Agent;lang:'en'|'zh';node:HTMLSpanElement;length:number;count:number;elapsed:number;delay:number;duration:number;thresholds:number[];total:number;done:boolean;paint:(count:number,running:boolean)=>void};
 type Worker={agent:Agent;cursor:HTMLSpanElement|null;task:BuildTask|null;anchor:BuildTask|null;phase:Phase;point:Point;from:Point;since:number;duration:number;last:number;started:boolean;pace:number;backlog:number};
 const agents:Agent[]=['profile','eng','care','research'];
@@ -13,7 +12,7 @@ let scrollAt=-Infinity,scrollYBefore=0,pace=1,paceUntil=0;
 const scrolling=(now:number)=>now-scrollAt<130;
 const scrollSpeed=(now:number)=>now<paceUntil?pace:1;
 const speed=(w:Worker,now:number)=>Math.max(w.pace,scrollSpeed(now));
-let frame=0,layer:HTMLDivElement|null=null,observer:MutationObserver|null=null,media:MediaQueryList|null=null,resize:ResizeObserver|null=null;
+let mounted=false,frame=0,layer:HTMLDivElement|null=null,observer:MutationObserver|null=null,media:MediaQueryList|null=null,resize:ResizeObserver|null=null;
 const header=()=>Math.max(0,document.querySelector('.site-header')?.getBoundingClientRect().bottom??0);
 const blocked=()=>document.hidden||!!document.documentElement.dataset.gravity||!!document.documentElement.dataset.secretScene;
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
@@ -47,79 +46,57 @@ function remove(w:Worker){w.cursor?.remove();w.cursor=null;w.task=null;w.anchor=
 function render(w:Worker,lang:'en'|'zh',edge=''){
  const c=ensure(w),label=agentLabel(w.agent,lang);
  c.dataset.backlog=String(Math.round(w.backlog));c.dataset.phase=w.phase;c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(w,performance.now()));c.dataset.task=w.task?.id??w.anchor?.id??'';c.dataset.edge=edge;
- c.querySelector('b')!.textContent=label+(w.phase==='waiting'?(lang==='zh'?' · 待命':' · waiting')+edge:'');
+ c.querySelector('b')!.textContent=label;
+ if(w.phase==='waiting')c.dataset.parked='true';else delete c.dataset.parked;
  c.style.left=w.point.x+'px';c.style.top=w.point.y+'px';
- // Freeze the label orientation while moving out so the entire glyph exits
- // before removal. During work, avoid placing the label beyond the viewport.
- if(w.phase!=='leaving')c.dataset.flip=String(w.point.x+c.offsetWidth+12>innerWidth);
+ // Docked labels point inward; moving labels follow the actual screen edge.
+ c.dataset.flip=String(w.phase==='waiting'||w.point.x+c.offsetWidth+12>innerWidth);
 }
 function beginMove(w:Worker,t:BuildTask,now:number){
- const target=screenInsertion(t),first=!w.started;
+ const target=screenInsertion(t);
  w.task=t;w.anchor=t;w.phase='moving';w.last=0;
- if(first){w.started=true;w.point={x:target.x<innerWidth/2?-100:innerWidth+100,y:clamp(target.y,header()+5,innerHeight-20)};}
  w.from={...w.point};w.since=now;w.duration=clamp(170+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.48,180,650)/Math.pow(speed(w,now),.75);
 }
-type Parking={blocked:DOMRect[];occupied:DOMRect[]};
-function park(w:Worker,lang:'en'|'zh',parking:Parking){
- const c=ensure(w),label=agentLabel(w.agent,lang);
- c.dataset.phase='waiting';c.dataset.flip='true';c.dataset.parked='true';c.querySelector('b')!.textContent=label+(lang==='zh'?' · 待命':' · waiting');
- const top=Math.ceil(header()+8),right=innerWidth-8,bottom=innerHeight-8;
- const overlaps=(a:DOMRect,b:DOMRect)=>a.left<b.right+4&&a.right>b.left-4&&a.top<b.bottom+4&&a.bottom>b.top-4;
- const free=(box:DOMRect)=>!parking.blocked.some(b=>overlaps(box,b))&&!parking.occupied.some(b=>overlaps(box,b));
- // Prefer a tidy right-edge stack, then the left edge, then interior gaps.
- // Use actual measured glyph/label dimensions, not desktop-only constants.
- let found:DOMRect|null=null;
- for(const compact of [false,true]){
-  c.dataset.parkCompact=String(compact);
-  if(compact)c.querySelector('b')!.textContent=label;
-  const wdt=c.offsetWidth,hgt=c.offsetHeight;
-  const xs=[right-wdt,8,...Array.from({length:Math.max(0,Math.floor((right-wdt-8)/48))},(_,i)=>right-wdt-(i+1)*48)];
-  for(const x of xs){if(x<8||x+wdt>right)continue;for(let y=top;y+hgt<=bottom;y+=Math.max(12,hgt+5)){const box=new DOMRect(x,y,wdt,hgt);if(free(box)){found=box;break;}}if(found)break;}
-  if(found)break;
- }
- if(!found){c.style.visibility='hidden';c.dataset.parked='unavailable';return;}
- parking.occupied.push(found);c.style.visibility='visible';w.point={x:found.right-12,y:found.top-4};c.style.left=w.point.x+'px';c.style.top=w.point.y+'px';c.dataset.edge='';
- c.dataset.backlog=String(Math.round(w.backlog));c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(w,performance.now()));c.dataset.task=w.anchor?.id??'';
+// Every role has its own stable, compact berth in the upper-right corner.
+// No work, no visible tasks, or no registered tasks all use the same dock.
+function parkingPoint(w:Worker):Point{
+ const viewport=window.visualViewport,top=Math.max(header(),viewport?.offsetTop??0)+8,bottom=(viewport?.offsetTop??0)+(viewport?.height??innerHeight)-22;
+ const step=Math.max(14,Math.min(24,(bottom-top)/3));
+ return {x:Math.max(20,(viewport?.offsetLeft??0)+(viewport?.width??innerWidth)-18),y:top+agents.indexOf(w.agent)*step};
 }
-function wait(w:Worker,lang:'en'|'zh',parking:Parking){
- if(!w.started||!w.anchor)return;
- w.task=null;w.phase='waiting';w.last=0;
- park(w,lang,parking);
+function park(w:Worker,lang:'en'|'zh',now:number){
+ const end=parkingPoint(w);w.task=null;w.last=0;
+ if(w.phase==='waiting'){w.point=end;render(w,lang);return false;}
+ if(w.phase!=='returning'){w.phase='returning';w.from={...w.point};w.since=now;w.duration=clamp(200+Math.hypot(end.x-w.from.x,end.y-w.from.y)*.48,240,650);}
+ const p=clamp((now-w.since)/w.duration,0,1),e=ease(p);
+ w.point={x:w.from.x+(end.x-w.from.x)*e,y:w.from.y+(end.y-w.from.y)*e};
+ if(p>=1)w.phase='waiting';
+ render(w,lang);return p<1;
 }
 function tick(now:number){
  frame=0;
  if(blocked()){for(const w of workers){if(w.task&&!w.task.done)w.task.paint(w.task.count,false);w.last=0;if(w.cursor)w.cursor.style.visibility='hidden';}return;}
  if(media?.matches){for(const t of tasks){if(!t.done){t.done=true;t.count=t.length;t.paint(t.length,false);}}for(const w of workers)remove(w);return;}
- let again=false,parking:Parking|null=null;
+ let again=false;
  for(const w of workers){
   const owned=[...tasks].filter(t=>t.agent===w.agent&&t.node.isConnected);
-  if(!owned.length){remove(w);continue;}
-  const lang=owned[0].lang,pending=owned.filter(t=>!t.done);
+  const lang=owned[0]?.lang??(document.documentElement.lang.startsWith('zh')?'zh':'en'),pending=owned.filter(t=>!t.done);
+  if(!w.started){w.started=true;w.phase='waiting';w.point=parkingPoint(w);render(w,lang);again=again||pending.some(visible);continue;}
+  if(w.anchor&&!tasks.has(w.anchor))w.anchor=null;
   // Weight by the visible fraction, but include the earlier text in any task
   // whose next lines are visible: the worker must reach those lines first.
   let visibleChars=0,unfinished=0,remainingMs=0;
   for(const t of owned){if(!visible(t))continue;const box=t.node.getBoundingClientRect(),fraction=clamp((Math.min(box.bottom,innerHeight)-Math.max(box.top,header()))/Math.max(1,box.height),0,1);visibleChars+=t.length*fraction;if(!t.done){unfinished+=(t.length-t.count)*fraction;remainingMs+=Math.max(0,t.duration+t.delay-t.elapsed);}}
   w.backlog=remainingMs;w.pace=backlogPace(remainingMs,unfinished/Math.max(1,visibleChars),scrollSpeed(now));
-  if(w.cursor){w.cursor.style.visibility='visible';delete w.cursor.dataset.parked;delete w.cursor.dataset.parkCompact;}
+  if(w.cursor)w.cursor.style.visibility='visible';
   if(w.task&&(w.task.done||!visible(w.task)||!tasks.has(w.task))){
    if(!w.task.done)w.task.paint(w.task.count,false);
    if(w.task.done&&visible(w.task))w.point=screenInsertion(w.task);w.anchor=w.task;w.task=null;w.last=0;
   }
-  if(!pending.length){
-   if(!w.started||!w.cursor)continue;
-   if(w.phase!=='leaving'){
-    w.from={...w.point};w.since=now;w.duration=clamp(300+Math.min(w.point.x,Math.max(0,innerWidth-w.point.x))*.5,350,700);w.phase='leaving';
-    w.cursor.dataset.exitSide=w.point.x<innerWidth/2?'left':'right';
-   }
-   const p=clamp((now-w.since-110)/w.duration,0,1),end=w.cursor.dataset.exitSide==='left'?-w.cursor.offsetWidth-32:innerWidth+w.cursor.offsetWidth+32;
-   w.point={x:w.from.x+(end-w.from.x)*ease(p),y:w.from.y-18*ease(p)};render(w,lang);
-   if(p>=1)remove(w);else again=true;
-   continue;
-  }
   if(!w.task){
    const next=pending.filter(visible).sort((a,b)=>a.node.compareDocumentPosition(b.node)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1)[0];
-   if(next){beginMove(w,next,now);}
-   else{if(!parking){parking={blocked:[...protectedRects(),...Array.from(tasks).filter(visible).map(t=>t.node.getBoundingClientRect())],occupied:workers.filter(other=>other!==w&&other.cursor&&other.phase!=='waiting').map(other=>other.cursor!.getBoundingClientRect())};}wait(w,lang,parking);continue;}
+   if(next)beginMove(w,next,now);
+   else{if(park(w,lang,now))again=true;continue;}
   }
   const t=w.task!;
   if(w.phase==='moving'){
@@ -141,7 +118,7 @@ function tick(now:number){
  }
  if(again)wake();
 }
-export function wake(){if(tasks.size&&!frame)frame=requestAnimationFrame(tick);}
+export function wake(){if(mounted&&!frame)frame=requestAnimationFrame(tick);}
 // Called after React commits the actual typed glyphs. Keep the visible pointer
 // on the insertion point, including at a newly wrapped line.
 export function syncBuildInsertion(id:string){const w=workers.find(w=>w.task?.id===id&&w.phase==='typing');if(w?.task&&w.cursor&&!blocked()&&visible(w.task)){w.point=screenInsertion(w.task);render(w,w.task.lang);}}
@@ -162,10 +139,12 @@ function start(){
  media=matchMedia('(prefers-reduced-motion: reduce)');media.addEventListener('change',wake);
  observer=new MutationObserver(wake);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene','data-theme','lang']});
  resize=new ResizeObserver(wake);resize.observe(document.body);
- window.addEventListener('scroll',onScroll,{passive:true,capture:true});window.addEventListener('resize',wake,{passive:true});document.addEventListener('visibilitychange',wake);void document.fonts.ready.then(wake);
+ window.addEventListener('scroll',onScroll,{passive:true,capture:true});window.addEventListener('resize',wake,{passive:true});window.visualViewport?.addEventListener('resize',wake);window.visualViewport?.addEventListener('scroll',wake);document.addEventListener('visibilitychange',wake);void document.fonts.ready.then(wake);
 }
 function stop(){
  cancelAnimationFrame(frame);frame=0;observer?.disconnect();observer=null;resize?.disconnect();resize=null;media?.removeEventListener('change',wake);media=null;
- window.removeEventListener('scroll',onScroll,true);window.removeEventListener('resize',wake);document.removeEventListener('visibilitychange',wake);for(const w of workers)remove(w);
+ window.removeEventListener('scroll',onScroll,true);window.removeEventListener('resize',wake);window.visualViewport?.removeEventListener('resize',wake);window.visualViewport?.removeEventListener('scroll',wake);document.removeEventListener('visibilitychange',wake);for(const w of workers)remove(w);
 }
-export function registerBuildTask(task:BuildTask){if(!tasks.size)start();tasks.add(task);wake();return()=>{tasks.delete(task);if(!tasks.size)stop();else wake();};}
+/** The team belongs to the application, not to the current route's tasks. */
+export function mountBuildAgents(){mounted=true;start();wake();return()=>{mounted=false;stop();};}
+export function registerBuildTask(task:BuildTask){tasks.add(task);wake();return()=>{tasks.delete(task);wake();};}

@@ -702,3 +702,6 @@ html[data-gravity-suspended][data-secret-scene=billiards] .gravity-world *{point
 /* Pool preparation locks input but never promotes a background ball before zoom. */
 html[data-ball-summon][data-pool-pending]:not([data-secret-scene]) .persistent-ball{opacity:var(--ball-opacity,.43);z-index:2;transition:none}
 html[data-ball-summon][data-pool-pending]:not([data-secret-scene]) .persistent-ball[data-background=true]{z-index:0}
+
+/* The compact parked team stays visible and never intercepts input. */
+.build-agent-cursor[data-parked=true] b{background:var(--paper);color:var(--builder);border:1px solid var(--builder);margin-top:0;align-self:center}

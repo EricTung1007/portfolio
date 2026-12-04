@@ -1,3 +1,4 @@
+import {mountBuildAgents} from './build-agents.js';
 import {syncTerminalViewport} from './terminal-viewport.js';
 import {useEffect,useLayoutEffect,useState,useRef,useCallback,lazy,Suspense,type MutableRefObject,type Dispatch,type SetStateAction} from 'react';
 import type {TerminalMessage} from './terminal-history.js';
@@ -86,6 +87,7 @@ function LocalAI({lang,onState,onProgress,onStream,onStart,input,setInput,termin
 function safePreference(key:string){try{return localStorage.getItem(key);}catch{return null;}}
 function storePreference(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* preferences optional */}}
 export default function App(){
+ useLayoutEffect(mountBuildAgents,[]);
  const [view,setView]=useState<View>(getView),[lang,setLang]=useState<Lang>(()=>safePreference('eric_language')==='zh'?'zh':'en'),[theme,setTheme]=useState<'light'|'dark'>(()=>safePreference('eric_terminal_theme')==='dark'?'dark':'light');
  const [aiVisited,setAiVisited]=useState(view==='chat');
  const [aiDraft,setAIDraft]=useState(''),[aiHost,setAIHost]=useState<HTMLDivElement|null>(null),[aiMessages,setAIMessages]=useState<TerminalMessage[]>([]);

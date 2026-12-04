@@ -1,32 +1,54 @@
-export type Body={x:number;y:number;w:number;h:number;vx:number;vy:number;held?:boolean};
-const clamp=(n:number,a:number,b:number)=>Math.min(Math.max(a,b),Math.max(a,n));
-export function stepGravity(bodies:Body[],width:number,height:number,dt:number,g:number,ceiling=0,gx=0){
- const time=clamp(dt,0,1/60);
- for(const b of bodies){
-  if(!b.held){b.vx+=gx*time;b.vy+=g*time;b.x+=b.vx*time;b.y+=b.vy*time;b.vx*=Math.exp(-.25*time);}
- }
- const wall=(b:Body)=>{
-  if(b.x<0){b.x=0;b.vx=Math.abs(b.vx)*.27;if(gx<0&&b.vx<12)b.vx=0;}
-  if(b.x+b.w>width){b.x=Math.max(0,width-b.w);b.vx=-Math.abs(b.vx)*.27;if(gx>0&&-b.vx<12)b.vx=0;}
-  if(b.y<ceiling){b.y=ceiling;b.vy=Math.abs(b.vy)*.27;if(g<0){b.vx*=.8;if(Math.abs(b.vy)<12)b.vy=0;}}
-  if(b.y+b.h>height){b.y=Math.max(ceiling,height-b.h);b.vy=-Math.abs(b.vy)*.22;b.vx*=gx?.995:.8;if(Math.abs(b.vy)<12)b.vy=0;}
- };
- for(let pass=0;pass<7;pass++){
-  for(const b of bodies)wall(b);
-  for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
-   const a=bodies[i],b=bodies[j],dx=b.x+b.w/2-a.x-a.w/2,dy=b.y+b.h/2-a.y-a.h/2;
-   const ox=(a.w+b.w)/2-Math.abs(dx),oy=(a.h+b.h)/2-Math.abs(dy);
-   if(ox<=0||oy<=0||a.held&&b.held)continue;
-   const vertical=oy<=ox,sign=(vertical?dy:dx)>=0?1:-1,depth=vertical?oy:ox;
-   const ia=a.held?0:1/Math.max(1,a.w*a.h),ib=b.held?0:1/Math.max(1,b.w*b.h),total=ia+ib;
-   const ca=depth*ia/total,cb=depth*ib/total;
-   if(vertical){a.y-=sign*ca;b.y+=sign*cb;}else{a.x-=sign*ca;b.x+=sign*cb;}
-   const rel=((vertical?b.vy:b.vx)-(vertical?a.vy:a.vx))*sign;
-   if(rel<0){const impulse=-rel*1.16/total;
-    if(vertical){a.vy-=impulse*ia*sign;b.vy+=impulse*ib*sign;a.vx*=.93;b.vx*=.93;}
-    else{a.vx-=impulse*ia*sign;b.vx+=impulse*ib*sign;}
-   }
+import Matter,{type RigidBody,type Constraint} from './vendor/matter.js';
+export type Body={x:number;y:number;w:number;h:number;vx:number;vy:number;angle?:number;omega?:number;circle?:boolean;held?:boolean};
+const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
+
+/** Positions are CSS pixels, velocities px/s, angles radians. Rendering never determines collision state. */
+export class GravitySimulation{
+ private engine=Matter.Engine.create({enableSleeping:true,positionIterations:10,velocityIterations:8,constraintIterations:3});
+ private rigid=new Map<Body,RigidBody>();
+ private grab:Constraint|null=null;
+ private grabbed:RigidBody|null=null;
+ constructor(readonly bodies:Body[],readonly width:number,readonly height:number,readonly ceiling=0){
+  const options={isStatic:true,friction:.72,frictionStatic:.9,restitution:.12};
+  const thickness=128;
+  Matter.Composite.add(this.engine.world,[
+   Matter.Bodies.rectangle(-thickness/2,(height+ceiling)/2,thickness,height-ceiling+2*thickness,options),
+   Matter.Bodies.rectangle(width+thickness/2,(height+ceiling)/2,thickness,height-ceiling+2*thickness,options),
+   Matter.Bodies.rectangle(width/2,ceiling-thickness/2,width+2*thickness,thickness,options),
+   Matter.Bodies.rectangle(width/2,height+thickness/2,width+2*thickness,thickness,options)
+  ]);
+  for(const p of bodies){
+   const opts={friction:.48,frictionStatic:.68,frictionAir:.012,restitution:.16,density:.001,slop:.05,angle:p.angle??0};
+   const cx=p.x+p.w/2,cy=p.y+p.h/2;
+   const body=p.circle?Matter.Bodies.circle(cx,cy,Math.min(p.w,p.h)/2,opts):Matter.Bodies.rectangle(cx,cy,p.w,p.h,opts);
+   Matter.Body.setVelocity(body,{x:p.vx/60,y:p.vy/60});
+   Matter.Body.setAngularVelocity(body,(p.omega??0)/60);
+   this.rigid.set(p,body);Matter.Composite.add(this.engine.world,body);
   }
  }
- for(const b of bodies)wall(b);
+ step(dt:number,gy:number,gx=0){
+  // Matter integrates milliseconds and gravity is expressed in px/ms².
+  const g=this.engine.gravity,changed=Math.abs(g.x-gx/1000)+Math.abs(g.y-gy/1000)>.12;
+  g.scale=.001;g.x=gx/1000;g.y=gy/1000;
+  if(changed)for(const body of this.rigid.values())Matter.Sleeping.set(body,false);
+  Matter.Engine.update(this.engine,clamp(dt,0,1/60)*1000);
+  for(const [p,b] of this.rigid){
+   p.x=b.position.x-p.w/2;p.y=b.position.y-p.h/2;p.vx=b.velocity.x*60;p.vy=b.velocity.y*60;p.angle=b.angle;p.omega=b.angularVelocity*60;
+  }
+ }
+ hold(p:Body,x:number,y:number){
+  this.release();const b=this.rigid.get(p);if(!b)return;
+  Matter.Sleeping.set(b,false);this.grabbed=b;
+  this.grab=Matter.Constraint.create({pointA:{x,y},bodyB:b,pointB:{x:x-b.position.x,y:y-b.position.y},length:0,stiffness:.25,damping:.18});
+  Matter.Composite.add(this.engine.world,this.grab);
+ }
+ move(x:number,y:number){if(this.grab){this.grab.pointA.x=x;this.grab.pointA.y=y;}if(this.grabbed)Matter.Sleeping.set(this.grabbed,false);}
+ release(vx?:number,vy?:number){
+  if(this.grab)Matter.Composite.remove(this.engine.world,this.grab);
+  if(this.grabbed&&vx!==undefined&&vy!==undefined){
+   const b=this.grabbed;Matter.Body.setVelocity(b,{x:clamp(b.velocity.x*.45+vx/60*.55,-36,36),y:clamp(b.velocity.y*.45+vy/60*.55,-36,36)});
+  }
+  this.grab=null;this.grabbed=null;
+ }
+ dispose(){this.release();Matter.Composite.clear(this.engine.world,false);Matter.Engine.clear(this.engine);this.rigid.clear();}
 }

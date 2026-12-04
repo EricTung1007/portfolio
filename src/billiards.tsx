@@ -41,7 +41,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
   }
   let raf=0,last=0,acc=0,started=0,out=0,outStart=1,lastProgress=0,prev='',savedAt=0,paintKey='',light=0;const drops=new Map<number,{x:number;y:number;at:number;pocket:number}>();const knownDown=new Set(match.current.balls.filter(b=>b.down).map(b=>b.id));const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function draw(now:number){
-   raf=requestAnimationFrame(draw);if(document.hidden){last=now;return;}
+   raf=requestAnimationFrame(draw);if(!c||!overlay||!scene||!gameCtx||!transitionCtx)return;if(document.hidden){last=now;return;}
    if(!started)started=now;if(closeRef.current&&!out){out=now;outStart=lastProgress;pendingShot.current=null;save();}
    const dur=reduced.matches?1:1500,elapsed=out?outStart*(1-clamp((now-out)/Math.max(1,dur*outStart),0,1)):clamp((now-started)/dur,0,1);lastProgress=elapsed;
    if(out&&elapsed===0){cancelAnimationFrame(raf);callback.current();return;}

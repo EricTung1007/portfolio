@@ -37,7 +37,7 @@ for(const [name,engine,viewport,touch] of [
   await mode.selectOption('reverse');
   await page.waitForFunction(()=>{const d=document.querySelector('.gravity-world')?.dataset;return d?.mode==='reverse'&&+d.gravityY<260&&+d.gravityY>-1499;});
   await mode.selectOption('earth');await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY-1500)<1);
-  if(!touch){await page.mouse.move(30,100);await page.mouse.move(200,150,{steps:12});await page.waitForFunction(()=>{const d=document.querySelector('.cursor-trace')?.dataset;return +d?.cells>0&&+d?.meanVy>0&&+d?.fall>0;});await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');}
+  if(!touch){await page.mouse.move(30,100);await page.mouse.move(200,150,{steps:12});await page.waitForFunction(()=>{const d=document.querySelector('.cursor-trace')?.dataset;return +d?.cells>0&&+d?.meanVY>0&&+d?.fall>0;});await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');}
   assert.equal(await world.getAttribute('data-pieces'),initial.count);
   await mode.selectOption('zero');await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY)<1);
   await page.screenshot({path:'artifacts/ui/gravity-mode-'+name+'.png'});

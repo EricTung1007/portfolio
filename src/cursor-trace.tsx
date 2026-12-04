@@ -38,7 +38,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
     ctx.drawImage(atlas,style.glyph*tileX,0,tileX,tileY,c.x,c.y-camera,CELL_X,CELL_Y);
    }
    ctx.globalAlpha=1;
-   if(maskDirty||active){protectedLines=protectedRects();maskDirty=false;}
+   if(maskDirty||active||document.documentElement.dataset.secretScene){protectedLines=protectedRects();maskDirty=false;}
    // Erase the whole glyph wherever it could touch rendered text, not only the cursor point.
    ctx.globalCompositeOperation='destination-out';
    for(const r of protectedLines)ctx.fillRect(r.left-4,r.top-3,r.width+8,r.height+6);

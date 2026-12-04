@@ -44,6 +44,10 @@ These only appear on the Weekly/post routes or in secret scenes.
 
 - **Posts:** move the eager globs into a separate chunk. `posts.ts` starts loading
   it at module start, exposes `postsReady`, and keeps its synchronous getters.
+  - Change during implementation: the home page lists the latest posts (title, date,
+    reading-time tooltip) on first paint. So a build-time index (`vite-post-index.ts`,
+    module `virtual:post-index`) carries frontmatter, excerpt and reading time eagerly.
+    Only bodies are lazy. `postsReady` never rejects; on failure bodies stay empty.
   - The first render waits for `postsReady` only when the start route is Weekly or a post.
   - A route change to Weekly or a post waits for `postsReady` during the existing
     "out" animation, before commit. So the "in" animation never shows a fallback.

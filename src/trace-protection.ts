@@ -1,8 +1,8 @@
 /** Protect rendered text lines, images and interactive surfaces, not entire columns.
  * This geometry is local to the page and is never transmitted. */
-export function protectedRects(includeBall=true){
+export function protectedRects(includeBall=true,returning=false){
  const result:DOMRect[]=[];
- const gravity=document.querySelector('.gravity-world'),scene=document.querySelector('.secret-scene');
+ const gravity=returning?null:document.querySelector('.gravity-world'),scene=returning?null:document.querySelector('.secret-scene');
  const roots=gravity?document.querySelectorAll<HTMLElement>('.gravity-bar,.brand,.site-footer'):scene?scene.querySelectorAll<HTMLElement>('.scene-bar,.pool-score,.scene-controls,.scene-note'):document.querySelectorAll<HTMLElement>('main:not([hidden] main), .site-header, .site-footer,.hl-dialog,.visit-memory,.blame-banner,.morse-readout');
  const visible=(r:DOMRect)=>r.width>0&&r.height>0&&r.right>0&&r.bottom>0&&r.left<innerWidth&&r.top<innerHeight;
  const range=document.createRange();

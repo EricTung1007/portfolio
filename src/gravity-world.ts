@@ -14,7 +14,7 @@ export type GravitySession={dispose:()=>void;setMode:(mode:GravityMode)=>void;re
 const selector='h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,table,img,canvas,button,input,select,textarea,a,label,time,hr,.record-number,.record-meta,.record-stack>span,.provenance-note>span,.prompt,.current-role,.chat-toolbar-label,.rpg-speaker,.search-count,.byte-result,.section-heading>span,.footer-prompt,.shell-response,.shell-history-entry,.ball-controls>span';
 const props=['font','font-family','font-size','font-weight','font-style','line-height','letter-spacing','color','background-color','border','border-radius','padding','text-decoration','text-align','white-space','overflow-wrap','word-break','object-fit','box-shadow'];
 type Piece=Body&{el:HTMLElement;x0:number;y0:number;agent:RepairAgent;priority?:number};
-function identityPriority(el:HTMLElement):number|undefined{if(el.matches('.identity-name'))return 0;if(el.matches('.portrait,.portrait-son'))return 1;if(el.matches('.ball-canvas'))return 2;return undefined;}
+function identityPriority(el:HTMLElement):number|undefined{if(el.matches('.identity-name'))return 0;if(el.matches('.portrait,.portrait-son,.portrait-selected'))return 1;if(el.matches('.ball-canvas'))return 2;return undefined;}
 function owner(el:HTMLElement):RepairAgent{if(identityPriority(el)!==undefined)return 'eric';const source=el.closest('.build-text')??el.querySelector('.build-text');for(const agent of repairAgents)if(source?.classList.contains('build-'+agent))return agent;if(el.closest('#experience'))return 'care';if(el.closest('#research,.publication,.writing,.reading'))return 'research';if(el.closest('#projects,.hero-object,.ai-page'))return 'eng';return 'profile';}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const ease=(q:number)=>1-Math.pow(1-q,3);
@@ -35,7 +35,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  const selected=Array.from(document.querySelectorAll<HTMLElement>('main '+selector.split(',').join(',main ')+',.persistent-ball .ball-canvas,.site-header nav a,.preferences button,.visit-memory>span,.visit-memory>a,.visit-memory>button,.blame-banner>span,.blame-banner>button'));
  const candidates=selected.filter(el=>{
   if(el.closest('[hidden],.sr-only,.build-ink,.build-cursor')||el===brand||el.classList.contains('portrait-wrap'))return false;
-  if(el.matches('.portrait')){const alternate=el.parentElement?.querySelector<HTMLImageElement>('.portrait-son');if(alternate&&getComputedStyle(alternate).visibility==='visible'&&getComputedStyle(alternate).display!=='none'&&Number(getComputedStyle(alternate).opacity)>0)return false;}
+  if(el.matches('.portrait')){const alternate=el.parentElement?.querySelector<HTMLImageElement>('.portrait-son[data-visible=true],.portrait-selected[data-visible=true]');if(alternate&&getComputedStyle(alternate).visibility==='visible'&&getComputedStyle(alternate).display!=='none'&&Number(getComputedStyle(alternate).opacity)>0)return false;}
   const r=el.getBoundingClientRect(),s=getComputedStyle(el);
   return r.width>2&&r.height>2&&s.visibility==='visible'&&s.display!=='none'&&Number(s.opacity)>0;
  });

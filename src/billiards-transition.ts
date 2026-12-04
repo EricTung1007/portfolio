@@ -2,7 +2,7 @@
 // Both directions use this same path; the game never changes its physical coordinates.
 export type Focus={x:number;y:number;radius:number};
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
-const smooth=(v:number)=>{const t=clamp(v);return t*t*(3-2*t);};
+const smooth=(v:number)=>{const t=clamp(v);return t*t*t*(t*(t*6-15)+10);};
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 const between=(a:Focus,b:Focus,t:number):Focus=>({
  x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),
@@ -17,3 +17,8 @@ export function zoomFocus(progress:number,source:Focus,table:Focus,width:number,
  const focus=into?between(source,peak,phase):between(peak,table,phase);
  return {focus,tableReveal:into?0:smooth((p-FOCUS_POINT)/.18),heroAlpha:into?1:1-smooth((p-FOCUS_POINT)/.15),backdrop:smooth(p/.19),ui:smooth((p-.68)/.30)};
 }
+
+/** One screen-axis revolution of the captured material, with zero angular
+ * velocity at both ends. The last glyph occupies its exact captured cell. */
+export function returnRoll(progress:number){return Math.PI*2*smooth(progress/.64);}
+export function returnBlend(progress:number){return 1-smooth(progress/.18);}

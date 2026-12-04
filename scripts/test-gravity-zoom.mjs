@@ -14,7 +14,7 @@ for(const [name,engine,viewport,touch] of [
   await page.addInitScript(()=>{
    window.zoomFrames=[];
    let old='';
-   const capture=()=>{const c=document.querySelector('.pool-transition');if(c?.dataset.progress&&c.dataset.active==='true'){const d=c.dataset,p=d.progress;if(p!==old){old=p;window.zoomFrames.push({p:+p,x:+d.focusX,y:+d.focusY,r:+d.focusRadius,hx:+d.homeX,hy:+d.homeY,hr:+d.homeRadius,tx:+d.tableX,ty:+d.tableY,tr:+d.tableRadius,closing:document.querySelector('.billiards-scene')?.dataset.closing==='true'});}}requestAnimationFrame(capture);};requestAnimationFrame(capture);
+   const capture=()=>{const c=document.querySelector('.pool-transition');if(c?.dataset.progress&&c.dataset.active==='true'){const d=c.dataset,p=d.progress;if(p!==old){old=p;window.zoomFrames.push({p:+p,x:+d.focusX,y:+d.focusY,r:+d.focusRadius,hx:+d.homeX,hy:+d.homeY,hr:+d.homeRadius,tx:+d.tableX,ty:+d.tableY,tr:+d.tableRadius,roll:+d.returnRoll,opacity:+d.returnOpacity,targetOpacity:+d.targetOpacity,closing:document.querySelector('.billiards-scene')?.dataset.closing==='true'});}}requestAnimationFrame(capture);};requestAnimationFrame(capture);
   });
   await page.goto(base);await page.locator('.portrait').waitFor();
   const input=page.locator('.hidden-shell input'),run=async cmd=>{await input.fill(cmd);await input.press('Enter');};
@@ -65,6 +65,8 @@ for(const [name,engine,viewport,touch] of [
   assert(Math.hypot(peak.x-viewport.width/2,peak.y-viewport.height/2)<25,'zoom is centered in viewport');
   assert(Math.abs(end.r-end.tr)<3,'ends on table eight ball');
   assert.equal(await table.getAttribute('data-orientation'),touch?'portrait':'landscape');
+  if(!touch){await page.mouse.move(35,100);await page.mouse.move(200,180,{steps:12});assert.equal(await page.locator('.cursor-trace').getAttribute('data-cells'),'0');assert.equal(await page.locator('.cursor-trace').evaluate(el=>getComputedStyle(el).display),'none');}
+  const capturedPose=await page.locator('.persistent-ball canvas').getAttribute('data-q');
   await page.locator('.pool-shoot').click();await page.waitForFunction(()=>+document.querySelector('.pool-table').dataset.shots===1);
   await page.locator('.scene-bar button').click();
   await page.waitForFunction(()=>{const p=+document.querySelector('.pool-transition').dataset.progress;return p>=.43&&p<=.56;});
@@ -76,6 +78,7 @@ for(const [name,engine,viewport,touch] of [
   assert(Math.hypot(startOut.x-startOut.tx,startOut.y-startOut.ty)<15,'exit zoom starts on table eight ball');
   assert(peakOut.r>startOut.tr*10,'exit zooms into table eight ball');
   assert(Math.hypot(lastOut.x-lastOut.hx,lastOut.y-lastOut.hy)<12&&Math.abs(lastOut.r-lastOut.hr)<8,'returns to actual homepage eight ball');
+  assert(returned.some(f=>f.roll>.2&&f.roll<Math.PI*2-.2),'visible rotational return');assert(Math.abs(lastOut.roll)<.05&&Math.abs(lastOut.opacity-lastOut.targetOpacity)<.02,'return ends at original facing and light');assert(await page.locator('.persistent-ball canvas').evaluate(c=>c.dataset.composite==='synchronous'),'real canvas prepared before overlay removal');assert(capturedPose,'captured ball pose exists');
   assert.equal(await page.locator('#root').getAttribute('inert'),null);assert.equal(await page.locator('html').getAttribute('data-scene-handoff'),null);assert.notEqual(await page.locator('body').evaluate(el=>el.style.overflow),'hidden');
   if(!touch){for(const route of ['#/chat','#/weekly','#/writing/.answer','#/portfolio']){await page.goto(base+route);await page.locator('.cursor-trace').waitFor();await page.mouse.move(20,100);await page.mouse.move(180,135,{steps:10});await page.waitForFunction(()=>+document.querySelector('.cursor-trace')?.dataset.cells>0);await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');}}
   await page.emulateMedia({reducedMotion:'reduce'});await run('billiards');await table.waitFor();await page.waitForFunction(()=>document.querySelector('.pool-table').dataset.ready==='true');await page.keyboard.press('Escape');await table.waitFor({state:'detached'});

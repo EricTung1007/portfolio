@@ -16,14 +16,14 @@ export function ballBacking(canvas:HTMLCanvasElement,width:number,height:number)
 }
 export function unmaskedBall(canvas:HTMLCanvasElement){const f=frames.get(canvas);return f?.painted?f.raw:canvas;}
 function suspended(){const d=document.documentElement.dataset;return !!(d.gravity||d.secretScene||d.splitLive);}
-function present(canvas:HTMLCanvasElement,f:Frame){
- if(!f.painted||suspended())return;
+function present(canvas:HTMLCanvasElement,f:Frame,returning=false){
+ if(!f.painted||(!returning&&suspended()))return;
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;
  if(canvas.width!==f.raw.width||canvas.height!==f.raw.height){canvas.width=f.raw.width;canvas.height=f.raw.height;}
  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';ctx.drawImage(f.raw,0,0);ctx.globalCompositeOperation='destination-out';
  ctx.setTransform(canvas.width/r.width,0,0,canvas.height/r.height,0,0);
- if(!document.documentElement.dataset.ballSummon){
+ if(returning||!document.documentElement.dataset.ballSummon){
   // Each incoming trail cell overwrites one terminal cell, not a second layer
   // of translucent glyphs. The immutable backing still owns the original.
   for(const cell of f.trail)ctx.fillRect(cell.x,cell.y,cell.width,cell.height);
@@ -47,3 +47,6 @@ export function setBallTrail(canvas:HTMLCanvasElement,cells:TrailGlyph[]){
  const f=frame(canvas);if(!cells.length&&!f.trail.length)return;
  f.trail=cells;present(canvas,f);
 }
+
+/** Prepare the one mounted display before releasing the zoom overlay. */
+export function prepareBallReturn(canvas:HTMLCanvasElement,cuts:Cut[]){const f=frame(canvas);f.trail=[];f.cuts=cuts;f.key='return';present(canvas,f,true);}

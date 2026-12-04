@@ -49,6 +49,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
    canvas.dataset.gridSize=String(gridSize);canvas.dataset.gridWidth=String(cellX);canvas.dataset.gridHeight=String(cellY);canvas.dataset.gridOriginX=String(originX+cellX/2);canvas.dataset.gridOriginY=String(originY+cellY/2);
   }
   function draw(now:number){
+   if(document.documentElement.dataset.secretScene==='billiards'){clear();return;}
    frame=0;syncGrid();ctx.clearRect(0,0,innerWidth,innerHeight);let rings=0,displacement=0,velocity=0;
    const active=syncWorld(),camera=Number(active?.dataset.camera??0),gx=Number(active?.dataset.gravityX??0),gy=Number(active?.dataset.gravityY??0),floor=Number(active?.dataset.floor??innerHeight)-cellY,ceiling=Number(active?.dataset.ceiling??0),dt=lastFrame?Math.min(.05,(now-lastFrame)/1000):0;lastFrame=now;oldCamera=camera;
    const scene=!!document.documentElement.dataset.secretScene||!!document.documentElement.dataset.ballSummon;
@@ -94,6 +95,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
    }
   }
   const moveSample=(e:PointerEvent)=>{
+   if(document.documentElement.dataset.secretScene==='billiards'){if(cells.size||lastBall)clear();last=null;return;}
    if(e.pointerType==='touch'||(e.buttons&&!document.documentElement.dataset.gravity)||document.hidden||reduced.matches||!fine.matches){last=null;return;}
    if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable],.ball-canvas:not(.persistent-ball .ball-canvas)')){last=null;return;}
    syncGrid();if(!gridKey)return;
@@ -123,7 +125,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   refresh();const layout=new ResizeObserver(invalidate);layout.observe(document.body);
   const mutations=new MutationObserver(invalidate);mutations.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','class','lang','open','data-build-phase','aria-expanded']});
   window.addEventListener('scroll',invalidate,{passive:true,capture:true});
-  const theme=new MutationObserver(records=>{if(records.some(r=>r.attributeName==='data-theme'))refresh();else{invalidate();last=null;syncWorld();}});theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-secret-scene','data-gravity']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
+  const theme=new MutationObserver(records=>{if(document.documentElement.dataset.secretScene==='billiards'){clear();return;}if(records.some(r=>r.attributeName==='data-theme'))refresh();else{invalidate();last=null;syncWorld();}});theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-secret-scene','data-gravity']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
   window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerout',leave,{passive:true});window.addEventListener('resize',refresh);document.addEventListener('visibilitychange',visibility);fine.addEventListener('change',change);reduced.addEventListener('change',change);
   return()=>{disposed=true;clear();theme.disconnect();layout.disconnect();mutations.disconnect();window.removeEventListener('scroll',invalidate,true);window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);window.removeEventListener('resize',refresh);document.removeEventListener('visibilitychange',visibility);fine.removeEventListener('change',change);reduced.removeEventListener('change',change);};
  },[enabled]);

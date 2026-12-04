@@ -2,6 +2,10 @@
 
 Updated 2026-12-04. PR #61 merged; active work: branch `feat/fixed-oracle-continuous-terminal`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
+## Portrait asset and billiards return refinement (2026-12-04)
+
+The automatic 60 ms afterimage still uses `portrait-son.webp`. The explicit single-click state uses `portrait-selected.webp` (240×300 WebP, derived from the supplied 1122×1402 image for the existing small display); both use the same portrait frame. Gravity captures only the selected visible image. No new explanatory UI text. Billiards suppresses and clears the cursor trail for the whole scene. On return the camera uses a quintic ease, the captured glyph material performs one screen-axis roll with a settled endpoint, and the original window brightness and text cuts are restored during the final part of the zoom. The actual source canvas is composited before the transition overlay is removed. The current quaternion is preserved rather than replaced with a default 8 pose. Reduced motion skips the roll. Added regression tests; latest CI/device review pending.
+
 ## Portrait identity refinement (2026-12-04)
 
 The English identity string is exactly `Che-Hao,Tung`, including the comma with no space. The existing Chinese identity and role rewrite remain separate from the interface language. Native button click activation replaces the double-click/tap handlers, so one tap, click, Enter or Space toggles the persistent portrait/name selection without duplicate keyboard events. The automatic afterimage is now 60 ms (previously 180 ms); explicit selection persists until the next activation. The longest name reserves its full width; a container-relative font cap keeps it within the space next to the portrait on narrow screens. Updated tests for one-tap, desktop click, the short flash and 320 px name fit.
@@ -68,7 +72,7 @@ CD remains separate and generates and audits both CVs before deployment. Push/ma
 
 ## Portrait identity refinement (2026-12-04)
 
-A single click, tap, or Enter/Space explicitly toggles the existing `portrait-son.webp` cover and the English/Chinese name rewrite. The cover stays selected until the next toggle, survives ordinary route remounts with the identity, and takes precedence over the automatic 60 ms afterimage. Returning to the normal portrait restores the separate ball-triggered afterimage behavior. Gravity captures exactly the selected image, not two overlapping portraits. The full English phrase (`a nurse` / `an engineer`) now scrambles as one string including the lowercase article, with a single space and a fixed left origin. The later identity-first revision uses lowercase professions as requested. The longest phrase reserves the layout width; reduced motion keeps the static legible alternative. Updated pure phrase, touch, and gravity portrait tests. See this change's PR checks for current verification.
+A single click, tap, or Enter/Space explicitly toggles the separate `portrait-selected.webp` cover and the English/Chinese name rewrite. The cover stays selected until the next toggle, survives ordinary route remounts with the identity, and takes precedence over the automatic 60 ms afterimage. Returning to the normal portrait restores the separate ball-triggered afterimage behavior. Gravity captures exactly the selected image, not two overlapping portraits. The full English phrase (`a nurse` / `an engineer`) now scrambles as one string including the lowercase article, with a single space and a fixed left origin. The later identity-first revision uses lowercase professions as requested. The longest phrase reserves the layout width; reduced motion keeps the static legible alternative. Updated pure phrase, touch, and gravity portrait tests. See this change's PR checks for current verification.
 
 ## Current design contract
 

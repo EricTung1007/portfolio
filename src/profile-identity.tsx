@@ -60,7 +60,8 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
  return <div className="name-block"><button ref={portrait} type="button" className="portrait-wrap" aria-label={lang==='zh'?'Eric 肖像；點擊或按 Enter 切換肖像及姓名':'Portrait of Eric; click or press Enter to switch portrait and name'} aria-pressed={covered} data-covered={covered?'true':'false'} data-afterimage={flash&&!covered?'true':'false'}
  onClick={changeName}>
   <img src={base+'portrait.webp'} alt="Che-Hao (Eric) Tung" className="portrait" decoding="async" fetchPriority="high" draggable={false}/>
-  <img ref={alternate} className="portrait-son" src={SON_SRC} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={covered||flash?'true':'false'}/>
+  <img ref={alternate} className="portrait-son" src={SON_SRC} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={flash&&!covered?'true':'false'}/>
+  <img className="portrait-selected" src={base+'portrait-selected.webp'} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={covered?'true':'false'}/>
  </button><div className="profile-name"><h1 className="identity-name" aria-label={chinese?ZH:EN} data-rewriting={typing?'true':'false'}><span className="identity-reserve" aria-hidden="true">{EN}</span><span className="identity-ink" aria-hidden="true">{name}{typing&&<span className="caret identity-caret">_</span>}</span></h1><p className="role">{chinese?<AmbiguousRole/>:role}</p></div></div>;
 }
 

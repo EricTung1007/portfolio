@@ -29,3 +29,12 @@ export function poolReturnPose(t:number,destination:number[]):Q{
  const angle=Math.PI*2*u,half=angle/2,k=Math.sin(half);
  return norm(mul([-.34*k,.9*k,Math.sqrt(1-.34**2-.9**2)*k,Math.cos(half)],q));
 }
+
+/** The same physical pose is sampled in either camera direction. At progress
+ * zero the saved oracle faces exactly as captured; by .62 the table's number
+ * eight is upright and facing the viewer, before switching glyph resolution.
+ * Reversing an incomplete entry retraces the actual displayed orientation. */
+export function poolPoseProgress(progress:number){return clamp((.62-progress)/.56);}
+export function poolTransitionPose(progress:number,saved:number[]):Q{
+ return poolReturnPose(poolPoseProgress(progress),saved);
+}

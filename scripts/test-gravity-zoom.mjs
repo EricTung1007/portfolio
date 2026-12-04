@@ -14,7 +14,7 @@ for(const [name,engine,viewport,touch] of [
   await page.addInitScript(()=>{
    window.zoomFrames=[];
    let old='';
-   const capture=()=>{const c=document.querySelector('.pool-transition');if(c?.dataset.progress&&c.dataset.active==='true'){const d=c.dataset,p=d.progress;if(p!==old){old=p;window.zoomFrames.push({p:+p,x:+d.focusX,y:+d.focusY,r:+d.focusRadius,hx:+d.homeX,hy:+d.homeY,hr:+d.homeRadius,tx:+d.tableX,ty:+d.tableY,tr:+d.tableRadius,spin:+d.returnSpin,q:d.returnQ?.split(',').map(Number),opacity:+d.returnOpacity,targetOpacity:+d.targetOpacity,closing:document.querySelector('.billiards-scene')?.dataset.closing==='true'});}}requestAnimationFrame(capture);};requestAnimationFrame(capture);
+   const capture=()=>{const c=document.querySelector('.pool-transition');if(c?.dataset.progress&&c.dataset.active==='true'){const d=c.dataset,p=d.progress;if(p!==old){old=p;window.zoomFrames.push({p:+p,x:+d.focusX,y:+d.focusY,r:+d.focusRadius,hx:+d.homeX,hy:+d.homeY,hr:+d.homeRadius,tx:+d.tableX,ty:+d.tableY,tr:+d.tableRadius,spin:+d.returnSpin,q:d.returnQ?.split(',').map(Number),poseRenderer:d.poseRenderer,opacity:+d.returnOpacity,targetOpacity:+d.targetOpacity,closing:document.querySelector('.billiards-scene')?.dataset.closing==='true'});}}requestAnimationFrame(capture);};requestAnimationFrame(capture);
   });
   await page.goto(base);await page.locator('.portrait').waitFor();
   const input=page.locator('.hidden-shell input'),run=async cmd=>{await input.fill(cmd);await input.press('Enter');};
@@ -64,6 +64,12 @@ for(const [name,engine,viewport,touch] of [
   assert(peak.r>first.hr*1.4,'zooms in before revealing table');
   assert(Math.hypot(peak.x-viewport.width/2,peak.y-viewport.height/2)<25,'zoom is centered in viewport');
   assert(Math.abs(end.r-end.tr)<3,'ends on table eight ball');
+  const entryDot=(a,b)=>Math.abs(a.reduce((n,v,i)=>n+v*b[i],0)),upright=[0,0,0,1];
+  assert(first.q&&entryDot(first.q,q1)>.9999,'entry begins at the actual captured orientation');
+  assert(entered.some(f=>f.poseRenderer==='spherical'&&f.spin>.15&&f.spin<.85&&f.q?.every(Number.isFinite)&&entryDot(f.q,upright)<.99),'the visible entry shell actually rotates');
+  assert(end.q&&entryDot(end.q,upright)>.99999&&end.spin===0,'the table eight is upright and faces the viewer');
+  const beforeTable=entered.find(f=>f.p>=.63&&f.p<.82);
+  assert(beforeTable&&entryDot(beforeTable.q,upright)>.99999,'orientation settles before table glyph handoff');
   assert.equal(await table.getAttribute('data-orientation'),touch?'portrait':'landscape');
   if(!touch){await page.mouse.move(35,100);await page.mouse.move(200,180,{steps:12});assert.equal(await page.locator('.cursor-trace').getAttribute('data-cells'),'0');assert.equal(await page.locator('.cursor-trace').evaluate(el=>getComputedStyle(el).display),'none');}
   const capturedPose=await page.locator('.persistent-ball canvas').getAttribute('data-q');

@@ -45,7 +45,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    const width=Math.max(3,Math.min(w-2,rect.width)),height=Math.max(3,rect.height),left=clamp(rect.left,1,Math.max(1,w-width-1)),top=rect.top+scroll0;
    const i=pieces.length;
    Object.assign(el.style,{width:width+'px',height:height+'px',margin:'0',boxSizing:'border-box',overflow:'hidden',position:'absolute',left:'0',top:'0',pointerEvents:'auto',transformOrigin:'50% 50%'});
-   el.dataset.originalY=top.toFixed(1);el.dataset.originalWidth=String(rect.width);el.dataset.originalHeight=String(rect.height);el.dataset.offscreen=String(rect.bottom<=0||rect.top>=h);
+   el.dataset.originalX=String(left);el.dataset.originalY=String(top);el.dataset.originalWidth=String(rect.width);el.dataset.originalHeight=String(rect.height);el.dataset.offscreen=String(rect.bottom<=0||rect.top>=h);
    const p:Piece={el,x:left,y:top,w:width,h:height,vx:Math.sin(i*2.4)*24,vy:mode==='zero'?Math.cos(i*1.7)*22:0,angle:0,omega:Math.sin(i*1.618)*.28,circle,x0:left,y0:top,agent:owner(original)};layer.append(el);pieces.push(p);
   };
   if(!control){
@@ -92,8 +92,8 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   if(!isCanvas&&!isImage&&!original.matches('hr')&&!el.textContent?.trim()&&!el.children.length)continue;
   if(!isCanvas&&!isImage&&computed.backgroundColor==='rgba(0, 0, 0, 0)')el.style.background='var(--paper)';appendPiece(el,r,!!crop);
  }
- for(const original of document.querySelectorAll<HTMLElement>('main .content-section,main .record,main .publication,.site-header')){const r=original.getBoundingClientRect(),cs=getComputedStyle(original);if(!r.width||!r.height||original.closest('[hidden]'))continue;for(const side of ['top','bottom'] as const){const bw=parseFloat(cs.getPropertyValue('border-'+side+'-width'));if(!bw||cs.getPropertyValue('border-'+side+'-style')==='none')continue;const el=document.createElement('div');el.className='gravity-piece gravity-rule';el.dataset.source='divider';el.style.cssText='position:absolute;left:0;top:0;width:'+r.width+'px;height:3px;border-top:'+bw+'px '+cs.getPropertyValue('border-'+side+'-style')+' '+cs.getPropertyValue('border-'+side+'-color');const y=(side==='top'?r.top:r.bottom)-bw/2+scroll0;const p:Piece={el,x:r.left,y,w:Math.min(w-2,r.width),h:3,vx:0,vy:0,angle:0,omega:.05,x0:r.left,y0:y,agent:owner(original)};layer.append(el);pieces.push(p);}}
- if(!pieces.length&&mode!=='zero')return {dispose:()=>{},setMode:()=>{},restore:()=>{}};
+ for(const original of document.querySelectorAll<HTMLElement>('main .content-section,main .record,main .publication,.site-header')){const r=original.getBoundingClientRect(),cs=getComputedStyle(original);if(!r.width||!r.height||original.closest('[hidden]'))continue;for(const side of ['top','bottom'] as const){const bw=parseFloat(cs.getPropertyValue('border-'+side+'-width'));if(!bw||cs.getPropertyValue('border-'+side+'-style')==='none')continue;const el=document.createElement('div');el.className='gravity-piece gravity-rule';el.dataset.source='divider';el.style.cssText='position:absolute;left:0;top:0;width:'+r.width+'px;height:3px;border-top:'+bw+'px '+cs.getPropertyValue('border-'+side+'-style')+' '+cs.getPropertyValue('border-'+side+'-color');const y=(side==='top'?r.top:r.bottom)-bw/2+scroll0;el.dataset.originalX=String(r.left);el.dataset.originalY=String(y);const p:Piece={el,x:r.left,y,w:Math.min(w-2,r.width),h:3,vx:0,vy:0,angle:0,omega:.05,x0:r.left,y0:y,agent:owner(original)};layer.append(el);pieces.push(p);}}
+ if(!pieces.length&&mode!=='zero'){root.style.removeProperty('--gravity-footer-space');return {dispose:()=>{},setMode:()=>{},restore:reset};}
  const bar=document.createElement('div');bar.className='gravity-bar';
  const label=document.createElement('span'),btn=document.createElement('button'),tiltBtn=document.createElement('button'),acts=document.createElement('span');
  const select=document.createElement('select');select.className='gravity-mode';select.setAttribute('aria-label',zh?'重力模式':'Gravity mode');
@@ -181,7 +181,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    layer.dataset.restored=String(state.restored);label.textContent=(zh?'重組 ':'repair ')+state.restored+'/'+pieces.length;
    for(const data of state.cursors){const item=cursors.get(data.agent)!;const x=data.point.x,y=data.point.y-camera;
     item.cursor.dataset.phase=data.phase;item.cursor.style.transform='translate3d('+x+'px,'+y+'px,0)';item.cursor.style.visibility=data.phase==='done'||y<0||y>innerHeight-dockHeight?'hidden':'visible';item.caption.textContent=labels[data.agent]+(data.count>1?' ×'+data.count:'');}
-   if(state.done){layer.dataset.repair='complete';frame=requestAnimationFrame(()=>reset());}else frame=requestAnimationFrame(step);
+   if(state.done){layer.dataset.repair='complete';layer.dataset.repairExact=String(pieces.every(p=>p.x===p.x0&&p.y===p.y0&&p.angle===0));frame=requestAnimationFrame(()=>reset());}else frame=requestAnimationFrame(step);
   };frame=requestAnimationFrame(step);
  };
  btn.addEventListener('click',leave);

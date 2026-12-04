@@ -26,7 +26,7 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
    const result=shellCommand(input,lang,false,performance.now(),new Date(),cwd);if(result?.cwd)setCwd(result.cwd);replaceInput('');setOutput(null);
    if(result?.action==='exit'){clear();setCwd('~');field.current?.blur();return;}
    const gravityAction=['gravity','moon','zero','reverse','gravity-reset'].includes(result?.action??'');
-   if(applyShellEffect(result?.action)){if(gravityAction){field.current?.blur();}return;}
+   if(applyShellEffect(result?.action)){if(gravityAction){setTranscript(v=>[...v.slice(-24),{command:cmd,result,cwd}]);field.current?.blur();requestAnimationFrame(()=>{const pane=transcriptRef.current;if(pane)pane.scrollTop=pane.scrollHeight;});}return;}
    if(result?.action==='clear')setTranscript([]);else setTranscript(v=>[...v.slice(-24),{command:cmd,result,cwd}]);
    // Keep the next prompt visible after long output without moving the document on every keystroke.
    requestAnimationFrame(()=>{if(document.documentElement.dataset.gravity){const pane=transcriptRef.current;if(pane)pane.scrollTop=pane.scrollHeight;}else field.current?.scrollIntoView({block:'nearest',behavior:'instant'});});

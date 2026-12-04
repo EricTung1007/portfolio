@@ -407,3 +407,6 @@ html[data-gravity] .gravity-bar{bottom:calc(var(--gravity-footer-height,0px) + v
 :root[data-theme=dark] .gravity-repair-cursor.build-profile{--builder:#a8bddc}:root[data-theme=dark] .gravity-repair-cursor.build-care{--builder:#c0ce9f}:root[data-theme=dark] .gravity-repair-cursor.build-research{--builder:#c3b4df}
 .gravity-repair-cursor[data-phase=drag] b,.gravity-repair-cursor[data-phase=drop] b{outline:1px solid var(--paper)}
 @media(max-width:800px){html[data-gravity] .site-footer{padding-left:12px;padding-right:12px;flex-wrap:wrap}html[data-gravity] .site-footer .gravity-transcript{max-height:12vh}}
+
+.site-footer .gravity-transcript{display:block;gap:0;min-width:0}
+.site-footer .gravity-transcript:empty{display:none}

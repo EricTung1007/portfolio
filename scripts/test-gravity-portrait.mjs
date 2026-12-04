@@ -14,8 +14,8 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
    const world=page.locator('.gravity-world');await world.waitFor();
    const piece=world.locator('[data-source=portrait]');assert.equal(await piece.count(),1,'one physical portrait');
    assert.equal(await piece.getAttribute('data-offscreen'),String(offscreen));
-   assert.equal(Number(await piece.getAttribute('data-originalWidth')),original.w);
-   assert.equal(Number(await piece.getAttribute('data-originalHeight')),original.h);
+   assert.equal(Number(await piece.getAttribute('data-original-width')),original.w);
+   assert.equal(Number(await piece.getAttribute('data-original-height')),original.h);
    const image=piece.locator('img');await image.evaluate(img=>img.decode());
    const check=async()=>{
     const actual=await image.evaluate(measure);

@@ -1,0 +1,52 @@
+import {chromium,webkit} from 'playwright';
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+const base='http://127.0.0.1:4173/portfolio/';
+await mkdir('artifacts/ui',{recursive:true});
+for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,height:1000},false],['phone',webkit,{width:390,height:700},true]]){
+ const browser=await engine.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport,isMobile:touch,hasTouch:touch,reducedMotion:'no-preference'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(base);await page.locator('.portrait').waitFor();
+  const footer=page.locator('.site-footer'),input=footer.locator('.hidden-shell input'),world=page.locator('.gravity-world');
+  const run=async cmd=>{await input.fill(cmd);await input.press('Enter');};
+  await input.scrollIntoViewIfNeeded();await input.evaluate(el=>{window.originalShell=el;window.originalFooter=el.closest('footer');});
+  await run('gravity zero');await world.waitFor();
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.site-footer')).position==='fixed');
+  assert(await footer.isVisible());assert(await input.isVisible());
+  assert(await input.evaluate(el=>el===window.originalShell&&el.closest('footer')===window.originalFooter),'live original terminal and footer');
+  assert.equal(await world.locator('[data-source=footer-prompt],[data-source=shell-response],[data-source=shell-history-entry]').count(),0,'footer is never captured as a falling object');
+  const scroll=await page.evaluate(()=>scrollY);
+  await run('pwd');assert.match(await footer.locator('.shell-response').innerText(),/eric@local:~\$ pwd/);
+  await run('gravity moon');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='moon');
+  await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY-260)<1);
+  await run('gravity reverse');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='reverse');
+  await run('gravity zero');await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY)<1);
+  assert.equal(await page.evaluate(()=>scrollY),scroll,'commands do not scroll underlying document');
+  await world.evaluate(el=>{
+   window.repairRecord={phases:new Set(),complete:false,restored:0,exact:false};
+   const record=()=>{for(const c of el.querySelectorAll('.gravity-repair-cursor'))window.repairRecord.phases.add(c.dataset.phase);
+    window.repairRecord.restored=Math.max(window.repairRecord.restored,Number(el.dataset.restored)||0);
+    if(el.dataset.repair==='complete'){window.repairRecord.complete=true;window.repairRecord.exact=el.dataset.repairExact==='true';}};
+   new MutationObserver(record).observe(el,{subtree:true,attributes:true,attributeFilter:['data-phase','data-restored','data-repair','data-repair-exact'],childList:true});
+  });
+  const count=Number(await world.getAttribute('data-pieces'));
+  await run('gravity reset');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.repair==='active');
+  assert.equal(await world.locator('.gravity-repair-cursor').count(),4);
+  await page.waitForFunction(()=>document.querySelector('.gravity-repair-cursor[data-phase=drag]'));
+  await page.screenshot({path:'artifacts/ui/gravity-repair-'+name+'.png'});
+  await world.waitFor({state:'detached',timeout:12000});
+  const record=await page.evaluate(()=>({...window.repairRecord,phases:[...window.repairRecord.phases]}));
+  assert(record.phases.includes('seek')&&record.phases.includes('drag')&&record.phases.includes('drop'),'agents seek, drag, place');
+  assert(record.complete&&record.exact&&record.restored===count,'every body restored to exact original position');
+  assert.equal(await page.locator('.gravity-repair-cursor').count(),0);
+  assert(await input.evaluate(el=>el===window.originalShell),'shell survives repair');
+  assert.notEqual(await footer.evaluate(el=>getComputedStyle(el).position),'fixed');
+  assert.notEqual(await page.locator('html').evaluate(el=>el.style.overflow),'hidden');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await run('gravity zero');await world.waitFor();await run('gravity off');await world.waitFor({state:'detached'});assert.equal(await page.locator('.gravity-repair-cursor').count(),0);
+  assert.equal(errors.length,0,errors.join('\n'));
+  console.log('PASS '+name+': live footer, shell mode changes, all repair agents, exact restoration and reduced motion');
+ }finally{await browser.close();}
+}

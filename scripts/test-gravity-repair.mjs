@@ -38,7 +38,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   const count=Number(await world.getAttribute('data-pieces'));
   await run('gravity reset');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.repair==='active');
   assert.equal(await world.locator('.gravity-repair-cursor').count(),5);
-  const author=world.locator('.gravity-repair-cursor[data-agent=eric]');assert.equal(await author.locator('b').textContent(),'eric himself');
+  const author=world.locator('.gravity-repair-cursor[data-agent=eric]');assert.match(await author.locator('b').textContent(),/^eric himself(?: [↑↓])?$/,'author label includes an optional off-screen direction');
   const ownership=await world.locator('[data-repair-owner=eric]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));assert(ownership.includes('identity-name')&&ownership.includes('portrait')&&ownership.includes('ball-canvas'),'author owns identity and oracle');
   assert.equal(await author.evaluate(el=>getComputedStyle(el).color),await page.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--ink').trim().startsWith('#')?(()=>{const c=document.createElement('span');c.style.color='var(--ink)';document.body.append(c);const v=getComputedStyle(c).color;c.remove();return v;})():getComputedStyle(el).color));
   await page.waitForFunction(()=>document.querySelector('.gravity-repair-cursor[data-phase=drag]'));

@@ -8,7 +8,7 @@ type Lang='en'|'zh';type Scene='billiards'|'disassemble';
 export function SecretScenes({lang,view}:{lang:Lang;view:string}){
  const [scene,setScene]=useState<Scene|null>(null),[source,setSource]=useState<HTMLCanvasElement|null>(null);
  const pending=useRef<Scene|null>(null),running=useRef(false),route=useRef(view);route.current=view;
- const frame=useRef(0),priorFocus=useRef<HTMLElement|null>(null);
+ const frame=useRef(0),priorFocus=useRef<HTMLElement|null>(null),sceneHash=useRef('');
  useEffect(()=>{
   let deferred:Scene|null=null,deferredRoute='',beforeRepairPaint=0;
   const html=document.documentElement;
@@ -19,12 +19,13 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
    if(mode!=='billiards'&&mode!=='disassemble')return;
    if(html.dataset.gravity){deferred=mode;deferredRoute=location.hash;beforeRepairPaint=Number(document.querySelector<HTMLCanvasElement>('.persistent-ball canvas')?.dataset.paintCount)||0;html.dataset.sceneHandoff=mode;html.dataset.ballSummon='true';priorFocus.current=document.activeElement as HTMLElement|null;if(priorFocus.current?.matches('input,textarea,[contenteditable]'))priorFocus.current.blur();window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
    const handoff=html.dataset.sceneHandoff===mode;
-   pending.current=mode;html.dataset.ballSummon='true';if(!handoff)priorFocus.current=document.activeElement as HTMLElement|null;
+   pending.current=mode;sceneHash.current=location.hash;html.dataset.ballSummon='true';if(!handoff)priorFocus.current=document.activeElement as HTMLElement|null;
    // On touch devices, close the terminal keyboard before measuring the game viewport.
    if(priorFocus.current?.matches('input,textarea,[contenteditable]'))priorFocus.current.blur();
    // The persistent source exists on every route. No forced trip via the homepage.
    let start=performance.now(),stable=0,lastRect='';
    const locate=(now:number)=>{
+    if(location.hash!==sceneHash.current){pending.current=null;clearHandoff();return;}
     const ball=document.querySelector<HTMLCanvasElement>('.persistent-ball .ball-canvas');
     if(!ball){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else{pending.current=null;clearHandoff();}return;}
     const r=ball.getBoundingClientRect(),cy=r.top+(Number(ball.dataset.ballCenterY)||r.height*.49),radius=Number(ball.dataset.ballDiameter)/2||r.height*.4,key=[r.left,r.top,r.width,r.height,window.visualViewport?.height].map(n=>Math.round(Number(n)||0)).join(',');if(key===lastRect)stable++;else stable=0;lastRect=key;
@@ -36,7 +37,10 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
    };frame.current=requestAnimationFrame(locate);
   };
   const resume=()=>{const next=deferred;deferred=null;if(next&&location.hash===deferredRoute)activate(new CustomEvent('portfolio-scene',{detail:next}));else if(next)clearHandoff();};window.addEventListener('portfolio-gravity-restored',resume);
-  const cancelPending=(e:KeyboardEvent)=>{if(e.key!=='Escape')return;if(deferred){deferred=null;clearHandoff();}if(pending.current){cancelAnimationFrame(frame.current);pending.current=null;clearHandoff();priorFocus.current?.blur();}};window.addEventListener('keydown',cancelPending,true);window.addEventListener('portfolio-scene',activate);return()=>{window.removeEventListener('portfolio-scene',activate);window.removeEventListener('portfolio-gravity-restored',resume);window.removeEventListener('keydown',cancelPending,true);cancelAnimationFrame(frame.current);clearHandoff();};
+  const cancel=()=>{if(running.current)return;deferred=null;if(pending.current)cancelAnimationFrame(frame.current);pending.current=null;clearHandoff();};
+  const cancelPending=(e:KeyboardEvent)=>{if(e.key==='Escape')cancel();};
+  window.addEventListener('keydown',cancelPending,true);window.addEventListener('portfolio-scene-cancel',cancel);window.addEventListener('hashchange',cancel);window.addEventListener('portfolio-scene',activate);
+  return()=>{window.removeEventListener('portfolio-scene',activate);window.removeEventListener('portfolio-gravity-restored',resume);window.removeEventListener('keydown',cancelPending,true);window.removeEventListener('portfolio-scene-cancel',cancel);window.removeEventListener('hashchange',cancel);cancelAnimationFrame(frame.current);clearHandoff();};
  },[]);
  useLayoutEffect(()=>{
   if(!scene)return;const root=document.getElementById('root');const old=document.body.style.overflow;document.body.style.overflow='hidden';document.documentElement.dataset.secretScene=scene;root?.setAttribute('inert','');
@@ -44,7 +48,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
   window.addEventListener('keydown',block);
   return()=>{document.body.style.overflow=old;delete document.documentElement.dataset.secretScene;root?.removeAttribute('inert');window.removeEventListener('keydown',block);};
  },[scene]);
- const close=(href?:string)=>{delete document.documentElement.dataset.sceneHandoff;delete document.documentElement.dataset.ballSummon;setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{if(href){location.hash=href;return;}const f=priorFocus.current;if(f?.isConnected&&f.getClientRects().length&&f.getBoundingClientRect().top>=0&&f.getBoundingClientRect().bottom<=innerHeight&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.persistent-ball[data-background=false] .ball-canvas')?.focus({preventScroll:true});});};
+ const close=(href?:string)=>{delete document.documentElement.dataset.sceneHandoff;delete document.documentElement.dataset.ballSummon;setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{const changed=location.hash!==sceneHash.current;if(href&&!changed)location.hash=href;window.dispatchEvent(new Event('portfolio-scene-closed'));if(href||changed)return;const f=priorFocus.current;if(f?.isConnected&&f.getClientRects().length&&f.getBoundingClientRect().top>=0&&f.getBoundingClientRect().bottom<=innerHeight&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.persistent-ball[data-background=false] .ball-canvas')?.focus({preventScroll:true});});};
  if(!scene)return null;
  return createPortal(scene==='billiards'?<Billiards lang={lang} source={source} onClose={close}/>:<OracleSplit lang={lang} source={source} onClose={close}/>,document.body);
 }
@@ -54,7 +58,7 @@ export function VisitMemory({lang,view}:{lang:Lang;view:string}){
  const zh=lang==='zh',url=compareVisit(__BUILD_COMMIT__);
  useEffect(()=>{let timer=0;const save=()=>saveVisit(route.current,scrollY,__BUILD_COMMIT__);const scroll=()=>{clearTimeout(timer);timer=window.setTimeout(save,300);};const visibility=()=>{if(document.hidden)save();};window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',visibility);save();return()=>{clearTimeout(timer);window.removeEventListener('scroll',scroll);window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',visibility);};},[]);
  useEffect(()=>{const id=requestAnimationFrame(()=>saveVisit(view,scrollY,__BUILD_COMMIT__));if(view.startsWith('post:.'))discover(view.slice(6)==='answer'?'answer':view.slice(6));if(view.startsWith('missing:'))discover('not-found');return()=>cancelAnimationFrame(id);},[view]);
- const restore=()=>{if(!prior)return;let hash=prior.route==='home'?'#/portfolio':prior.route==='chat'?'#/chat':prior.route==='weekly'?'#/weekly':prior.route.startsWith('post:')?'#/writing/'+encodeURIComponent(prior.route.slice(5)):'#/portfolio';location.hash=hash;requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:prior.scroll,behavior:'instant'})));setOpen(false);discover('return');};
+ const restore=()=>{if(!prior)return;let hash=prior.route==='home'?'#/portfolio':prior.route==='chat'?'#/chat':prior.route==='weekly'?'#/weekly':prior.route.startsWith('post:')?'#/writing/'+encodeURIComponent(prior.route.slice(5)):'#/portfolio';window.dispatchEvent(new CustomEvent('portfolio-route-restore',{detail:{hash,scroll:prior.scroll}}));setOpen(false);discover('return');};
  if(!open||!prior||prior.route==='home'&&prior.scroll<80&&!url)return null;
  return <aside className="visit-memory" aria-label={zh?'前次造訪':'Previous visit'}><span>{zh?'前次工作階段':'previous session'} · {new Date(prior.at).toLocaleDateString(zh?'zh-TW':'en-GB')}</span><button onClick={restore}>[{zh?'返回':'restore'}]</button>{url&&<a href={url} target="_blank" rel="noopener noreferrer">git diff ↗</a>}<button onClick={()=>{if(confirm(zh?'清除本機造訪、閱讀及彩蛋記錄？':'Clear local visit, reading and discovery history?')){clearVisitMemory();setOpen(false);}}}>{zh?'清除記憶':'forget'}</button><button aria-label={zh?'關閉':'Dismiss'} onClick={()=>setOpen(false)}>[x]</button></aside>;
 }

@@ -90,7 +90,8 @@ export default function App(){
  const [aiDraft,setAIDraft]=useState(''),[aiHost,setAIHost]=useState<HTMLDivElement|null>(null),[aiMessages,setAIMessages]=useState<TerminalMessage[]>([]);
  const terminalBridge=useRef<TerminalAIBridge|null>(null),footerRef=useRef<HTMLElement>(null);
  const promptFrom=useRef<DOMRect|null>(null),promptAnimation=useRef<Animation|null>(null);
- const routeCancel=useRef<(()=>void)|null>(null),routeTicket=useRef(0),routeReveal=useRef(false);
+ const routeCancel=useRef<((retain?:boolean)=>void)|null>(null),routeTicket=useRef(0),routeReveal=useRef(false);
+ const requestedRestore=useRef<{hash:string;scroll:number}|null>(null);
  const [aiState,setAIState]=useState<AIState>('idle'),[aiProgress,setAIProgress]=useState(0),[aiStream,setAIStream]=useState<BallStream>({glyphs:[],chunks:0,characters:0});
  const beginAI=useCallback(()=>setAIStream({glyphs:[],chunks:0,characters:0}),[]);
  const streamAI=useCallback((text:string)=>setAIStream(old=>{const added=Array.from(text).filter(c=>!/\s/u.test(c));return {chunks:old.chunks+1,characters:old.characters+added.length,glyphs:[...old.glyphs,...added].slice(-GLYPH_LIMIT)};}),[]);
@@ -100,7 +101,7 @@ export default function App(){
  const headerRef=useRef<HTMLElement>(null);
  const [filename]=useState(deviceFilename),[gravity,setGravity]=useState(false);
  const gravityCleanup=useRef<GravitySession|null>(null),gravityPending=useRef<GravityMode|null>(null);
- useEffect(()=>{let disposed=false,request=0;const reset=()=>{request++;const hadSession=!!gravityCleanup.current;gravityCleanup.current?.dispose();gravityCleanup.current=null;gravityPending.current=null;if(!disposed){setGravity(false);if(hadSession)requestAnimationFrame(()=>window.dispatchEvent(new Event('portfolio-gravity-restored')));}};const enable=(e:Event)=>{const mode=(e as CustomEvent<GravityMode>).detail;if(!['earth','moon','zero','reverse'].includes(mode)||document.documentElement.dataset.secretScene)return;if(gravityCleanup.current){gravityCleanup.current.setMode(mode);return;}if(gravityPending.current){gravityPending.current=mode;return;}gravityPending.current=mode;const tiltPermission=requestTiltPermission();const id=++request;void import('./gravity-world.js').then(m=>{if(disposed||id!==request||!gravityPending.current)return;const next=gravityPending.current;gravityPending.current=null;gravityCleanup.current=m.startGravity(next,reset,tiltPermission);setGravity(true);window.dispatchEvent(new Event('portfolio-gravity-started'));}).catch(()=>{if(id===request)gravityPending.current=null;});};const restore=()=>{if(gravityCleanup.current)gravityCleanup.current.restore();else reset();};window.addEventListener('portfolio-gravity',enable);window.addEventListener('portfolio-gravity-restore',restore);window.addEventListener('portfolio-gravity-reset',reset);return()=>{disposed=true;reset();window.removeEventListener('portfolio-gravity',enable);window.removeEventListener('portfolio-gravity-restore',restore);window.removeEventListener('portfolio-gravity-reset',reset);};},[]);
+ useEffect(()=>{let disposed=false,request=0;const reset=()=>{request++;const hadSession=!!gravityCleanup.current;gravityCleanup.current?.dispose();gravityCleanup.current=null;gravityPending.current=null;if(!disposed){setGravity(false);if(hadSession)requestAnimationFrame(()=>window.dispatchEvent(new Event('portfolio-gravity-restored')));}};const enable=(e:Event)=>{const mode=(e as CustomEvent<GravityMode>).detail;if(!['earth','moon','zero','reverse'].includes(mode)||document.documentElement.dataset.secretScene||document.documentElement.dataset.ballSummon)return;if(gravityCleanup.current){gravityCleanup.current.setMode(mode);return;}if(gravityPending.current){gravityPending.current=mode;return;}gravityPending.current=mode;const tiltPermission=requestTiltPermission();const id=++request;void import('./gravity-world.js').then(m=>{if(disposed||id!==request||!gravityPending.current)return;const next=gravityPending.current;gravityPending.current=null;if(document.documentElement.dataset.secretScene||document.documentElement.dataset.ballSummon||getView()!==routeRef.current)return;gravityCleanup.current=m.startGravity(next,reset,tiltPermission);setGravity(true);window.dispatchEvent(new Event('portfolio-gravity-started'));}).catch(()=>{if(id===request)gravityPending.current=null;});};const restore=()=>{if(gravityCleanup.current)gravityCleanup.current.restore();else reset();};window.addEventListener('portfolio-gravity',enable);window.addEventListener('portfolio-gravity-restore',restore);window.addEventListener('portfolio-gravity-reset',reset);return()=>{disposed=true;reset();window.removeEventListener('portfolio-gravity',enable);window.removeEventListener('portfolio-gravity-restore',restore);window.removeEventListener('portfolio-gravity-reset',reset);};},[]);
  useEffect(()=>{
   const el=headerRef.current;if(!el)return;
   let frame=0,stageWidth=0;
@@ -116,12 +117,27 @@ export default function App(){
   const root=document.documentElement,main=()=>document.querySelector<HTMLElement>('main:not([hidden] main)');
   const go=()=>{
    const from=routeRef.current,to=getView(),ticket=++routeTicket.current;
-   routeCancel.current?.();routeCancel.current=null;
-   const el=main(),animate=!!el&&!root.dataset.gravity&&!root.dataset.secretScene&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
-   if(from===to)return;
+   const el=main(),animate=!!el&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+   // Browser history or a deep link must not replace the page underneath an
+   // owning physical scene. Close that scene through its normal animation.
+   if(root.dataset.secretScene){window.dispatchEvent(new Event('portfolio-scene-close'));return;}
+   if(root.dataset.gravity){window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
+   if(root.dataset.ballSummon)window.dispatchEvent(new Event('portfolio-scene-cancel'));
+   if(gravityPending.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));
+   const interrupted=root.dataset.routeTransition,old=routeCancel.current;
+   routeCancel.current=null;
+   if(from===to){
+    if(old&&interrupted==='out'&&animate&&el){old(true);routeCancel.current=assembleRoute(el,'in',()=>{routeCancel.current=null;});}
+    else if(old&&interrupted==='out')old();
+    else routeCancel.current=old;
+    const pending=requestedRestore.current;if(pending&&pending.hash===location.hash){requestedRestore.current=null;window.scrollTo({top:pending.scroll,behavior:'instant'});}
+    return;
+   }
+   old?.(animate);
    if(to==='chat')void import('./components/ChatPanel.js').catch(()=>{});
    const commit=()=>{
     if(ticket!==routeTicket.current||getView()!==to)return;
+    if(root.dataset.secretScene||root.dataset.gravity){routeCancel.current?.();routeCancel.current=null;go();return;}
     routeReveal.current=animate;
     if((from==='chat'||to==='chat')&&!root.dataset.gravity){
      promptFrom.current=footerRef.current?.querySelector('.shared-prompt-row')?.getBoundingClientRect()??null;promptAnimation.current?.cancel();promptAnimation.current=null;
@@ -129,15 +145,20 @@ export default function App(){
     }
     if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));
     if(from==='weekly')weeklyScroll.current=scrollY;if(from==='home')homeScroll.current=scrollY;
-    restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;
+    const requested=requestedRestore.current;requestedRestore.current=null;
+    restoreScroll.current=requested&&requested.hash===location.hash?requested.scroll:to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;
     routeRef.current=to;setView(to);
    };
    if(!animate||!el){commit();return;}
    routeCancel.current=assembleRoute(el,'out',commit);
   };
-  window.addEventListener('hashchange',go);return()=>{window.removeEventListener('hashchange',go);routeTicket.current++;routeCancel.current?.();history.scrollRestoration=previous;};
+  const afterScene=()=>{if(getView()!==routeRef.current||requestedRestore.current)go();};
+  const restoreVisit=(e:Event)=>{const detail=(e as CustomEvent<{hash:string;scroll:number}>).detail;if(!detail)return;requestedRestore.current=detail;if(location.hash===detail.hash)go();else location.hash=detail.hash;};
+  window.addEventListener('hashchange',go);window.addEventListener('portfolio-scene-closed',afterScene);window.addEventListener('portfolio-gravity-restored',afterScene);window.addEventListener('portfolio-route-restore',restoreVisit);
+  return()=>{window.removeEventListener('hashchange',go);window.removeEventListener('portfolio-scene-closed',afterScene);window.removeEventListener('portfolio-gravity-restored',afterScene);window.removeEventListener('portfolio-route-restore',restoreVisit);routeTicket.current++;routeCancel.current?.();history.scrollRestoration=previous;};
  },[]);
  useLayoutEffect(()=>{
+  document.documentElement.dataset.routeView=view;
   window.scrollTo({top:restoreScroll.current,behavior:'instant'});restoreScroll.current=0;
   routeCancel.current?.();routeCancel.current=null;
   if(routeReveal.current){routeReveal.current=false;const nextMain=document.querySelector<HTMLElement>('main:not([hidden] main)');if(nextMain)routeCancel.current=assembleRoute(nextMain,'in',()=>{routeCancel.current=null;});}
@@ -168,7 +189,7 @@ export default function App(){
   const measure=()=>{frame=0;const dock=footer.getBoundingClientRect(),height=dock.height+'px';if(root.style.getPropertyValue('--terminal-footer-height')!==height)root.style.setProperty('--terminal-footer-height',height);const main=document.querySelector('.ai-page');if(main){const h=Math.max(80,dock.top-main.getBoundingClientRect().top)+'px';if(root.style.getPropertyValue('--terminal-chat-height')!==h)root.style.setProperty('--terminal-chat-height',h);}};
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};measure();
   const observer=new ResizeObserver(schedule);observer.observe(footer);if(headerRef.current)observer.observe(headerRef.current);const main=document.querySelector('.ai-page');if(main)observer.observe(main);const mount=new MutationObserver(schedule);mount.observe(document.getElementById('root')!,{childList:true,subtree:true});window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);
-  return()=>{observer.disconnect();mount.disconnect();cancelAnimationFrame(frame);window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);root.style.removeProperty('--terminal-chat-height');};
+  return()=>{observer.disconnect();mount.disconnect();cancelAnimationFrame(frame);window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);if(!root.dataset.gravity)root.style.removeProperty('--terminal-chat-height');};
  },[view,gravity]);
  useEffect(()=>{document.documentElement.lang=lang==='zh'?'zh-Hant':'en';storePreference('eric_language',lang);},[lang]);
  useEffect(()=>{document.documentElement.dataset.theme=theme;storePreference('eric_terminal_theme',theme);document.querySelector('meta[name=theme-color]')?.setAttribute('content',getComputedStyle(document.documentElement).getPropertyValue('--paper').trim());},[theme]);

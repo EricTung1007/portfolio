@@ -1,0 +1,72 @@
+# Transition contract and audit
+
+Audit baseline: `2abf278`, 2026-12-04. This is a state-machine review of the active application, not the historical archive or unmounted experiments. See [FEATURES.md](FEATURES.md) for the 29 registered discoveries and [HANDOFF.md](HANDOFF.md) for implementation and evidence.
+
+## Five acceptance dimensions
+
+| Dimension | Observable requirement |
+|---|---|
+| Continuity | One physical ball and one command input; preserve pose, center, glyph lattice, drafts, histories, scroll anchor and object ownership. Transfer a complete matching frame. |
+| Reactivity | Input takes effect on actual state; reverse or cancel from the current progress; latest navigation wins. No stale timer, async completion, keyboard or resize may revive a dismissed owner. |
+| Detail | One glyph per cell; protect the eight/window and readable text; align light, masks, cursor, focus, touch and viewport bounds. No duplicate object, invisible obstruction or clipped controls. |
+| Intention | Movement reflects a command, physical force, real model state, user gesture or actual loading. No fake waiting, gratuitous effects or undisclosed state changes. |
+| Overall style | Terminal assembly, ASCII material, real physical motion, consistent type metrics and unobtrusive discovery. No generic whole-page opacity crossfade. |
+
+## Finite state families
+
+The following are equivalence classes of the implementation, not an enumeration of every possible quaternion or string. Numeric geometry, scroll, token sequence, simulation position, text, time, model output and article slug are parameters. Independent dimensions compose; illegal combinations are not new features.
+
+* Routes: Home, Local AI, Weekly, article, .answer, .dream, .history, missing article, missing route. Nine classes, 72 directed non-self edges; same-route aliases and article-to-article changes use the same route contract.
+* Exclusive physical ownership: Normal, Earth, Moon, Zero, Reverse, Billiards, Disassemble. The Normal + four gravity states have 20 directed non-self edges. Billiards and Disassemble have entering/active/closing phases; gravity has loading/active/repairing and zero has ring entering/settled/leaving phases.
+* AI: not initialized, downloading, ready, generating, error; stopping and unloading are asynchronous operations. Stream drain is a visual substate, not a separate model execution.
+* Oracle: background/interactive, manual drag/inertia, face alignment, answer dwell/reveal, roll, pause, idle motor, generation alignment, upright status, drain/resume. These are ownership rules over a continuous quaternion, not independent balls.
+* Terminal: local/AI/compact gravity, editable/submitting/busy, draft/recall/selection/IME, hidden/visible/frozen history, notice queued/sending/sent.
+* Other interaction families: agent task movement/typing/waiting/parking/done; normal/automatic-glimpse/selected portrait and name rewrite; theme/language; overlay/help/SBAR/instrument; history loading/ready/error; search/no results; dream selection; binary answer; Morse play/pause/stop; article resume/copy/expand; metadata/provenance; visitor memory; print; visibility; viewport/keyboard/permission.
+
+## Exclusive physical-state transition matrix
+
+Codes: **D** direct legal transition; **R** repair and handoff; **X** close first, then issue a new command from the restored route (no hidden controls in the table or split scene); **=** idempotent. This is all 49 ordered pairs of stable physical-state classes.
+
+| From / to | Normal | Earth | Moon | Zero | Reverse | Billiards | Disassemble |
+|---|---|---|---|---|---|---|---|
+| Normal | = | D | D | D | D | D | D |
+| Earth | D | = | D | D | D | R | R |
+| Moon | D | D | = | D | D | R | R |
+| Zero | D | D | D | = | D | R | R |
+| Reverse | D | D | D | D | = | R | R |
+| Billiards | D | X | X | X | X | = | X |
+| Disassemble | D | X | X | X | X | X | = |
+
+D entering gravity keeps document space separate from the compact live dock. Mode-to-mode retains the same rigid bodies, camera and velocities; zero enters/collapses the ring around the physical ball. D leaving gravity repairs, unfolds and restores. R repairs before the target scene takes ownership. Billiards and Disassemble return to the actual originating route, not a forced home. The X edges compose these existing paths, not an overlay of two physical solvers. Escape during a pending summon cancels it; Escape during scene entrance closes through the scene's current progress. Browser navigation requests close/repair before committing the next route.
+
+## Source review and acceptance matrix
+
+Status is **source reviewed**, **previous regression evidence**, or **open visual/runtime verification**; none is a blanket claim that every frame is visually perfect.
+
+| Transition family (both directions where applicable) | Required behavior / source audit result | Evidence / boundary |
+|---|---|---|
+| All 72 route-family edges; self navigation; repeated hash/history/back/forward | Real blocks retract/assemble; no ball/header/input remount; rapid reversal retains current clipping. Route commit owns scroll restoration; stale route requests cannot replace a physical scene. Fixed cancellation reset and premature visit restore. | New transition matrix checks every ordered non-self route pair on Chromium desktop and WebKit phone; existing smoke passed baseline. New runtime pending. |
+| Route to/from AI, background/active window, model guide/settings/transcript, keyboard | Real prompt docks and focuses; AI session and drafts retained, settings/readable content masks protect ball; moving input and viewport must remain coherent. | Baseline persistent-ball and terminal-transmission passed both browsers. Real mobile keyboard and lazy first-load visual review open. |
+| All 20 gravity/normal directed edges; same-mode repeats | Shared world/body identity, eased acceleration, ring handoff, compact prompt, original page geometry; restoration exact. | Baseline repair/portrait/permission passed both browsers. New matrix exercises all ordered pairs under reduced motion; existing gravity zoom covers continuous multi-mode path. Prior zoom run stopped at pre-capture document-height mismatch, now checks actual capture and reports bounded pre-entry difference; latest run required. |
+| All 8 gravity-to-modal handoffs; modal close; route changes while gravity or modal owns viewport | Restore before scene capture; no late summon after route changes; pending loading and modal cannot both acquire ownership; external navigation wins over scene-internal link. Fixed ownership and hash-navigation races. | New matrix covers 8 handoffs, scene and gravity interruption; normal-motion visual transition remains open. |
+| Billiards entry/exit from all 9 routes | Shared camera and quaternion path, simultaneous rotation/zoom, upright eight at peak, reverse from current progress, source brightness and pose restored; trail suppressed. | 18 route-specific scene edges included in new matrix (reduced motion); continuous zoom regression checks camera/pose and trail. Gameplay/resize passed baseline; physical visual verification open. |
+| Disassemble entry/exit from all 9 routes, face/slider/close and answer link | Real captured shell splits/rejoins; actual pose and center retained; external route wins over internal link. | 18 route-specific scene edges included; prior smoke and split/portrait regressions. Live resize while split and material/lighting handoff require visual review. |
+| AI idle/loading/generating/ready/error, stop, unload, retry, hidden route, drain | Right-axis motor; actual generation aligns rear window; protected tokens independent; stop/retry/operation epochs guard late callbacks; ready/error resumes current pose. Fixed automatic idle motor competing with oracle dwell. | Pure motor/token tests and verified-record smoke passed baseline; real GPU success, failure, cancel and unload streams remain unverified. |
+| Manual ball interaction, face alignment, roll, oracle answer, pause, foreground/background | Keep real quaternion and material; active controls only in window; manual owns pose until released. | Pure quaternion/ball behavior, persistent-ball and hidden-polish baseline; rapid motor/manual/scroll boundary and real phone review open. |
+| Trail and text, route assembly, gravity, billiards, split | Ordered lattice and same glyph metrics/opacity; visible text wins; actual tokens/windows protected; billiards no trail. | Pure occupancy and persistent canvas baseline; trail during split/keyboard/rapid route scroll needs visual review. |
+| Agent movement/typing/parking/complete, offscreen/scroll/route/locale | Real visible backlog and insertion target; no detached idle agent over foreground; cancel on leaving owner. | Baseline build-agents/hidden-polish passed both browsers; actual fast swipe and all screen sizes open. |
+| Portrait default/selected/flash/name/language/physics | Same 3:4 frame, 60 ms automatic glimpse, click/tap persistent selection, exact name for locale. | Baseline portrait and hidden-polish passed both browsers. Updated stale discovery hint. |
+| Language/theme, tab hidden/visible, reduce motion, browser resizing | Preserve semantic content, reading position and focus; no motion replay on tab return; real theme lighting transition; respect accessibility. | Localization, smoke, gravity permission and responsive billiards baseline; live OS change/rotation and split resize open. |
+| Search, missing routes, article links, copy/expand/EOF, article resume | Search remains real; correct result and anchor; clipboard feedback from actual operation; route changes preserve shared objects. | Smoke and unit baseline; exhaustive article-specific translations and anchors not proved. |
+| Dream, binary answer, history revisions, provenance, visit restore | Actual discovery and historical frame readiness; rapid revision changes must not show wrong revision; restored scroll tied to destination. | Smoke/helper baseline, new visit restore regression; historical iframe rapid revision loading and browser back within archived frame open (historical apps out of scope). |
+| SBAR/help/instrument/build toggle, shell drafts/IME/recall/clear/exit, Morse, print, calendar notices | Focus owner restores only valid connected element; controls reflect actual content; notices pause offscreen and during scenes, Morse stops/pauses appropriately. | Hidden-polish, terminal-transmission, helper baseline; focus restoration guarded; real clipboard denial, IME, physical keyboard and print output require manual checks. |
+
+## Reproducible verification
+
+Run `npm ci && npm run build`, `npm run preview -- --host 127.0.0.1`, then `node scripts/test-transition-matrix.mjs` (Chromium and WebKit installed via Playwright). The matrix targets 72 route pairs, 20 gravity pairs, 36 route-specific scene edges, 8 direct gravity-to-scene handoffs and 5 interrupted/restoration cases per engine. Routes are exercised with animation; the combinatorial physical smoke uses reduced motion, while the existing gravity-zoom/repair/portrait/billiards-responsive tests exercise real motion. Existing pure tests remain authoritative for numerical interpolation and physics. New tests are wired into CI. No claim of all 282 browser checks passing until the new CI result is known.
+
+## Known limits and remaining manual audit
+
+The baseline build/unit and smoke passed. Full interaction regression passed persistent ball, gravity repair, portrait, sensor, responsive billiards, terminal transmission, builders and hidden polish on Chromium/WebKit, then failed at gravity-zoom's pre-capture document-height comparison (4719 vs 4737). This is recorded rather than hidden: wait for fonts and compare exact frozen document height with actual capture, with a separate one-line maximum pre-entry drift assertion. If the latter still fails, inspect layout rather than widening the bound.
+
+The automated suite cannot prove subjective style, physical iPhone keyboard/sensor behavior, all frame-level visual glitches, real GPU token streaming, historical iframe loading or all viewport sizes. Review screenshots/recordings on real devices before considering the five visual criteria certified. A finite graph bounds coverage; it does not establish that every continuous input trajectory is correct.

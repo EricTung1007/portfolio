@@ -11,7 +11,7 @@ try{
  await page.addInitScript(()=>{window.__buildObserved=false;new MutationObserver(()=>{if(document.querySelector('.build-text[data-build-phase=typing] .build-typed')?.textContent?.length)window.__buildObserved=true;}).observe(document,{subtree:true,childList:true,attributes:true,characterData:true});});
  await page.goto(base);await page.locator('.portrait').waitFor();
  await page.waitForFunction(()=>window.__buildObserved);
- await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');assert.equal(await page.locator('.identity-ink').innerText(),'Che-Hao,Tung');
+ await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');assert.equal(await page.locator('.identity-ink').innerText(),'Eric Tung');
  await page.evaluate(async()=>{await document.fonts.load('600 16px "Geist Mono"');await document.fonts.load('400 16px Geist');});
  assert(await page.evaluate(()=>Array.from(document.fonts).filter(f=>/Geist/.test(f.family)).every(f=>f.status==='loaded')&&Array.from(document.fonts).some(f=>f.family.includes('Geist Mono'))),'self-hosted typefaces loaded');
  assert.match(await page.locator('.name-block h1').evaluate(el=>getComputedStyle(el).fontFamily),/Geist Mono/);
@@ -23,7 +23,7 @@ try{
  const canvas=page.locator('.ball-canvas').first();await page.waitForTimeout(200);
  assert(await canvas.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v!==0)));
  assert.equal(await page.locator('.agent-workspace,.merge-slot,.decision-controls').count(),0,'retired interaction removed');
- assert(await page.locator('.portrait').evaluate(el=>el.clientWidth>=110),'larger portrait');
+ assert(await page.locator('.portrait').evaluate(el=>{const r=el.getBoundingClientRect();return r.height>=110&&Math.abs(r.width/r.height-.75)<.015&&getComputedStyle(el).borderTopWidth==='0px';}),'large borderless portrait at native aspect ratio');
  assert.equal(await page.locator('.name-block .caret').count(),0,'no idle identity caret');
  assert(await page.locator('.hero-links a').first().isVisible(),'real action available during build');
  await page.mouse.move(32,300);await page.mouse.move(200,340,{steps:12});
@@ -73,6 +73,7 @@ try{
  await right.click();
  await page.getByRole('button',{name:'Rotate left',exact:true}).first().click();
  await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.frontPhase==='aligned');
+ await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await page.waitForFunction(()=>{const r=document.querySelector('.home .intro-copy')?.getBoundingClientRect();return r&&r.bottom>100&&r.top<innerHeight;});
  await page.evaluate(()=>{window.routeFrames=[];window.routeBall=document.querySelector('.persistent-ball canvas');window.routeInput=document.querySelector('.hidden-shell input');window.addEventListener('portfolio-route-frame',()=>{const d=document.documentElement.dataset.routeTransition,cut=document.querySelector('[data-route-cut]');if(d&&cut)window.routeFrames.push({d,clip:cut.style.clipPath,opacity:Number(getComputedStyle(cut).opacity)});});});
  await page.getByRole('link',{name:'local AI',exact:true}).click();
  await page.locator('.ai-page').waitFor();await page.waitForFunction(()=>!document.documentElement.dataset.routeTransition);assert(await page.evaluate(()=>window.routeFrames.some(f=>f.d==='out')&&window.routeFrames.some(f=>f.d==='in')&&window.routeFrames.every(f=>f.opacity===1)&&window.routeBall===document.querySelector('.persistent-ball canvas')&&window.routeInput===document.querySelector('.hidden-shell input')),'route blocks assemble with no opacity fade and retain shared objects');

@@ -28,8 +28,12 @@ export function glyphStyle(strength:number){
  return {glyph,alpha:Math.min(.94,.95*Math.sqrt(strength))* (glyph===2?.73:1)};
 }
 
-/** Stable integer lattice occupancy. Do not alter the sphere's glyph spacing. */
+/** Ordered nested lattice: checker cells at the center, every second
+ * checker row in the middle, and alternating cells on those rows at the edge.
+ * No random sampling, phase drift or changes to the sphere grid. */
 export function trailCellOccupied(x:number,y:number,strength:number){
- const grain=((Math.imul(x+1,73856093)^Math.imul(y+1,19349663))>>>0)%100;
- return grain<(strength>=.59?42:strength>=.28?30:20);
+ if((x+y)&1)return false;
+ if(strength>=.59)return true;
+ if(y&1)return false;
+ return strength>=.28||((x/2+y/2)&1)===0;
 }

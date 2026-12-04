@@ -13,9 +13,9 @@ export function drawSurface(ctx:CanvasRenderingContext2D,surface:AsciiSurface,x:
  ctx.restore();
 }
 
-/** During the return camera movement the shell is ray-cast in object space.
- * The last part blends to the complete saved raster (including answer text). */
-export function drawReturningSphere(ctx:CanvasRenderingContext2D,surface:AsciiSurface,q:number[],x:number,y:number,radius:number,opacity:number,ink:string,accent:string,dark:boolean,w:number,h:number){
+/** The same shell is ray-cast in object space in both camera directions.
+ * Near the saved pose the complete captured surface preserves its answer text. */
+export function drawTransitionSphere(ctx:CanvasRenderingContext2D,surface:AsciiSurface,q:number[],x:number,y:number,radius:number,opacity:number,ink:string,accent:string,dark:boolean,w:number,h:number){
  if(opacity<=0||radius<=0)return;
  const size=Math.max(4,Math.min(radius*.20,surface.size*radius/surface.radius)),cw=size*surface.cellWidth/surface.size,ch=size*1.14;
  const [a,b,c,d]=q;

@@ -7,15 +7,15 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   for(const offscreen of [false,true]){
    const page=await browser.newPage({viewport,isMobile:touch,hasTouch:touch,reducedMotion:'reduce'});
    await page.goto(base);const avatar=page.locator('.portrait');await avatar.waitFor();await avatar.evaluate(img=>img.decode());await page.evaluate(()=>document.fonts.ready);
-   const measure=img=>{const r=img.getBoundingClientRect(),cs=getComputedStyle(img);return {w:img.offsetWidth,h:img.offsetHeight,contentW:img.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),contentH:img.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),fit:cs.objectFit,position:cs.objectPosition,background:cs.backgroundColor,border:[cs.borderTopWidth,cs.borderRightWidth,cs.borderBottomWidth,cs.borderLeftWidth],src:img.currentSrc||img.src,y:r.top,bottom:r.bottom};};
+   const measure=img=>{const r=img.getBoundingClientRect(),cs=getComputedStyle(img);return {rectW:r.width,rectH:r.height,w:img.offsetWidth,h:img.offsetHeight,contentW:img.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),contentH:img.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom),fit:cs.objectFit,position:cs.objectPosition,background:cs.backgroundColor,border:[cs.borderTopWidth,cs.borderRightWidth,cs.borderBottomWidth,cs.borderLeftWidth],src:img.currentSrc||img.src,y:r.top,bottom:r.bottom};};
    const original=await avatar.evaluate(measure);
    if(offscreen){await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));assert(await avatar.evaluate(img=>img.getBoundingClientRect().bottom<0),'portrait must be outside viewport');}
    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-gravity',{detail:'zero'})));
    const world=page.locator('.gravity-world');await world.waitFor();
    const piece=world.locator('[data-source=portrait]');assert.equal(await piece.count(),1,'one physical portrait');
    assert.equal(await piece.getAttribute('data-offscreen'),String(offscreen));
-   assert.equal(Number(await piece.getAttribute('data-original-width')),original.w);
-   assert.equal(Number(await piece.getAttribute('data-original-height')),original.h);
+   assert(Math.abs(Number(await piece.getAttribute('data-original-width'))-original.rectW)<.1,'preserve fractional CSS-pixel width');
+   assert(Math.abs(Number(await piece.getAttribute('data-original-height'))-original.rectH)<.1,'preserve fractional CSS-pixel height');
    const image=piece.locator('img');await image.evaluate(img=>img.decode());
    const check=async()=>{
     const actual=await image.evaluate(measure);

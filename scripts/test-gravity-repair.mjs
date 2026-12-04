@@ -12,20 +12,24 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   const footer=page.locator('.site-footer'),input=footer.locator('.hidden-shell input'),world=page.locator('.gravity-world');
   const run=async cmd=>{await input.fill(cmd);await input.press('Enter');};
   await run('pwd');const font=await input.evaluate(el=>{const c=getComputedStyle(el);return [c.fontFamily,c.fontSize,c.lineHeight,c.fontWeight];});for(const selector of ['.shell-command','.shell-response pre','.footer-prompt','.shell-measure','.shell-underline']){const actual=await footer.locator(selector).first().evaluate(el=>{const c=getComputedStyle(el);return [c.fontFamily,c.fontSize,c.lineHeight,c.fontWeight];});assert.deepEqual(actual,font,'same terminal type metrics: '+selector);}
-  await run('clear');await input.scrollIntoViewIfNeeded();await input.evaluate(el=>{window.originalShell=el;window.originalFooter=el.closest('footer');});
+  await run('help');await input.scrollIntoViewIfNeeded();await input.evaluate(el=>{window.originalShell=el;window.originalFooter=el.closest('footer');});
   const before=await footer.boundingBox(),documentHeight=await page.evaluate(()=>document.documentElement.scrollHeight);
   await run('gravity zero');await world.waitFor();
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.site-footer')).position==='fixed');
-  assert(await footer.isVisible());assert(await input.isVisible());assert.equal((await footer.boundingBox()).height,before.height);assert.equal(await world.getAttribute('data-world-height'),String(documentHeight));
+  assert(await footer.isVisible());assert(await input.isVisible());assert.equal(await footer.evaluate(el=>getComputedStyle(el).boxShadow),'none','gravity does not create an opaque full-width footer slab');assert.equal(await footer.evaluate(el=>getComputedStyle(el).clipPath),'none');await page.waitForFunction(()=>document.documentElement.dataset.gravityDock==='compact');const compact=await footer.boundingBox();assert(compact.height<before.height&&compact.height<85,'history folds into a compact command row');assert.equal(await footer.locator('.gravity-transcript').evaluate(el=>el.getBoundingClientRect().height),0);assert.equal(await world.getAttribute('data-world-height'),String(documentHeight));
   assert(await input.evaluate(el=>el===window.originalShell&&el.closest('footer')===window.originalFooter),'live original terminal and footer');
   assert.equal(await world.locator('[data-source=footer-prompt],[data-source=shell-response],[data-source=shell-history-entry]').count(),0,'footer is never captured as a falling object');
   const scroll=await page.evaluate(()=>scrollY);
-  await run('pwd');assert.match(await page.locator('.gravity-bar').innerText(),/\/home\/eric|~|eric/);
+  await page.waitForFunction(()=>{const o=document.querySelector('.gravity-orbit');return o?.dataset.phase==='settled'&&o.dataset.painted==='true';});
+  const orbitFits=()=>page.evaluate(()=>{const o=document.querySelector('.gravity-orbit'),c=o.querySelector('canvas'),v=visualViewport,d=o.dataset,r=Number(d.radius),x=Number(d.x),y=Number(d.y),box=c.getBoundingClientRect(),footer=document.querySelector('.site-footer').getBoundingClientRect(),bar=document.querySelector('.gravity-bar').getBoundingClientRect();return {fit:Math.abs(box.width-o.clientWidth)<1&&Math.abs(box.height-o.clientHeight)<1&&x-r>=-1&&x+r<=innerWidth+1&&y-r>=bar.bottom-1&&y+r<=footer.top+1,ring:Number(c.dataset.ringTyped),q:c.dataset.q};});
+  assert((await orbitFits()).fit,'orbit canvas and sphere share the live viewport and clear the command dock');
+  if(touch){for(const height of [480,740,700]){await page.setViewportSize({width:390,height});await page.waitForFunction(()=>document.querySelector('.gravity-orbit')?.dataset.phase==='settled');await page.waitForTimeout(500);assert((await orbitFits()).fit,'phone keyboard-height change keeps the orbital ball in the available viewport');assert(await input.evaluate(el=>el===window.originalShell));}}
+  await page.waitForFunction(y=>Math.abs(scrollY-y)<1,scroll);await run('pwd');assert.match(await page.locator('.gravity-bar').innerText(),/\/home\/eric|~|eric/);
   await run('gravity moon');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='moon');
   await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY-260)<1);
   await run('gravity aus');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='reverse');
   await input.fill('draft');await input.press('ArrowUp');assert.equal(await input.inputValue(),'gravity aus');await input.press('ArrowUp');assert.equal(await input.inputValue(),'gravity moon');await input.press('ArrowDown');assert.equal(await input.inputValue(),'gravity aus');await input.press('ArrowDown');assert.equal(await input.inputValue(),'draft');
-  assert.equal((await footer.boundingBox()).height,before.height,'command history cannot expand footer');
+  assert.equal((await footer.boundingBox()).height,compact.height,'command history cannot expand the compact dock');
   await run('gravity zero');await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY)<1);
   assert.equal(await page.evaluate(()=>scrollY),scroll,'commands do not scroll underlying document');
   await world.evaluate(el=>{
@@ -50,7 +54,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   assert(record.complete&&record.exact&&record.restored===count,'every body restored to exact original position');
   assert.equal(await page.locator('.gravity-repair-cursor').count(),0);
   assert(await input.evaluate(el=>el===window.originalShell),'shell survives repair');
-  assert.notEqual(await footer.evaluate(el=>getComputedStyle(el).position),'fixed');
+  assert.notEqual(await footer.evaluate(el=>getComputedStyle(el).position),'fixed');assert.equal(await footer.getAttribute('data-dock-phase'),null);assert(await footer.locator('.gravity-transcript').evaluate(el=>el.getBoundingClientRect().height>0),'history restored');
   await footer.locator('.shell-response a[href="#/writing/.dream"]').waitFor();assert.match(await footer.locator('.shell-response').innerText(),/cat \.dream/);
   assert.notEqual(await page.locator('html').evaluate(el=>el.style.overflow),'hidden');
   await page.emulateMedia({reducedMotion:'reduce'});

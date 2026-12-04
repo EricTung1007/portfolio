@@ -9,7 +9,7 @@
 .portrait-wrap{position:relative;display:block;flex:0 0 auto;overflow:hidden;align-self:flex-start;padding:0;border:0;background:none;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .portrait-wrap:hover:not(:disabled){background:none}
 .portrait-wrap:focus-visible{outline-offset:3px}
-.portrait-wrap .portrait,.portrait-wrap .portrait-son,.portrait-wrap .portrait-selected{object-fit:contain;object-position:50% 50%;background:#d9d9d9;border:1px solid var(--line);display:block;image-rendering:auto}
+.portrait-wrap .portrait,.portrait-wrap .portrait-son,.portrait-wrap .portrait-selected{object-fit:contain;object-position:50% 50%;background:transparent;border:0;display:block;image-rendering:auto}
 .portrait-son,.portrait-selected{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
 /* Footer details */
@@ -95,3 +95,7 @@
 .name-block h1.identity-name{font-size:min(clamp(28px,3.8vw,54px),13.5cqw)}
 @media(max-width:800px){.name-block h1.identity-name{font-size:min(clamp(27px,6.3vw,44px),13.5cqw)}}
 @media(max-width:420px){.name-block h1.identity-name{font-size:min(clamp(24px,6.4vw,34px),13.5cqw)}}
+
+/* Preserve the visible portrait's height and native 3:4 frame, rather than letterbox it in a square. All three assets share this frame. */
+.portrait-wrap .portrait{width:auto;aspect-ratio:3/4;max-width:none}
+.portrait-wrap .portrait-son,.portrait-wrap .portrait-selected{width:100%;height:100%}

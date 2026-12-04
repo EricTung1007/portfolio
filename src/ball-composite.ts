@@ -2,7 +2,8 @@
 // ASCII surface for scene captures. Text protection never replaces a CSS image.
 type Cut={x:number;y:number;width:number;height:number};
 export type TrailGlyph=Cut&{glyph:string;alpha:number;color:string;fontSize:number};
-type Frame={raw:HTMLCanvasElement;cuts:Cut[];trail:TrailGlyph[];key:string;painted:boolean;pending:boolean};
+export type TrailGuard={cx:number;cy:number;cw:number;ch:number;keys:Set<string>};
+type Frame={raw:HTMLCanvasElement;cuts:Cut[];trail:TrailGlyph[];guard?:TrailGuard;key:string;painted:boolean;pending:boolean};
 const frames=new WeakMap<HTMLCanvasElement,Frame>();
 function frame(canvas:HTMLCanvasElement):Frame{
  let f=frames.get(canvas);
@@ -26,15 +27,16 @@ function present(canvas:HTMLCanvasElement,f:Frame,returning=false){
  if(returning||!document.documentElement.dataset.ballSummon){
   // Each incoming trail cell overwrites one terminal cell, not a second layer
   // of translucent glyphs. The immutable backing still owns the original.
-  for(const cell of f.trail)ctx.fillRect(cell.x,cell.y,cell.width,cell.height);
+  const g=f.guard,trail=g?f.trail.filter(cell=>!g.keys.has(Math.round((cell.x+cell.width/2-g.cx)/g.cw)+','+Math.round((cell.y+cell.height/2-g.cy)/g.ch))):f.trail;
+  for(const cell of trail)ctx.fillRect(cell.x,cell.y,cell.width,cell.height);
   ctx.globalCompositeOperation='source-over';ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const cell of f.trail){ctx.font='600 '+cell.fontSize+'px "Geist Mono", "SFMono-Regular", Consolas, monospace';ctx.fillStyle=cell.color;ctx.globalAlpha=cell.alpha;ctx.fillText(cell.glyph,cell.x+cell.width/2,cell.y+cell.height/2,cell.width*1.02);}
+  for(const cell of trail){ctx.font='600 '+cell.fontSize+'px "Geist Mono", "SFMono-Regular", Consolas, monospace';ctx.fillStyle=cell.color;ctx.globalAlpha=cell.alpha;ctx.fillText(cell.glyph,cell.x+cell.width/2,cell.y+cell.height/2,cell.width*1.02);}
   ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-out';for(const cut of f.cuts)ctx.fillRect(cut.x,cut.y,cut.width,cut.height);
  }
  canvas.dataset.trailCells=String(document.documentElement.dataset.ballSummon?0:f.trail.length);
  ctx.restore();canvas.dataset.composite='synchronous';canvas.dataset.compositeFrame=String((Number(canvas.dataset.compositeFrame)||0)+1);
 }
-export function publishBallFrame(canvas:HTMLCanvasElement){const f=frame(canvas);f.painted=true;present(canvas,f);}
+export function publishBallFrame(canvas:HTMLCanvasElement,guard?:TrailGuard){const f=frame(canvas);f.guard=guard;f.painted=true;present(canvas,f);}
 export function setBallCuts(canvas:HTMLCanvasElement,cuts:Cut[]){
  const f=frame(canvas),key=cuts.map(c=>[c.x,c.y,c.width,c.height].map(n=>Math.round(n*2)/2).join(',')).join(';');
  if(f.key===key)return;f.key=key;f.cuts=cuts;

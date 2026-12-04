@@ -9,10 +9,10 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C01 | Work homepage, identity, current role, projects, experience, publications, education, CV | App, data, localization | browser smoke, public CV audit |
 | C02 | English/Traditional Chinese, light/dark, platform filename, favicon | App, hidden-layer, platform-filename | localization + browser smoke |
 | C03 | Profile/eng/care/research builders; one persistent cursor per agent, sequential visible task queue, continuous viewport-relative steering and typing while scrolling, visible-backlog and velocity-based catch-up up to 20x, collision-aware corner parking, pause/resume, departure only after all assigned work | build-text, build-agents | build-agents and hidden-polish; visual pacing review |
-| C04 | Aligned portrait, repeatable 60 ms afterimage after real ball use, single-click/tap or keyboard distinct selected portrait and reversible Che-Hao,Tung / 董哲豪 name rewrite | profile-identity, portrait-memory | hidden-polish Chromium/WebKit |
+| C04 | Aligned portrait, repeatable 60 ms afterimage after real ball use, single-click/tap or keyboard distinct selected portrait and borderless native-ratio images and reversible Eric Tung / localized real name rewrite | profile-identity, portrait-memory | hidden-polish Chromium/WebKit |
 | C05 | English identity negation, full lowercase `a nurse` / `an engineer` phrase scramble, including article, fixed phrase origin | role-scramble, profile-identity | pure checks + hidden-polish |
 | C06 | Real ray-cast ASCII eight ball, drag, keyboard, inertia, resize, oracle and A/B roll | eight-ball, ball-behavior, ball-state | ball behavior + smoke; shared state across 2D/3D remains bounded |
-| C23 | Enlarged exact-center fixed viewport eight ball (43% background, inference motor), empty window below identity controls illumination and interaction, AI transcript depth, tilted scroll rotation, foreground protection clipped to real visible text, matching trail opacity, double-click/tap face alignment and cross-route continuity | persistent-ball, ball-scroll, eight-ball | pure quaternion checks and persistent-ball Chromium/WebKit; visual review pending |
+| C23 | Enlarged exact-center fixed viewport eight ball (43% background, right-tilted idle motor, upright generation window, protected-shell token flow), empty window below identity controls illumination and interaction, AI transcript depth, tilted scroll rotation, foreground protection clipped to real visible text, matching trail opacity, double-click/tap face alignment and cross-route continuity | persistent-ball, ball-scroll, eight-ball | pure quaternion checks and persistent-ball Chromium/WebKit; visual review pending |
 | C07 | Sparse global cursor trace on the ball lattice, single-cell overwrite, fall under gravity, fade and protection of readable content | cursor-trace, trace-field, trace-motion, trace-protection | unit + gravity zoom; inspect orbit/scene overlap |
 | C22 | Shared physical footer input and dock, chronological command/reply history across routes, authored `eric@local` transmissions and `eric@ai` conversation, live model stream vs verified records | terminal-notices, terminal-transmission, hidden-terminal, ChatPanel | pure timing + terminal-transmission browsers; real GPU pending |
 | C08 | Single-line footer shell, one real caret, selection, draft, arrows, Tab, repeated Ctrl+R, IME, clear/exit | hidden-terminal, shell-history | hidden-polish, repair tests |
@@ -21,14 +21,14 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C11 | Motion permission on initial user gesture, tilt, retry/denial, orientation mapping | gravity-sensor, gravity-world | permission emulation; physical phone pending |
 | C12 | Repair by profile, eng, care, research and eric himself; exact placement and off-screen cues | gravity-repair, gravity-world | pure plan, repair browsers |
 | C13 | Space ball moves from actual source, ring grows/retracts, same pose and reading | orbit-transition, ball-state, gravity-world | pure interpolation + zoom browsers; visual review |
-| C14 | ASCII 8-ball billiards: CPU/local 2P, rules, pocket call, foul reason, aim, touch, nudge, save | billiards-engine, billiards-camera, billiards | unit + responsive + smoke; approximate 2D physics |
+| C14 | ASCII 8-ball billiards (bidirectional 3D alignment to upright 8): CPU/local 2P, rules, pocket call, foul reason, aim, touch, nudge, save | billiards-engine, billiards-camera, billiards | unit + responsive + smoke; approximate 2D physics |
 | C15 | Reversible ASCII zoom, character-surface morph, interruption/exit | billiards-transition, ascii-snapshot, secret-scenes | zoom tests; perceptual continuity manual; gravity-to-billiards handoff |
 | C16 | D20 exploded oracle, original live canvas cut at its current facing and center, pointer/keyboard, face selection, reversible close | oracle-split, secret-scenes | smoke; face/exit/rapid controls visual review |
 | C17 | Weekly full-text search, highlight/snippet, keyboard selection and route return | App, posts | smoke |
 | C18 | Article Markdown, responsive tables, line-numbered code/copy/expand, sources, resume | article-body, markdown, hidden-layer | smoke + markdown; semantic anchors not implemented |
 | C19 | Local AI autofocus, initial guide and optional model controls, profile records and WebGPU LFM3, cache/capability, worker fallback, real stream glyphs, cancel/unload | ChatPanel, hooks, chat-engine, llm.worker | pure/filter/context and profile smoke; actual GPU pending |
 | C20 | Build metadata/provenance and executable historical snapshots | build-history, secret-scenes, secret-worlds | build + smoke; loaded-frame handoff visual review |
-| C21 | Recovery, reduced motion, focus ownership, stable scene cleanup | App, secret-scenes, gravity-world | smoke/repair/zoom; real devices pending |
+| C21 | Recovery, reduced motion, focus ownership, interrupted route assembly, scene ownership and cleanup | App, route-assembly, secret-scenes, gravity-world | [transition contract and matrix](TRANSITIONS.md), smoke/repair/zoom; real devices pending |
 
 ## Discovery index (29 registered entries)
 
@@ -41,7 +41,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | 05 | dream | `cat .dream`; seven linked stars, explored edges | secret-worlds; smoke |
 | 06 | morse | `morse`, `cat .morse`; real HELLO timing, pause/background/stop/reduced | secret-worlds; polish |
 | 07 | history | `time travel`, `cat .history`; real historical builds and revision scroll | C20 |
-| 08 | portrait | real ball interaction then return; double-click/tap or Enter toggles covered portrait and rewrites identity | C04-C05 |
+| 08 | portrait | real ball interaction then return; single-click/tap or Enter toggles covered portrait and rewrites identity | C04-C05 |
 | 09 | handover | `sbar` / type sbar; structured handover dialog | hidden-layer; polish |
 | 10 | instrument | `instrument` / hold d over ball; quaternion/angular metrics | hidden-layer/eight-ball; smoke |
 | 11 | platform | triple-click brand / `uname`; browser-reported platform vs inferred suffix | hidden-layer/platform-filename; smoke |

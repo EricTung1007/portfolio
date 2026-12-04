@@ -617,3 +617,6 @@ html:not([data-gravity]) .site-footer[data-session=ai]{max-height:calc(var(--app
 @media(max-width:480px){html:not([data-gravity]) .site-footer>.footer-links{gap:4px 9px}html:not([data-gravity]) .site-footer>.footer-details{margin-left:0}}
 /* Do not clip the travelling prompt while it is interpolating into the dock. */
 html:not([data-gravity]) .site-footer[data-session=ai]:has(.shared-prompt-row[data-transitioning=true]){overflow:visible}
+
+.build-agent-cursor[data-parked=true] b{margin-top:0;align-self:center}
+.build-agent-cursor[data-parked=true]{align-items:center}

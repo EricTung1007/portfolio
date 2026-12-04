@@ -158,6 +158,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const cx=(orbitGeometry?.x??w/2)+p.x+rx,cy=(orbitGeometry?.y??h*(persistent?.5:.49))+p.y+ry+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055)*(orbitGeometry?.ring??1):0);displayCenter.current={x:cx,y:cy};c!.dataset.ballCenterX=String(cx);c!.dataset.ballCenterY=String(cy);
    const size=isInstrument&&!persistent?clamp(R/16,6.0,12):orbital&&orbitGeometry?clamp(R/15,6.0,9.6):clamp(w/91,6.0,9.6);
    ctx.font='600 '+size+'px '+textureFont;const cw=ctx.measureText('M').width,ch=size*1.14;ctx.textAlign='center';ctx.textBaseline='middle';
+   if(persistent){c!.dataset.gridSize=String(size);c!.dataset.gridWidth=String(cw);c!.dataset.gridHeight=String(ch);c!.dataset.gridOriginX=String(rect.left+cx);c!.dataset.gridOriginY=String(rect.top+cy);}
    // Ray-cast every terminal character cell onto the visible hemisphere. The white
    // disc and number eight are evaluated in object space after inverse quaternion rotation.
    const glyphs=f.glyphs;

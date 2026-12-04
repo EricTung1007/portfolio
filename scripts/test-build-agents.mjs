@@ -30,6 +30,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert(during.samples.some(s=>s.scrolling==='true'&&s.count>during.initial),'typing advances during scroll');assert(during.samples.every(s=>s.y>=0&&s.y<650),'cursor stays in viewport while following work');assert(await agent.evaluate(el=>el===window.engPointer));
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
   await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='waiting');
+  for(const width of [1080,390,320,1080]){await page.setViewportSize({width,height:650});await page.waitForTimeout(150);const parked=await agent.evaluate(el=>{const r=el.getBoundingClientRect(),h=document.querySelector('.site-header').getBoundingClientRect();return getComputedStyle(el).visibility==='hidden'||(r.left>=0&&r.right<=innerWidth+1&&r.top>=h.bottom&&r.bottom<=innerHeight);});assert(parked,'idle parking stays clear of header and viewport edges');}
   const offscreen=await detail.getAttribute('data-build-phase');if(offscreen!=='done'){const partial=await detail.locator('.build-typed').textContent();await page.waitForTimeout(300);assert.equal(await detail.locator('.build-typed').textContent(),partial,'offscreen work pauses');}
   await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-170,behavior:'instant'}));
   await page.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='done');

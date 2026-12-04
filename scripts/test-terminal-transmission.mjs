@@ -15,7 +15,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.waitForTimeout(350);assert.equal(await notice.getAttribute('data-progress'),'0.0000','offscreen notice waits');
   await input.scrollIntoViewIfNeeded();await input.fill('draft');
   await page.waitForFunction(()=>{const n=document.querySelector('.site-footer .terminal-notice');return n&&+n.dataset.progress>.1&&+n.dataset.progress<.8;});
-  const h=await footer.evaluate(e=>e.offsetHeight),doc=await page.evaluate(()=>document.documentElement.scrollHeight);
+  const h=await footer.evaluate(e=>e.offsetHeight),doc=await page.evaluate(()=>document.documentElement.scrollHeight);await footer.locator('.build-toggle').evaluate(el=>{window.sharedCopyright=el;});
   const progress=Number(await notice.getAttribute('data-progress'));
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await page.waitForTimeout(250);
   const paused=await notice.getAttribute('data-progress');await page.waitForTimeout(400);assert.equal(await notice.getAttribute('data-progress'),paused,'offscreen delivery pauses');
@@ -30,7 +30,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.locator('.site-header nav a[href="#/chat"]').click();
   const chat=page.locator('.ai-terminal');await chat.waitFor();await chat.locator('.terminal-notice').first().waitFor({state:'attached'});
   assert.equal(await chat.locator('.terminal-notice[data-phase=sent]').count(),2,'same already delivered messages on AI route');
-  await page.waitForFunction(()=>document.querySelector('.site-footer')?.dataset.session==='ai'&&!document.querySelector('.site-footer input')?.disabled);assert(await input.evaluate(el=>el===window.sharedInput),'same physical input across routes');assert(await input.evaluate(el=>Math.abs(el.getBoundingClientRect().width-window.sharedInputWidth)<1&&Math.abs(el.getBoundingClientRect().left-window.sharedInputX)<1),'same input window dimensions');assert.equal(await footer.locator('.shell-prompt-name').innerText(),'eric@ai >');await input.fill('Who is Eric?');await input.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('.site-footer')?.dataset.session==='ai'&&!document.querySelector('.site-footer input')?.disabled);assert(await input.evaluate(el=>el===window.sharedInput),'same physical input across routes');assert(await input.evaluate(el=>Math.abs(el.getBoundingClientRect().width-window.sharedInputWidth)<1&&Math.abs(el.getBoundingClientRect().left-window.sharedInputX)<1),'same input window dimensions');assert.equal(await footer.locator('.shell-prompt-name').innerText(),'eric@ai >');await page.waitForFunction(()=>!document.querySelector('.shared-prompt-row')?.hasAttribute('data-transitioning'));assert(await footer.locator('.build-toggle').evaluate(el=>el===window.sharedCopyright&&el.getBoundingClientRect().bottom<=innerHeight+1),'same visible copyright in AI');await input.fill('Who is Eric?');await input.press('Enter');
   await chat.locator('.rpg-message.assistant').waitFor();assert.match(await chat.locator('.rpg-message.assistant .terminal-sender').innerText(),/eric@ai/);assert.equal(await chat.locator('.rpg-message.assistant .terminal-source').innerText(),'[record]');
   assert.equal(await chat.locator('.rpg-message.assistant p').evaluate(e=>getComputedStyle(e).fontSize),await input.evaluate(e=>getComputedStyle(e).fontSize));
   assert.equal(await footer.locator('.terminal-composer .caret').count(),1);await page.screenshot({path:'artifacts/ui/terminal-ai-'+name+'.png'});

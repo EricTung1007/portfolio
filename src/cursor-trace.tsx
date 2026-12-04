@@ -18,24 +18,44 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   const atlas=document.createElement('canvas'),a=atlas.getContext('2d');if(!a)return;
   const cells=new Map<string,Cell>();let frame=0,last:{x:number;y:number;t:number;speed:number;scale:number}|null=null,tileX=CELL_X,tileY=CELL_Y,dpr=1,disposed=false;
   let maskDirty=true,protectedLines:DOMRect[]=[],lastFrame=0,oldCamera=0,world:HTMLElement|null=null;
+  let cellX=CELL_X,cellY=CELL_Y,originX=0,originY=0,gridSize=14,gridKey='';
   const syncWorld=()=>{const next=document.querySelector<HTMLElement>('.gravity-world');if(next!==world){const camera=Number(next?.dataset.camera??0);for(const c of cells.values()){if(c.physical){c.y-=oldCamera;}if(next){c.y+=camera;c.physical=true;}else{c.physical=false;c.vx=0;c.vy=0;}}world=next;oldCamera=camera;maskDirty=true;}return world;};
   const invalidate=()=>{maskDirty=true;};
   const clear=()=>{cancelAnimationFrame(frame);frame=0;cells.clear();last=null;lastFrame=0;ctx.clearRect(0,0,innerWidth,innerHeight);canvas.dataset.cells='0';canvas.dataset.rings='0';canvas.dataset.brushWidth='0';};
   const resize=()=>{invalidate();clear();dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
-   tileX=Math.round(CELL_X*dpr);tileY=Math.round(CELL_Y*dpr);atlas.width=tileX*GLYPHS.length;atlas.height=tileY;
-   a.font='500 '+Math.round(14*dpr)+'px "Geist Mono", monospace';a.textAlign='center';a.textBaseline='middle';a.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--trace-ink').trim()||'#292929';
-   GLYPHS.forEach((g,i)=>a.fillText(g,i*tileX+tileX/2,tileY*.49));
+   gridKey='';syncGrid();
   };
+  // Read the real projected sphere lattice, including fractional pixel spacing.
+  // The center of every trail glyph coincides with a sphere grid intersection.
+  function syncGrid(){
+   const ball=document.querySelector<HTMLCanvasElement>('.persistent-ball .ball-canvas'),g=ball?.dataset;
+   const x=Number(g?.gridWidth),y=Number(g?.gridHeight),size=Number(g?.gridSize),ox=Number(g?.gridOriginX),oy=Number(g?.gridOriginY);
+   if(!(x>0&&y>0&&size>0&&Number.isFinite(ox+oy)))return;
+   const mod=(n:number,d:number)=>((n%d)+d)%d;
+   const left=mod(ox-x/2,x),top=mod(oy-y/2,y);
+   const key=[x,y,size,left,top,dpr].map(v=>v.toFixed(4)).join('|');
+   if(key===gridKey)return;
+   if(gridKey&&!world){
+    const old=[...cells.values()];cells.clear();
+    for(const c of old){const i=Math.round((c.x+cellX/2-left-x/2)/x),j=Math.round((c.y+cellY/2-top-y/2)/y),k=i+','+j;
+     const next={...c,x:left+i*x,y:top+j*y},previous=cells.get(k);if(!previous||previous.birth<next.birth)cells.set(k,next);}
+   }
+   gridKey=key;cellX=x;cellY=y;gridSize=size;originX=left;originY=top;
+   tileX=Math.max(1,Math.ceil(cellX*dpr));tileY=Math.max(1,Math.ceil(cellY*dpr));atlas.width=tileX*GLYPHS.length;atlas.height=tileY;
+   a!.font='600 '+(gridSize*dpr)+'px "Geist Mono", "SFMono-Regular", Consolas, monospace';a!.textAlign='center';a!.textBaseline='middle';a!.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--trace-ink').trim()||'#292929';
+   GLYPHS.forEach((glyph,i)=>a!.fillText(glyph,i*tileX+tileX/2,tileY/2,cellX*dpr*1.02));
+   canvas.dataset.gridSize=String(gridSize);canvas.dataset.gridWidth=String(cellX);canvas.dataset.gridHeight=String(cellY);canvas.dataset.gridOriginX=String(originX+cellX/2);canvas.dataset.gridOriginY=String(originY+cellY/2);
+  }
   function draw(now:number){
-   frame=0;ctx.clearRect(0,0,innerWidth,innerHeight);let rings=0,displacement=0,velocity=0;
-   const active=syncWorld(),camera=Number(active?.dataset.camera??0),gx=Number(active?.dataset.gravityX??0),gy=Number(active?.dataset.gravityY??0),floor=Number(active?.dataset.floor??innerHeight)-CELL_Y,ceiling=Number(active?.dataset.ceiling??0),dt=lastFrame?Math.min(.05,(now-lastFrame)/1000):0;lastFrame=now;oldCamera=camera;
+   frame=0;syncGrid();ctx.clearRect(0,0,innerWidth,innerHeight);let rings=0,displacement=0,velocity=0;
+   const active=syncWorld(),camera=Number(active?.dataset.camera??0),gx=Number(active?.dataset.gravityX??0),gy=Number(active?.dataset.gravityY??0),floor=Number(active?.dataset.floor??innerHeight)-cellY,ceiling=Number(active?.dataset.ceiling??0),dt=lastFrame?Math.min(.05,(now-lastFrame)/1000):0;lastFrame=now;oldCamera=camera;
    for(const [key,c] of cells){
     const age=now-c.birth,style=glyphStyle(agedStrength(c.strength,age));
     if(!style||age>=LIFETIME){cells.delete(key);continue;}
-    if(active){const y=c.y;moveTrace(c,dt,gx,gy,Math.max(0,innerWidth-CELL_X),floor,ceiling);displacement+=Math.abs(c.y-y);velocity+=c.vy;}
+    if(active){const y=c.y;moveTrace(c,dt,gx,gy,Math.max(0,innerWidth-cellX),floor,ceiling);displacement+=Math.abs(c.y-y);velocity+=c.vy;}
     if(style.glyph===0)rings++;
     ctx.globalAlpha=style.alpha;
-    ctx.drawImage(atlas,style.glyph*tileX,0,tileX,tileY,c.x,c.y-camera,CELL_X,CELL_Y);
+    ctx.drawImage(atlas,style.glyph*tileX,0,tileX,tileY,c.x+(cellX-tileX/dpr)/2,c.y-camera+(cellY-tileY/dpr)/2,tileX/dpr,tileY/dpr);
    }
    ctx.globalAlpha=1;
    if(maskDirty||active||document.documentElement.dataset.secretScene){protectedLines=protectedRects();maskDirty=false;}
@@ -48,22 +68,23 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   }
   function stamp(px:number,py:number,now:number,scale:number){
    const active=syncWorld(),camera=Number(active?.dataset.camera??0),rx=RADIUS_X*scale,ry=RADIUS_Y*scale;
-   const minX=Math.max(0,Math.floor((px-rx)/CELL_X)),maxX=Math.min(Math.ceil(innerWidth/CELL_X)-1,Math.floor((px+rx)/CELL_X));
-   const minY=Math.max(0,Math.floor((py-ry)/CELL_Y)),maxY=Math.min(Math.ceil(innerHeight/CELL_Y)-1,Math.floor((py+ry)/CELL_Y));
+   const minX=Math.max(-1,Math.floor((px-rx-originX)/cellX)),maxX=Math.min(Math.ceil(innerWidth/cellX),Math.floor((px+rx-originX)/cellX));
+   const minY=Math.max(-1,Math.floor((py-ry-originY)/cellY)),maxY=Math.min(Math.ceil(innerHeight/cellY),Math.floor((py+ry-originY)/cellY));
    for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
-    const strength=brushStrength((x+.5)*CELL_X-px,(y+.5)*CELL_Y-py,scale);
+    const strength=brushStrength(originX+(x+.5)*cellX-px,originY+(y+.5)*cellY-py,scale);
     // A stable sparse fringe, not independently random glyphs or jitter.
     const grain=((Math.imul(x+1,73856093)^Math.imul(y+1,19349663))>>>0)%11;
     if(strength<.10||(strength<.28&&grain<3))continue;
     const key=active?'g:'+x+','+y+','+Math.floor(now/35):x+','+y,old=cells.get(key);
     if(old&&agedStrength(old.strength,now-old.birth)>strength)continue;
-    cells.delete(key);cells.set(key,{x:x*CELL_X,y:y*CELL_Y+camera,vx:0,vy:0,physical:!!active,strength,birth:now});
+    cells.delete(key);cells.set(key,{x:originX+x*cellX,y:originY+y*cellY+camera,vx:0,vy:0,physical:!!active,strength,birth:now});
     if(cells.size>MAX_CELLS){const first=cells.keys().next().value;if(first!==undefined)cells.delete(first);}
    }
   }
   const moveSample=(e:PointerEvent)=>{
    if(e.pointerType==='touch'||(e.buttons&&!document.documentElement.dataset.gravity)||document.hidden||reduced.matches||!fine.matches){last=null;return;}
    if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable],.ball-canvas')){last=null;return;}
+   syncGrid();if(!gridKey)return;
    const x=e.clientX,y=e.clientY,now=e.timeStamp>0&&Math.abs(e.timeStamp-performance.now())<1000?e.timeStamp:performance.now();
    // A new stroke starts fresh; never bridge a pause or an excluded surface.
    if(!last||now-last.t>150){last={x,y,t:now,speed:0,scale:1};return;}
@@ -88,7 +109,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   const leave=(e:PointerEvent)=>{if(!e.relatedTarget)last=null;};const visibility=()=>{if(document.hidden)clear();};const change=()=>{refresh();};
   const refresh=()=>{if(fine.matches&&!reduced.matches)resize();else{clear();canvas.width=1;canvas.height=1;}};
   refresh();const layout=new ResizeObserver(invalidate);layout.observe(document.body);
-  const mutations=new MutationObserver(invalidate);mutations.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','class','lang']});
+  const mutations=new MutationObserver(invalidate);mutations.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','class','lang','open','data-build-phase','aria-expanded']});
   window.addEventListener('scroll',invalidate,{passive:true,capture:true});
   const theme=new MutationObserver(records=>{if(records.some(r=>r.attributeName==='data-theme'))refresh();else{invalidate();last=null;syncWorld();}});theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-secret-scene','data-gravity']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
   window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerout',leave,{passive:true});window.addEventListener('resize',refresh);document.addEventListener('visibilitychange',visibility);fine.addEventListener('change',change);reduced.addEventListener('change',change);

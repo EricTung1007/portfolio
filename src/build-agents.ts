@@ -1,3 +1,4 @@
+import {protectedRects} from './trace-protection.js';
 export type Agent='profile'|'eng'|'care'|'research';
 type Point={x:number;y:number};
 type Phase='waiting'|'moving'|'typing'|'leaving';
@@ -31,7 +32,7 @@ function follow(w:Worker,t:BuildTask,now:number){
  const target=screenInsertion(t);
  if(!scrolling(now)){w.point=target;return;}
  // The worker steers through viewport space while the document moves beneath it.
- const dx=target.x-w.point.x,dy=target.y-w.point.y,d=Math.hypot(dx,dy),step=Math.min(d,24+18*speed(now));
+ const dx=target.x-w.point.x,dy=target.y-w.point.y,d=Math.hypot(dx,dy),step=Math.min(d,24+12*speed(now));
  if(d>0)w.point={x:w.point.x+dx*step/d,y:w.point.y+dy*step/d};
 }
 function ensure(w:Worker){
@@ -58,24 +59,43 @@ function beginMove(w:Worker,t:BuildTask,now:number){
  if(first){w.started=true;w.point={x:target.x<innerWidth/2?-100:innerWidth+100,y:clamp(target.y,header()+5,innerHeight-20)};}
  w.from={...w.point};w.since=now;w.duration=clamp(170+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.48,180,650)/Math.pow(speed(now),.75);
 }
-function wait(w:Worker,lang:'en'|'zh'){
+type Parking={blocked:DOMRect[];occupied:DOMRect[]};
+function park(w:Worker,lang:'en'|'zh',parking:Parking){
+ const c=ensure(w),label=lang==='zh'?labels[w.agent]:w.agent;
+ c.dataset.phase='waiting';c.dataset.flip='true';c.dataset.parked='true';c.querySelector('b')!.textContent=label+(lang==='zh'?' · 待命':' · waiting');
+ const top=Math.ceil(header()+8),right=innerWidth-8,bottom=innerHeight-8;
+ const overlaps=(a:DOMRect,b:DOMRect)=>a.left<b.right+4&&a.right>b.left-4&&a.top<b.bottom+4&&a.bottom>b.top-4;
+ const free=(box:DOMRect)=>!parking.blocked.some(b=>overlaps(box,b))&&!parking.occupied.some(b=>overlaps(box,b));
+ // Prefer a tidy right-edge stack, then the left edge, then interior gaps.
+ // Use actual measured glyph/label dimensions, not desktop-only constants.
+ let found:DOMRect|null=null;
+ for(const compact of [false,true]){
+  c.dataset.parkCompact=String(compact);
+  if(compact)c.querySelector('b')!.textContent=label;
+  const wdt=c.offsetWidth,hgt=c.offsetHeight;
+  const xs=[right-wdt,8,...Array.from({length:Math.max(0,Math.floor((right-wdt-8)/48))},(_,i)=>right-wdt-(i+1)*48)];
+  for(const x of xs){if(x<8||x+wdt>right)continue;for(let y=top;y+hgt<=bottom;y+=Math.max(12,hgt+5)){const box=new DOMRect(x,y,wdt,hgt);if(free(box)){found=box;break;}}if(found)break;}
+  if(found)break;
+ }
+ if(!found){c.style.visibility='hidden';c.dataset.parked='unavailable';return;}
+ parking.occupied.push(found);c.style.visibility='visible';w.point={x:found.right-12,y:found.top-4};c.style.left=w.point.x+'px';c.style.top=w.point.y+'px';c.dataset.edge='';
+ c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(performance.now()));c.dataset.task=w.anchor?.id??'';
+}
+function wait(w:Worker,lang:'en'|'zh',parking:Parking){
  if(!w.started||!w.anchor)return;
  w.task=null;w.phase='waiting';w.last=0;
- const p=insertion(w.anchor),top=header()+5,bottom=Math.max(top,innerHeight-28);
- const edge=p.y<top?' ↑':p.y>bottom?' ↓':'';
- w.point={x:clamp(w.point.x,12,Math.max(12,innerWidth-14)),y:clamp(w.point.y,top,bottom)};
- render(w,lang,edge);
+ park(w,lang,parking);
 }
 function tick(now:number){
  frame=0;
  if(blocked()){for(const w of workers){if(w.task&&!w.task.done)w.task.paint(w.task.count,false);w.last=0;if(w.cursor)w.cursor.style.visibility='hidden';}return;}
  if(media?.matches){for(const t of tasks){if(!t.done){t.done=true;t.count=t.length;t.paint(t.length,false);}}for(const w of workers)remove(w);return;}
- let again=false;
+ let again=false,parking:Parking|null=null;
  for(const w of workers){
   const owned=[...tasks].filter(t=>t.agent===w.agent&&t.node.isConnected);
   if(!owned.length){remove(w);continue;}
   const lang=owned[0].lang,pending=owned.filter(t=>!t.done);
-  if(w.cursor)w.cursor.style.visibility='visible';
+  if(w.cursor){w.cursor.style.visibility='visible';delete w.cursor.dataset.parked;delete w.cursor.dataset.parkCompact;}
   if(w.task&&(w.task.done||!visible(w.task)||!tasks.has(w.task))){
    if(!w.task.done)w.task.paint(w.task.count,false);
    if(w.task.done&&visible(w.task)&&!scrolling(now))w.point=insertion(w.task);w.anchor=w.task;w.task=null;w.last=0;
@@ -94,7 +114,7 @@ function tick(now:number){
   if(!w.task){
    const next=pending.filter(visible).sort((a,b)=>a.node.compareDocumentPosition(b.node)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1)[0];
    if(next){beginMove(w,next,now);}
-   else{wait(w,lang);continue;}
+   else{if(!parking){parking={blocked:[...protectedRects(),...Array.from(tasks).filter(visible).map(t=>t.node.getBoundingClientRect())],occupied:workers.filter(other=>other!==w&&other.cursor&&other.phase!=='waiting').map(other=>other.cursor!.getBoundingClientRect())};}wait(w,lang,parking);continue;}
   }
   const t=w.task!;
   if(w.phase==='moving'){
@@ -126,7 +146,7 @@ function onScroll(){
  scrollYBefore=y;scrollAt=now;
  if(blocked())return;
  // A deliberate fast pass buys a short catch-up budget; a slow scroll keeps the authored cadence.
- const boost=clamp(1+Math.max(0,delta/dt-.65)*1.1,1,6);
+ const boost=clamp(1+Math.max(0,delta/dt-.65)*2.4,1,20);
  pace=Math.max(now<paceUntil?pace:1,boost);
  if(boost>1)paceUntil=now+1800;
  wake();

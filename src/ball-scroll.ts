@@ -10,7 +10,7 @@ export function scrollRotate(q:ScrollPose,pixels:number):ScrollPose{
  const out:ScrollPose=[c*a+x*w+y*d-z*b,c*b-x*d+y*w+z*a,c*d+x*b-y*a+z*w,c*w-x*a-y*b-z*d];
  const n=Math.hypot(...out)||1;return out.map(v=>v/n) as ScrollPose;
 }
-export const BALL_BACKGROUND_OPACITY=.30;
+export const BALL_BACKGROUND_OPACITY=.43;
 type Interval={top:number;bottom:number};
 /** The document's empty window moves; the object never does.
  * The actual visible overlap controls illumination and input eligibility. */

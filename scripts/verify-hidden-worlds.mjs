@@ -8,6 +8,7 @@ const dir=mkdtempSync(join(tmpdir(),'hidden-worlds-test-'));
 try{
  const build=async entry=>{const target=join(dir,entry.split('/').pop().replace(/\.ts$/,'.mjs'));execFileSync('./node_modules/.bin/esbuild',[entry,'--bundle','--platform=node','--format=esm','--outfile='+target],{stdio:'inherit'});return import(pathToFileURL(target).href);};
  const {scrollRotate,ballStageLight,BALL_BACKGROUND_OPACITY,SCROLL_REVOLUTION}=await build('src/ball-scroll.ts');const initialScrollPose=[.2,.4,.1,Math.sqrt(.79)],turnedScrollPose=scrollRotate(initialScrollPose,300),returnedScrollPose=scrollRotate(turnedScrollPose,-300);assert(turnedScrollPose.some((x,i)=>Math.abs(x-initialScrollPose[i])>.01));assert(returnedScrollPose.every((x,i)=>Math.abs(x-initialScrollPose[i])<1e-9));assert(Math.abs(Math.hypot(...turnedScrollPose)-1)<1e-10);assert(Math.abs(scrollRotate(initialScrollPose,SCROLL_REVOLUTION).reduce((sum,x,i)=>sum+x*initialScrollPose[i],0))>0.9999);const object={top:100,bottom:500},clip={top:60,bottom:750};assert.equal(ballStageLight({top:80,bottom:520},object,clip).opacity,1);assert.equal(ballStageLight({top:600,bottom:900},object,clip).opacity,BALL_BACKGROUND_OPACITY);assert.equal(ballStageLight({top:-500,bottom:0},object,clip).active,false);assert.equal(ballStageLight(null,object,clip).opacity,BALL_BACKGROUND_OPACITY);assert(!ballStageLight({top:80,bottom:520},object,{top:60,bottom:300}).active);assert(ballStageLight({top:200,bottom:550},object,clip).opacity> BALL_BACKGROUND_OPACITY);
+ const {inferenceMotor}=await build('src/ball-behavior.ts');assert(inferenceMotor(0,true,.2)>3);assert(inferenceMotor(3.8,false,.2)<3.8);assert.equal(inferenceMotor(0,false,.2),0);
  const {noticesAt,visibleGlyphs,NOTICE_SENDER}=await build('src/terminal-notices.ts');
  assert.equal(NOTICE_SENDER,'eric@local');
  const night=noticesAt(new Date(2026,4,12,1));assert.equal(night.length,2);assert.equal(night[0].id,'night:2026-05-12');assert.equal(noticesAt(new Date(2026,4,12,5)).length,1);assert.equal(noticesAt(new Date(2026,10,21,14))[0].id,'magritte:2026-11-21');
@@ -98,3 +99,4 @@ try{
  console.log('PASS reversible zoom focus, full-screen peak and continuous gravity acceleration');
  console.log('PASS billiards rules, bounded physics, spoiler gating, local memory and virtual shell');
 }finally{rmSync(dir,{recursive:true,force:true});}
+

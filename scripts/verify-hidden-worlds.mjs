@@ -20,6 +20,8 @@ try{
   assert.ok(Math.abs(aimAt(220,250,680,250,1,c.scale))<1e-8);
   assert.equal(aimAt(220,250,220,250,1,c.scale),1);
  }
+ const short=tableLayout(374,320,true);assert.equal(short.vertical,true,'portrait device stays vertical when controls leave a landscape-shaped canvas');
+ const shortCue=toScreen(short,220,250),shortRack=toScreen(short,680,250);assert.ok(shortCue.y>shortRack.y);
  let m=rack();assert.equal(m.balls.length,16);assert.equal(new Set(m.balls.map(b=>b.id)).size,16);
  for(const a of m.balls)for(const b of m.balls)if(a!==b)assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=2*R-.01);
  assert.ok(computerShot(m));assert.equal(shoot(m,0,.85),true);assert.equal(shoot(m,0,.85),false);

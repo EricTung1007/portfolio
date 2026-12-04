@@ -6,3 +6,9 @@ dist
 /public/fonts/
 
 .DS_Store
+
+# Local agent and design-tool output
+.agents/
+.taste-skill/
+skills-lock.json
+artifacts/

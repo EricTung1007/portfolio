@@ -216,8 +216,8 @@ Short version:
 | `public/admin/` | Content editor config |
 | `scripts/test-*.mjs` | Node checks. CI runs them. |
 
-`.agents/` and `.taste-skill/` are tooling output and agent skills.
-They are not part of the site build.
+`.agents/`, `.taste-skill/` and `skills-lock.json` are local tooling output.
+They are ignored by git and are not part of the site build.
 
 ## Hidden layer
 

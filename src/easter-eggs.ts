@@ -6,7 +6,7 @@ import {moonPhase,MOON_NAMES} from './hidden-helpers.js';
 import {deviceFilename} from './platform-filename.js';
 import {ORACLE_ANSWERS,shellReading} from './ball-behavior.js';
 type Lang='en'|'zh';
-export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument';cwd?:string;href?:string;label?:string};
+export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument';cwd?:string;href?:string;label?:string};
 export function publicChecksum(){
  // FNV-1a of the actual public record JSON, a checksum rather than a security claim.
  let h=2166136261;for(const byte of new TextEncoder().encode(JSON.stringify(knowledge))){h=Math.imul(h^byte,16777619);}
@@ -19,7 +19,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  const t=(en:string,cn:string)=>zh?cn:en;
  // The AI's factual questions are not a shell. Only exact, distinctive commands
  // or an explicit shell prompt are intercepted there.
- if(chat&&!explicit&&!['ls -a','man portfolio','cat .answer','cat .plan','cat .sig','fortune','uptime','pwd','tree','42','0x2a','gravity enabled','gravity on','gravity moon','gravity zero','cat .gravity','uname','cat .history','cat .dream','time travel','reverse gravity','gravity reverse','cat .morse','morse','sudo','billiards','billiards --8ball','pool','disassemble','disassemble 8ball','git blame','git diff --since-last-visit','ls .eggs','sbar','instrument','moon','forget','forget --confirm'].includes(q))return null;
+ if(chat&&!explicit&&!['ls -a','man portfolio','cat .answer','cat .plan','cat .sig','fortune','uptime','pwd','tree','42','0x2a','gravity enabled','gravity on','gravity moon','gravity zero','cat .gravity','uname','cat .history','cat .dream','time travel','reverse gravity','gravity reverse','gravity reset','gravity off','cat .morse','morse','sudo','billiards','billiards --8ball','pool','disassemble','disassemble 8ball','git blame','git diff --since-last-visit','ls .eggs','sbar','instrument','moon','forget','forget --confirm'].includes(q))return null;
  const virtual=virtualCommand(input,lang,cwd);if(virtual)return virtual;
  const names:Record<string,string>={'cat .plan':'plan','cat .sig':'signature','cat .gravity':'gravity','cat .morse':'morse','morse':'morse','sudo':'sudo','uname':'platform'};if(names[q])discover(names[q]);
  switch(q){
@@ -32,11 +32,12 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  case 'cat .answer':case '42':case '0x2a':return {text:t('42 = 0x2A = 101010₂\ntry grep 0x2a in weekly.','42 = 0x2A = 101010₂\n試著在週刊搜尋 0x2a。'),href:'#/writing/.answer',label:'0x2A'};
  case 'cat .plan':return {text:t('Local first. Evidence before inference.\nMake the interface respond to the hand, not a timer.\nLeave room for discovery.','本地優先。先有證據，再作推論。\n讓介面回應操作，而非計時器。\n保留探索的空間。')};
  case 'cat .sig':return {text:'FNV-1a / public profile\n'+publicChecksum()+'\n'+knowledge.projects.length+' projects · '+knowledge.experience.length+' experience records'};
- case 'cat .gravity':return {text:'g = 9.81 m/s²\ngravity enabled\ngravity moon\ngravity zero\nreverse gravity'};
+ case 'cat .gravity':return {text:'g = 9.81 m/s²\ngravity enabled\ngravity moon\ngravity zero\nreverse gravity\ngravity reset'};
  case 'gravity enabled':case 'gravity on':return {text:'g = 9.81',action:'gravity'};
  case 'gravity moon':return {text:'g = 1.62',action:'moon'};
  case 'gravity zero':return {text:'g = 0',action:'zero'};
  case 'reverse gravity':case 'gravity reverse':return {text:'g = -9.81',action:'reverse'};
+ case 'gravity reset':case 'gravity off':return {text:t('reassemble / profile · eng · care · research','重新組裝 / 識別 · 工程 · 臨床 · 研究'),action:'gravity-reset'};
  case 'cat .dream':return {text:'* . * . *\n./.dream',href:'#/writing/.dream',label:'.dream'};
  case 'time travel':case 'cat .history':return {text:'git log --oneline',href:'#/writing/.history',label:'.history'};
  case 'cat .morse':case 'morse':return {text:'.... . .-.. .-.. --- / transmitting HELLO',action:'morse'};
@@ -53,6 +54,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
 }
 
 export function applyShellEffect(action:ShellResult['action']){
+ if(action==='gravity-reset'){window.dispatchEvent(new Event('portfolio-gravity-restore'));return true;}
  if(action==='sbar'||action==='instrument'){window.dispatchEvent(new CustomEvent('portfolio-'+action));return true;}
  if(action==='billiards'||action==='disassemble'||action==='blame'){window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:action}));return true;}
  if(action==='morse'){window.dispatchEvent(new Event('portfolio-morse'));return false;}

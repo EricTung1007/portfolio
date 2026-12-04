@@ -6,13 +6,13 @@ import {shellCommand,applyShellEffect,type ShellResult} from './easter-eggs.js';
 export function FooterPrompt({lang}:{lang:'en'|'zh'}){
  const [cwd,setCwd]=useState('~');const [input,setInput]=useState(''),[output,setOutput]=useState<ShellResult|null>(null);
  const [focused,setFocused]=useState(false),[selection,setSelection]=useState({start:0,end:0});
- const field=useRef<HTMLInputElement>(null),form=useRef<HTMLFormElement>(null),caret=useRef<HTMLSpanElement>(null),mirror=useRef<HTMLSpanElement>(null);
+ const transcriptRef=useRef<HTMLDivElement>(null),field=useRef<HTMLInputElement>(null),form=useRef<HTMLFormElement>(null),caret=useRef<HTMLSpanElement>(null),mirror=useRef<HTMLSpanElement>(null);
  const zh=lang==='zh',commands=useRef<string[]>([]),historyIndex=useRef(0),draft=useRef('');
  const [transcript,setTranscript]=useState<{command:string;result:ShellResult|null;cwd:string}[]>([]);
  const syncSelection=()=>{const el=field.current;if(el)setSelection({start:el.selectionStart??el.value.length,end:el.selectionEnd??el.value.length});};
  // The original prompt is always the input. No expanding panel or second cursor.
  const focus=()=>field.current?.focus({preventScroll:true});
- useEffect(()=>{const h=()=>{form.current?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});focus();};window.addEventListener('portfolio-shell-open',h);return()=>window.removeEventListener('portfolio-shell-open',h);},[]);
+ useEffect(()=>{const h=()=>{if(!document.documentElement.dataset.gravity)form.current?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});focus();};window.addEventListener('portfolio-shell-open',h);return()=>window.removeEventListener('portfolio-shell-open',h);},[]);
  useEffect(()=>{const el=field.current,m=mirror.current,c=caret.current;if(!el||!m||!c)return;
   const position=()=>{m.textContent=input.slice(0,selection.start)||'';const x=m.getBoundingClientRect().width-el.scrollLeft;c.style.left=Math.max(0,Math.min(el.clientWidth-2,x))+'px';};
   position();const observer=new ResizeObserver(position);observer.observe(el);el.addEventListener('scroll',position,{passive:true});document.fonts.ready.then(position);return()=>{observer.disconnect();el.removeEventListener('scroll',position);};
@@ -25,10 +25,11 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
    const cmd=input.trim();commands.current.push(cmd);historyIndex.current=commands.current.length;draft.current='';
    const result=shellCommand(input,lang,false,performance.now(),new Date(),cwd);if(result?.cwd)setCwd(result.cwd);replaceInput('');setOutput(null);
    if(result?.action==='exit'){clear();setCwd('~');field.current?.blur();return;}
-   if(applyShellEffect(result?.action))return;
+   const gravityAction=['gravity','moon','zero','reverse','gravity-reset'].includes(result?.action??'');
+   if(applyShellEffect(result?.action)){if(gravityAction){field.current?.blur();}return;}
    if(result?.action==='clear')setTranscript([]);else setTranscript(v=>[...v.slice(-24),{command:cmd,result,cwd}]);
    // Keep the next prompt visible after long output without moving the document on every keystroke.
-   requestAnimationFrame(()=>field.current?.scrollIntoView({block:'nearest',behavior:'instant'}));
+   requestAnimationFrame(()=>{if(document.documentElement.dataset.gravity){const pane=transcriptRef.current;if(pane)pane.scrollTop=pane.scrollHeight;}else field.current?.scrollIntoView({block:'nearest',behavior:'instant'});});
   }} onKeyDown={e=>{
    if(e.nativeEvent.isComposing||e.target!==field.current)return;
    if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const h=commands.current;if(historyIndex.current===h.length)draft.current=input;historyIndex.current=Math.max(0,Math.min(h.length,historyIndex.current+(e.key==='ArrowUp'?-1:1)));replaceInput(h[historyIndex.current]??draft.current);return;}
@@ -38,9 +39,9 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
    if(e.key.toLowerCase()==='l'&&e.ctrlKey&&!e.metaKey){e.preventDefault();setTranscript([]);setOutput(null);}
    if(e.key.toLowerCase()==='c'&&e.ctrlKey&&!e.metaKey&&selection.start===selection.end){e.preventDefault();setTranscript(v=>[...v.slice(-24),{command:input+'^C',result:null,cwd}]);replaceInput('');setOutput(null);}
   }}>
-   {transcript.map((entry,i)=><section key={i} className={i===transcript.length-1&&!output?'shell-response':'shell-history-entry'}><pre className="shell-command">{'eric@local:'+entry.cwd+'$ '+entry.command}</pre>{entry.result?.text&&<pre>{entry.result.text}</pre>}{entry.result?.href&&<a href={entry.result.href}>{entry.result.label} ↗</a>}</section>)}
+   <div ref={transcriptRef} className="gravity-transcript">{transcript.map((entry,i)=><section key={i} className={i===transcript.length-1&&!output?'shell-response':'shell-history-entry'}><pre className="shell-command">{'eric@local:'+entry.cwd+'$ '+entry.command}</pre>{entry.result?.text&&<pre>{entry.result.text}</pre>}{entry.result?.href&&<a href={entry.result.href}>{entry.result.label} ↗</a>}</section>)}
    {output&&<section className="shell-response" role="status"><pre>{output.text}</pre>{output.href&&<a href={output.href}>{output.label} ↗</a>}</section>}
-   <label className="footer-prompt" onClick={focus}>
+   </div><label className="footer-prompt" onClick={focus}>
     <span className="shell-prompt-name" aria-hidden="true">{'eric@local:'+cwd+'$'}</span>
     <span className="shell-input-line">
      <input ref={field} aria-label={zh?'本地終端機指令':'Local shell command'} value={input} onChange={e=>{setInput(e.target.value);setOutput(null);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);discover('shell');syncSelection();}} onBlur={()=>setFocused(false)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go"/>

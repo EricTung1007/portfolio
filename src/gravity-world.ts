@@ -1,3 +1,4 @@
+import {planRepair,repairAgents,type RepairAgent} from './gravity-repair.js';
 import {captureLines} from './gravity-capture.js';
 import {GravitySimulation,type Body} from './gravity-physics.js';
 import {createRoot} from 'react-dom/client';
@@ -6,10 +7,11 @@ import {EightBall} from './eight-ball.js';
 import {acceleration,gravityLabel,gravityModes,approachGravity,type GravityMode} from './gravity-mode.js';
 export type {GravityMode} from './gravity-mode.js';
 import {canUseTilt,requestTiltPermission,type TiltPermission} from './gravity-sensor.js';
-export type GravitySession={dispose:()=>void;setMode:(mode:GravityMode)=>void};
+export type GravitySession={dispose:()=>void;setMode:(mode:GravityMode)=>void;restore:()=>void};
 const selector='h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,table,img,canvas,button,input,select,textarea,a,label,time,hr,.record-number,.record-meta,.record-stack>span,.provenance-note>span,.prompt,.current-role,.chat-toolbar-label,.rpg-speaker,.search-count,.byte-result,.section-heading>span,.footer-prompt,.shell-response,.shell-history-entry,.ball-controls>span';
 const props=['font','font-family','font-size','font-weight','font-style','line-height','letter-spacing','color','background-color','border','border-radius','padding','text-decoration','text-align','white-space','overflow-wrap','word-break','object-fit','box-shadow'];
-type Piece=Body&{el:HTMLElement;x0:number;y0:number};
+type Piece=Body&{el:HTMLElement;x0:number;y0:number;agent:RepairAgent};
+function owner(el:HTMLElement):RepairAgent{const source=el.closest('.build-text')??el.querySelector('.build-text');for(const agent of repairAgents)if(source?.classList.contains('build-'+agent))return agent;if(el.closest('#experience'))return 'care';if(el.closest('#research,.publication,.writing,.reading'))return 'research';if(el.closest('#projects,.hero-object,.ai-page'))return 'eng';return 'profile';}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const ease=(q:number)=>1-Math.pow(1-q,3);
 export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promise<TiltPermission>):GravitySession{
@@ -17,9 +19,10 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,zh=root.lang.startsWith('zh');
  const layer=document.createElement('div');layer.className='gravity-world';layer.setAttribute('aria-hidden','true');
  const pieces:Piece[]=[];const priorFocus=document.activeElement as HTMLElement|null;
- const brand=document.querySelector<HTMLElement>('.brand');
+ const brand=document.querySelector<HTMLElement>('.brand'),footer=document.querySelector<HTMLElement>('.site-footer');
+ const footerOriginalHeight=footer?.offsetHeight??0;root.style.setProperty('--gravity-footer-space',footerOriginalHeight+'px');
  // Capture the entire document, including records above and below the current viewport.
- const selected=Array.from(document.querySelectorAll<HTMLElement>('main '+selector.split(',').join(',main ')+',.site-header nav a,.preferences button,.site-footer '+selector.split(',').join(',.site-footer ')+',.visit-memory>span,.visit-memory>a,.visit-memory>button,.blame-banner>span,.blame-banner>button'));
+ const selected=Array.from(document.querySelectorAll<HTMLElement>('main '+selector.split(',').join(',main ')+',.site-header nav a,.preferences button,.visit-memory>span,.visit-memory>a,.visit-memory>button,.blame-banner>span,.blame-banner>button'));
  const candidates=selected.filter(el=>{
   if(el.closest('[hidden],.sr-only,.build-ink,.build-cursor')||el===brand||el.classList.contains('portrait-wrap'))return false;
   if(el.matches('.portrait')){const alternate=el.parentElement?.querySelector<HTMLImageElement>('.portrait-son');if(alternate&&getComputedStyle(alternate).visibility==='visible'&&getComputedStyle(alternate).display!=='none'&&Number(getComputedStyle(alternate).opacity)>0)return false;}
@@ -43,7 +46,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    const i=pieces.length;
    Object.assign(el.style,{width:width+'px',height:height+'px',margin:'0',boxSizing:'border-box',overflow:'hidden',position:'absolute',left:'0',top:'0',pointerEvents:'auto',transformOrigin:'50% 50%'});
    el.dataset.originalY=top.toFixed(1);el.dataset.originalWidth=String(rect.width);el.dataset.originalHeight=String(rect.height);el.dataset.offscreen=String(rect.bottom<=0||rect.top>=h);
-   const p:Piece={el,x:left,y:top,w:width,h:height,vx:Math.sin(i*2.4)*24,vy:mode==='zero'?Math.cos(i*1.7)*22:0,angle:0,omega:Math.sin(i*1.618)*.28,circle,x0:left,y0:top};layer.append(el);pieces.push(p);
+   const p:Piece={el,x:left,y:top,w:width,h:height,vx:Math.sin(i*2.4)*24,vy:mode==='zero'?Math.cos(i*1.7)*22:0,angle:0,omega:Math.sin(i*1.618)*.28,circle,x0:left,y0:top,agent:owner(original)};layer.append(el);pieces.push(p);
   };
   if(!control){
    const lines=captureLines(original);
@@ -89,8 +92,8 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   if(!isCanvas&&!isImage&&!original.matches('hr')&&!el.textContent?.trim()&&!el.children.length)continue;
   if(!isCanvas&&!isImage&&computed.backgroundColor==='rgba(0, 0, 0, 0)')el.style.background='var(--paper)';appendPiece(el,r,!!crop);
  }
- for(const original of document.querySelectorAll<HTMLElement>('main .content-section,main .record,main .publication,.site-header,.site-footer')){const r=original.getBoundingClientRect(),cs=getComputedStyle(original);if(!r.width||!r.height||original.closest('[hidden]'))continue;for(const side of ['top','bottom'] as const){const bw=parseFloat(cs.getPropertyValue('border-'+side+'-width'));if(!bw||cs.getPropertyValue('border-'+side+'-style')==='none')continue;const el=document.createElement('div');el.className='gravity-piece gravity-rule';el.dataset.source='divider';el.style.cssText='position:absolute;left:0;top:0;width:'+r.width+'px;height:3px;border-top:'+bw+'px '+cs.getPropertyValue('border-'+side+'-style')+' '+cs.getPropertyValue('border-'+side+'-color');const y=(side==='top'?r.top:r.bottom)-bw/2+scroll0;const p:Piece={el,x:r.left,y,w:Math.min(w-2,r.width),h:3,vx:0,vy:0,angle:0,omega:.05,x0:r.left,y0:y};layer.append(el);pieces.push(p);}}
- if(!pieces.length&&mode!=='zero')return {dispose:()=>{},setMode:()=>{}};
+ for(const original of document.querySelectorAll<HTMLElement>('main .content-section,main .record,main .publication,.site-header')){const r=original.getBoundingClientRect(),cs=getComputedStyle(original);if(!r.width||!r.height||original.closest('[hidden]'))continue;for(const side of ['top','bottom'] as const){const bw=parseFloat(cs.getPropertyValue('border-'+side+'-width'));if(!bw||cs.getPropertyValue('border-'+side+'-style')==='none')continue;const el=document.createElement('div');el.className='gravity-piece gravity-rule';el.dataset.source='divider';el.style.cssText='position:absolute;left:0;top:0;width:'+r.width+'px;height:3px;border-top:'+bw+'px '+cs.getPropertyValue('border-'+side+'-style')+' '+cs.getPropertyValue('border-'+side+'-color');const y=(side==='top'?r.top:r.bottom)-bw/2+scroll0;const p:Piece={el,x:r.left,y,w:Math.min(w-2,r.width),h:3,vx:0,vy:0,angle:0,omega:.05,x0:r.left,y0:y,agent:owner(original)};layer.append(el);pieces.push(p);}}
+ if(!pieces.length&&mode!=='zero')return {dispose:()=>{},setMode:()=>{},restore:()=>{}};
  const bar=document.createElement('div');bar.className='gravity-bar';
  const label=document.createElement('span'),btn=document.createElement('button'),tiltBtn=document.createElement('button'),acts=document.createElement('span');
  const select=document.createElement('select');select.className='gravity-mode';select.setAttribute('aria-label',zh?'重力模式':'Gravity mode');
@@ -103,9 +106,11 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  acts.className='gravity-acts';acts.append(select);if(canTilt)acts.append(tiltBtn);acts.append(btn);bar.append(label,acts);
  if(reduced)bar.style.animation='none';
  document.body.append(layer,bar);const barH=bar.offsetHeight;
+ const originalDocumentHeight=root.scrollHeight;
  // The floor is at the end of the document, not at the current scroll position.
- const ceiling=0,worldH=pieces.reduce((end,p)=>Math.max(end,p.y+p.h+barH+16),Math.max(h,root.scrollHeight+barH)),floor=worldH-barH;
- const maxCamera=Math.max(0,worldH-h),oldOverflow=document.body.style.overflow,oldRootOverflow=root.style.overflow,oldOverscroll=root.style.overscrollBehavior;
+ const ceiling=0,floor=pieces.reduce((end,p)=>Math.max(end,p.y+p.h+16),Math.max(h-barH,originalDocumentHeight-footerOriginalHeight));
+ let dockHeight=barH+(footer?.offsetHeight??0),worldH=floor+dockHeight,maxCamera=Math.max(scroll0,0,worldH-h);
+ const oldOverflow=document.body.style.overflow,oldRootOverflow=root.style.overflow,oldOverscroll=root.style.overscrollBehavior;
  document.body.style.overflow='hidden';root.style.overflow='hidden';root.style.overscrollBehavior='none';root.dataset.gravity=mode;
  // Lock the document even for keyboard scrolling or programmatic focus changes.
  const lockScroll=()=>{if(!disposed&&(Math.abs(scrollY-scroll0)>.5||scrollX!==0))window.scrollTo({left:0,top:scroll0,behavior:'instant'});};
@@ -119,6 +124,8 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  let tiltX=0,tiltY=1,permissionRequest=0,tiltHasSample=false;
  window.addEventListener('scroll',lockScroll,{passive:true});
  let camera=clamp(scroll0,0,maxCamera),targetCamera=camera,follow=!!g;
+ const dockLayout=()=>{const footerHeight=footer?.offsetHeight??0,keyboard=Math.max(0,innerHeight-(window.visualViewport?.height??innerHeight)-(window.visualViewport?.offsetTop??0));const previousMax=maxCamera;dockHeight=bar.offsetHeight+footerHeight;worldH=floor+dockHeight;maxCamera=Math.max(scroll0,0,worldH-innerHeight+keyboard);root.style.setProperty('--gravity-footer-height',footerHeight+'px');root.style.setProperty('--gravity-keyboard',keyboard+'px');layer.dataset.worldHeight=String(worldH);if(!leaving){if(Math.abs(targetCamera-previousMax)<1)targetCamera=maxCamera;else targetCamera=clamp(targetCamera,0,maxCamera);camera=clamp(camera,0,maxCamera);}};
+ const dockObserver=new ResizeObserver(dockLayout);if(footer)dockObserver.observe(footer);dockObserver.observe(bar);window.visualViewport?.addEventListener('resize',dockLayout);window.visualViewport?.addEventListener('scroll',dockLayout);dockLayout();
  let tracked=pieces.filter(p=>p.y>=scroll0&&p.y+p.h<=scroll0+h).sort((a,b)=>Math.abs(a.y-scroll0-h*.45)-Math.abs(b.y-scroll0-h*.45))[0];const rendered=new WeakMap<Piece,string>();
  let drag:{p:Piece|null;id:number;x:number;y:number;t:number;vx:number;vy:number}|null=null;
  const draw=()=>{
@@ -155,14 +162,26 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   drag.x=e.clientX;drag.y=e.clientY;drag.t=now;
  };
  const up=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.id)return;const fling=performance.now()-drag.t<110&&e.type==='pointerup';sim.release(fling?drag.vx:undefined,fling?drag.vy:undefined);drag=null;follow=mode!=='zero';};
- const wheel=(e:WheelEvent)=>{if(e.cancelable)e.preventDefault();};
- const touchScroll=(e:TouchEvent)=>{if(e.cancelable&&!(e.target instanceof Element&&e.target.closest('select')))e.preventDefault();};
+ const wheel=(e:WheelEvent)=>{if(e.cancelable&&!(e.target instanceof Element&&e.target.closest('.gravity-transcript')))e.preventDefault();};
+ const touchScroll=(e:TouchEvent)=>{if(e.cancelable&&!(e.target instanceof Element&&e.target.closest('select,.site-footer')))e.preventDefault();};
  const leave=()=>{
-  if(leaving)return;leaving=true;if(reduced){reset();return;}
-  cancelAnimationFrame(frame);drag=null;sim.release();layer.style.pointerEvents='none';root.dataset.gravityLeave='';layer.classList.add('out');bar.classList.add('out');
-  const from=pieces.map(p=>({x:p.x,y:p.y,a:p.angle??0})),cam0=camera,t0=performance.now();
-  const step=(now:number)=>{const q=clamp((now-t0)/640,0,1),e=ease(q);camera=cam0+(scroll0-cam0)*e;
-   pieces.forEach((p,i)=>{const f=from[i];p.x=f.x+(p.x0-f.x)*e;p.y=f.y+(p.y0-f.y)*e;p.angle=f.a+(Math.round(f.a/(Math.PI*2))*Math.PI*2-f.a)*e;});draw();if(q===1)reset();else frame=requestAnimationFrame(step);
+  if(leaving||disposed)return;leaving=true;if(reduced){reset();return;}
+  cancelAnimationFrame(frame);drag=null;sim.release();tiltStop();gy=gx=0;layer.style.pointerEvents='none';root.dataset.gravityLeave='';layer.classList.add('out');showOrbit(false);select.disabled=true;tiltBtn.disabled=true;btn.disabled=true;
+  const cam0=camera,t0=performance.now(),plan=planRepair(pieces,camera,Math.max(120,h-dockHeight),w);
+  const labels={profile:zh?'識別':'profile',eng:zh?'工程':'eng',care:zh?'臨床':'care',research:zh?'研究':'research'};
+  const cursors=new Map(repairAgents.map(agent=>{
+   const cursor=document.createElement('span');cursor.className='gravity-repair-cursor build-cursor build-'+agent;cursor.dataset.agent=agent;cursor.setAttribute('aria-hidden','true');
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 16 20');svg.setAttribute('width','13');svg.setAttribute('height','16');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M1 1 1 15 5 11.5 8.5 18 11 16.5 7.5 10.5 14 10Z');path.setAttribute('fill','currentColor');path.setAttribute('stroke','var(--paper)');path.setAttribute('stroke-width','1');svg.append(path);
+   const caption=document.createElement('b');caption.textContent=labels[agent];cursor.append(svg,caption);layer.append(cursor);return [agent,{cursor,caption}] as const;
+  }));
+  layer.dataset.repair='active';layer.dataset.restored='0';
+  const step=(now:number)=>{
+   if(disposed)return;const time=Math.min(plan.total,now-t0),q=time/plan.total;
+   camera=cam0+(scroll0-cam0)*ease(q);const state=plan.step(time);draw();
+   layer.dataset.restored=String(state.restored);label.textContent=(zh?'重組 ':'repair ')+state.restored+'/'+pieces.length;
+   for(const data of state.cursors){const item=cursors.get(data.agent)!;const x=data.point.x,y=data.point.y-camera;
+    item.cursor.dataset.phase=data.phase;item.cursor.style.transform='translate3d('+x+'px,'+y+'px,0)';item.cursor.style.visibility=data.phase==='done'||y<0||y>innerHeight-dockHeight?'hidden':'visible';item.caption.textContent=labels[data.agent]+(data.count>1?' ×'+data.count:'');}
+   if(state.done){layer.dataset.repair='complete';frame=requestAnimationFrame(()=>reset());}else frame=requestAnimationFrame(step);
   };frame=requestAnimationFrame(step);
  };
  btn.addEventListener('click',leave);
@@ -194,8 +213,8 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  if(canTilt&&initialTilt)enableTilt(initialTilt);
  const setMode=(next:GravityMode)=>{if(leaving||disposed||next===mode||!gravityModes.includes(next))return;mode=next;g=acceleration[next];root.dataset.gravity=mode;select.value=mode;label.textContent='g = '+gravityLabel[mode];elapsed=0;targetCamera=camera;follow=mode!=='zero';tracked=pieces.filter(p=>p.y+p.h>=camera&&p.y<=camera+h).sort((a,b)=>Math.abs(a.y-camera-h*.45)-Math.abs(b.y-camera-h*.45))[0]??tracked;sim.wake();showOrbit(mode==='zero');if(reduced){gy=g;gx=0;targetCamera=g>0?maxCamera:g<0?0:camera;camera=targetCamera;}draw();};
  select.addEventListener('change',()=>setMode(select.value as GravityMode));
- const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();return;}if(!(e.target instanceof HTMLElement&&e.target.closest('.gravity-bar,.gravity-orbit'))&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)){e.preventDefault();}};
+ const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();return;}if(!(e.target instanceof HTMLElement&&e.target.closest('.gravity-bar,.gravity-orbit,.site-footer'))&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)){e.preventDefault();}};
  layer.addEventListener('pointerdown',down);layer.addEventListener('pointermove',move);layer.addEventListener('pointerup',up);layer.addEventListener('pointercancel',up);layer.addEventListener('lostpointercapture',up);window.addEventListener('wheel',wheel,{passive:false,capture:true});window.addEventListener('touchmove',touchScroll,{passive:false,capture:true});
- window.addEventListener('keydown',key,true);window.addEventListener('resize',reset);window.addEventListener('hashchange',reset);
- return {setMode,dispose:()=>{disposed=true;tiltStop();cancelAnimationFrame(frame);sim.dispose();orbitRoot?.unmount();layer.remove();bar.remove();document.body.style.overflow=oldOverflow;root.style.overflow=oldRootOverflow;root.style.overscrollBehavior=oldOverscroll;window.removeEventListener('scroll',lockScroll);window.removeEventListener('wheel',wheel,true);window.removeEventListener('touchmove',touchScroll,true);delete root.dataset.gravity;requestAnimationFrame(()=>{window.scrollTo({top:scroll0,behavior:'instant'});if(priorFocus?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&priorFocus.matches('input,textarea')))priorFocus.focus({preventScroll:true});});delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',reset);window.removeEventListener('hashchange',reset);}};
+ window.addEventListener('keydown',key,true);const resize=()=>{if(innerWidth!==w||!matchMedia('(pointer:coarse)').matches)reset();else dockLayout();};window.addEventListener('resize',resize);window.addEventListener('hashchange',reset);
+ return {setMode,restore:leave,dispose:()=>{disposed=true;dockObserver.disconnect();window.visualViewport?.removeEventListener('resize',dockLayout);window.visualViewport?.removeEventListener('scroll',dockLayout);root.style.removeProperty('--gravity-footer-space');root.style.removeProperty('--gravity-footer-height');root.style.removeProperty('--gravity-keyboard');tiltStop();cancelAnimationFrame(frame);sim.dispose();orbitRoot?.unmount();layer.remove();bar.remove();document.body.style.overflow=oldOverflow;root.style.overflow=oldRootOverflow;root.style.overscrollBehavior=oldOverscroll;window.removeEventListener('scroll',lockScroll);window.removeEventListener('wheel',wheel,true);window.removeEventListener('touchmove',touchScroll,true);delete root.dataset.gravity;requestAnimationFrame(()=>{window.scrollTo({top:scroll0,behavior:'instant'});if(priorFocus?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&priorFocus.matches('input,textarea')))priorFocus.focus({preventScroll:true});});delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',resize);window.removeEventListener('hashchange',reset);}};
 }

@@ -431,3 +431,9 @@ html[data-gravity] .gravity-piece[data-orbit-held=true]:has(~.gravity-orbit[data
 .gravity-orbit-continuous .orbital-stage,.gravity-orbit-continuous .ball-canvas{width:100%;height:100%;pointer-events:none}
 .gravity-orbit-continuous[data-phase=settled] .ball-canvas{pointer-events:auto}
 @media(max-width:800px){html[data-gravity] .site-footer{width:calc(100% - 40px);flex-wrap:wrap}html[data-gravity] .site-footer>.footer-terminal{flex-basis:100%}}
+
+html[data-gravity] .gravity-bar{max-width:calc(100% - 80px)}
+html[data-gravity] .gravity-bar>span:first-child{min-width:0}
+html[data-gravity] .gravity-mode{max-width:105px}
+html[data-gravity] .gravity-piece[data-orbit-held=true]:has(~.gravity-orbit[data-painted=false]){pointer-events:none}
+@media(max-width:420px){html[data-gravity] .gravity-bar{gap:4px;padding:0 5px;max-width:calc(100% - 65px)}html[data-gravity] .gravity-bar .gravity-acts{gap:3px}html[data-gravity] .gravity-mode{max-width:78px}}

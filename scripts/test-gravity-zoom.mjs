@@ -18,10 +18,14 @@ for(const [name,engine,viewport,touch] of [
   });
   await page.goto(base);await page.locator('.portrait').waitFor();
   const input=page.locator('.hidden-shell input'),run=async cmd=>{await input.fill(cmd);await input.press('Enter');};
+  await input.scrollIntoViewIfNeeded();const initialBox=await page.locator('.site-footer').boundingBox();const initialHeight=await page.evaluate(()=>document.documentElement.scrollHeight);
   await run('gravity zero');const world=page.locator('.gravity-world');await world.waitFor();
   const mode=page.getByRole('combobox',{name:'Gravity mode'});
   await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='zero');
   const initial=await world.evaluate(el=>({camera:el.dataset.camera,scroll:scrollY,count:el.dataset.pieces}));
+  assert.equal(Number(await world.getAttribute('data-world-height')),initialHeight,'world height fixed');assert(Math.abs((await page.locator('.site-footer').boundingBox()).height-initialBox.height)<1,'footer height fixed');
+  await page.waitForFunction(()=>{const o=document.querySelector('.gravity-orbit');return o&&+o.dataset.ring>0&&+o.dataset.ring<.95;});
+  await page.waitForFunction(()=>document.querySelector('.gravity-orbit')?.dataset.phase==='settled');
   await world.evaluate(el=>{window.testGravityWorld=el;window.testGravityPiece=el.querySelector('.gravity-piece');});
   if(!touch){await page.mouse.wheel(0,-700);await page.mouse.wheel(0,700);}else{assert(await world.evaluate(el=>getComputedStyle(el).touchAction==='none'),'mobile world disables native panning');assert(await world.evaluate(el=>{const e=new Event('touchmove',{bubbles:true,cancelable:true});el.dispatchEvent(e);return e.defaultPrevented;}),'touch scrolling is cancelled');}
   await page.evaluate(()=>{window.scrollTo(0,0);window.dispatchEvent(new WheelEvent('wheel',{deltaY:800,cancelable:true}));});
@@ -34,8 +38,11 @@ for(const [name,engine,viewport,touch] of [
   await page.waitForFunction(()=>{const d=document.querySelector('.gravity-world')?.dataset;return d?.mode==='moon'&&+d.gravityY>0&&+d.gravityY<259;});
   assert(await world.evaluate(el=>el===window.testGravityWorld&&el.querySelector('.gravity-piece')===window.testGravityPiece),'same physical scene and same body elements');
   await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY-260)<1);
-  await mode.selectOption('reverse');
+  await run('gravity australia');
   await page.waitForFunction(()=>{const d=document.querySelector('.gravity-world')?.dataset;return d?.mode==='reverse'&&+d.gravityY<260&&+d.gravityY>-1499;});
+  await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY+1500)<1);
+  assert.equal(await world.getAttribute('data-camera'),initial.camera,'Australia never follows falling objects');
+  assert.equal(await world.getAttribute('data-world-height'),String(initialHeight));
   await mode.selectOption('earth');await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY-1500)<1);
   if(!touch){await page.mouse.move(30,100);await page.mouse.move(200,150,{steps:12});await page.waitForFunction(()=>{const d=document.querySelector('.cursor-trace')?.dataset;return +d?.cells>0&&+d?.meanVY>0&&+d?.fall>0;});await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');}
   assert.equal(await world.getAttribute('data-pieces'),initial.count);
@@ -50,6 +57,7 @@ for(const [name,engine,viewport,touch] of [
   await page.waitForFunction(()=>{const p=+document.querySelector('.pool-transition').dataset.progress;return p>=.39&&p<=.54;});
   await page.screenshot({path:'artifacts/ui/zoom-in-'+name+'.png'});
   await page.waitForFunction(()=>document.querySelector('.pool-table')?.dataset.ready==='true');
+  assert.equal(await overlay.getAttribute('data-renderer'),'ascii-glyphs','zoom redraws ASCII glyphs, not a bitmap');
   const entered=await page.evaluate(()=>window.zoomFrames.filter(f=>!f.closing));
   assert(entered.length>5,'transition rendered intermediate frames');
   const first=entered[0],peak=entered.reduce((a,b)=>a.r>b.r?a:b),end=entered[entered.length-1];

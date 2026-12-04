@@ -12,16 +12,19 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   const footer=page.locator('.site-footer'),input=footer.locator('.hidden-shell input'),world=page.locator('.gravity-world');
   const run=async cmd=>{await input.fill(cmd);await input.press('Enter');};
   await input.scrollIntoViewIfNeeded();await input.evaluate(el=>{window.originalShell=el;window.originalFooter=el.closest('footer');});
+  const before=await footer.boundingBox(),documentHeight=await page.evaluate(()=>document.documentElement.scrollHeight);
   await run('gravity zero');await world.waitFor();
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.site-footer')).position==='fixed');
-  assert(await footer.isVisible());assert(await input.isVisible());
+  assert(await footer.isVisible());assert(await input.isVisible());assert.equal((await footer.boundingBox()).height,before.height);assert.equal(await world.getAttribute('data-world-height'),String(documentHeight));
   assert(await input.evaluate(el=>el===window.originalShell&&el.closest('footer')===window.originalFooter),'live original terminal and footer');
   assert.equal(await world.locator('[data-source=footer-prompt],[data-source=shell-response],[data-source=shell-history-entry]').count(),0,'footer is never captured as a falling object');
   const scroll=await page.evaluate(()=>scrollY);
   await run('pwd');assert.match(await footer.locator('.shell-response').innerText(),/eric@local:~\$ pwd/);
   await run('gravity moon');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='moon');
   await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY-260)<1);
-  await run('gravity reverse');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='reverse');
+  await run('gravity aus');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='reverse');
+  await input.fill('draft');await input.press('ArrowUp');assert.equal(await input.inputValue(),'gravity aus');await input.press('ArrowUp');assert.equal(await input.inputValue(),'gravity moon');await input.press('ArrowDown');assert.equal(await input.inputValue(),'gravity aus');await input.press('ArrowDown');assert.equal(await input.inputValue(),'draft');
+  assert.equal((await footer.boundingBox()).height,before.height,'command history cannot expand footer');
   await run('gravity zero');await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY)<1);
   assert.equal(await page.evaluate(()=>scrollY),scroll,'commands do not scroll underlying document');
   await world.evaluate(el=>{

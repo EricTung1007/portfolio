@@ -58,7 +58,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
    }
   }
   const moveSample=(e:PointerEvent)=>{
-   if(e.pointerType==='touch'||e.buttons||document.hidden||reduced.matches||!fine.matches){last=null;return;}
+   if(document.documentElement.dataset.secretScene){clear();return;}if(e.pointerType==='touch'||e.buttons||document.hidden||reduced.matches||!fine.matches){last=null;return;}
    if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable],.ball-canvas')){last=null;return;}
    const x=e.clientX,y=e.clientY,now=e.timeStamp>0&&Math.abs(e.timeStamp-performance.now())<1000?e.timeStamp:performance.now();
    // A new stroke starts fresh; never bridge a pause or an excluded surface.
@@ -86,7 +86,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   refresh();const layout=new ResizeObserver(invalidate);layout.observe(document.body);
   const mutations=new MutationObserver(invalidate);mutations.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','class','lang']});
   window.addEventListener('scroll',invalidate,{passive:true,capture:true});
-  const theme=new MutationObserver(refresh);theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
+  const theme=new MutationObserver(refresh);theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-secret-scene','data-gravity']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
   window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerout',leave,{passive:true});window.addEventListener('resize',refresh);document.addEventListener('visibilitychange',visibility);fine.addEventListener('change',change);reduced.addEventListener('change',change);
   return()=>{disposed=true;clear();theme.disconnect();layout.disconnect();mutations.disconnect();window.removeEventListener('scroll',invalidate,true);window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);window.removeEventListener('resize',refresh);document.removeEventListener('visibilitychange',visibility);fine.removeEventListener('change',change);reduced.removeEventListener('change',change);};
  },[enabled]);

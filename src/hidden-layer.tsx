@@ -16,7 +16,7 @@ const base=import.meta.env.BASE_URL;
 export const isMagritteDay=()=>magritteDay(new Date());
 export const zoneNote=(lang:Lang)=>zoneText(-new Date().getTimezoneOffset(),lang);
 export const dateNote=(date:string,body:string,lang:Lang)=>dateNoteFor(date,body,lang);
-export const SON_SRC=base+'son-of-man.webp';
+export const SON_SRC=base+'portrait-son.webp';
 export const sonAlt=(lang:Lang)=>t(lang,
  'Eric’s drawing of himself in a graduation gown, an eight ball covering his face, after Magritte’s The Son of Man',
  'Eric 畫的自己：穿著畢業袍，臉被一顆八號球遮住，致敬馬格利特的《人之子》');
@@ -61,10 +61,10 @@ export function PrintSheet({lang}:{lang:Lang}){
 
 /* 11. End of an article: a checksum of its source text. */
 export function ArticleEnd({body,lang}:{body:string;lang:Lang}){
- const end=useRef<HTMLParagraphElement>(null);useEffect(()=>{if(!end.current)return;const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){discover('eof');observer.disconnect();}},{threshold:.8});observer.observe(end.current);return()=>observer.disconnect();},[]);
+ const [copied,setCopied]=useState(false);const end=useRef<HTMLParagraphElement>(null);useEffect(()=>{if(!end.current)return;const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){discover('eof');observer.disconnect();}},{threshold:.8});observer.observe(end.current);return()=>observer.disconnect();},[]);
  return <p ref={end} className="article-end" title={t(lang,'FNV-1a of this article’s source text','本文原始文字的 FNV-1a 校驗碼')}>
   <span aria-hidden="true">∎ EOF · fnv1a {fnv1a(body)} · {body.split('\n').length} {t(lang,'lines','行')}</span>
-  <span className="sr-only">{t(lang,'End of article.','文章結束。')}</span>
+  <span className="sr-only">{t(lang,'End of article.','文章結束。')}</span><button className="checksum-copy" type="button" onClick={async()=>{try{await navigator.clipboard.writeText(fnv1a(body));setCopied(true);}catch{setCopied(false);}}}>{copied?t(lang,'[copied]','[已複製]'):t(lang,'[copy checksum]','[複製校驗碼]')}</button>
  </p>;
 }
 
@@ -86,21 +86,21 @@ export function NotFound({lang,path}:{lang:Lang;path:string}){
 
 /* 2, 10, 7. Footer details: night line, calendar lines, build info. */
 export function FooterDetails({lang}:{lang:Lang}){
- const [open,setOpen]=useState(false),[info,setInfo]=useState('');
- const now=new Date(),lines:string[]=[];
- useEffect(()=>{if(isNight(now))discover('night');if(isNursesDay(now)||magritteDay(now))discover('calendar');},[]);
+ const [open,setOpen]=useState(false),[info,setInfo]=useState('');const [now,setNow]=useState(()=>new Date());const lines:string[]=[];
+ useEffect(()=>{const id=window.setInterval(()=>setNow(new Date()),60000);const wake=()=>setNow(new Date());document.addEventListener('visibilitychange',wake);return()=>{clearInterval(id);document.removeEventListener('visibilitychange',wake);};},[]);
+ useEffect(()=>{if(isNight(now))discover('night');if(isNursesDay(now)||magritteDay(now))discover('calendar');},[now]);
  if(isNight(now))lines.push(t(lang,'Still up? Night shift, or just curious? Either is fine.','還沒睡？值夜班，還是只是好奇？都好。'));
  if(isNursesDay(now))lines.push(t(lang,'May 12 is International Nurses Day.','5 月 12 日是國際護師節。'));
  const toggle=()=>{
   if(!open){discover('build');
    const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
    const res=performance.getEntriesByType('resource') as PerformanceResourceTiming[];
-   const bytes=res.reduce((s,r)=>s+(r.transferSize||r.encodedBodySize||0),0)+(nav?.transferSize||nav?.encodedBodySize||0);
+   const bytes=res.reduce((s,r)=>s+r.transferSize,0)+(nav?.transferSize??0),decoded=res.reduce((s,r)=>s+r.decodedBodySize,0)+(nav?.decodedBodySize??0);
    const m=moonPhase(now);
    setInfo([
     'commit  '+__BUILD_COMMIT__,
     'built   '+__BUILD_TIME__,
-    'page    '+(res.length+1)+' '+t(lang,'requests','個請求')+' · '+(bytes/1024).toFixed(0)+' kB'+(nav?' · '+Math.round(nav.loadEventEnd||nav.domContentLoadedEventEnd)+' ms':''),
+    'page    '+(res.length+1)+' '+t(lang,'requests','個請求')+' · '+(bytes/1024).toFixed(0)+' kB transfer · '+(decoded/1024).toFixed(0)+' kB decoded'+(nav?' · '+Math.round(nav.loadEventEnd||nav.domContentLoadedEventEnd)+' ms':''),
     'moon    '+Math.round(m.illumination*100)+'% '+MOON_NAMES[lang][m.index],
    ].join('\n'));
   }
@@ -158,7 +158,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
   let saved='';
   const change=()=>{
    if(document.hidden){discover('tab');saved=document.title;document.title=t(live.current.lang,'ceci n’est pas un portfolio','這不是一個作品集');}
-   else if(saved){document.title=saved;saved='';}
+   else if(saved){document.title=document.documentElement.dataset.visibleTitle||saved;saved='';}
   };
   document.addEventListener('visibilitychange',change);
   return()=>{document.removeEventListener('visibilitychange',change);if(saved)document.title=saved;};
@@ -176,14 +176,14 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
     const q=(canvas.dataset.q||'0,0,0,1').split(',').map(Number),theta=2*Math.acos(Math.min(1,Math.abs(q[3])))*180/Math.PI;
     if(prev&&now>prevAt){const dot=Math.min(1,Math.abs(q.reduce((s,v,i)=>s+v*prev![i],0)));const w=2*Math.acos(dot)/((now-prevAt)/1000);omega=omega*.6+w*.4;prev=q;prevAt=now;}else if(!prev){prev=q;prevAt=now;}
     const r=canvas.getBoundingClientRect();out.style.left=Math.max(8,r.left+8)+'px';out.style.top=Math.max(8,r.bottom-48)+'px';
-    out.textContent='θ '+theta.toFixed(1)+'°  ω '+(omega<.005?0:omega).toFixed(3)+' rad/s\nglow '+(canvas.dataset.contactGlow||'0')+'  frames '+(canvas.dataset.paintCount||'0');
+    out.textContent='θ '+theta.toFixed(1)+'°  ω '+(omega<.005?0:omega).toFixed(3)+' rad/s\nq '+q.map(v=>v.toFixed(3)).join(' ')+'\nspin '+Number(canvas.dataset.spinSpeed??0).toFixed(3)+' · axial '+Number(canvas.dataset.axialSpin??0).toFixed(3)+'\nglow '+(canvas.dataset.contactGlow||'0')+'  frames '+(canvas.dataset.paintCount||'0');
     frame=requestAnimationFrame(tick);
    };
    frame=requestAnimationFrame(tick);
    probe={stop:()=>{cancelAnimationFrame(frame);out.remove();}};
   };
   const keydown=(e:KeyboardEvent)=>{
-   if(e.isComposing||e.metaKey||e.ctrlKey||e.altKey||typing(e.target)||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)return;
+   if(document.querySelector('.hl-dialog')||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||typing(e.target)||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)return;
    const now=performance.now(),k=e.key;
    if(k==='d'&&hoverBall&&!e.repeat&&!probe){startProbe(hoverBall);return;}
    if(e.repeat)return;
@@ -200,7 +200,10 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
     scrollTo({top:scrollY+target.getBoundingClientRect().top-88,behavior:reduced()?'auto':'smooth'});
    }
   };
-  const keyup=(e:KeyboardEvent)=>{if(e.key==='d')stopProbe();};
+  const openSbar=()=>{discover('handover');setSbar(true);};
+  const openInstrument=()=>{const c=document.querySelector<HTMLCanvasElement>('main:not([hidden]) .ball-canvas');if(probe){stopProbe();return;}if(c&&c.getClientRects().length){c.scrollIntoView({block:'center',behavior:'instant'});startProbe(c);}};
+  addEventListener('portfolio-sbar',openSbar);addEventListener('portfolio-instrument',openInstrument);
+  const keyup=(e:KeyboardEvent)=>{if(e.key==='d'||e.key==='Escape')stopProbe();};
   const over=(e:Event)=>{const c=(e.target as Element|null)?.closest?.('canvas.ball-canvas');if(c)hoverBall=c as HTMLCanvasElement;};
   const out=(e:Event)=>{const c=(e.target as Element|null)?.closest?.('canvas.ball-canvas');if(c&&c===hoverBall){hoverBall=null;stopProbe();}};
   const click=(e:MouseEvent)=>{
@@ -212,7 +215,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
   document.addEventListener('pointerover',over);document.addEventListener('pointerout',out);
   document.addEventListener('focusin',over);document.addEventListener('focusout',out);document.addEventListener('click',click);
   return()=>{
-   stopProbe();removeEventListener('keydown',keydown);removeEventListener('keyup',keyup);removeEventListener('blur',stopProbe);
+   stopProbe();removeEventListener('portfolio-sbar',openSbar);removeEventListener('portfolio-instrument',openInstrument);removeEventListener('keydown',keydown);removeEventListener('keyup',keyup);removeEventListener('blur',stopProbe);
    document.removeEventListener('pointerover',over);document.removeEventListener('pointerout',out);
    document.removeEventListener('focusin',over);document.removeEventListener('focusout',out);document.removeEventListener('click',click);
   };
@@ -225,12 +228,13 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
   const slug=view.slice(5);if(!slug||slug.startsWith('.'))return;
   const key='eric_read:'+slug;
   const max=()=>document.documentElement.scrollHeight-innerHeight;
+  const blocks=()=>Array.from(document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)'));let anchor:{index:number;offset:number}|null=null;try{const v=JSON.parse(localStorage.getItem(key+':anchor')??'null');if(v&&Number.isInteger(v.index)&&Number.isFinite(v.offset))anchor=v;}catch{}
   let saved=0;try{saved=parseFloat(localStorage.getItem(key)||'0')||0;}catch{/* private mode */}
   const timer=window.setTimeout(()=>{
-   if(saved>.08&&saved<.96&&scrollY<40&&max()>0){discover('resume');show({text:t(live.current.lang,'resume at ','接著讀 ')+Math.round(saved*100)+'%',action:{label:'↓',run:()=>{scrollTo({top:saved*max(),behavior:reduced()?'auto':'smooth'});setToast(null);}}},7000);}
+   if(saved>.08&&saved<.96&&scrollY<40&&max()>0){discover('resume');show({text:t(live.current.lang,'resume at ','接著讀 ')+Math.round(saved*100)+'%',action:{label:'↓',run:()=>{const block=anchor?blocks()[anchor.index]:null;scrollTo({top:block?scrollY+block.getBoundingClientRect().top+(anchor?.offset??0):saved*max(),behavior:reduced()?'auto':'smooth'});setToast(null);}}},7000);}
   },700);
   let frame=0;
-  const save=()=>{frame=0;const m=max();if(m<=0)return;const p=scrollY/m;try{if(p>=.97)localStorage.removeItem(key);else if(p>.05)localStorage.setItem(key,p.toFixed(3));}catch{/* ignore */}};
+  const save=()=>{frame=0;const m=max();if(m<=0)return;const p=scrollY/m;try{if(p>=.97){localStorage.removeItem(key);localStorage.removeItem(key+':anchor');}else if(p>.05){localStorage.setItem(key,p.toFixed(3));const list=blocks(),index=list.findIndex(b=>b.getBoundingClientRect().bottom>100);if(index>=0)localStorage.setItem(key+':anchor',JSON.stringify({index,offset:-list[index].getBoundingClientRect().top}));}}catch{/* ignore */}};
   const onScroll=()=>{if(!frame)frame=requestAnimationFrame(save);};
   addEventListener('scroll',onScroll,{passive:true});
   return()=>{clearTimeout(timer);cancelAnimationFrame(frame);removeEventListener('scroll',onScroll);};

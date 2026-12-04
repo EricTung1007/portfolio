@@ -20,7 +20,7 @@ try{
  for(const row of revisions){
   const [sha,date]=row.split('\t');let snapshot;try{snapshot=records(JSON.parse(git(['show',sha+':'+source])));}catch{continue;}
   for(const [id,value] of snapshot){if(!wanted.has(id))continue;const serialized=JSON.stringify(value),existing=result.records[id];
-   if(!existing)result.records[id]={first:{sha,date},last:{sha,date}};else if(previous.get(id)!==serialized)existing.last={sha,date};
+   if(!existing)result.records[id]={first:{sha,date},last:{sha,date}};else if(previous.get(id)!==serialized){existing.last={sha,date};const old=previous.get(id);if(old){try{const prev=JSON.parse(old);existing.changes=Object.keys({...prev,...value}).filter(k=>JSON.stringify(prev[k])!==JSON.stringify(value[k])).map(k=>({field:k,before:prev[k]??null,after:value[k]??null}));}catch{}}}
   }
   previous.clear();for(const [id,item] of snapshot)previous.set(id,JSON.stringify(item));
  }

@@ -25,7 +25,8 @@ export function renderMarkdown(md: string): string {
   const result: string[] = [];
   let paragraph: string[] = [];
   let list: 'ul' | 'ol' | null = null;
-  let code: string[] | null = null;
+  let code: string[] | null = null;let codeLanguage='';
+  const flushCode=()=>{if(code){result.push('<pre><code'+(codeLanguage?' class="language-'+codeLanguage+'"':'')+'>'+escapeHtml(code.join('\n'))+'</code></pre>');code=null;codeLanguage='';}};
   let quote: string[] = [];
   const flushParagraph = () => {
     if (paragraph.length) { result.push('<p>' + inline(paragraph.join(' ')) + '</p>'); paragraph = []; }
@@ -39,8 +40,8 @@ export function renderMarkdown(md: string): string {
     const line = lines[i];
     if (line.startsWith('```')) {
       flushParagraph(); closeList(); flushQuote();
-      if (code) { result.push('<pre><code>' + escapeHtml(code.join('\n')) + '</code></pre>'); code = null; }
-      else code = [];
+      if (code) flushCode();
+      else {code=[];codeLanguage=(line.slice(3).trim().match(/^[a-zA-Z0-9_+-]{1,24}$/)?.[0]??'').toLowerCase();}
       continue;
     }
     if (code) { code.push(line); continue; }
@@ -51,7 +52,7 @@ export function renderMarkdown(md: string): string {
       i++;
       const rows: string[][] = [];
       while (i + 1 < lines.length && lines[i + 1].trim() && lines[i + 1].includes('|')) rows.push(splitCells(lines[++i]));
-      result.push('<div class="post-table-shell"><div class="post-table-wrap"><table><thead><tr>' + headers.map((c) => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>' +
+      result.push('<div class="post-table-shell"><div class="post-table-wrap"><table><thead><tr>' + headers.map((c) => '<th scope="col">' + inline(c) + '</th>').join('') + '</tr></thead><tbody>' +
         rows.map((cells) => '<tr>' + headers.map((_, j) => '<td>' + inline(cells[j] ?? '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></div>');
       continue;
     }
@@ -69,7 +70,7 @@ export function renderMarkdown(md: string): string {
     }
     closeList(); paragraph.push(line.trim());
   }
-  if (code) result.push('<pre><code>' + escapeHtml(code.join('\n')) + '</code></pre>');
+  if (code) flushCode();
   flushParagraph(); closeList(); flushQuote();
   return result.join('\n');
 }

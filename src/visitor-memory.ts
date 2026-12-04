@@ -8,37 +8,38 @@ export const eggs:Egg[]=[
  {id:'05',name:'dream',hint:'Visit the constellation.',zh:'探索星圖。',command:'cat .dream'},
  {id:'06',name:'morse',hint:'Transmit a signal through the page.',zh:'透過頁面傳送訊號。',command:'morse'},
  {id:'07',name:'history',hint:'Operate a historical revision.',zh:'操作歷史版本。',command:'time travel'},
- {id:'08',name:'portrait',hint:'Double-click the portrait; Enter works too.',zh:'雙擊肖像或按 Enter。',command:'portrait'},
+ {id:'08',name:'portrait',hint:'Double-click the portrait; Enter works too.',zh:'雙擊肖像或按 Enter。',command:'double-click / double-tap / Enter'},
  {id:'09',name:'handover',hint:'Type sbar outside an input; print for a handover sheet.',zh:'在輸入框外輸入 sbar；列印交班單。',command:'sbar'},
- {id:'10',name:'instrument',hint:'Hold d over the oracle.',zh:'指向八號球並按住 d。',command:'d'},
+ {id:'10',name:'instrument',hint:'Hold d over the oracle.',zh:'指向八號球並按住 d。',command:'instrument / hold d over ball'},
  {id:'11',name:'platform',hint:'Triple-click the filename.',zh:'連按網站檔名三次。',command:'uname'},
- {id:'12',name:'build',hint:'Click the copyright line.',zh:'點擊版權文字。',command:'build'},
- {id:'13',name:'moon',hint:'Inspect the theme button on a different lunar day.',zh:'在不同月相日期查看主題按鈕。',command:'moon'},
+ {id:'12',name:'build',hint:'Click the copyright line.',zh:'點擊版權文字。',command:'click copyright'},
+ {id:'13',name:'moon',hint:'Inspect the theme button on a different lunar day.',zh:'在不同月相日期查看主題按鈕。',command:'moon / inspect theme button'},
  {id:'14',name:'night',hint:'Visit after midnight, before 05:00.',zh:'午夜至凌晨五點造訪。',command:'date'},
  {id:'15',name:'calendar',hint:'May 12 and November 21 have special details.',zh:'5 月 12 日和 11 月 21 日有特殊細節。',command:'date'},
- {id:'16',name:'tab',hint:'Switch to another tab and look at this tab title.',zh:'切換分頁並查看此分頁標題。',command:'tab'},
- {id:'17',name:'eof',hint:'Finish a technical article and inspect the checksum.',zh:'閱讀技術文章到結尾並查看校驗碼。',command:'eof'},
+ {id:'16',name:'tab',hint:'Switch to another tab and look at this tab title.',zh:'切換分頁並查看此分頁標題。',command:'switch tabs'},
+ {id:'17',name:'eof',hint:'Finish a technical article and inspect the checksum.',zh:'閱讀技術文章到結尾並查看校驗碼。',command:'read to EOF'},
  {id:'19',name:'sudo',hint:'Try privilege escalation in the little shell.',zh:'在終端機嘗試提升權限。',command:'sudo'},
  {id:'20',name:'billiards',hint:'The eight ball is part of a whole rack.',zh:'八號球屬於一整組撞球。',command:'billiards'},
  {id:'21',name:'disassemble',hint:'See inside the oracle.',zh:'看見八號球內部。',command:'disassemble'},
  {id:'22',name:'blame',hint:'Trace the public profile to its commits.',zh:'追蹤履歷資料的提交紀錄。',command:'git blame'},
  {id:'23',name:'return',hint:'Return after another visit and compare revisions.',zh:'再次造訪並比較版本。',command:'git diff --since-last-visit'},
- {id:'24',name:'window',hint:'Resize a desktop window rapidly and watch the ball.',zh:'快速調整桌面視窗大小並觀察八號球。',command:'resize'},
+ {id:'24',name:'window',hint:'Resize a desktop window rapidly and watch the ball.',zh:'快速調整桌面視窗大小並觀察八號球。',command:'resize desktop window'},
  {id:'25',name:'roll',hint:'Press 8 on the home page.',zh:'在首頁按 8。',command:'8'},
  {id:'26',name:'keys',hint:'Press ? to see the keyboard shortcuts.',zh:'按 ? 查看快捷鍵。',command:'?'},
  {id:'27',name:'shell',hint:'Click the footer prompt or press :.',zh:'點擊頁尾提示符或按 :。',command:':'},
- {id:'28',name:'resume',hint:'Leave an article midway and return later.',zh:'離開未讀完的文章並稍後返回。',command:'resume'},
- {id:'29',name:'not-found',hint:'Try a nonexistent route.',zh:'嘗試不存在的路徑。',command:'cd nonexistent'},
- {id:'30',name:'print',hint:'Print the home page.',zh:'列印首頁。',command:'print'},
+ {id:'28',name:'resume',hint:'Leave an article midway and return later.',zh:'離開未讀完的文章並稍後返回。',command:'return to article'},
+ {id:'29',name:'not-found',hint:'Try a nonexistent route.',zh:'嘗試不存在的路徑。',command:'#/nonexistent'},
+ {id:'30',name:'print',hint:'Print the home page.',zh:'列印首頁。',command:'browser print'},
 ];
 export type Visit={commit:string;route:string;scroll:number;at:number;read:string[];pose?:number[]};
 const key='eric_visit_v2',foundKey='eric_eggs_v1';
 function read<T>(k:string,f:T):T{try{return JSON.parse(localStorage.getItem(k)||'null')??f;}catch{return f;}}
 function write(k:string,v:unknown){try{localStorage.setItem(k,JSON.stringify(v));}catch{/* storage optional */}}
-export const discovered=():string[]=>{const v=read<unknown>(foundKey,[]);return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];};
+export const discovered=():string[]=>{const v=read<unknown>(foundKey,[]);return Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'&&eggs.some(e=>e.id===x)))]:[];};
 export function discover(name:string){const egg=eggs.find(e=>e.name===name);if(!egg)return;const ids=discovered();if(!ids.includes(egg.id))write(foundKey,[...ids,egg.id]);}
-export function previousVisit():Visit|null{const v=read<Visit|null>(key,null);return v&&typeof v.route==='string'&&Array.isArray(v.read)?v:null;}
-const prior=previousVisit();
+export function previousVisit():Visit|null{const v=read<Visit|null>(key,null);return v&&typeof v.route==='string'&&typeof v.commit==='string'&&Number.isFinite(v.at)&&Number.isFinite(v.scroll)&&Array.isArray(v.read)?{...v,read:v.read.filter(x=>typeof x==='string')}:null;}
+let prior=previousVisit();
+export function clearVisitMemory(){try{localStorage.removeItem(key);localStorage.removeItem(foundKey);for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('eric_read:'))localStorage.removeItem(k);}}catch{/* optional */}prior=null;}
 export const lastVisit=()=>prior;
 export function saveVisit(route:string,scroll:number,commit:string){
  const v=previousVisit(),readIds=v?.read??[];if(route.startsWith('post:')&&!route.startsWith('post:.')&&!readIds.includes(route.slice(5)))readIds.push(route.slice(5));

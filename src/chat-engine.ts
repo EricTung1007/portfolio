@@ -48,10 +48,12 @@ export class ChatEngine {
   private worker:Worker|null=null;
   private state: AppState = 'not-initialized';
   private cancelled = false;
+  private loadController:AbortController|null=null;
   constructor(private modelId: string) {}
 
   async initialize(onProgress?: (p: number, text: string) => void): Promise<void> {
     this.cancelled = false;
+    const controller=new AbortController();this.loadController=controller;
     this.state = 'downloading';
     const appConfig=APP_CONFIG;
     const supported = appConfig.model_list.map(m => m.model_id);
@@ -64,19 +66,29 @@ export class ChatEngine {
     }};
     let prepared:WarmWorker|null=null;
     if(!isMobilePlatform())try{prepared=takeWorker();}catch{/* Worker creation blocked. */}
-    if(prepared&&await prepared.ready){
-      this.worker=prepared.worker;
-      this.engine=await CreateWebWorkerMLCEngine(this.worker,this.modelId,config);
-    }else{
-      prepared?.worker.terminate();
-      this.engine=await CreateMLCEngine(this.modelId,config);
-    }
-    this.state = 'ready';
+    try{
+      if(prepared&&await prepared.ready&&!controller.signal.aborted){
+        this.worker=prepared.worker;
+        const loading=CreateWebWorkerMLCEngine(this.worker,this.modelId,config);
+        const engine=await Promise.race([loading,new Promise<never>((_,reject)=>{controller.signal.addEventListener('abort',()=>reject(new DOMException('Model loading cancelled','AbortError')),{once:true});})]);
+        if(controller.signal.aborted){await engine.unload();return;}
+        this.engine=engine;
+      }else{
+        prepared?.worker.terminate();
+        if(controller.signal.aborted)return;
+        const engine=await CreateMLCEngine(this.modelId,config);
+        // A main-thread runtime may not abort its in-flight download. It is never
+        // adopted after cancellation; unload it when the library returns.
+        if(controller.signal.aborted){await engine.unload();return;}
+        this.engine=engine;
+      }
+      this.state='ready';
+    }finally{if(this.loadController===controller)this.loadController=null;}
   }
 
   async generate(question: string, onToken: (t: string) => void, language: ChatLanguage = 'en', onStreamDelta?: (text:string)=>void, history:HistoryMessage[]=[]): Promise<void> {
     if (!this.engine) throw new Error('Not initialized');
-    this.state = 'generating';
+    this.cancelled=false;this.state = 'generating';
     let output = '';
     const filter=new AnswerFilter();
     try {
@@ -111,7 +123,7 @@ export class ChatEngine {
       filter.finish();
       if(!output.trim()&&!this.cancelled)throw new Error('The model did not produce a final answer.');
     } finally {
-      this.state = this.cancelled ? 'not-initialized' : 'ready';
+      this.state = this.engine ? 'ready' : 'not-initialized';
     }
   }
 
@@ -120,6 +132,6 @@ export class ChatEngine {
     if(this.engine)void Promise.resolve(this.engine.interruptGenerate()).catch(()=>{});
     this.state = 'not-initialized';
   }
-  async dispose():Promise<void>{this.cancel();const current=this.engine;this.engine=null;try{if(current)await current.unload();}finally{this.worker?.terminate();this.worker=null;}}
+  async dispose():Promise<void>{this.loadController?.abort();this.cancel();const current=this.engine;this.engine=null;try{if(current)await current.unload();}finally{this.worker?.terminate();this.worker=null;}}
   getState(): AppState { return this.state; }
 }

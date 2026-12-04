@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const dir=mkdtempSync(join(tmpdir(),'hidden-worlds-test-'));
 try{
  const build=async entry=>{const target=join(dir,entry.split('/').pop().replace(/\.ts$/,'.mjs'));execFileSync('./node_modules/.bin/esbuild',[entry,'--bundle','--platform=node','--format=esm','--outfile='+target],{stdio:'inherit'});return import(pathToFileURL(target).href);};
- const {rack,shoot,step,settle,place,canPlace,remaining,computerShot,computerPlacement,W,H,R}=await build('src/billiards-engine.ts');
+ const {rack,shoot,step,settle,place,canPlace,remaining,computerShot,computerPlacement,serializeMatch,deserializeMatch,firstContact,W,H,R}=await build('src/billiards-engine.ts');
  const {tableLayout,toScreen,toTable,aimAt}=await build('src/billiards-camera.ts');
  for(const [w,h,vertical] of [[1440,760,false],[374,600,true],[304,420,true],[600,270,false],[768,900,true]]){
   const c=tableLayout(w,h);assert.equal(c.vertical,vertical);
@@ -20,9 +20,11 @@ try{
   assert.ok(Math.abs(aimAt(220,250,680,250,1,c.scale))<1e-8);
   assert.equal(aimAt(220,250,220,250,1,c.scale),1);
  }
+ const short=tableLayout(374,320,true);assert.equal(short.vertical,true,'portrait device stays vertical when controls leave a landscape-shaped canvas');
+ const shortCue=toScreen(short,220,250),shortRack=toScreen(short,680,250);assert.ok(shortCue.y>shortRack.y);
  let m=rack();assert.equal(m.balls.length,16);assert.equal(new Set(m.balls.map(b=>b.id)).size,16);
  for(const a of m.balls)for(const b of m.balls)if(a!==b)assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=2*R-.01);
- assert.ok(computerShot(m));assert.equal(shoot(m,0,.85),true);assert.equal(shoot(m,0,.85),false);
+ assert.ok(computerShot(m));assert.ok(firstContact(m,0).target);assert.equal(firstContact(m,Math.PI).target,null);assert.equal(deserializeMatch(serializeMatch(m)).balls.length,16);assert.equal(deserializeMatch('{broken'),null);assert.equal(shoot(m,0,.85),true);assert.equal(shoot(m,0,.85),false);
  for(let i=0;i<240*30&&m.phase==='moving';i++)step(m,1/240);
  assert.notEqual(m.phase,'moving');assert.ok(m.balls.every(b=>Number.isFinite(b.x)&&Number.isFinite(b.y)&&Number.isFinite(b.vx)));
  assert.ok(m.balls.filter(b=>!b.down).every(b=>b.x>=-R&&b.x<=W+R&&b.y>=-R&&b.y<=H+R));
@@ -35,5 +37,9 @@ try{
  const memory=await build('src/visitor-memory.ts');assert.match(memory.spoilerFile('ls .eggs','en').text,/\[locked\]/);assert.match(memory.spoilerFile('cat .eggs/20','en').text,/SPOILER WARNING/);assert.doesNotMatch(memory.spoilerFile('cat .eggs/20','en').text,/rack/);assert.match(memory.spoilerFile('cat .eggs/20 --spoiler','en').text,/billiards/);assert.equal(memory.discovered().length,0);memory.discover('billiards');assert.match(memory.spoilerFile('cat .eggs/20','en').text,/billiards/);
  memory.saveVisit('post:example',80,'abcdef1');memory.savePose([0,0,0,1]);assert.deepEqual(memory.loadPose(),[0,0,0,1]);assert.deepEqual(memory.previousVisit().read,['example']);
  const {shellCommand}=await build('src/easter-eggs.ts');assert.equal(shellCommand('billiards','en').action,'billiards');assert.equal(shellCommand('disassemble','en').action,'disassemble');assert.equal(shellCommand('git blame','en').action,'blame');assert.match(shellCommand('cat experience | grep AI','en').text,/AI/);assert.match(shellCommand('ls projects | wc -l','en').text,/^\d+$/);assert.equal(shellCommand('what is billiards?','en',true),null);assert.match(shellCommand('rm -rf /','en').text,/command not found/);
+ const paths=await build('src/shell-paths.ts');assert.equal(paths.resolvePath('../.eggs','~/projects'),'~/.eggs');assert.equal(paths.resolvePath('/weekly'),'~/weekly');assert.equal(paths.lineDiff('a\nb\nc','a\nnew\nb\nc'),'+ new');
+ assert.equal(shellCommand('cd .eggs','en').cwd,'~/.eggs');assert.match(shellCommand('ls','en',false,0,new Date(),'~/.eggs').text,/\[locked\]/);assert.match(shellCommand('cat 21','en',false,0,new Date(),'~/.eggs').text,/SPOILER WARNING/);assert.equal(shellCommand('sbar','en').action,'sbar');
+ const projectFiles=shellCommand('ls projects','en').text.split('\n');assert.ok(projectFiles.length>=1&&projectFiles[0].endsWith('.json'));assert.match(shellCommand('cat projects/'+projectFiles[0],'en').text,/"title"/);assert.match(shellCommand('cat '+projectFiles[0],'en',false,0,new Date(),'~/projects').text,/"title"/);assert.equal(shellCommand('wc -l projects','en').text,String(projectFiles.length));assert.match(shellCommand('cat ../.sig','en',false,0,new Date(),'~/projects').text,/FNV-1a/);assert.match(shellCommand('moon','en').text,/%/);
+ const {renderMarkdown}=await build('src/markdown.ts');const md=renderMarkdown('~~~'.replace(/~/g,'`')+'ts\nconst x = "<script>";\n'+'~~~'.replace(/~/g,'`')+'\n\n| A | B |\n| --- | --- |\n| x | y |');assert.match(md,/class="language-ts"/);assert.match(md,/&lt;script&gt;/);assert.match(md,/<th scope="col">A<\/th>/);assert.doesNotMatch(md,/<script>/);
  console.log('PASS billiards rules, bounded physics, spoiler gating, local memory and virtual shell');
 }finally{rmSync(dir,{recursive:true,force:true});}

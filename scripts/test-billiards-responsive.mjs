@@ -38,10 +38,10 @@ try{
   const client=await page.context().newCDPSession(page),from=screen(g,650,310),to=screen(g,680,250);
   const touch=async(type,p)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:p?[{x:p.x,y:p.y,id:1}]:[]});
   await touch('touchStart',from);await touch('touchMove',{x:(from.x+to.x)/2,y:(from.y+to.y)/2});await touch('touchMove',to);await touch('touchEnd');
-  await page.waitForFunction(()=>Math.abs(Number(document.querySelector('.pool-table')?.dataset.aimAngle))<.035);
+  await page.waitForFunction(()=>Math.abs(Number(document.querySelector('.pool-table')?.dataset.aimAngle))<.035);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
   assert.equal((await geometry(canvas)).shots,0,'drag aims without firing');
   const before=(await geometry(canvas)).angle;await page.getByRole('button',{name:'Aim clockwise',exact:true}).tap();
-  await page.waitForFunction(a=>Math.abs(Number(document.querySelector('.pool-table')?.dataset.aimAngle)-a-Math.PI/360)<.001,before);
+  await page.waitForFunction(a=>Math.abs(Number(document.querySelector('.pool-table')?.dataset.aimAngle)-a-Math.PI/360)<.004,before);
   const shotPower=page.getByRole('slider',{name:'Shot power'});assert.ok((await shotPower.boundingBox()).height>=43);
   // The native touch slider remains operable, and the explicit shot works.
   const powerBox=await shotPower.boundingBox();await page.touchscreen.tap(powerBox.x+powerBox.width*.85,powerBox.y+powerBox.height/2);

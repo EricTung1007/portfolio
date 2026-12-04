@@ -323,3 +323,45 @@ html[data-theme=dark]{--control:#7d857b}
 /* iOS zooms into inputs under 16px and stays zoomed. */
 @media(pointer:coarse){input,select,textarea{font-size:16px!important}}
 html,body{overflow-x:clip}
+
+
+/* The footer is a single live shell line. Output precedes the next prompt. */
+.footer-terminal{min-width:0;max-width:100%;flex:1 1 27ch}
+.footer-terminal[data-has-output=true]{flex-basis:100%;width:100%}
+.footer-terminal .hidden-shell{margin:0;max-width:none;font:inherit;min-width:0}
+.footer-terminal .footer-prompt{display:flex;align-items:baseline;gap:.5ch;min-height:24px;width:100%;cursor:text;border:0;padding:0;color:inherit;background:transparent;line-height:1.55}
+.footer-terminal .footer-prompt:hover,.footer-terminal[data-focused=true] .shell-prompt-name{color:var(--accent)}
+.shell-prompt-name{white-space:nowrap;flex:0 0 auto}
+.shell-input-line{flex:1 1 0;min-width:1.4ch;position:relative;display:inline-block}
+.footer-terminal .shell-input-line input{display:block;width:100%;min-width:0;max-width:none;height:1.55em;padding:0;margin:0;border:0;border-radius:0;outline:0;background:transparent;color:var(--ink);font:inherit;line-height:1.55;caret-color:transparent;box-shadow:none;appearance:none;-webkit-appearance:none}
+.footer-terminal .shell-input-line input:focus-visible{outline:0}
+.shell-measure{position:absolute;visibility:hidden;pointer-events:none;white-space:pre;width:max-content;font:inherit;letter-spacing:inherit}
+.shell-underline{position:absolute;left:0;top:0;line-height:1.55;color:var(--accent);pointer-events:none;font:inherit}
+.footer-terminal .hidden-shell .shell-response,.footer-terminal .hidden-shell .shell-history-entry{max-height:none;overflow:visible;margin:0 0 .65em;border:0;padding:0;opacity:1;font:inherit}
+.footer-terminal .hidden-shell pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:24em;overflow:auto}
+.footer-terminal .hidden-shell .shell-command{color:var(--accent);margin:0 0 .2em}
+.footer-terminal .hidden-shell .shell-response a,.footer-terminal .hidden-shell .shell-history-entry a{margin:0;color:var(--accent)}
+@media(pointer:coarse){.footer-terminal .footer-prompt{font-size:16px;min-height:44px;align-items:center}.footer-terminal{flex-basis:100%}.footer-terminal .shell-input-line input{font-size:16px}}
+
+.footer-terminal .shell-underline[hidden]{display:none!important}
+html[data-gravity] .gravity-piece{transform-origin:center;backface-visibility:hidden}
+html[data-gravity] .gravity-world{overscroll-behavior:none}
+@media(pointer:coarse){.gravity-bar button{min-height:44px}}
+
+.gravity-text-line{font-variant-numeric:tabular-nums;box-decoration-break:clone}
+html[data-gravity] .visit-memory,html[data-gravity] .blame-banner{visibility:hidden;pointer-events:none}
+.gravity-rule{pointer-events:auto;cursor:grab}
+html[data-secret-scene] .cursor-trace{display:none}
+.footer-terminal .shell-prompt-name{max-width:55%;overflow:hidden;text-overflow:ellipsis}
+
+.model-metrics{font:11px/1.5 var(--mono);color:var(--sub);font-variant-numeric:tabular-nums;margin:4px 0}
+.answer-copy{font:10px/1.5 var(--mono);color:var(--sub);background:transparent;border:0;padding:4px 0}
+.answer-copy:hover{color:var(--accent)}
+
+.search-excerpt{display:block;line-height:1.45;overflow-wrap:anywhere;color:var(--sub);font-size:11px}
+
+.code-info{display:block;padding:6px 50px 4px 8px;font:10px/1.4 var(--mono);color:var(--sub)}
+.code-shell pre{display:flex;align-items:flex-start;gap:12px}
+.code-shell pre .code-lines{flex:none;text-align:right;color:var(--sub);opacity:.65;user-select:none;pointer-events:none;border-right:1px solid var(--line);padding-right:8px;font:inherit;white-space:pre}
+.code-shell[data-collapsed=true] pre{max-height:24em;overflow:auto}
+.code-expand{display:block;width:100%;border:0;border-top:1px solid var(--line);padding:6px;color:var(--accent);background:transparent;font:11px/1.4 var(--mono)}

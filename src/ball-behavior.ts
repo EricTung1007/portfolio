@@ -108,3 +108,9 @@ export function sampleAngular(v:Vec3,delta:Vec3,seconds:number):Vec3{
  const dt=Math.max(.004,seconds),weight=1-Math.exp(-dt/.035),speed=Math.hypot(...delta)/dt,factor=Math.min(1,SPIN_LIMIT/(speed||1));
  return v.map((x,i)=>x+(delta[i]/dt*factor-x)*weight) as Vec3;
 }
+
+// The shell and visible oracle share the same actual reading, not parallel random answers.
+let lastReading:number|null=null;
+export function recordReading(index:number){if(Number.isInteger(index)&&index>=0&&index<ORACLE_ANSWERS.length)lastReading=index;}
+export function currentReading(){return lastReading;}
+export function shellReading(draw?:()=>number){if(lastReading===null)recordReading(randomAnswerIndex(draw));return lastReading!;}

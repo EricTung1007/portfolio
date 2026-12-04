@@ -3,13 +3,15 @@ import {GravitySimulation,type Body} from './gravity-physics.js';
 import {createRoot} from 'react-dom/client';
 import {createElement} from 'react';
 import {EightBall} from './eight-ball.js';
-export type GravityMode='earth'|'moon'|'zero'|'reverse';
+import {acceleration,gravityLabel,gravityModes,approachGravity,type GravityMode} from './gravity-mode.js';
+export type {GravityMode} from './gravity-mode.js';
+export type GravitySession={dispose:()=>void;setMode:(mode:GravityMode)=>void};
 const selector='h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,table,img,canvas,button,input,select,textarea,a,label,time,hr,.record-number,.record-meta,.record-stack>span,.provenance-note>span,.prompt,.current-role,.chat-toolbar-label,.rpg-speaker,.search-count,.byte-result,.section-heading>span,.footer-prompt,.shell-response,.shell-history-entry,.ball-controls>span';
 const props=['font','font-family','font-size','font-weight','font-style','line-height','letter-spacing','color','background-color','border','border-radius','padding','text-decoration','text-align','white-space','overflow-wrap','word-break','object-fit','box-shadow'];
 type Piece=Body&{el:HTMLElement;x0:number;y0:number};
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const ease=(q:number)=>1-Math.pow(1-q,3);
-export function startGravity(mode:GravityMode,reset:()=>void){
+export function startGravity(mode:GravityMode,reset:()=>void):GravitySession{
  const root=document.documentElement,w=innerWidth,h=innerHeight,scroll0=scrollY;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,zh=root.lang.startsWith('zh');
  const layer=document.createElement('div');layer.className='gravity-world';layer.setAttribute('aria-hidden','true');
@@ -18,7 +20,7 @@ export function startGravity(mode:GravityMode,reset:()=>void){
  // Capture the entire document, including records above and below the current viewport.
  const selected=Array.from(document.querySelectorAll<HTMLElement>('main '+selector.split(',').join(',main ')+',.site-header nav a,.preferences button,.site-footer '+selector.split(',').join(',.site-footer ')+',.visit-memory>span,.visit-memory>a,.visit-memory>button,.blame-banner>span,.blame-banner>button'));
  const candidates=selected.filter(el=>{
-  if(el.closest('[hidden],.sr-only,.build-ink,.build-cursor')||el===brand||el.classList.contains('portrait-wrap')||(mode==='zero'&&el.closest('.ball-stage')))return false;
+  if(el.closest('[hidden],.sr-only,.build-ink,.build-cursor')||el===brand||el.classList.contains('portrait-wrap'))return false;
   if(el.matches('.portrait')&&el.parentElement?.querySelector('.portrait-son'))return false;
   const r=el.getBoundingClientRect(),s=getComputedStyle(el);
   return r.width>2&&r.height>2&&s.visibility==='visible'&&s.display!=='none'&&Number(s.opacity)>0;
@@ -33,7 +35,7 @@ export function startGravity(mode:GravityMode,reset:()=>void){
   let crop:{x:number;y:number;w:number;h:number}|null=null;
   if(isCanvas&&original.classList.contains('ball-canvas')){
    const d=Number(original.dataset.ballDiameter);
-   if(d>8&&d<=Math.min(r.width,r.height)){crop={x:(r.width-d)/2,y:r.height*.49-d/2,w:d,h:d};r=new DOMRect(r.left+crop.x,r.top+crop.y,d,d);}
+   if(d>8&&d<=Math.min(r.width,r.height)){crop={x:(Number(original.dataset.ballCenterX)||r.width/2)-d/2,y:(Number(original.dataset.ballCenterY)||r.height*.49)-d/2,w:d,h:d};r=new DOMRect(r.left+crop.x,r.top+crop.y,d,d);}
   }
   const appendPiece=(el:HTMLElement,rect:DOMRect,circle=false)=>{
    const width=Math.max(3,Math.min(w-2,rect.width)),height=Math.max(3,rect.height),left=clamp(rect.left,1,Math.max(1,w-width-1)),top=rect.top+scroll0;
@@ -78,29 +80,36 @@ export function startGravity(mode:GravityMode,reset:()=>void){
   if(!isCanvas&&!isImage&&computed.backgroundColor==='rgba(0, 0, 0, 0)')el.style.background='var(--paper)';appendPiece(el,r,!!crop);
  }
  for(const original of document.querySelectorAll<HTMLElement>('main .content-section,main .record,main .publication,.site-header,.site-footer')){const r=original.getBoundingClientRect(),cs=getComputedStyle(original);if(!r.width||!r.height||original.closest('[hidden]'))continue;for(const side of ['top','bottom'] as const){const bw=parseFloat(cs.getPropertyValue('border-'+side+'-width'));if(!bw||cs.getPropertyValue('border-'+side+'-style')==='none')continue;const el=document.createElement('div');el.className='gravity-piece gravity-rule';el.dataset.source='divider';el.style.cssText='position:absolute;left:0;top:0;width:'+r.width+'px;height:3px;border-top:'+bw+'px '+cs.getPropertyValue('border-'+side+'-style')+' '+cs.getPropertyValue('border-'+side+'-color');const y=(side==='top'?r.top:r.bottom)-bw/2+scroll0;const p:Piece={el,x:r.left,y,w:Math.min(w-2,r.width),h:3,vx:0,vy:0,angle:0,omega:.05,x0:r.left,y0:y};layer.append(el);pieces.push(p);}}
- if(!pieces.length&&mode!=='zero')return ()=>{};
+ if(!pieces.length&&mode!=='zero')return {dispose:()=>{},setMode:()=>{}};
  const bar=document.createElement('div');bar.className='gravity-bar';
  const label=document.createElement('span'),btn=document.createElement('button'),tiltBtn=document.createElement('button'),acts=document.createElement('span');
- const gLabel=mode==='moon'?'1.62':mode==='zero'?'0':mode==='reverse'?'-9.81':'9.81';
- label.textContent='g = '+gLabel+' · '+(zh?'拖曳物件 / 滑動空白處':'throw pieces / pan empty space');
+ const select=document.createElement('select');select.className='gravity-mode';select.setAttribute('aria-label',zh?'重力模式':'Gravity mode');
+ const modeNames={earth:zh?'地球':'Earth',moon:zh?'月球':'Moon',zero:zh?'零重力':'Zero',reverse:zh?'反向':'Reverse'};
+ for(const m of gravityModes){const option=document.createElement('option');option.value=m;option.textContent=modeNames[m];select.append(option);}select.value=mode;
+ label.textContent='g = '+gravityLabel[mode];label.title=zh?'拖曳物件可施力；場景不可手動捲動。':'Throw pieces; the scene cannot be manually scrolled.';
  btn.type='button';btn.textContent=zh?'[ 還原 ]':'[ reset ]';btn.setAttribute('aria-label',zh?'還原頁面':'Reset page');
  const canTilt=typeof DeviceOrientationEvent!=='undefined'&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0);
  tiltBtn.type='button';tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';tiltBtn.setAttribute('aria-pressed','false');tiltBtn.setAttribute('aria-label',zh?'用手機傾斜控制重力':'Control gravity by tilting the phone');
- acts.className='gravity-acts';if(canTilt)acts.append(tiltBtn);acts.append(btn);bar.append(label,acts);
+ acts.className='gravity-acts';acts.append(select);if(canTilt)acts.append(tiltBtn);acts.append(btn);bar.append(label,acts);
  if(reduced)bar.style.animation='none';
  document.body.append(layer,bar);const barH=bar.offsetHeight;
  // The floor is at the end of the document, not at the current scroll position.
  const ceiling=0,worldH=pieces.reduce((end,p)=>Math.max(end,p.y+p.h+barH+16),Math.max(h,root.scrollHeight+barH)),floor=worldH-barH;
- const maxCamera=Math.max(0,worldH-h),oldOverflow=document.body.style.overflow;
- document.body.style.overflow='hidden';root.dataset.gravity=mode;
+ const maxCamera=Math.max(0,worldH-h),oldOverflow=document.body.style.overflow,oldRootOverflow=root.style.overflow,oldOverscroll=root.style.overscrollBehavior;
+ document.body.style.overflow='hidden';root.style.overflow='hidden';root.style.overscrollBehavior='none';root.dataset.gravity=mode;
+ // Lock the document even for keyboard scrolling or programmatic focus changes.
+ const lockScroll=()=>{if(!disposed&&(Math.abs(scrollY-scroll0)>.5||scrollX!==0))window.scrollTo({left:0,top:scroll0,behavior:'instant'});};
  const sim=new GravitySimulation(pieces,w,floor,ceiling);
  layer.dataset.pieces=String(pieces.length);layer.dataset.offscreen=String(pieces.filter(p=>p.el.dataset.offscreen==='true').length);layer.dataset.worldHeight=String(worldH);
- let orbitRoot:ReturnType<typeof createRoot>|null=null;
- if(mode==='zero'){const holder=document.createElement('div');holder.className='gravity-orbit';layer.append(holder);orbitRoot=createRoot(holder);orbitRoot.render(createElement(EightBall,{lang:zh?'zh':'en',orbital:true}));}
- const g=mode==='moon'?260:mode==='zero'?0:mode==='reverse'?-1500:1500;
- let frame=0,last=0,acc=0,elapsed=0,leaving=false,disposed=false,gy=g,gx=0,tiltOn=false,onTilt:((e:DeviceOrientationEvent)=>void)|null=null,tiltTimeout=0;
+ let orbitRoot:ReturnType<typeof createRoot>|null=null,orbitHolder:HTMLDivElement|null=null;
+ const showOrbit=(show:boolean)=>{if(show&&!orbitHolder){orbitHolder=document.createElement('div');orbitHolder.className='gravity-orbit';layer.append(orbitHolder);orbitRoot=createRoot(orbitHolder);orbitRoot.render(createElement(EightBall,{lang:zh?'zh':'en',orbital:true}));}
+  if(orbitHolder){orbitHolder.dataset.active=String(show);orbitHolder.inert=!show;}};
+ showOrbit(mode==='zero');
+ let g=acceleration[mode],frame=0,last=0,acc=0,elapsed=0,leaving=false,disposed=false,gy=g,gx=0,tiltOn=false,onTilt:((e:DeviceOrientationEvent)=>void)|null=null,tiltTimeout=0;
+ let tiltX=0,tiltY=1;
+ window.addEventListener('scroll',lockScroll,{passive:true});
  let camera=clamp(scroll0,0,maxCamera),targetCamera=camera,follow=!!g;
- const tracked=pieces.filter(p=>p.y>=scroll0&&p.y+p.h<=scroll0+h).sort((a,b)=>Math.abs(a.y-scroll0-h*.45)-Math.abs(b.y-scroll0-h*.45))[0];const rendered=new WeakMap<Piece,string>();
+ let tracked=pieces.filter(p=>p.y>=scroll0&&p.y+p.h<=scroll0+h).sort((a,b)=>Math.abs(a.y-scroll0-h*.45)-Math.abs(b.y-scroll0-h*.45))[0];const rendered=new WeakMap<Piece,string>();
  let drag:{p:Piece|null;id:number;x:number;y:number;t:number;vx:number;vy:number}|null=null;
  const draw=()=>{
   let rotated=0,visible=0;for(const p of pieces){
@@ -108,14 +117,17 @@ export function startGravity(mode:GravityMode,reset:()=>void){
    const shown=screenY+p.h/2+extent>=-12&&screenY+p.h/2-extent<=h+12;
    const transform=shown?'translate3d('+p.x.toFixed(2)+'px,'+screenY.toFixed(2)+'px,0) rotate('+angle.toFixed(5)+'rad)':'hidden';if(shown)visible++;if(rendered.get(p)!==transform){rendered.set(p,transform);p.el.style.visibility=shown?'visible':'hidden';if(shown)p.el.style.transform=transform;p.el.dataset.angle=angle.toFixed(4);}if(Math.abs(Math.sin(angle))>.045)rotated++;
   }
-  layer.dataset.rotated=String(rotated);layer.dataset.visiblePieces=String(visible);layer.dataset.camera=camera.toFixed(1);
+  layer.dataset.rotated=String(rotated);layer.dataset.visiblePieces=String(visible);layer.dataset.camera=camera.toFixed(1);layer.dataset.gravityY=gy.toFixed(2);layer.dataset.gravityX=gx.toFixed(2);layer.dataset.mode=mode;
  };
  if(reduced&&g){camera=targetCamera=g>0?maxCamera:0;const steps=Math.min(1200,Math.ceil((Math.sqrt(2*worldH/Math.abs(g))+2.5)*120));for(let i=0;i<steps;i++)sim.step(1/120,g);}
  draw();
  function tick(now:number){
   if(document.hidden){last=0;acc=0;frame=requestAnimationFrame(tick);return;}
   const dt=last?Math.min(.05,(now-last)/1000):0;last=now;acc+=dt;elapsed+=dt;
-  while(acc>=1/120){sim.step(1/120,gy,gx);acc-=1/120;}
+  const magnitude=mode==='zero'&&tiltOn?500:Math.abs(g),sign=g<0?-1:1;
+  const tx=tiltOn?tiltX*magnitude*sign:0,ty=tiltOn?tiltY*magnitude*sign:g;
+  while(acc>=1/120){const oldY=gy,oldX=gx;gy=approachGravity(gy,ty,1/120,reduced);gx=approachGravity(gx,tx,1/120,reduced);if(Math.abs(gy-oldY)+Math.abs(gx-oldX)>1)sim.wake();sim.step(1/120,gy,gx);acc-=1/120;}
+  if(tiltOn&&Math.abs(gy)>Math.max(1,magnitude*.3)&&follow)targetCamera=gy>0?maxCamera:0;
   if(follow&&!drag){if(tracked&&!reduced&&!tiltOn){const y=clamp(tracked.y-h*.45,0,maxCamera);targetCamera=elapsed>Math.sqrt(2*worldH/Math.max(1,Math.abs(g)))+3?(g>0?maxCamera:0):g>0?Math.max(targetCamera,y):g<0?Math.min(targetCamera,y):targetCamera;if(Math.abs(tracked.vy)<15&&Math.abs(tracked.omega??0)<.1&&elapsed>Math.sqrt(2*worldH/Math.max(1,Math.abs(g)))+2)targetCamera=g>0?maxCamera:0;}camera+=(targetCamera-camera)*(1-Math.exp(-dt*3.3));if(Math.abs(targetCamera-camera)<.5)camera=targetCamera;}
   draw();frame=requestAnimationFrame(tick);
  }
@@ -123,17 +135,18 @@ export function startGravity(mode:GravityMode,reset:()=>void){
  const down=(e:PointerEvent)=>{
   if(leaving||drag||e.button!==0||!e.isPrimary||(e.target as Element)?.closest('.gravity-orbit'))return;
   const p=pieces.find(v=>v.el===e.target||v.el.contains(e.target as Node))??null;
-  e.preventDefault();follow=false;drag={p,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),vx:0,vy:0};
+  e.preventDefault();if(!p)return;follow=false;drag={p,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),vx:0,vy:0};
   if(p)sim.hold(p,e.clientX,e.clientY+camera);layer.setPointerCapture(e.pointerId);
  };
  const move=(e:PointerEvent)=>{
   if(!drag||e.pointerId!==drag.id)return;const now=performance.now(),dt=Math.max(.008,(now-drag.t)/1000),dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.vx=drag.vx*.3+dx/dt*.7;drag.vy=drag.vy*.3+dy/dt*.7;
-  if(drag.p)sim.move(clamp(e.clientX,0,w),clamp(e.clientY+camera,ceiling,floor));else camera=clamp(camera-dy,0,maxCamera);
+  if(drag.p)sim.move(clamp(e.clientX,0,w),clamp(e.clientY+camera,ceiling,floor));
   drag.x=e.clientX;drag.y=e.clientY;drag.t=now;
  };
- const up=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.id)return;const fling=performance.now()-drag.t<110&&e.type==='pointerup';sim.release(fling?drag.vx:undefined,fling?drag.vy:undefined);drag=null;};
- const wheel=(e:WheelEvent)=>{e.preventDefault();follow=false;camera=clamp(camera+e.deltaY*(e.deltaMode===1?16:1),0,maxCamera);};
+ const up=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.id)return;const fling=performance.now()-drag.t<110&&e.type==='pointerup';sim.release(fling?drag.vx:undefined,fling?drag.vy:undefined);drag=null;follow=mode!=='zero';};
+ const wheel=(e:WheelEvent)=>{if(e.cancelable)e.preventDefault();};
+ const touchScroll=(e:TouchEvent)=>{if(e.cancelable)e.preventDefault();};
  const leave=()=>{
   if(leaving)return;leaving=true;if(reduced){reset();return;}
   cancelAnimationFrame(frame);drag=null;sim.release();layer.style.pointerEvents='none';root.dataset.gravityLeave='';layer.classList.add('out');bar.classList.add('out');
@@ -143,16 +156,15 @@ export function startGravity(mode:GravityMode,reset:()=>void){
   };frame=requestAnimationFrame(step);
  };
  btn.addEventListener('click',leave);
- const tiltStop=()=>{clearTimeout(tiltTimeout);if(onTilt)removeEventListener('deviceorientation',onTilt);onTilt=null;tiltOn=false;gy=g;gx=0;tiltBtn.setAttribute('aria-pressed','false');tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';};
+ const tiltStop=()=>{clearTimeout(tiltTimeout);if(onTilt)removeEventListener('deviceorientation',onTilt);onTilt=null;tiltOn=false;tiltX=0;tiltY=1;tiltBtn.setAttribute('aria-pressed','false');tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';};
  const tiltStart=()=>{
-  const G=mode==='zero'?500:Math.abs(g)||1500,sign=mode==='reverse'?-1:1;let got=false,sr=0,sd=1;
+  let got=false,sr=0,sd=1;
   onTilt=(e:DeviceOrientationEvent)=>{
    if(e.beta==null||e.gamma==null)return;got=true;
    const b=e.beta*Math.PI/180,c=e.gamma*Math.PI/180,x=Math.cos(b)*Math.sin(c),y=-Math.sin(b);
    const a=((screen.orientation?.angle??0)%360+360)%360;
    const [r,u]=a===90?[-y,x]:a===180?[-x,-y]:a===270?[y,-x]:[x,y];
-   sr+=(r-sr)*.25;sd+=(-u-sd)*.25;gx=sign*sr*G;gy=sign*sd*G;
-   if(follow&&Math.abs(gy)>G*.3)targetCamera=gy>0?maxCamera:0;
+   sr+=(r-sr)*.25;sd+=(-u-sd)*.25;tiltX=sr;tiltY=sd;
   };
   addEventListener('deviceorientation',onTilt);tiltOn=true;tiltBtn.setAttribute('aria-pressed','true');tiltBtn.textContent=zh?'[ 傾斜 ✓ ]':'[ tilt ✓ ]';
   tiltTimeout=window.setTimeout(()=>{if(tiltOn&&!got){tiltStop();tiltBtn.textContent=zh?'[ 無感測器 ]':'[ no sensor ]';}},1500);
@@ -163,8 +175,10 @@ export function startGravity(mode:GravityMode,reset:()=>void){
   try{if(D.requestPermission&&await D.requestPermission()!=='granted'){tiltBtn.textContent=zh?'[ 已拒絕 ]':'[ denied ]';return;}}catch{tiltBtn.textContent=zh?'[ 已拒絕 ]':'[ denied ]';return;}
   if(!leaving&&!disposed)tiltStart();
  });
- const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();}};
- layer.addEventListener('pointerdown',down);layer.addEventListener('pointermove',move);layer.addEventListener('pointerup',up);layer.addEventListener('pointercancel',up);layer.addEventListener('lostpointercapture',up);layer.addEventListener('wheel',wheel,{passive:false});
+ const setMode=(next:GravityMode)=>{if(leaving||disposed||next===mode||!gravityModes.includes(next))return;mode=next;g=acceleration[next];root.dataset.gravity=mode;select.value=mode;label.textContent='g = '+gravityLabel[mode];elapsed=0;targetCamera=camera;follow=mode!=='zero';tracked=pieces.filter(p=>p.y+p.h>=camera&&p.y<=camera+h).sort((a,b)=>Math.abs(a.y-camera-h*.45)-Math.abs(b.y-camera-h*.45))[0]??tracked;sim.wake();showOrbit(mode==='zero');if(reduced){gy=g;gx=0;targetCamera=g>0?maxCamera:g<0?0:camera;camera=targetCamera;}draw();};
+ select.addEventListener('change',()=>setMode(select.value as GravityMode));
+ const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();return;}if(!(e.target instanceof HTMLElement&&e.target.closest('.gravity-bar,.gravity-orbit'))&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)){e.preventDefault();}};
+ layer.addEventListener('pointerdown',down);layer.addEventListener('pointermove',move);layer.addEventListener('pointerup',up);layer.addEventListener('pointercancel',up);layer.addEventListener('lostpointercapture',up);window.addEventListener('wheel',wheel,{passive:false,capture:true});window.addEventListener('touchmove',touchScroll,{passive:false,capture:true});
  window.addEventListener('keydown',key,true);window.addEventListener('resize',reset);window.addEventListener('hashchange',reset);
- return()=>{disposed=true;tiltStop();cancelAnimationFrame(frame);sim.dispose();orbitRoot?.unmount();layer.remove();bar.remove();document.body.style.overflow=oldOverflow;delete root.dataset.gravity;requestAnimationFrame(()=>{window.scrollTo({top:scroll0,behavior:'instant'});if(priorFocus?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&priorFocus.matches('input,textarea')))priorFocus.focus({preventScroll:true});});delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',reset);window.removeEventListener('hashchange',reset);};
+ return {setMode,dispose:()=>{disposed=true;tiltStop();cancelAnimationFrame(frame);sim.dispose();orbitRoot?.unmount();layer.remove();bar.remove();document.body.style.overflow=oldOverflow;root.style.overflow=oldRootOverflow;root.style.overscrollBehavior=oldOverscroll;window.removeEventListener('scroll',lockScroll);window.removeEventListener('wheel',wheel,true);window.removeEventListener('touchmove',touchScroll,true);delete root.dataset.gravity;requestAnimationFrame(()=>{window.scrollTo({top:scroll0,behavior:'instant'});if(priorFocus?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&priorFocus.matches('input,textarea')))priorFocus.focus({preventScroll:true});});delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',reset);window.removeEventListener('hashchange',reset);}};
 }

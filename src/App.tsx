@@ -11,7 +11,7 @@ import {ArticleBody} from './article-body.js';
 import {FooterPrompt,HiddenAnswer} from './hidden-terminal.js';
 import {Dream,HistoryArchive,MorseSignal} from './secret-worlds.js';
 import {deviceFilename} from './platform-filename.js';
-import type {GravityMode} from './gravity-world.js';
+import type {GravityMode,GravitySession} from './gravity-world.js';
 import {EightBall, type BallStream} from './eight-ball.js';
 import {GLYPH_LIMIT} from './ball-behavior.js';
 import {HiddenLayer,FooterDetails,MoonGlyph,moonTitle,PrintSheet,ArticleEnd,NotFound,zoneNote,dateNote,isMagritteDay,SON_SRC,sonAlt} from './hidden-layer.js';
@@ -98,8 +98,8 @@ export default function App(){
  const reading=view.startsWith('post:');
  const headerRef=useRef<HTMLElement>(null);
  const [filename]=useState(deviceFilename),[gravity,setGravity]=useState(false);
- const gravityCleanup=useRef<null|(()=>void)>(null),gravityPending=useRef(false);
- useEffect(()=>{let disposed=false;const reset=()=>{gravityCleanup.current?.();gravityCleanup.current=null;gravityPending.current=false;if(!disposed)setGravity(false);};const enable=(e:Event)=>{if(gravityCleanup.current||gravityPending.current)return;gravityPending.current=true;const mode=(e as CustomEvent<GravityMode>).detail;if(!['earth','moon','zero','reverse'].includes(mode)){gravityPending.current=false;return;}void import('./gravity-world.js').then(m=>{if(disposed||!gravityPending.current)return;gravityCleanup.current=m.startGravity(mode,reset);setGravity(true);gravityPending.current=false;}).catch(()=>{gravityPending.current=false;});};window.addEventListener('portfolio-gravity',enable);window.addEventListener('portfolio-gravity-reset',reset);return()=>{disposed=true;reset();window.removeEventListener('portfolio-gravity',enable);window.removeEventListener('portfolio-gravity-reset',reset);};},[]);
+ const gravityCleanup=useRef<GravitySession|null>(null),gravityPending=useRef<GravityMode|null>(null);
+ useEffect(()=>{let disposed=false,request=0;const reset=()=>{request++;gravityCleanup.current?.dispose();gravityCleanup.current=null;gravityPending.current=null;if(!disposed)setGravity(false);};const enable=(e:Event)=>{const mode=(e as CustomEvent<GravityMode>).detail;if(!['earth','moon','zero','reverse'].includes(mode)||document.documentElement.dataset.secretScene)return;if(gravityCleanup.current){gravityCleanup.current.setMode(mode);return;}if(gravityPending.current){gravityPending.current=mode;return;}gravityPending.current=mode;const id=++request;void import('./gravity-world.js').then(m=>{if(disposed||id!==request||!gravityPending.current)return;const next=gravityPending.current;gravityPending.current=null;gravityCleanup.current=m.startGravity(next,reset);setGravity(true);}).catch(()=>{if(id===request)gravityPending.current=null;});};window.addEventListener('portfolio-gravity',enable);window.addEventListener('portfolio-gravity-reset',reset);return()=>{disposed=true;reset();window.removeEventListener('portfolio-gravity',enable);window.removeEventListener('portfolio-gravity-reset',reset);};},[]);
  useEffect(()=>{
   const el=headerRef.current;if(!el)return;
   const update=()=>{document.documentElement.style.setProperty('--site-header-height',el.getBoundingClientRect().height+'px');document.documentElement.style.setProperty('--app-viewport-height',(window.visualViewport?.height??window.innerHeight)+'px');};

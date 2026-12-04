@@ -8,7 +8,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 |---|---|---|---|
 | C01 | Work homepage, identity, current role, projects, experience, publications, education, CV | App, data, localization | browser smoke, public CV audit |
 | C02 | English/Traditional Chinese, light/dark, platform filename, favicon | App, hidden-layer, platform-filename | localization + browser smoke |
-| C03 | Profile/eng/care/research builders; one persistent cursor per agent, sequential visible task queue, continuous viewport-relative steering and typing while scrolling, visible-backlog and velocity-based catch-up up to 20x, collision-aware corner parking, pause/resume, departure only after all assigned work | build-text, build-agents | build-agents and hidden-polish; visual pacing review |
+| C03 | Editorial/engineering/nursing/academia builders; one persistent cursor per agent, sequential visible task queue, continuous viewport-relative steering and typing while scrolling, visible-backlog and velocity-based catch-up up to 20x, collision-aware corner parking, pause/resume, departure only after all assigned work | build-text, build-agents | build-agents and hidden-polish; visual pacing review |
 | C04 | Aligned portrait, repeatable 60 ms afterimage after real ball use, single-click/tap or keyboard distinct selected portrait and borderless native-ratio images and reversible Eric Tung / localized real name rewrite | profile-identity, portrait-memory | hidden-polish Chromium/WebKit |
 | C05 | English identity negation, full lowercase `a nurse` / `an engineer` phrase scramble, including article, fixed phrase origin | role-scramble, profile-identity | pure checks + hidden-polish |
 | C06 | Real ray-cast ASCII eight ball, drag, keyboard, inertia, resize, oracle and A/B roll | eight-ball, ball-behavior, ball-state | ball behavior + smoke; shared state across 2D/3D remains bounded |
@@ -68,4 +68,4 @@ ID 18 is not registered. Never silently renumber existing eggs or count historic
 
 Shared object implementation and remaining visual boundaries: [TRANSITIONS.md](TRANSITIONS.md). `ball-geometry.ts`, `ball-material.ts` and `route-assembly.ts` share pose, shell/window projection and real DOM reveal; builders share exact scroll-following insertion and the common prompt uses natural width.
 
-Builder and gravity-repair display labels share `src/agent-labels.ts` (profile/個人, eng/工程, care/臨床, academia/學術); internal research identity remains unchanged.
+Builder and gravity-repair display labels share `src/agent-labels.ts` (editorial/編輯, engineering/工程, nursing/護理, academia/學術); internal research identity remains unchanged.

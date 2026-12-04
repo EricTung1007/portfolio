@@ -22,7 +22,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C12 | Repair by profile, eng, care, research and eric himself; exact placement and off-screen cues | gravity-repair, gravity-world | pure plan, repair browsers |
 | C13 | Space ball moves from actual source, ring grows/retracts, same pose and reading | orbit-transition, ball-state, gravity-world | pure interpolation + zoom browsers; visual review |
 | C14 | ASCII 8-ball billiards: CPU/local 2P, rules, pocket call, foul reason, aim, touch, nudge, save | billiards-engine, billiards-camera, billiards | unit + responsive + smoke; approximate 2D physics |
-| C15 | Reversible ASCII zoom, character-surface morph, interruption/exit | billiards-transition, ascii-snapshot, secret-scenes | zoom tests; perceptual continuity manual |
+| C15 | Reversible ASCII zoom, character-surface morph, interruption/exit | billiards-transition, ascii-snapshot, secret-scenes | zoom tests; perceptual continuity manual; gravity-to-billiards handoff |
 | C16 | D20 exploded oracle, original live canvas cut at its current facing and center, pointer/keyboard, face selection, reversible close | oracle-split, secret-scenes | smoke; face/exit/rapid controls visual review |
 | C17 | Weekly full-text search, highlight/snippet, keyboard selection and route return | App, posts | smoke |
 | C18 | Article Markdown, responsive tables, line-numbered code/copy/expand, sources, resume | article-body, markdown, hidden-layer | smoke + markdown; semantic anchors not implemented |

@@ -48,12 +48,11 @@ for(const [name,engine,viewport,touch] of [
   assert.equal(await world.getAttribute('data-pieces'),initial.count);
   await mode.selectOption('zero');await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY)<1);
   await page.screenshot({path:'artifacts/ui/gravity-mode-'+name+'.png'});
-  await page.getByRole('button',{name:'Reset page',exact:true}).click();await world.waitFor({state:'detached'});
+  await page.evaluate(()=>{window.handoffFrames=[];const capture=()=>{const g=document.querySelector('.gravity-world'),c=document.querySelector('.persistent-ball canvas'),p=document.querySelector('.pool-transition'),h=document.documentElement;window.handoffFrames.push({t:performance.now(),gravity:!!g,repair:g?.dataset.repair,scene:h.dataset.sceneHandoff,pool:p?.dataset.progress,opacity:Number(getComputedStyle(c.parentElement.parentElement).opacity),scroll:scrollY,q:c.dataset.q});if(!p?.dataset.progress)requestAnimationFrame(capture);};requestAnimationFrame(capture);});
+  await run('billiards');await world.waitFor({state:'detached'});
   await page.waitForFunction(y=>Math.abs(scrollY-y)<2,initial.scroll);
   assert.notEqual(await page.locator('html').evaluate(el=>el.style.overflow),'hidden');
-  assert.notEqual(await page.locator('body').evaluate(el=>el.style.overflow),'hidden');
-  await run('billiards');
-  const overlay=page.locator('.pool-transition'),table=page.locator('.pool-table');await overlay.waitFor();
+  const overlay=page.locator('.pool-transition'),table=page.locator('.pool-table');await overlay.waitFor();await page.waitForFunction(()=>window.handoffFrames.some(f=>f.pool!==undefined));const handoff=await page.evaluate(()=>window.handoffFrames);const firstHome=handoff.find(f=>!f.gravity),firstPool=handoff.find(f=>f.pool!==undefined);assert(firstHome&&firstPool&&firstPool.t-firstHome.t<250,'repair flows into zoom without the ordinary summon delay');assert(handoff.filter(f=>!f.gravity&&f.pool===undefined).every(f=>f.opacity>.98),'no dim intermediate oracle');assert.equal(firstPool.scroll,initial.scroll,'no route or document jump');
   await page.waitForFunction(()=>{const p=+document.querySelector('.pool-transition').dataset.progress;return p>=.43&&p<=.56;});
   await page.screenshot({path:'artifacts/ui/zoom-in-'+name+'.png'});
   await page.waitForFunction(()=>document.querySelector('.pool-table')?.dataset.ready==='true');
@@ -77,7 +76,7 @@ for(const [name,engine,viewport,touch] of [
   assert(Math.hypot(startOut.x-startOut.tx,startOut.y-startOut.ty)<15,'exit zoom starts on table eight ball');
   assert(peakOut.r>startOut.tr*10,'exit zooms into table eight ball');
   assert(Math.hypot(lastOut.x-lastOut.hx,lastOut.y-lastOut.hy)<12&&Math.abs(lastOut.r-lastOut.hr)<8,'returns to actual homepage eight ball');
-  assert.equal(await page.locator('#root').getAttribute('inert'),null);
+  assert.equal(await page.locator('#root').getAttribute('inert'),null);assert.equal(await page.locator('html').getAttribute('data-scene-handoff'),null);assert.notEqual(await page.locator('body').evaluate(el=>el.style.overflow),'hidden');
   if(!touch){for(const route of ['#/chat','#/weekly','#/writing/.answer','#/portfolio']){await page.goto(base+route);await page.locator('.cursor-trace').waitFor();await page.mouse.move(20,100);await page.mouse.move(180,135,{steps:10});await page.waitForFunction(()=>+document.querySelector('.cursor-trace')?.dataset.cells>0);await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');}}
   await page.emulateMedia({reducedMotion:'reduce'});await run('billiards');await table.waitFor();await page.waitForFunction(()=>document.querySelector('.pool-table').dataset.ready==='true');await page.keyboard.press('Escape');await table.waitFor({state:'detached'});
   assert.equal(errors.length,0,errors.join('\n'));

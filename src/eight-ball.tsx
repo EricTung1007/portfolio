@@ -72,6 +72,8 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});io.observe(c);
   function draw(now:number){
    frame=requestAnimationFrame(draw);if(!orbital&&(persistent||!live.current.stream)&&(document.documentElement.dataset.secretScene||document.documentElement.dataset.gravity||document.documentElement.dataset.splitLive)){last=0;return;}if((!visible&&paintCount>0)||document.hidden){interruptAim();last=0;paintKey='';pose.current.vx=0;pose.current.vy=0;pose.current.vz=0;contact.current.target=0;contact.current.light=0;return;}
+   const sceneHandoff=!!document.documentElement.dataset.sceneHandoff&&!orbital&&persistent;
+   if(sceneHandoff)scrollApplied=scrollMotion?.distance??scrollApplied;
    const scrollDelta=(scrollMotion?.distance??scrollApplied)-scrollApplied;
    const motionActive=live.current.state==='thinking'||motor>.008||!!scrollDelta||!!orbitGeometry||pose.current.active||pose.current.reset||!!pose.current.rollStart||oracle.current.align||frontAim.current.align||Math.hypot(pose.current.vx,pose.current.vy,pose.current.vz)>.035;
    if(now-last<(motionActive?15:24))return;
@@ -102,7 +104,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    if(c!.width!==pw||c!.height!==ph){c!.width=pw;c!.height=ph;}
    const ctx=c!.getContext('2d');if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
    const p=pose.current,active=live.current.state==='thinking',loading=live.current.state==='loading',still=stop.current||reduced.matches;
-   motor=still||p.active||p.reset||p.rollStart||now<manualUntil.current?0:inferenceMotor(motor,persistent&&active,dt);
+   motor=sceneHandoff||still||p.active||p.reset||p.rollStart||now<manualUntil.current?0:inferenceMotor(motor,persistent&&active,dt);
    c!.dataset.inferenceSpin=motor.toFixed(3);
    if(!still)time+=dt;
    const isInstrument=live.current.stream!==undefined;
@@ -119,7 +121,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     // Real inference kicks the existing sphere into a fast, tilted-axis roll.
     // It continues even behind transcript text and before the first token.
     if(motor>0)p.q=applyAngular(p.q,[-.34*motor*dt,.90*motor*dt,.27*motor*dt]);
-    else if((persistent||!isInstrument)&&loading)p.q=roll(p.q,dt*.10,dt*.08);
+    else if(!sceneHandoff&&(persistent||!isInstrument)&&loading)p.q=roll(p.q,dt*.10,dt*.08);
    }
    const f=flow.current,src=live.current.stream;
    if(active){
@@ -134,7 +136,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const drain=now-f.ended,draining=!active&&!still&&f.glyphs.length>0&&drain>=0&&drain<DRAIN_MS;
    if(!active&&!draining){f.glyphs=[];f.head=f.count;}
    const o=oracle.current,backDot=-inverseRotate(p.q,0,0,1)[2];
-   const quiet=!!(persistent&&(model.decorative||isInstrument||suppressAim.current));
+   const quiet=!!(persistent&&(sceneHandoff||model.decorative||isInstrument||suppressAim.current));
    const blocked=quiet||orbital||(!isInstrument&&(active||loading||draining))||p.active||!!p.rollStart||p.reset||stop.current;
    const previous=o.gate;if(!quiet)o.gate=advanceOracle(previous,now,backDot,Math.hypot(p.vx,p.vy,p.vz),blocked);
    if(previous.revealed&&!o.gate.revealed){o.answer=null;o.align=false;setFortune(null);}

@@ -1,9 +1,12 @@
-import {useEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react';
+import {protectedRects} from './trace-protection.js';
+import {canvasBallState} from './ball-state.js';
+import {prepareBallReturn,unmaskedBall} from './ball-composite.js';
+import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react';
 import {armPortrait} from './portrait-memory.js';
 import {W,H,R,POCKET,pockets,rack,shoot,step,place,canPlace,remaining,computerShot,computerPlacement,serializeMatch,deserializeMatch,firstContact,type Match} from './billiards-engine.js';
 import {tableLayout,projected,toScreen,toTable,aimAt,type Camera} from './billiards-camera.js';
-import {zoomFocus,type Focus} from './billiards-transition.js';
-import {readSurface,drawSurface,type AsciiSurface} from './ascii-snapshot.js';
+import {poolReturnPose,zoomFocus,type Focus} from './billiards-transition.js';
+import {readSurface,drawSurface,drawReturningSphere,type AsciiSurface} from './ascii-snapshot.js';
 type Lang='en'|'zh';
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const ease=(x:number)=>1-Math.pow(1-clamp(x,0,1),4);
@@ -32,13 +35,14 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
  const zh=lang==='zh',t=(en:string,cn:string)=>zh?cn:en;
  const close=()=>{if(closeRef.current)return;drag.current=null;clearTimeout(holdTimer.current);closeRef.current=true;setClosing(true);};
  useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};window.addEventListener('keydown',h,true);return()=>window.removeEventListener('keydown',h,true);},[]);
- useEffect(()=>{
+ useLayoutEffect(()=>{
   const c=canvas.current,overlay=transitionCanvas.current,scene=sceneRef.current;if(!c||!overlay||!scene)return;
   const gameCtx=c.getContext('2d'),transitionCtx=overlay.getContext('2d');if(!gameCtx||!transitionCtx)return;
+  const destination=canvasBallState(source),returnLayer=document.createElement('canvas'),returnCtx=returnLayer.getContext('2d');
   if(source&&source.width&&source.height){const rect=source.getBoundingClientRect(),radius=Number(source.dataset.ballDiameter)/2||Math.min(rect.width*.345,rect.height*.44),x=Number(source.dataset.ballCenterX)||rect.width/2,y=Number(source.dataset.ballCenterY)||rect.height*.49;
    const copy=document.createElement('canvas'),sx=source.width/Math.max(1,rect.width),sy=source.height/Math.max(1,rect.height);
    copy.width=Math.ceil(radius*2*sx);copy.height=Math.ceil(radius*2*sy);
-   copy.getContext('2d')?.drawImage(source,(x-radius)*sx,(y-radius)*sy,2*radius*sx,2*radius*sy,0,0,copy.width,copy.height);
+   copy.getContext('2d')?.drawImage(unmaskedBall(source),(x-radius)*sx,(y-radius)*sy,2*radius*sx,2*radius*sy,0,0,copy.width,copy.height);
    sourceImage.current={canvas:copy,rect,focus:{x,y,radius},surface:readSurface(source)};
   }
   let raf=0,last=0,acc=0,clock=0,out=-1,outStart=1,lastProgress=0,prev='',savedAt=0,paintKey='',light=0;const drops=new Map<number,{x:number;y:number;at:number;pocket:number}>();const knownDown=new Set(match.current.balls.filter(b=>b.down).map(b=>b.id));const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -46,7 +50,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    raf=requestAnimationFrame(draw);if(!c||!overlay||!scene||!gameCtx||!transitionCtx)return;if(document.hidden){last=0;return;}
    clock+=last?Math.min(50,now-last):0;
    if(closeRef.current&&out<0){out=clock;outStart=lastProgress;pendingShot.current=null;save();}
-   const dur=reduced.matches?1:2200,exiting=out>=0,elapsed=exiting?outStart*(1-clamp((clock-out)/Math.max(1,dur*outStart),0,1)):clamp(clock/dur,0,1);lastProgress=elapsed;
+   const dur=reduced.matches?1:2200,exiting=out>=0,exitDuration=reduced.matches?1:2800,elapsed=exiting?outStart*(1-clamp((clock-out)/Math.max(1,exitDuration*outStart),0,1)):clamp(clock/dur,0,1);lastProgress=elapsed;
    const transitioning=elapsed<1||exiting,target=transitioning?overlay:c,ctx=transitioning?transitionCtx:gameCtx;
    const r=target.getBoundingClientRect(),poolRect=c.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
    if(target.width!==Math.round(r.width*dpr)||target.height!==Math.round(r.height*dpr)){target.width=Math.round(r.width*dpr);target.height=Math.round(r.height*dpr);}
@@ -91,6 +95,10 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    const glyph=(g:string,px:number,py:number,col=ink,alpha=1,size=font)=>{ctx!.font='600 '+size+'px "Geist Mono",monospace';ctx!.textAlign='center';ctx!.textBaseline='middle';ctx!.fillStyle=col;ctx!.globalAlpha=alpha;ctx!.fillText(g,px,py);};
    const mark=(g:string,bx:number,by:number,col=ink,alpha=1,size=font)=>{const pt=screen(bx,by);glyph(g,pt.x,pt.y,col,alpha,size);};
    const reveal=transitioning?shotCamera.tableReveal:1;
+   const smooth=(v:number)=>{const t=clamp(v,0,1);return t*t*(3-2*t);};
+   const fullReturn=exiting&&outStart>=.99,spinT=fullReturn&&!reduced.matches?smooth((.72-elapsed)/.66):1,returnQ=poolReturnPose(spinT,destination.q),returnMix=fullReturn&&original?.surface?smooth((.82-elapsed)/.19):0;
+   const holder=source?.closest<HTMLElement>('.persistent-ball'),destinationOpacity=Number(holder?.style.getPropertyValue('--ball-opacity')||1),settle=exiting?smooth((.22-elapsed)/.22):0,returnOpacity=1+(destinationOpacity-1)*settle;
+   overlay.dataset.targetOpacity=String(destinationOpacity);overlay.dataset.returnSpin=String(spinT);overlay.dataset.returnQ=returnQ.join(',');overlay.dataset.returnOpacity=String(returnOpacity);
    if(reveal>0){
     // At high zoom only draw the visible rail/pocket glyphs, never scale a bitmap of the whole table.
     for(let u=0;u<=W;u+=Math.max(2,(layout.vertical?ch:cw)/scale)){mark(layout.vertical?'|':'=',u,-R,ink,reveal*.7);mark(layout.vertical?'|':'=',u,H+R,ink,reveal*.7);}
@@ -110,9 +118,17 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
      glyph(number,px,py,fg,opacity,size);
     }else glyph(id===0?'o':id.toString(),px,py,id===0?ink:accent,opacity,Math.max(8,transitioning?rad*.72:Math.min(rad*1.25,22)));
    };
-   for(const b of matchNow.balls){const re=rackFrom.current,from=re?.balls.find(v=>v.id===b.id),f=re?ease((now-re.at)/560):1;if(!b.down||(transitioning&&b.id===8)){if(b.id===8&&transitioning&&original?.surface&&shotCamera.heroAlpha>0&&focus.radius>=10)continue;const opacity=b.id===8&&transitioning?(original?.surface?1:original?1-shotCamera.heroAlpha:1):reveal;if(opacity>0)ball(b.id,from?mix(from.x,b.x,f):b.x,from?mix(from.y,b.y,f):b.y,opacity,1,b.roll??0);}}
+   for(const b of matchNow.balls){const re=rackFrom.current,from=re?.balls.find(v=>v.id===b.id),f=re?ease((now-re.at)/560):1;if(!b.down||(transitioning&&b.id===8)){if(b.id===8&&transitioning&&!fullReturn&&original?.surface&&shotCamera.heroAlpha>0&&focus.radius>=10)continue;const opacity=b.id===8&&transitioning?(fullReturn&&original?.surface?1-returnMix:original?.surface?1:original?1-shotCamera.heroAlpha:1):reveal;if(opacity>0)ball(b.id,from?mix(from.x,b.x,f):b.x,from?mix(from.y,b.y,f):b.y,opacity,1,b.roll??0);}}
    if(!reduced.matches&&!exiting)for(const [id,d] of drops){const f=clamp((now-d.at)/240,0,1),[px,py]=pockets[d.pocket];if(f===1){drops.delete(id);continue;}ball(id,mix(d.x,px,f),mix(d.y,py,f),1-f,1-f*.85);}
-   if(transitioning&&original&&shotCamera.heroAlpha>0){if(original.surface){if(focus.radius>=10)drawSurface(ctx,original.surface,focus.x,focus.y,focus.radius,1,w,h,1-shotCamera.heroAlpha);}else{ctx.globalAlpha=shotCamera.heroAlpha;ctx.imageSmoothingEnabled=false;const d=2*focus.radius;ctx.drawImage(original.canvas,focus.x-focus.radius,focus.y-focus.radius,d,d);ctx.imageSmoothingEnabled=true;}}
+   if(exiting&&original?.surface&&returnCtx&&returnMix>0){
+    if(returnLayer.width!==target.width||returnLayer.height!==target.height){returnLayer.width=target.width;returnLayer.height=target.height;}
+    returnCtx.setTransform(dpr,0,0,dpr,0,0);returnCtx.clearRect(0,0,w,h);
+    const exact=smooth((.06-elapsed)/.06),alpha=returnMix*returnOpacity;
+    if(exact<1)drawReturningSphere(returnCtx,original.surface,returnQ,focus.x,focus.y,focus.radius,alpha*(1-exact),ink,accent,targetLight===1,w,h);
+    if(exact>0){returnCtx.globalAlpha=alpha*exact;const d=2*focus.radius;returnCtx.drawImage(original.canvas,focus.x-focus.radius,focus.y-focus.radius,d,d);returnCtx.globalAlpha=1;}
+    if(settle>0&&holder?.dataset.background==='true'){returnCtx.globalCompositeOperation='destination-out';returnCtx.globalAlpha=settle;for(const cut of protectedRects(false,true))returnCtx.fillRect(cut.left-r.left-3,cut.top-r.top-2,cut.width+6,cut.height+4);returnCtx.globalAlpha=1;returnCtx.globalCompositeOperation='source-over';}
+    ctx.globalAlpha=1;ctx.drawImage(returnLayer,0,0,w,h);
+   }else if(transitioning&&original&&shotCamera.heroAlpha>0&&!fullReturn){if(original.surface){if(focus.radius>=10)drawSurface(ctx,original.surface,focus.x,focus.y,focus.radius,returnOpacity,w,h,1-shotCamera.heroAlpha);}else{ctx.globalAlpha=shotCamera.heroAlpha*returnOpacity;ctx.imageSmoothingEnabled=false;const d=2*focus.radius;ctx.drawImage(original.canvas,focus.x-focus.radius,focus.y-focus.radius,d,d);ctx.imageSmoothingEnabled=true;}}
    if(elapsed===1&&!exiting){
     const cball=matchNow.balls[0],a=aim.current;
     if(matchNow.phase==='aim'){
@@ -127,10 +143,11 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
     if(drag.current?.touch&&matchNow.phase==='aim'&&w>230&&h>220){const pt=screen(a.x,a.y),lens=76,half=17,lx=pt.x<w/2?w-lens-8:8,ly=clamp(pt.y-lens-16,8,h-lens-8),sx=clamp(pt.x-half,0,w-2*half),sy=clamp(pt.y-half,0,h-2*half);ctx.globalAlpha=1;ctx.drawImage(c,sx*dpr,sy*dpr,2*half*dpr,2*half*dpr,lx,ly,lens,lens);for(let i=0;i<lens;i+=6){glyph('-',lx+i,ly,ink,.9,8);glyph('-',lx+i,ly+lens,ink,.9,8);glyph('|',lx,ly+i,ink,.9,8);glyph('|',lx+lens,ly+i,ink,.9,8);}glyph('2x',lx+lens/2,ly+8,accent,1,8);}
    }
    ctx.globalAlpha=1;
+   // Swap only after the transition has painted the exact first frame.
    document.documentElement.style.setProperty('--pool-source','0');
-   if(exiting&&elapsed===0){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>callback.current());}
+   if(exiting&&elapsed===0){cancelAnimationFrame(raf);if(source&&holder){const sr=source.getBoundingClientRect(),cuts=holder.dataset.background==='true'?protectedRects(false,true).map(b=>({x:b.left-sr.left-3,y:b.top-sr.top-2,width:b.width+6,height:b.height+4})):[];prepareBallReturn(source,cuts);}raf=requestAnimationFrame(()=>callback.current());}
   }
-  raf=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(raf);document.documentElement.style.removeProperty('--pool-home');document.documentElement.style.removeProperty('--pool-source');};
+  draw(performance.now());return()=>{cancelAnimationFrame(raf);document.documentElement.style.removeProperty('--pool-home');document.documentElement.style.removeProperty('--pool-source');};
  },[source]);
  const coords=(e:{clientX:number;clientY:number})=>{const r=canvas.current!.getBoundingClientRect(),g=frameGeometry.current;return toTable(g,e.clientX-r.left,e.clientY-r.top);};
  const point=(x:number,y:number)=>{const m=match.current;const wasValid=canPlace(m,aim.current.x,aim.current.y);aim.current.x=x;aim.current.y=y;if(m.phase==='place'&&wasValid!==canPlace(m,x,y))update();if(m.phase==='aim'){const c=m.balls[0];aim.current.angle=aimAt(c.x,c.y,x,y,aim.current.angle,frameGeometry.current.scale);}};

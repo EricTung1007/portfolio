@@ -6,11 +6,11 @@
 .preferences button:hover .moon-glyph{transform:rotate(-18deg)}
 
 /* Portrait: double-click shows the drawing. The wrapper keeps the original image size. */
-.portrait-wrap{position:relative;display:block;flex:0 0 auto;overflow:hidden;align-self:flex-start;padding:0;border:0;background:none;cursor:default;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.portrait-wrap{position:relative;display:block;flex:0 0 auto;overflow:hidden;align-self:flex-start;padding:0;border:0;background:none;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .portrait-wrap:hover:not(:disabled){background:none}
 .portrait-wrap:focus-visible{outline-offset:3px}
-.portrait-wrap .portrait,.portrait-wrap .portrait-son{object-fit:contain;object-position:50% 50%;background:#d9d9d9;border:1px solid var(--line);display:block;image-rendering:auto}
-.portrait-son{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.portrait-wrap .portrait,.portrait-wrap .portrait-son,.portrait-wrap .portrait-selected{object-fit:contain;object-position:50% 50%;background:#d9d9d9;border:1px solid var(--line);display:block;image-rendering:auto}
+.portrait-son,.portrait-selected{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
 /* Footer details */
 .site-footer{flex-wrap:wrap}
@@ -69,9 +69,9 @@
 @media print{.visit-memory,.blame-banner,.secret-scene,.morse-readout{display:none!important}.print-sheet{width:100%;max-width:190mm}.print-row{break-inside:avoid} @page{size:A4;margin:12mm}}
 
 /* Two aligned images; a single brief substitution, without motion or a reveal effect. */
-.portrait-son[data-visible=false]{visibility:hidden}
-.portrait-son[data-visible=true]{visibility:visible}
-.portrait-wrap{cursor:default}
+.portrait-son[data-visible=false],.portrait-selected[data-visible=false]{visibility:hidden}
+.portrait-son[data-visible=true],.portrait-selected[data-visible=true]{visibility:visible}
+.portrait-wrap{cursor:pointer}
 .identity-name{position:relative}
 .identity-reserve{visibility:hidden;white-space:nowrap}
 .identity-ink{position:absolute;left:0;top:0;white-space:nowrap}
@@ -88,3 +88,10 @@
 /* Reserve the same article slot and profession origin for every scramble frame. */
 .role-reserve,.role-ink{display:block;font-family:var(--mono);text-align:left;justify-self:start}
 .role-letters{text-align:left}
+
+/* Reserve the complete longer English name (including a possible caret) without
+   wrapping, shrinking only when the actual adjacent portrait leaves less room. */
+.name-block .profile-name{flex:1 1 0;min-width:0;container-type:inline-size}
+.name-block h1.identity-name{font-size:min(clamp(28px,3.8vw,54px),13.5cqw)}
+@media(max-width:800px){.name-block h1.identity-name{font-size:min(clamp(27px,6.3vw,44px),13.5cqw)}}
+@media(max-width:420px){.name-block h1.identity-name{font-size:min(clamp(24px,6.4vw,34px),13.5cqw)}}

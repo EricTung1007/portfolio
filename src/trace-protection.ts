@@ -1,8 +1,8 @@
 /** Protect rendered text lines, images and interactive surfaces, not entire columns.
  * This geometry is local to the page and is never transmitted. */
-export function protectedRects(includeBall=true){
+export function protectedRects(includeBall=true,returning=false){
  const result:DOMRect[]=[];
- const gravity=document.querySelector('.gravity-world'),scene=document.querySelector('.secret-scene');
+ const gravity=returning?null:document.querySelector('.gravity-world'),scene=returning?null:document.querySelector('.secret-scene');
  const roots=gravity?document.querySelectorAll<HTMLElement>('.gravity-bar,.brand,.site-footer'):scene?scene.querySelectorAll<HTMLElement>('.scene-bar,.pool-score,.scene-controls,.scene-note'):document.querySelectorAll<HTMLElement>('main:not([hidden] main), .site-header, .site-footer,.hl-dialog,.visit-memory,.blame-banner,.morse-readout');
  const visible=(r:DOMRect)=>r.width>0&&r.height>0&&r.right>0&&r.bottom>0&&r.left<innerWidth&&r.top<innerHeight;
  const range=document.createRange();
@@ -28,6 +28,7 @@ export function protectedRects(includeBall=true){
   if((x||y)&&el instanceof HTMLElement){const b=el.getBoundingClientRect(),left=b.left+el.clientLeft,top=b.top+el.clientTop;
    const l=x?Math.max(box.left,left):box.left,t=y?Math.max(box.top,top):box.top,r=x?Math.min(box.right,left+el.clientWidth):box.right,d=y?Math.min(box.bottom,top+el.clientHeight):box.bottom;
    box=new DOMRect(l,t,Math.max(0,r-l),Math.max(0,d-t));}
+  if(el instanceof HTMLElement&&el.dataset.routeCut){const [right,bottom]=el.dataset.routeCut.split(',').map(Number),r=el.getBoundingClientRect();const l=Math.max(box.left,r.left),t=Math.max(box.top,r.top),z=Math.min(box.right,r.right-right),d=Math.min(box.bottom,r.bottom-bottom);box=new DOMRect(l,t,Math.max(0,z-l),Math.max(0,d-t));}
   clipCache.set(el,box);return box;
  };
  const clipped=(r:DOMRect,el:Element)=>{const b=clipping(el),l=Math.max(r.left,b.left),t=Math.max(r.top,b.top),right=Math.min(r.right,b.right),bottom=Math.min(r.bottom,b.bottom);return new DOMRect(l,t,Math.max(0,right-l),Math.max(0,bottom-t));};

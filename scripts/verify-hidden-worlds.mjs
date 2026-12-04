@@ -8,6 +8,7 @@ const dir=mkdtempSync(join(tmpdir(),'hidden-worlds-test-'));
 try{
  const build=async entry=>{const target=join(dir,entry.split('/').pop().replace(/\.ts$/,'.mjs'));execFileSync('./node_modules/.bin/esbuild',[entry,'--bundle','--platform=node','--format=esm','--outfile='+target],{stdio:'inherit'});return import(pathToFileURL(target).href);};
  const {scrollRotate,ballStageLight,BALL_BACKGROUND_OPACITY,SCROLL_REVOLUTION}=await build('src/ball-scroll.ts');const initialScrollPose=[.2,.4,.1,Math.sqrt(.79)],turnedScrollPose=scrollRotate(initialScrollPose,300),returnedScrollPose=scrollRotate(turnedScrollPose,-300);assert(turnedScrollPose.some((x,i)=>Math.abs(x-initialScrollPose[i])>.01));assert(returnedScrollPose.every((x,i)=>Math.abs(x-initialScrollPose[i])<1e-9));assert(Math.abs(Math.hypot(...turnedScrollPose)-1)<1e-10);assert(Math.abs(scrollRotate(initialScrollPose,SCROLL_REVOLUTION).reduce((sum,x,i)=>sum+x*initialScrollPose[i],0))>0.9999);const object={top:100,bottom:500},clip={top:60,bottom:750};assert.equal(ballStageLight({top:80,bottom:520},object,clip).opacity,1);assert.equal(ballStageLight({top:600,bottom:900},object,clip).opacity,BALL_BACKGROUND_OPACITY);assert.equal(ballStageLight({top:-500,bottom:0},object,clip).active,false);assert.equal(ballStageLight(null,object,clip).opacity,BALL_BACKGROUND_OPACITY);assert(!ballStageLight({top:80,bottom:520},object,{top:60,bottom:300}).active);assert(ballStageLight({top:200,bottom:550},object,clip).opacity> BALL_BACKGROUND_OPACITY);
+ const {backlogPace}=await build('src/build-pace.ts');assert.equal(backlogPace(0,0,1),1);assert(backlogPace(8000,.5,1)>=8);assert.equal(backlogPace(40000,1,1),20);assert.equal(backlogPace(100,.1,20),20);assert(backlogPace(2000,.6,1)>4);
  const {inferenceMotor}=await build('src/ball-behavior.ts');assert(inferenceMotor(0,true,.2)>3);assert(inferenceMotor(3.8,false,.2)<3.8);assert.equal(inferenceMotor(0,false,.2),0);
  const {noticesAt,visibleGlyphs,NOTICE_SENDER}=await build('src/terminal-notices.ts');
  assert.equal(NOTICE_SENDER,'eric@local');
@@ -76,7 +77,8 @@ try{
  assert.equal(shellCommand('cd .eggs','en').cwd,'~/.eggs');assert.match(shellCommand('ls','en',false,0,new Date(),'~/.eggs').text,/\[locked\]/);assert.match(shellCommand('cat 21','en',false,0,new Date(),'~/.eggs').text,/SPOILER WARNING/);assert.equal(shellCommand('sbar','en').action,'sbar');
  const projectFiles=shellCommand('ls projects','en').text.split('\n');assert.ok(projectFiles.length>=1&&projectFiles[0].endsWith('.json'));assert.match(shellCommand('cat projects/'+projectFiles[0],'en').text,/"title"/);assert.match(shellCommand('cat '+projectFiles[0],'en',false,0,new Date(),'~/projects').text,/"title"/);assert.equal(shellCommand('wc -l projects','en').text,String(projectFiles.length));assert.match(shellCommand('cat ../.sig','en',false,0,new Date(),'~/projects').text,/FNV-1a/);assert.match(shellCommand('moon','en').text,/%/);
  const {renderMarkdown}=await build('src/markdown.ts');const md=renderMarkdown('~~~'.replace(/~/g,'`')+'ts\nconst x = "<script>";\n'+'~~~'.replace(/~/g,'`')+'\n\n| A | B |\n| --- | --- |\n| x | y |');assert.match(md,/class="language-ts"/);assert.match(md,/&lt;script&gt;/);assert.match(md,/<th scope="col">A<\/th>/);assert.doesNotMatch(md,/<script>/);
- const {zoomFocus,FOCUS_POINT}=await build('src/billiards-transition.ts');
+ const {zoomFocus,FOCUS_POINT,poolReturnPose}=await build('src/billiards-transition.ts');
+ {const target=[0,1,0,0],start=poolReturnPose(0,target),mid=poolReturnPose(.5,target),end=poolReturnPose(1,target);assert(Math.abs(start[3])>.99999);assert(Math.abs(end[1])>.99999);assert(Math.abs(mid[1])<.99999);assert(Math.abs(Math.hypot(...mid)-1)<1e-9);assert(Math.abs(poolReturnPose(.5,[0,0,0,1])[3])<.99,'a return to the front still rolls');}
  for(const [w,h] of [[390,600],[1440,1000],[844,390]]){
   const home={x:w*.7,y:h*.25,radius:70},table={x:w*.4,y:h*.6,radius:5};
   const first=zoomFocus(0,home,table,w,h),peak=zoomFocus(FOCUS_POINT,home,table,w,h),last=zoomFocus(1,home,table,w,h);
@@ -92,6 +94,7 @@ try{
  g=approachGravity(g,-1500,1/120);assert.ok(g<260&&g>-1500);
  for(let i=0;i<240;i++)g=approachGravity(g,-1500,1/120);assert.equal(g,-1500);
  assert.equal(approachGravity(-1500,0,1/120,true),0);
+ const {trailCellOccupied}=await build('src/trace-field.ts');{let occupiedCore=0,occupiedEdge=0;for(let x=-50;x<50;x++)for(let y=-50;y<50;y++){occupiedCore+=Number(trailCellOccupied(x,y,.9));occupiedEdge+=Number(trailCellOccupied(x,y,.2));}assert(occupiedCore>3300&&occupiedCore<5000&&occupiedEdge<occupiedCore&&occupiedEdge>1500,'sparse stable occupancy on unchanged lattice');}
  const {moveTrace}=await build('src/trace-motion.ts');
  const glyph={x:30,y:40,vx:0,vy:0};moveTrace(glyph,.05,0,1500,200,500,0);assert.ok(glyph.y>40&&glyph.vy>0);const oldV=glyph.vy;moveTrace(glyph,.05,0,0,200,500,0);assert.equal(glyph.vy,oldV);moveTrace(glyph,.05,0,-1500,200,500,0);assert.equal(glyph.vy,0);
  const edge={x:20,y:499,vx:0,vy:200};moveTrace(edge,.05,0,1500,200,500,0);assert.equal(edge.y,500);assert.ok(edge.vy<0);

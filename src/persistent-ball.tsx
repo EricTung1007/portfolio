@@ -2,6 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {EightBall,type BallStream} from './eight-ball.js';
 import {ballStageLight,type BallScroll} from './ball-scroll.js';
 import {protectedRects} from './trace-protection.js';
+import {setBallCuts} from './ball-composite.js';
 type Lang='en'|'zh';
 type State='idle'|'loading'|'thinking'|'ready'|'error';
 
@@ -14,25 +15,23 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
  const home=view==='home',ai=view==='chat';
  useLayoutEffect(()=>{
   const node=holder.current;if(!node)return;
-  let frame=0,maskFrame=0,lastY=scrollY,baselineReady=false,disposed=false,lastMask='';
+  let frame=0,maskFrame=0,lastY=scrollY,baselineReady=false,disposed=false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const original=node.querySelector<HTMLCanvasElement>('canvas');if(original){original.style.maskImage='';original.style.webkitMaskImage='';}
+  
   const blocked=()=>!!(document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene||document.documentElement.dataset.ballSummon);
   const mask=()=>{
    maskFrame=0;if(disposed)return;
    const canvas=node.querySelector<HTMLCanvasElement>('canvas');
    if(!canvas)return;
-   if(!motion.current.decorative||blocked()){if(lastMask){canvas.style.maskImage='';canvas.style.webkitMaskImage='';lastMask='';}node.dataset.maskRects='0';return;}
+   if(!motion.current.decorative||blocked()){setBallCuts(canvas,[]);node.dataset.maskRects='0';return;}
    const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;
    // Use the same real text-line geometry as the global cursor trace.
    // The actual ASCII surface stays intact for scene captures.
    const cuts=protectedRects(false).filter(b=>b.right>r.left&&b.left<r.right&&b.bottom>r.top&&b.top<r.bottom).map(b=>{
     const x=Math.max(0,b.left-r.left-3),y=Math.max(0,b.top-r.top-2),w=Math.min(r.width-x,b.right-r.left+3-x),h=Math.min(r.height-y,b.bottom-r.top+2-y);
-    return '<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2" fill="black"/>';
-   });
-   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+r.width+'" height="'+r.height+'" viewBox="0 0 '+r.width+' '+r.height+'"><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="'+r.width+'" height="'+r.height+'"><rect width="100%" height="100%" fill="white"/>'+cuts.join('')+'</mask><rect width="100%" height="100%" fill="white" mask="url(#m)"/></svg>';
-   const url=cuts.length?'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")':'';
-   if(url!==lastMask){canvas.style.maskImage=url;canvas.style.webkitMaskImage=url;lastMask=url;}node.dataset.maskRects=String(cuts.length);
+    return {x,y,width:w,height:h};
+   }).filter(c=>c.width>0&&c.height>0);
+   setBallCuts(canvas,cuts);node.dataset.maskRects=String(cuts.length);
   };
   const scheduleMask=()=>{if(!maskFrame)maskFrame=requestAnimationFrame(mask);};
   let observedPane:HTMLElement|null=null,observedSlot:HTMLElement|null=null;
@@ -54,7 +53,8 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    const diameter=Number(canvas?.dataset.ballDiameter)||object.height,center=object.top+object.height/2;
    const sphere={top:center-diameter/2,bottom:center+diameter/2};
    const light=ballStageLight(windowRect,sphere,clip);
-   const background=!light.active;
+   // Hysteresis prevents repeated interaction/layer changes at the blank-window edge.
+   const background=motion.current.decorative?!light.active:light.coverage<.94;
    const depth=ai?Math.max(0,chat?.scrollTop??0):y;
    const locked=blocked();
    if(baselineReady&&!locked&&!ai&&!reduced.matches&&!document.hidden)motion.current.distance+=y-lastY;
@@ -80,9 +80,9 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
   const resize=new ResizeObserver(schedule);resize.observe(node);resize.observe(document.body);const chatScroll=ai?document.querySelector('.ai-page .chat-scroll'):null;if(chatScroll)resize.observe(chatScroll);const intro=home?document.querySelector('.home .intro-copy'):null;if(intro)resize.observe(intro);const header=document.querySelector('.site-header');if(header)resize.observe(header);const slot=home?document.querySelector('.home .ball-slot'):chatScroll?.querySelector('.ball-slot');if(slot)resize.observe(slot);
   const content=new MutationObserver(()=>{if(ai)schedule();else if(motion.current.decorative)scheduleMask();});
   const main=document.querySelector('main:not([hidden] main)');if(main)content.observe(main,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open','data-build-phase']});const footer=document.querySelector('.site-footer');if(footer)content.observe(footer,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open','aria-expanded']});
-  window.addEventListener('scroll',schedule,{passive:true,capture:true});window.addEventListener('resize',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);document.addEventListener('visibilitychange',schedule);reduced.addEventListener('change',schedule);
+  window.addEventListener('portfolio-route-frame',scheduleMask);window.addEventListener('scroll',schedule,{passive:true,capture:true});window.addEventListener('resize',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);document.addEventListener('visibilitychange',schedule);reduced.addEventListener('change',schedule);
   void document.fonts.ready.then(()=>{if(!disposed)schedule();});
-  return()=>{disposed=true;node.removeEventListener('wheel',wheel);cancelAnimationFrame(frame);cancelAnimationFrame(maskFrame);scene.disconnect();resize.disconnect();content.disconnect();window.removeEventListener('scroll',schedule,true);window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);document.removeEventListener('visibilitychange',schedule);reduced.removeEventListener('change',schedule);};
+  return()=>{disposed=true;node.removeEventListener('wheel',wheel);cancelAnimationFrame(frame);cancelAnimationFrame(maskFrame);scene.disconnect();resize.disconnect();content.disconnect();window.removeEventListener('portfolio-route-frame',scheduleMask);window.removeEventListener('scroll',schedule,true);window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);document.removeEventListener('visibilitychange',schedule);reduced.removeEventListener('change',schedule);};
  },[view]);
  useEffect(()=>{const handler=()=>{if(route.current==='home'&&!motion.current.decorative&&!document.documentElement.dataset.gravity&&!document.documentElement.dataset.secretScene)setRoll(r=>r+1);};window.addEventListener('portfolio-roll',handler);return()=>window.removeEventListener('portfolio-roll',handler);},[]);
  return <div ref={holder} className="persistent-ball hero-object" data-context={ai?'ai':home?'home':'reading'} data-background={decorative} aria-hidden={decorative||undefined}><EightBall persistent lang={lang} decorative={decorative} scrollMotion={motion.current} state={ai||state==='thinking'?state:'idle'} stream={ai||state==='thinking'?stream:undefined} loadProgress={ai?loadProgress:0} roll={roll}/></div>;

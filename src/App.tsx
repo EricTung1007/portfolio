@@ -17,6 +17,7 @@ import type {GravityMode,GravitySession} from './gravity-world.js';
 import {requestTiltPermission} from './gravity-sensor.js';
 import type {BallStream} from './eight-ball.js';
 import {PersistentBall} from './persistent-ball.js';
+import {assembleRoute} from './route-assembly.js';
 import {GLYPH_LIMIT} from './ball-behavior.js';
 import {HiddenLayer,FooterDetails,MoonGlyph,moonTitle,PrintSheet,ArticleEnd,NotFound,zoneNote,dateNote} from './hidden-layer.js';
 import './terminal-portfolio.css';
@@ -89,6 +90,7 @@ export default function App(){
  const [aiDraft,setAIDraft]=useState(''),[aiHost,setAIHost]=useState<HTMLDivElement|null>(null),[aiMessages,setAIMessages]=useState<TerminalMessage[]>([]);
  const terminalBridge=useRef<TerminalAIBridge|null>(null),footerRef=useRef<HTMLElement>(null);
  const promptFrom=useRef<DOMRect|null>(null),promptAnimation=useRef<Animation|null>(null);
+ const routeCancel=useRef<(()=>void)|null>(null),routeTicket=useRef(0),routeReveal=useRef(false);
  const [aiState,setAIState]=useState<AIState>('idle'),[aiProgress,setAIProgress]=useState(0),[aiStream,setAIStream]=useState<BallStream>({glyphs:[],chunks:0,characters:0});
  const beginAI=useCallback(()=>setAIStream({glyphs:[],chunks:0,characters:0}),[]);
  const streamAI=useCallback((text:string)=>setAIStream(old=>{const added=Array.from(text).filter(c=>!/\s/u.test(c));return {chunks:old.chunks+1,characters:old.characters+added.length,glyphs:[...old.glyphs,...added].slice(-GLYPH_LIMIT)};}),[]);
@@ -111,11 +113,34 @@ export default function App(){
  },[]);
  useEffect(()=>{
   const previous=history.scrollRestoration;history.scrollRestoration='manual';
-  const go=()=>{const from=routeRef.current,to=getView();if(from===to)return;if((from==='chat'||to==='chat')&&!document.documentElement.dataset.gravity){promptFrom.current=footerRef.current?.querySelector('.shared-prompt-row')?.getBoundingClientRect()??null;promptAnimation.current?.cancel();promptAnimation.current=null;const row=footerRef.current?.querySelector<HTMLElement>('.shared-prompt-row');if(row)delete row.dataset.transitioning;}if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));if(from==='weekly')weeklyScroll.current=scrollY;if(from==='home')homeScroll.current=scrollY;restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;routeRef.current=to;setView(to);};
-  window.addEventListener('hashchange',go);return()=>{window.removeEventListener('hashchange',go);history.scrollRestoration=previous;};
+  const root=document.documentElement,main=()=>document.querySelector<HTMLElement>('main:not([hidden] main)');
+  const go=()=>{
+   const from=routeRef.current,to=getView(),ticket=++routeTicket.current;
+   routeCancel.current?.();routeCancel.current=null;
+   const el=main(),animate=!!el&&!root.dataset.gravity&&!root.dataset.secretScene&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+   if(from===to)return;
+   if(to==='chat')void import('./components/ChatPanel.js').catch(()=>{});
+   const commit=()=>{
+    if(ticket!==routeTicket.current||getView()!==to)return;
+    routeReveal.current=animate;
+    if((from==='chat'||to==='chat')&&!root.dataset.gravity){
+     promptFrom.current=footerRef.current?.querySelector('.shared-prompt-row')?.getBoundingClientRect()??null;promptAnimation.current?.cancel();promptAnimation.current=null;
+     const row=footerRef.current?.querySelector<HTMLElement>('.shared-prompt-row');if(row)delete row.dataset.transitioning;
+    }
+    if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));
+    if(from==='weekly')weeklyScroll.current=scrollY;if(from==='home')homeScroll.current=scrollY;
+    restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;
+    routeRef.current=to;setView(to);
+   };
+   if(!animate||!el){commit();return;}
+   routeCancel.current=assembleRoute(el,'out',commit);
+  };
+  window.addEventListener('hashchange',go);return()=>{window.removeEventListener('hashchange',go);routeTicket.current++;routeCancel.current?.();history.scrollRestoration=previous;};
  },[]);
  useLayoutEffect(()=>{
   window.scrollTo({top:restoreScroll.current,behavior:'instant'});restoreScroll.current=0;
+  routeCancel.current?.();routeCancel.current=null;
+  if(routeReveal.current){routeReveal.current=false;const nextMain=document.querySelector<HTMLElement>('main:not([hidden] main)');if(nextMain)routeCancel.current=assembleRoute(nextMain,'in',()=>{routeCancel.current=null;});}
   const previous=promptFrom.current;promptFrom.current=null;
   const row=footerRef.current?.querySelector<HTMLElement>('.shared-prompt-row');
   if(!previous||!row||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -148,7 +173,7 @@ export default function App(){
  useEffect(()=>{document.documentElement.lang=lang==='zh'?'zh-Hant':'en';storePreference('eric_language',lang);},[lang]);
  useEffect(()=>{document.documentElement.dataset.theme=theme;storePreference('eric_terminal_theme',theme);document.querySelector('meta[name=theme-color]')?.setAttribute('content',getComputedStyle(document.documentElement).getPropertyValue('--paper').trim());},[theme]);
  const isWriting=view==='weekly'||view.startsWith('post:');
- return <><SecretScenes lang={lang} view={view}/><MorseSignal/><HiddenLayer lang={lang} view={view} theme={theme} filename={filename}/><CursorTrace enabled/><header ref={headerRef} className={'site-header'+(reading?' reading-header':'')}><div className="header-inner"><a href="#/portfolio" className="brand" aria-label={gravity?t(lang,"Reset gravity","復原重力"):undefined} onClick={e=>{if(gravity){e.preventDefault();window.dispatchEvent(new Event("portfolio-gravity-restore"));}}}>eric<span>{filename.slice(4)}</span></a><nav aria-label={t(lang,'Navigation','導航')}><a href="#/portfolio" aria-label={t(lang,'work','作品')} aria-current={view==='home'?'page':undefined}>{t(lang,'work','作品')}</a><a href="#/chat" aria-label={t(lang,'local AI','本地 AI')} aria-current={view==='chat'?'page':undefined} onPointerEnter={()=>{void import('./components/ChatPanel.js');}}>{t(lang,'local AI','本地 AI')}</a><a href="#/weekly" aria-label={t(lang,'writing','週刊')} aria-current={isWriting?'page':undefined}>{t(lang,'writing','週刊')}</a><a href={cv(lang)} aria-label={t(lang,'CV','履歷')} target="_blank" rel="noopener noreferrer">{t(lang,'CV','履歷')} ↗</a></nav><div className="preferences"><button aria-label={(lang==='en'?'繁 ':'EN ')+t(lang,'Switch language','切換語言')} onClick={()=>{suppressBuildAnimation();const blocks=Array.from(document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)'));const i=blocks.findIndex(b=>b.getBoundingClientRect().bottom>100),offset=i>=0?blocks[i].getBoundingClientRect().top:0;setLang(l=>l==='en'?'zh':'en');if(i>=0)requestAnimationFrame(()=>{const next=document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)')[i];if(next)window.scrollTo({top:scrollY+next.getBoundingClientRect().top-offset,behavior:'instant'});});}}>{lang==='en'?'繁':'EN'}</button><button aria-label={t(lang,'Switch theme','切換主題')} onClick={()=>setTheme(v=>v==='light'?'dark':'light')} title={moonTitle(lang)}><MoonGlyph/></button></div></div></header>
+ return <><SecretScenes lang={lang} view={view}/><MorseSignal/><HiddenLayer lang={lang} view={view} theme={theme} filename={filename}/><CursorTrace enabled/><header ref={headerRef} className={'site-header'+(reading?' reading-header':'')}><div className="header-inner"><a href="#/portfolio" className="brand" aria-label={gravity?t(lang,"Reset gravity","復原重力"):undefined} onClick={e=>{if(gravity){e.preventDefault();window.dispatchEvent(new Event("portfolio-gravity-restore"));}}}>eric<span>{filename.slice(4)}</span></a><nav aria-label={t(lang,'Navigation','導航')}><a href="#/portfolio" aria-label={t(lang,'work','作品')} aria-current={view==='home'?'page':undefined}>{t(lang,'work','作品')}</a><a href="#/chat" aria-label={t(lang,'local AI','本地 AI')} aria-current={view==='chat'?'page':undefined} onPointerEnter={()=>{void import('./components/ChatPanel.js');}} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!gravity)footerRef.current?.querySelector<HTMLInputElement>('.hidden-shell input')?.focus({preventScroll:true});}}>{t(lang,'local AI','本地 AI')}</a><a href="#/weekly" aria-label={t(lang,'writing','週刊')} aria-current={isWriting?'page':undefined}>{t(lang,'writing','週刊')}</a><a href={cv(lang)} aria-label={t(lang,'CV','履歷')} target="_blank" rel="noopener noreferrer">{t(lang,'CV','履歷')} ↗</a></nav><div className="preferences"><button aria-label={(lang==='en'?'繁 ':'EN ')+t(lang,'Switch language','切換語言')} onClick={()=>{suppressBuildAnimation();const blocks=Array.from(document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)'));const i=blocks.findIndex(b=>b.getBoundingClientRect().bottom>100),offset=i>=0?blocks[i].getBoundingClientRect().top:0;setLang(l=>l==='en'?'zh':'en');if(i>=0)requestAnimationFrame(()=>{const next=document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)')[i];if(next)window.scrollTo({top:scrollY+next.getBoundingClientRect().top-offset,behavior:'instant'});});}}>{lang==='en'?'繁':'EN'}</button><button aria-label={t(lang,'Switch theme','切換主題')} onClick={()=>setTheme(v=>v==='light'?'dark':'light')} title={moonTitle(lang)}><MoonGlyph/></button></div></div></header>
  <PersistentBall lang={lang} view={view} state={aiState} stream={aiStream} loadProgress={aiProgress}/>
  <VisitMemory lang={lang} view={view}/><ProfileBlame lang={lang} view={view}/>
  {view==='home'&&<Home lang={lang}/>}

@@ -1,7 +1,8 @@
 import {useEffect,useRef} from 'react';
 import {moveTrace,type TraceMotion} from './trace-motion.js';
 import {protectedRects} from './trace-protection.js';
-import {CELL_X,CELL_Y,RADIUS_X,RADIUS_Y,MAX_CELLS,GLYPHS,LIFETIME,brushStrength,agedStrength,glyphStyle,brushScale,smoothSpeed} from './trace-field.js';
+import {setBallTrail,type TrailGlyph} from './ball-composite.js';
+import {CELL_X,CELL_Y,RADIUS_X,RADIUS_Y,MAX_CELLS,GLYPHS,LIFETIME,brushStrength,agedStrength,glyphStyle,brushScale,smoothSpeed,trailCellOccupied} from './trace-field.js';
 /**
  * Fixed glyph lattice; atlas rendering adapted from MIT ascii-cursor-trail
  * (Tausif Hasan). See public/licenses/ascii-cursor-trail.txt.
@@ -18,10 +19,11 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   const atlas=document.createElement('canvas'),a=atlas.getContext('2d');if(!a)return;
   const cells=new Map<string,Cell>();let frame=0,last:{x:number;y:number;t:number;speed:number;scale:number}|null=null,tileX=CELL_X,tileY=CELL_Y,dpr=1,disposed=false;
   let maskDirty=true,protectedLines:DOMRect[]=[],lastFrame=0,oldCamera=0,world:HTMLElement|null=null;
-  let cellX=CELL_X,cellY=CELL_Y,originX=0,originY=0,gridSize=14,gridKey='';
+  let cellX=CELL_X,cellY=CELL_Y,originX=0,originY=0,gridSize=14,gridKey='',traceColor='#292929',lastBall:HTMLCanvasElement|null=null;
+  const clearBall=()=>{if(lastBall){setBallTrail(lastBall,[]);lastBall=null;}};
   const syncWorld=()=>{const next=document.querySelector<HTMLElement>('.gravity-world');if(next!==world){const camera=Number(next?.dataset.camera??0);for(const c of cells.values()){if(c.physical){c.y-=oldCamera;}if(next){c.y+=camera;c.physical=true;}else{c.physical=false;c.vx=0;c.vy=0;}}world=next;oldCamera=camera;maskDirty=true;}return world;};
   const invalidate=()=>{maskDirty=true;};
-  const clear=()=>{cancelAnimationFrame(frame);frame=0;cells.clear();last=null;lastFrame=0;ctx.clearRect(0,0,innerWidth,innerHeight);canvas.dataset.cells='0';canvas.dataset.rings='0';canvas.dataset.brushWidth='0';};
+  const clear=()=>{cancelAnimationFrame(frame);frame=0;cells.clear();clearBall();last=null;lastFrame=0;ctx.clearRect(0,0,innerWidth,innerHeight);canvas.dataset.cells='0';canvas.dataset.rings='0';canvas.dataset.brushWidth='0';canvas.dataset.mergedCells='0';};
   const resize=()=>{invalidate();clear();dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
    gridKey='';syncGrid();
   };
@@ -42,23 +44,35 @@ export function CursorTrace({enabled}:{enabled:boolean}){
    }
    gridKey=key;cellX=x;cellY=y;gridSize=size;originX=left;originY=top;
    tileX=Math.max(1,Math.ceil(cellX*dpr));tileY=Math.max(1,Math.ceil(cellY*dpr));atlas.width=tileX*GLYPHS.length;atlas.height=tileY;
-   a!.font='600 '+(gridSize*dpr)+'px "Geist Mono", "SFMono-Regular", Consolas, monospace';a!.textAlign='center';a!.textBaseline='middle';a!.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--trace-ink').trim()||'#292929';
+   a!.font='600 '+(gridSize*dpr)+'px "Geist Mono", "SFMono-Regular", Consolas, monospace';a!.textAlign='center';a!.textBaseline='middle';traceColor=getComputedStyle(document.documentElement).getPropertyValue('--trace-ink').trim()||'#292929';a!.fillStyle=traceColor;
    GLYPHS.forEach((glyph,i)=>a!.fillText(glyph,i*tileX+tileX/2,tileY/2,cellX*dpr*1.02));
    canvas.dataset.gridSize=String(gridSize);canvas.dataset.gridWidth=String(cellX);canvas.dataset.gridHeight=String(cellY);canvas.dataset.gridOriginX=String(originX+cellX/2);canvas.dataset.gridOriginY=String(originY+cellY/2);
   }
   function draw(now:number){
+   if(document.documentElement.dataset.secretScene==='billiards'){clear();return;}
    frame=0;syncGrid();ctx.clearRect(0,0,innerWidth,innerHeight);let rings=0,displacement=0,velocity=0;
    const active=syncWorld(),camera=Number(active?.dataset.camera??0),gx=Number(active?.dataset.gravityX??0),gy=Number(active?.dataset.gravityY??0),floor=Number(active?.dataset.floor??innerHeight)-cellY,ceiling=Number(active?.dataset.ceiling??0),dt=lastFrame?Math.min(.05,(now-lastFrame)/1000):0;lastFrame=now;oldCamera=camera;
+   const scene=!!document.documentElement.dataset.secretScene||!!document.documentElement.dataset.ballSummon;
+   const ball=!active&&!scene?document.querySelector<HTMLCanvasElement>('.persistent-ball .ball-canvas'):null;
+   const box=ball?.getBoundingClientRect(),merged:TrailGlyph[]=[];
+   if(maskDirty||active||scene){protectedLines=protectedRects(false);maskDirty=false;}
    for(const [key,c] of cells){
     const age=now-c.birth,style=glyphStyle(agedStrength(c.strength,age));
     if(!style||age>=LIFETIME){cells.delete(key);continue;}
     if(active){const y=c.y;moveTrace(c,dt,gx,gy,Math.max(0,innerWidth-cellX),floor,ceiling);displacement+=Math.abs(c.y-y);velocity+=c.vy;}
     if(style.glyph===0)rings++;
+    const y=c.y-camera;
+    // Draw cells in the shared canvas only when they actually intersect the
+    // sphere raster. No trail pixel may also appear in the outside layer.
+    if(box&&ball&&c.x>=box.left-.001&&y>=box.top-.001&&c.x+cellX<=box.right+.001&&y+cellY<=box.bottom+.001){
+     if(!protectedLines.some(r=>c.x<r.right+4&&c.x+cellX>r.left-4&&y<r.bottom+3&&y+cellY>r.top-3))merged.push({x:c.x-box.left,y:y-box.top,width:cellX,height:cellY,glyph:GLYPHS[style.glyph],alpha:style.alpha,color:traceColor,fontSize:gridSize});
+     continue;
+    }
     ctx.globalAlpha=style.alpha;
     ctx.drawImage(atlas,style.glyph*tileX,0,tileX,tileY,c.x+(cellX-tileX/dpr)/2,c.y-camera+(cellY-tileY/dpr)/2,tileX/dpr,tileY/dpr);
    }
    ctx.globalAlpha=1;
-   if(maskDirty||active||document.documentElement.dataset.secretScene){protectedLines=protectedRects();maskDirty=false;}
+   if(lastBall&&lastBall!==ball)clearBall();if(ball){setBallTrail(ball,merged);lastBall=ball;}canvas.dataset.mergedCells=String(merged.length);
    // Erase the whole glyph wherever it could touch rendered text, not only the cursor point.
    ctx.globalCompositeOperation='destination-out';
    for(const r of protectedLines)ctx.fillRect(r.left-4,r.top-3,r.width+8,r.height+6);
@@ -73,8 +87,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
    for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
     const strength=brushStrength(originX+(x+.5)*cellX-px,originY+(y+.5)*cellY-py,scale);
     // A stable sparse fringe, not independently random glyphs or jitter.
-    const grain=((Math.imul(x+1,73856093)^Math.imul(y+1,19349663))>>>0)%11;
-    if(strength<.10||(strength<.28&&grain<3))continue;
+    if(strength<.10||!trailCellOccupied(x,y,strength))continue;
     const key=active?'g:'+x+','+y+','+Math.floor(now/35):x+','+y,old=cells.get(key);
     if(old&&agedStrength(old.strength,now-old.birth)>strength)continue;
     cells.delete(key);cells.set(key,{x:originX+x*cellX,y:originY+y*cellY+camera,vx:0,vy:0,physical:!!active,strength,birth:now});
@@ -82,8 +95,9 @@ export function CursorTrace({enabled}:{enabled:boolean}){
    }
   }
   const moveSample=(e:PointerEvent)=>{
+   if(document.documentElement.dataset.secretScene==='billiards'){if(cells.size||lastBall)clear();last=null;return;}
    if(e.pointerType==='touch'||(e.buttons&&!document.documentElement.dataset.gravity)||document.hidden||reduced.matches||!fine.matches){last=null;return;}
-   if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable],.ball-canvas')){last=null;return;}
+   if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable],.ball-canvas:not(.persistent-ball .ball-canvas)')){last=null;return;}
    syncGrid();if(!gridKey)return;
    const x=e.clientX,y=e.clientY,now=e.timeStamp>0&&Math.abs(e.timeStamp-performance.now())<1000?e.timeStamp:performance.now();
    // A new stroke starts fresh; never bridge a pause or an excluded surface.
@@ -111,9 +125,9 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   refresh();const layout=new ResizeObserver(invalidate);layout.observe(document.body);
   const mutations=new MutationObserver(invalidate);mutations.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','class','lang','open','data-build-phase','aria-expanded']});
   window.addEventListener('scroll',invalidate,{passive:true,capture:true});
-  const theme=new MutationObserver(records=>{if(records.some(r=>r.attributeName==='data-theme'))refresh();else{invalidate();last=null;syncWorld();}});theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-secret-scene','data-gravity']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
-  window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerout',leave,{passive:true});window.addEventListener('resize',refresh);document.addEventListener('visibilitychange',visibility);fine.addEventListener('change',change);reduced.addEventListener('change',change);
-  return()=>{disposed=true;clear();theme.disconnect();layout.disconnect();mutations.disconnect();window.removeEventListener('scroll',invalidate,true);window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);window.removeEventListener('resize',refresh);document.removeEventListener('visibilitychange',visibility);fine.removeEventListener('change',change);reduced.removeEventListener('change',change);};
+  const theme=new MutationObserver(records=>{if(document.documentElement.dataset.secretScene==='billiards'){clear();return;}if(records.some(r=>r.attributeName==='data-theme'))refresh();else{invalidate();last=null;syncWorld();}});theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-secret-scene','data-gravity']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
+  window.addEventListener('portfolio-route-frame',invalidate);window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerout',leave,{passive:true});window.addEventListener('resize',refresh);document.addEventListener('visibilitychange',visibility);fine.addEventListener('change',change);reduced.addEventListener('change',change);
+  return()=>{disposed=true;clear();theme.disconnect();layout.disconnect();mutations.disconnect();window.removeEventListener('portfolio-route-frame',invalidate);window.removeEventListener('scroll',invalidate,true);window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);window.removeEventListener('resize',refresh);document.removeEventListener('visibilitychange',visibility);fine.removeEventListener('change',change);reduced.removeEventListener('change',change);};
  },[enabled]);
  return enabled?<canvas className="cursor-trace" ref={ref} aria-hidden="true" data-cells="0" data-rings="0" data-brush-width="0"/>:null;
 }

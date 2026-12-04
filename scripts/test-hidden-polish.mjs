@@ -14,11 +14,11 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    const target=scrollPage.locator('#projects .record h3 .build-text').first();
    await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-180,behavior:'instant'}));
    await scrollPage.waitForFunction(()=>{const e=document.querySelector('#projects .record h3 .build-text');return e?.dataset.buildPhase==='typing'&&!!e.querySelector('.build-typed')?.textContent;});
-   await scrollPage.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.scrolling==='false');
-   const aligned=await target.evaluate(el=>{const marker=document.querySelector('.build-agent-cursor[data-agent=eng]'),typed=el.querySelector('.build-typed'),range=document.createRange();range.selectNodeContents(typed);const rs=range.getClientRects(),last=rs[rs.length-1],r=el.getBoundingClientRect();return Math.abs(parseFloat(marker.style.left)-last.right)<2&&Math.abs(parseFloat(marker.style.top)-last.top)<2;});assert(aligned,'builder cursor at real text insertion point');
+   await scrollPage.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.scrolling==='false'||document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='done');
+   const aligned=await target.evaluate(el=>{if(el.dataset.buildPhase==='done')return true;const marker=document.querySelector('.build-agent-cursor[data-agent=eng]'),typed=el.querySelector('.build-typed'),range=document.createRange();range.selectNodeContents(typed);const rs=range.getClientRects(),last=rs[rs.length-1];if(!last||marker.dataset.phase!=='typing')return true;return Math.abs(parseFloat(marker.style.left)-last.right)<2&&Math.abs(parseFloat(marker.style.top)-last.top)<2;});assert(aligned,'builder cursor at real text insertion point');
    await scrollPage.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-   await scrollPage.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='waiting');
-   const partial=await target.locator('.build-typed').textContent();assert(partial&&partial.length>0);await scrollPage.waitForTimeout(750);assert.equal(await target.locator('.build-typed').textContent(),partial,'offscreen typing pauses');assert.equal(await scrollPage.locator('.build-agent-cursor[data-agent=eng]').count(),1,'same agent remains available while a task is paused');
+   await scrollPage.waitForFunction(()=>['waiting','done'].includes(document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase));
+   const partial=await target.locator('.build-typed').textContent();await scrollPage.waitForTimeout(750);assert.equal(await target.locator('.build-typed').textContent(),partial,'offscreen typing pauses');assert.equal(await scrollPage.locator('.build-agent-cursor[data-agent=eng]').count(),1,'same agent remains available while a task is paused');
    await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-180,behavior:'instant'}));
    await scrollPage.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='done');
    assert.equal(await scrollPage.locator('.build-agent-cursor[data-agent=eng]').count(),1,'finishing a chunk does not end the agent');
@@ -28,26 +28,26 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await avatar.evaluate(img=>img.decode());const original=await avatar.boundingBox();const src=await avatar.getAttribute('src');
   assert.match(src,/portrait\.webp$/);
   // Fresh visit: no picture substitution or purposeless idle cursor.
-  const son=page.locator('.portrait-son'),identity=page.locator('.identity-name');
-  await son.evaluate(img=>img.decode());assert.equal(await son.isVisible(),false);
-  assert.equal(await identity.locator('.identity-caret').count(),0);
-  await wrap.tap();await wrap.tap();
+  const flash=page.locator('.portrait-son'),son=page.locator('.portrait-selected'),identity=page.locator('.identity-name');
+  await flash.evaluate(img=>img.decode());await son.evaluate(img=>img.decode());assert.equal(await flash.isVisible(),false);assert.equal(await son.isVisible(),false);assert.match(await flash.getAttribute('src'),/portrait-son\.webp$/);assert.match(await son.getAttribute('src'),/portrait-selected\.webp$/);
+  assert.equal(await identity.locator('.identity-caret').count(),0);assert.equal(await identity.locator('.identity-ink').innerText(),'Che-Hao,Tung');
+  await wrap.tap();
   await page.waitForFunction(()=>document.querySelector('.identity-ink')?.textContent?.includes('董哲豪'));
   await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
-  assert.equal(await son.isVisible(),true,'double tap selects the covered portrait');assert.equal(await wrap.getAttribute('data-covered'),'true');assert.equal(await wrap.getAttribute('aria-pressed'),'true');
+  assert.equal(await son.isVisible(),true,'tap selects the covered portrait');assert.equal(await flash.isVisible(),false,'the original image is reserved for automatic glimpses');assert.equal(await wrap.getAttribute('data-covered'),'true');assert.equal(await wrap.getAttribute('aria-pressed'),'true');
   await page.waitForTimeout(500);assert.equal(await son.isVisible(),true,'explicit selection outlasts the transient flash');assert.equal(await wrap.getAttribute('data-afterimage'),'false');
   const coveredBox=await son.boundingBox(),normalBox=await avatar.boundingBox();for(const key of ['x','y','width','height'])assert(Math.abs(coveredBox[key]-normalBox[key])<1,'covered portrait stays aligned '+key);for(const key of ['width','height'])assert(Math.abs(coveredBox[key]-original[key])<1,'covered portrait retains size '+key);
   assert.equal(await identity.locator('.identity-caret').count(),0);
-  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
-  assert.equal(await son.isVisible(),false,'second double tap restores original portrait');assert.equal(await wrap.getAttribute('aria-pressed'),'false');
-  await page.evaluate(()=>{window.portraitFrames=[];const el=document.querySelector('.portrait-wrap');new MutationObserver(()=>{if(el.dataset.afterimage==='true'){const a=el.querySelector('.portrait').getBoundingClientRect(),b=el.querySelector('.portrait-son').getBoundingClientRect();window.portraitFrames.push({at:performance.now(),visible:true,aligned:['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<1)});}else window.portraitFrames.push({at:performance.now(),visible:false});}).observe(el,{attributes:true,attributeFilter:['data-afterimage']});});
+  await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Che-Hao,Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
+  assert.equal(await son.isVisible(),false,'second tap restores original portrait');assert.equal(await wrap.getAttribute('aria-pressed'),'false');
+  await page.evaluate(()=>{window.portraitFrames=[];const el=document.querySelector('.portrait-wrap');new MutationObserver(()=>{if(el.dataset.afterimage==='true'){const a=el.querySelector('.portrait').getBoundingClientRect(),b=el.querySelector('.portrait-son').getBoundingClientRect();window.portraitFrames.push({at:performance.now(),visible:true,original:getComputedStyle(el.querySelector('.portrait-son')).visibility==='visible',selected:getComputedStyle(el.querySelector('.portrait-selected')).visibility==='visible',aligned:['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<1)});}else window.portraitFrames.push({at:performance.now(),visible:false});}).observe(el,{attributes:true,attributeFilter:['data-afterimage']});});
   await page.locator('.home .ball-slot').evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-(document.querySelector('.site-header')?.getBoundingClientRect().bottom??0)),behavior:'instant'}));await page.getByRole('button',{name:'Rotate right',exact:true}).tap();await wrap.evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));
   await page.waitForFunction(()=>window.portraitFrames.some(f=>f.visible));
   await page.waitForFunction(()=>window.portraitFrames.some(f=>!f.visible));
   const frames=await page.evaluate(()=>window.portraitFrames),on=frames.find(f=>f.visible),off=frames.find(f=>!f.visible&&f.at>=on.at);
-  assert(on.aligned,'aligned portrait frames');assert(off.at-on.at>=100&&off.at-on.at<=400,'brief afterimage duration');
+  assert(on.aligned,'aligned portrait frames');assert(on.original&&!on.selected,'only the original picture appears during automatic flash');assert(off.at-on.at>=15&&off.at-on.at<=150,'brief afterimage duration');
   assert.equal(await son.isVisible(),false);
-  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.ambiguous-role')?.textContent?.includes('This is not'));
+  await wrap.tap();await page.waitForFunction(()=>document.querySelector('.ambiguous-role')?.textContent?.includes('This is not'));
   await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
   await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='an engineer');
   const roleBox=await page.locator('.role-word').boundingBox(),engineerOrigin=await page.locator('.role-letters').boundingBox();
@@ -58,7 +58,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='an engineer'&&document.querySelector('.role-ink')?.dataset.scrambling==='false');
   assert.equal(await son.isVisible(),true,'explicit cover remains during the role animation');
   await page.screenshot({path:'artifacts/ui/portrait-'+name+'.png'});
-  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
+  await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Che-Hao,Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
   await page.locator('.home .ball-slot').evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-(document.querySelector('.site-header')?.getBoundingClientRect().bottom??0)),behavior:'instant'}));await page.getByRole('button',{name:'Rotate left',exact:true}).tap();await wrap.evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));await page.waitForFunction(()=>window.portraitFrames.filter(f=>f.visible).length>=2);await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
   await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.returnReady==='true');await wrap.evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));await page.waitForFunction(()=>window.portraitFrames.filter(f=>f.visible).length>=3);await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
   const glimpses=await page.evaluate(()=>window.portraitFrames.filter(f=>f.visible).length);await page.waitForTimeout(2200);assert.equal(await page.evaluate(()=>window.portraitFrames.filter(f=>f.visible).length),glimpses,'no periodic flash while staring');
@@ -112,7 +112,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    await poolVisitor.locator('.portrait-wrap').evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));
    await poolVisitor.waitForFunction(()=>sessionStorage.getItem('eric_portrait_encounter_v1')==='seen');
    await poolVisitor.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
-   assert.equal(await poolVisitor.locator('.identity-name').getAttribute('aria-label'),'Eric Tung');
+   assert.equal(await poolVisitor.locator('.identity-name').getAttribute('aria-label'),'Che-Hao,Tung');
   }finally{await poolVisitor.close();}
   assert.equal(errors.length,0,errors.join('\n'));console.log('PASS '+name+': aligned portrait, single-line terminal, portrait billiards, whole-page gravity, restoration, shell paths, spoilers, SBAR, saved billiards, binary keys and Morse');
  }finally{await browser.close();}

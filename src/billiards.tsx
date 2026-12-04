@@ -3,6 +3,7 @@ import {armPortrait} from './portrait-memory.js';
 import {W,H,R,POCKET,pockets,rack,shoot,step,place,canPlace,remaining,computerShot,computerPlacement,serializeMatch,deserializeMatch,firstContact,type Match} from './billiards-engine.js';
 import {tableLayout,projected,toScreen,toTable,aimAt,type Camera} from './billiards-camera.js';
 import {zoomFocus,type Focus} from './billiards-transition.js';
+import {readSurface,drawSurface,type AsciiSurface} from './ascii-snapshot.js';
 type Lang='en'|'zh';
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const ease=(x:number)=>1-Math.pow(1-clamp(x,0,1),4);
@@ -24,12 +25,12 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
  const save=()=>{writeGame(match.current);try{localStorage.setItem(saveKey+':aim',JSON.stringify(aim.current));}catch{}};
  useEffect(()=>{window.addEventListener('pagehide',save);return()=>{window.removeEventListener('pagehide',save);clearTimeout(holdTimer.current);save();};},[]);
  const closeRef=useRef(false),callback=useRef(onClose);callback.current=onClose;
- const sourceImage=useRef<{canvas:HTMLCanvasElement;rect:DOMRect;focus:Focus}|null>(null);
+ const sourceImage=useRef<{canvas:HTMLCanvasElement;rect:DOMRect;focus:Focus;surface?:AsciiSurface}|null>(null);
  const transitionCanvas=useRef<HTMLCanvasElement>(null),sceneRef=useRef<HTMLDivElement>(null);
  const frameGeometry=useRef<Camera>({scale:1,x:0,y:0,vertical:false});
  const update=()=>setVersion(v=>v+1);const m=match.current;
  const zh=lang==='zh',t=(en:string,cn:string)=>zh?cn:en;
- const close=()=>{if(closeRef.current)return;clearTimeout(holdTimer.current);closeRef.current=true;setClosing(true);};
+ const close=()=>{if(closeRef.current)return;drag.current=null;clearTimeout(holdTimer.current);closeRef.current=true;setClosing(true);};
  useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};window.addEventListener('keydown',h,true);return()=>window.removeEventListener('keydown',h,true);},[]);
  useEffect(()=>{
   const c=canvas.current,overlay=transitionCanvas.current,scene=sceneRef.current;if(!c||!overlay||!scene)return;
@@ -38,15 +39,15 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    const copy=document.createElement('canvas'),sx=source.width/Math.max(1,rect.width),sy=source.height/Math.max(1,rect.height);
    copy.width=Math.ceil(radius*2*sx);copy.height=Math.ceil(radius*2*sy);
    copy.getContext('2d')?.drawImage(source,(x-radius)*sx,(y-radius)*sy,2*radius*sx,2*radius*sy,0,0,copy.width,copy.height);
-   sourceImage.current={canvas:copy,rect,focus:{x,y,radius}};
+   sourceImage.current={canvas:copy,rect,focus:{x,y,radius},surface:readSurface(source)};
   }
-  let raf=0,last=0,acc=0,started=0,out=0,outStart=1,lastProgress=0,prev='',savedAt=0,paintKey='',light=0;const drops=new Map<number,{x:number;y:number;at:number;pocket:number}>();const knownDown=new Set(match.current.balls.filter(b=>b.down).map(b=>b.id));const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let raf=0,last=0,acc=0,clock=0,out=-1,outStart=1,lastProgress=0,prev='',savedAt=0,paintKey='',light=0;const drops=new Map<number,{x:number;y:number;at:number;pocket:number}>();const knownDown=new Set(match.current.balls.filter(b=>b.down).map(b=>b.id));const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function draw(now:number){
-   raf=requestAnimationFrame(draw);if(!c||!overlay||!scene||!gameCtx||!transitionCtx)return;if(document.hidden){last=now;return;}
-   if(!started)started=now;if(closeRef.current&&!out){out=now;outStart=lastProgress;pendingShot.current=null;save();}
-   const dur=reduced.matches?1:1500,elapsed=out?outStart*(1-clamp((now-out)/Math.max(1,dur*outStart),0,1)):clamp((now-started)/dur,0,1);lastProgress=elapsed;
-   if(out&&elapsed===0){cancelAnimationFrame(raf);callback.current();return;}
-   const transitioning=elapsed<1||!!out,target=transitioning?overlay:c,ctx=transitioning?transitionCtx:gameCtx;
+   raf=requestAnimationFrame(draw);if(!c||!overlay||!scene||!gameCtx||!transitionCtx)return;if(document.hidden){last=0;return;}
+   clock+=last?Math.min(50,now-last):0;
+   if(closeRef.current&&out<0){out=clock;outStart=lastProgress;pendingShot.current=null;save();}
+   const dur=reduced.matches?1:2200,exiting=out>=0,elapsed=exiting?outStart*(1-clamp((clock-out)/Math.max(1,dur*outStart),0,1)):clamp(clock/dur,0,1);lastProgress=elapsed;
+   const transitioning=elapsed<1||exiting,target=transitioning?overlay:c,ctx=transitioning?transitionCtx:gameCtx;
    const r=target.getBoundingClientRect(),poolRect=c.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
    if(target.width!==Math.round(r.width*dpr)||target.height!==Math.round(r.height*dpr)){target.width=Math.round(r.width*dpr);target.height=Math.round(r.height*dpr);}
    const w=r.width,h=r.height,style=getComputedStyle(document.documentElement),ink=style.getPropertyValue('--ink').trim(),paper=style.getPropertyValue('--paper').trim(),accent=style.getPropertyValue('--accent').trim(),line=style.getPropertyValue('--line').trim();
@@ -63,26 +64,26 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    frameGeometry.current={scale,x,y,vertical:layout.vertical};
    overlay.dataset.active=String(transitioning);scene.dataset.transitioning=String(transitioning);scene.style.setProperty('--pool-ui',String(shotCamera.ui));
    document.documentElement.style.setProperty('--pool-home',String(1-shotCamera.backdrop));
-   overlay.dataset.progress=elapsed.toFixed(4);overlay.dataset.focusX=(focus.x+r.left).toFixed(2);overlay.dataset.focusY=(focus.y+r.top).toFixed(2);overlay.dataset.focusRadius=focus.radius.toFixed(2);
+   overlay.dataset.progress=elapsed.toFixed(4);overlay.dataset.renderer=original?.surface?'ascii-glyphs':'raster-fallback';overlay.dataset.focusX=(focus.x+r.left).toFixed(2);overlay.dataset.focusY=(focus.y+r.top).toFixed(2);overlay.dataset.focusRadius=focus.radius.toFixed(2);
    overlay.dataset.homeX=(home.x+r.left).toFixed(2);overlay.dataset.homeY=(home.y+r.top).toFixed(2);overlay.dataset.homeRadius=home.radius.toFixed(2);
    overlay.dataset.tableX=(table.x+r.left).toFixed(2);overlay.dataset.tableY=(table.y+r.top).toFixed(2);overlay.dataset.tableRadius=table.radius.toFixed(2);
-   const interactive=elapsed===1&&!out;
+   const interactive=elapsed===1&&!exiting;
    if(readyRef.current!==interactive){readyRef.current=interactive;setReady(interactive);}
    c.dataset.orientation=layout.vertical?'portrait':'landscape';c.dataset.tableScale=scale.toFixed(4);c.dataset.tableX=x.toFixed(3);c.dataset.tableY=y.toFixed(3);c.dataset.ballDiameter=(2*R*scale).toFixed(2);c.dataset.ready=String(interactive);
    const matchNow=match.current;
    if(rackFrom.current&&now-rackFrom.current.at>=(reduced.matches?0:560)){rackFrom.current=null;setRacking(false);}
-   const shot=pendingShot.current;if(shot&&!out&&now-shot.at>=(reduced.matches?0:180)){pendingShot.current=null;setStroking(false);if(shoot(matchNow,shot.angle,shot.power)&&(!cpu.current||matchNow.player===0))armPortrait();}
+   const shot=pendingShot.current;if(shot&&!exiting&&now-shot.at>=(reduced.matches?0:180)){pendingShot.current=null;setStroking(false);if(shoot(matchNow,shot.angle,shot.power)&&(!cpu.current||matchNow.player===0))armPortrait();}
    if(now-savedAt>1000&&matchNow.shots){savedAt=now;save();}
    c.dataset.phase=matchNow.phase;c.dataset.shots=String(matchNow.shots);c.dataset.aimAngle=String(aim.current.angle);c.dataset.cue=matchNow.balls[0].x+','+matchNow.balls[0].y;
-   if(cpu.current&&!pendingShot.current&&!rackFrom.current&&matchNow.player===1&&elapsed===1&&!out&&!document.hidden&&(matchNow.phase==='aim'||matchNow.phase==='place')){
+   if(cpu.current&&!pendingShot.current&&!rackFrom.current&&matchNow.player===1&&elapsed===1&&!exiting&&!document.hidden&&(matchNow.phase==='aim'||matchNow.phase==='place')){
     if(!cpuAt.current)cpuAt.current=now;
     if(matchNow.phase==='place'&&now-cpuAt.current>650){const pos=computerPlacement(matchNow);if(pos)place(matchNow,pos.x,pos.y);cpuAt.current=now;}else if(matchNow.phase==='aim'){const plan=computerShot(matchNow);if(plan){const delta=Math.atan2(Math.sin(plan.angle-aim.current.angle),Math.cos(plan.angle-aim.current.angle));aim.current.angle+=delta*.15;aim.current.power+=(plan.power-aim.current.power)*.13;if(now-cpuAt.current>850){matchNow.called=plan.called;aim.current.angle=plan.angle;aim.current.power=plan.power;setPower(plan.power);startShot(plan.angle,plan.power);cpuAt.current=now;}}}
    }else cpuAt.current=0;
-   if(!document.hidden&&elapsed===1&&!out){acc+=Math.min(.05,last?(now-last)/1000:0);while(acc>=1/240){step(matchNow,1/240);acc-=1/240;}}else acc=0;last=now;
+   if(!document.hidden&&elapsed===1&&!exiting){acc+=Math.min(.05,last?(now-last)/1000:0);while(acc>=1/240){step(matchNow,1/240);acc-=1/240;}}else acc=0;last=now;
    for(const b of matchNow.balls){if(b.down&&!knownDown.has(b.id)){const sunk=matchNow.sunk.find(v=>v.id===b.id);if(sunk)drops.set(b.id,{x:b.x,y:b.y,at:now,pocket:sunk.pocket});knownDown.add(b.id);}else if(!b.down){knownDown.delete(b.id);drops.delete(b.id);}}
    const sig=matchNow.phase+matchNow.player+matchNow.message+matchNow.balls.filter(b=>b.down).map(b=>b.id).join(',');if(sig!==prev){prev=sig;setVersion(v=>v+1);}
    const targetLight=document.documentElement.dataset.theme==='dark'?1:0;light=reduced.matches?targetLight:light+(targetLight-light)*.12;if(Math.abs(light-targetLight)<.005)light=targetLight;
-   if(reduced.matches||out)drops.clear();
+   if(reduced.matches||exiting)drops.clear();
    const renderKey=[w,h,dpr,transitioning,elapsed,ink,paper,accent,light,sig,aim.current.angle,aim.current.power,aim.current.x,aim.current.y,matchNow.called,drag.current?.touch].join('|');const animate=elapsed!==1||matchNow.phase==='moving'||!!pendingShot.current||!!rackFrom.current||drops.size>0||cpu.current&&matchNow.player===1&&matchNow.phase!=='end';if(!animate&&renderKey===paintKey)return;paintKey=renderKey;
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle=paper;ctx.globalAlpha=shotCamera.backdrop;if(transitioning)ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
    const font=Math.max(7,Math.min(16,scale*8)),cw=font*.61,ch=font*1.06;
@@ -100,19 +101,19 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    }
    const ball=(id:number,bx:number,by:number,opacity:number,shrink=1,roll=0)=>{
     const rad=R*scale*shrink,pt=screen(bx,by),px=pt.x,py=pt.y;if(px+rad<0||py+rad<0||px-rad>w||py-rad>h)return;
-    const f=Math.max(4,Math.min(rad*.45,18)),dx=f*.61,dy=f;
+    const f=Math.max(4,transitioning?rad*.20:Math.min(rad*.45,18)),dx=f*.61,dy=f;
     if(rad>=10)for(let yy=-rad;yy<=rad;yy+=dy)for(let xx=-rad;xx<=rad;xx+=dx){const q=(xx*xx+yy*yy)/(rad*rad);if(q>1)continue;const z=Math.sqrt(1-q),shade=clamp(.5+z*.4-xx/rad*(.2-light*.3)-yy/rad*.25,0,1);const stripe=id>8&&Math.abs(yy*Math.cos(roll)+xx*Math.sin(roll))>rad*.48;const ramp=id===0||stripe?' .:-=':'.:-=+*#@';glyph(ramp[Math.min(ramp.length-1,Math.floor((1-shade*.62)*ramp.length))],px+xx,py+yy,id===8?ink:accent,opacity,f);}
     if(rad<10){
      // A compact ASCII token stays readable at phone scale without enlarging collision geometry.
-     const fg=id===0||id===8?ink:accent,number=id===0?'o':String(id),size=Math.max(5,Math.min(12,rad*(id>9?1.38:1.75)));
+     const fg=id===0||id===8?ink:accent,number=id===0?'o':String(id),size=Math.max(6,Math.min(13,rad*(id>9?1.45:1.95)));
      if(rad>3){glyph(id===8?'#':id>8?'=':id===0?' ':'-',px,py-rad*.85,fg,opacity*.9,Math.max(4,rad*.72));glyph(id===8?'#':id>8?'=':id===0?' ':'-',px,py+rad*.85,fg,opacity*.9,Math.max(4,rad*.72));}
      glyph(number,px,py,fg,opacity,size);
-    }else glyph(id===0?'o':id.toString(),px,py,id===0?ink:accent,opacity,Math.max(8,Math.min(rad*1.25,22)));
+    }else glyph(id===0?'o':id.toString(),px,py,id===0?ink:accent,opacity,Math.max(8,transitioning?rad*.72:Math.min(rad*1.25,22)));
    };
-   for(const b of matchNow.balls){const re=rackFrom.current,from=re?.balls.find(v=>v.id===b.id),f=re?ease((now-re.at)/560):1;if(!b.down||(transitioning&&b.id===8)){const opacity=b.id===8&&transitioning?(original?1-shotCamera.heroAlpha:1):reveal;if(opacity>0)ball(b.id,from?mix(from.x,b.x,f):b.x,from?mix(from.y,b.y,f):b.y,opacity,1,b.roll??0);}}
-   if(!reduced.matches&&!out)for(const [id,d] of drops){const f=clamp((now-d.at)/240,0,1),[px,py]=pockets[d.pocket];if(f===1){drops.delete(id);continue;}ball(id,mix(d.x,px,f),mix(d.y,py,f),1-f,1-f*.85);}
-   if(transitioning&&original&&shotCamera.heroAlpha>0){ctx.globalAlpha=shotCamera.heroAlpha;ctx.imageSmoothingEnabled=false;const d=2*focus.radius;ctx.drawImage(original.canvas,focus.x-focus.radius,focus.y-focus.radius,d,d);ctx.imageSmoothingEnabled=true;}
-   if(elapsed===1&&!out){
+   for(const b of matchNow.balls){const re=rackFrom.current,from=re?.balls.find(v=>v.id===b.id),f=re?ease((now-re.at)/560):1;if(!b.down||(transitioning&&b.id===8)){if(b.id===8&&transitioning&&original?.surface&&shotCamera.heroAlpha>0&&focus.radius>=10)continue;const opacity=b.id===8&&transitioning?(original?.surface?1:original?1-shotCamera.heroAlpha:1):reveal;if(opacity>0)ball(b.id,from?mix(from.x,b.x,f):b.x,from?mix(from.y,b.y,f):b.y,opacity,1,b.roll??0);}}
+   if(!reduced.matches&&!exiting)for(const [id,d] of drops){const f=clamp((now-d.at)/240,0,1),[px,py]=pockets[d.pocket];if(f===1){drops.delete(id);continue;}ball(id,mix(d.x,px,f),mix(d.y,py,f),1-f,1-f*.85);}
+   if(transitioning&&original&&shotCamera.heroAlpha>0){if(original.surface){if(focus.radius>=10)drawSurface(ctx,original.surface,focus.x,focus.y,focus.radius,1,w,h,1-shotCamera.heroAlpha);}else{ctx.globalAlpha=shotCamera.heroAlpha;ctx.imageSmoothingEnabled=false;const d=2*focus.radius;ctx.drawImage(original.canvas,focus.x-focus.radius,focus.y-focus.radius,d,d);ctx.imageSmoothingEnabled=true;}}
+   if(elapsed===1&&!exiting){
     const cball=matchNow.balls[0],a=aim.current;
     if(matchNow.phase==='aim'){
      const dx=Math.cos(a.angle),dy=Math.sin(a.angle),hit=firstContact(matchNow,a.angle),end=hit.d;
@@ -126,15 +127,17 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
     if(drag.current?.touch&&matchNow.phase==='aim'&&w>230&&h>220){const pt=screen(a.x,a.y),lens=76,half=17,lx=pt.x<w/2?w-lens-8:8,ly=clamp(pt.y-lens-16,8,h-lens-8),sx=clamp(pt.x-half,0,w-2*half),sy=clamp(pt.y-half,0,h-2*half);ctx.globalAlpha=1;ctx.drawImage(c,sx*dpr,sy*dpr,2*half*dpr,2*half*dpr,lx,ly,lens,lens);for(let i=0;i<lens;i+=6){glyph('-',lx+i,ly,ink,.9,8);glyph('-',lx+i,ly+lens,ink,.9,8);glyph('|',lx,ly+i,ink,.9,8);glyph('|',lx+lens,ly+i,ink,.9,8);}glyph('2x',lx+lens/2,ly+8,accent,1,8);}
    }
    ctx.globalAlpha=1;
+   document.documentElement.style.setProperty('--pool-source','0');
+   if(exiting&&elapsed===0){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>callback.current());}
   }
-  raf=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(raf);document.documentElement.style.removeProperty('--pool-home');};
+  raf=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(raf);document.documentElement.style.removeProperty('--pool-home');document.documentElement.style.removeProperty('--pool-source');};
  },[source]);
  const coords=(e:{clientX:number;clientY:number})=>{const r=canvas.current!.getBoundingClientRect(),g=frameGeometry.current;return toTable(g,e.clientX-r.left,e.clientY-r.top);};
  const point=(x:number,y:number)=>{const m=match.current;const wasValid=canPlace(m,aim.current.x,aim.current.y);aim.current.x=x;aim.current.y=y;if(m.phase==='place'&&wasValid!==canPlace(m,x,y))update();if(m.phase==='aim'){const c=m.balls[0];aim.current.angle=aimAt(c.x,c.y,x,y,aim.current.angle,frameGeometry.current.scale);}};
  const fire=()=>{if(!readyRef.current||closeRef.current||cpu.current&&match.current.player===1)return;if(match.current.phase==='aim'&&(match.current.breaking||remaining(match.current)>0||match.current.called>=0))startShot(aim.current.angle,aim.current.power);};
  const adjust=(p:number)=>{aim.current.power=clamp(p,.04,1);setPower(aim.current.power);};
- const choose=(i:number)=>{if(!readyRef.current||cpu.current&&match.current.player===1)return;match.current.called=i;update();};
- const reset=()=>{if(!readyRef.current)return;pendingShot.current=null;setStroking(false);drag.current=null;cpuAt.current=0;rackFrom.current={at:performance.now(),balls:match.current.balls.map(b=>({...b}))};setRacking(true);match.current=rack();aim.current.angle=0;adjust(.72);save();update();};
+ const choose=(i:number)=>{if(!readyRef.current||closeRef.current||cpu.current&&match.current.player===1)return;match.current.called=i;update();};
+ const reset=()=>{if(!readyRef.current||closeRef.current)return;pendingShot.current=null;setStroking(false);drag.current=null;cpuAt.current=0;rackFrom.current={at:performance.now(),balls:match.current.balls.map(b=>({...b}))};setRacking(true);match.current=rack();aim.current.angle=0;adjust(.72);save();update();};
  const canAim=ready&&!closing&&!stroking&&!racking&&m.phase==='aim'&&!(solo&&m.player===1);
  const nudge=(dir:number)=>{if(!closeRef.current&&readyRef.current&&!pendingShot.current&&!rackFrom.current&&match.current.phase==='aim'&&!(cpu.current&&match.current.player===1)){aim.current.angle+=dir*Math.PI/360;update();}};
  const stopNudge=()=>clearTimeout(holdTimer.current);
@@ -148,14 +151,14 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
   <canvas ref={transitionCanvas} className="pool-transition" data-active="true" aria-hidden="true"/>
   <header className="scene-bar"><span>~ $ billiards --8ball</span><button autoFocus onClick={close}>[esc] {t('return','返回')}</button></header>
   <div className="pool-score" aria-live="polite"><span>{m.player===0?'>':' '} P1 {m.groups[0]??'open'} · {remaining(m,0)}{tray(0)&&<small className="pool-tray" aria-label={t('Pocketed balls','已進袋球')}> [{tray(0)}]</small>}</span><span>{m.player===1?'>':' '} {solo?'CPU':'P2'} {m.groups[1]??'open'} · {remaining(m,1)}{tray(1)&&<small className="pool-tray" aria-label={t('Pocketed balls','已進袋球')}> [{tray(1)}]</small>}</span><span>{m.winner!==null?(solo&&m.winner===1?'CPU':'P'+(m.winner+1))+' '+t('wins','獲勝'):message[m.message]?.[zh?1:0]}{m.foul&&m.message==='foul'?' · '+fouls[m.foul]:''}</span></div>
-  <canvas className="pool-table" ref={canvas} tabIndex={0} aria-label={t('Pool table: arrows aim, space shoots, enter places cue','球桌：方向鍵瞄準，空白鍵擊球，Enter 放置母球')}
-   onPointerMove={e=>{if(!readyRef.current||pendingShot.current||rackFrom.current||solo&&m.player===1)return;const d=drag.current;if(d&&d.id!==e.pointerId)return;if(e.pointerType!=='mouse'&&!d)return;const p=coords(e);if(d&&m.phase==='aim'&&!d.touch){aim.current.angle=d.angle;adjust(Math.hypot(p.x-d.x,p.y-d.y)/210);}else if(m.phase==='aim'||m.phase==='place')point(p.x,p.y);}}
-   onPointerDown={e=>{if(!readyRef.current||pendingShot.current||rackFrom.current||!e.isPrimary||e.button!==0||solo&&m.player===1)return;const p=coords(e),touch=e.pointerType!=='mouse';if(m.phase==='place'){if(touch){point(p.x,p.y);drag.current={...p,angle:aim.current.angle,id:e.pointerId,touch};e.currentTarget.setPointerCapture(e.pointerId);}else if(place(m,p.x,p.y))update();return;}if(m.phase!=='aim')return;
+  <canvas className="pool-table" ref={canvas} tabIndex={ready&&!closing?0:-1} aria-label={t('Pool table: arrows aim, space shoots, enter places cue','球桌：方向鍵瞄準，空白鍵擊球，Enter 放置母球')}
+   onPointerMove={e=>{if(!readyRef.current||closeRef.current||pendingShot.current||rackFrom.current||solo&&m.player===1)return;const d=drag.current;if(d&&d.id!==e.pointerId)return;if(e.pointerType!=='mouse'&&!d)return;const p=coords(e);if(d&&m.phase==='aim'&&!d.touch){aim.current.angle=d.angle;adjust(Math.hypot(p.x-d.x,p.y-d.y)/210);}else if(m.phase==='aim'||m.phase==='place')point(p.x,p.y);}}
+   onPointerDown={e=>{if(!readyRef.current||closeRef.current||pendingShot.current||rackFrom.current||!e.isPrimary||e.button!==0||solo&&m.player===1)return;const p=coords(e),touch=e.pointerType!=='mouse';if(m.phase==='place'){if(touch){point(p.x,p.y);drag.current={...p,angle:aim.current.angle,id:e.pointerId,touch};e.currentTarget.setPointerCapture(e.pointerId);}else if(place(m,p.x,p.y))update();return;}if(m.phase!=='aim')return;
     if(!m.breaking&&remaining(m)===0){const i=pockets.findIndex(([x,y])=>Math.hypot(p.x-x,p.y-y)<Math.max(45,touch?23/frameGeometry.current.scale:0));if(i>=0){choose(i);return;}}
     point(p.x,p.y);drag.current={...p,angle:aim.current.angle,id:e.pointerId,touch};e.currentTarget.setPointerCapture(e.pointerId);}}
    onPointerUp={e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;drag.current=null;const p=coords(e);if(d.touch){point(p.x,p.y);update();return;}if(Math.hypot(p.x-d.x,p.y-d.y)>8)fire();}}
    onPointerCancel={e=>{if(drag.current?.id===e.pointerId)drag.current=null;}} onLostPointerCapture={e=>{if(drag.current?.id===e.pointerId)drag.current=null;}}
-   onKeyDown={e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter'].includes(e.key))e.preventDefault();if(!readyRef.current||solo&&m.player===1)return;const a=aim.current;if(m.phase==='place'){const v=frameGeometry.current.vertical;if(e.key==='ArrowLeft'){if(v)a.y-=10;else a.x-=10;}if(e.key==='ArrowRight'){if(v)a.y+=10;else a.x+=10;}if(e.key==='ArrowUp'){if(v)a.x+=10;else a.y-=10;}if(e.key==='ArrowDown'){if(v)a.x-=10;else a.y+=10;}a.x=clamp(a.x,R,W-R);a.y=clamp(a.y,R,H-R);if(e.key==='Enter')place(m,a.x,a.y);update();return;}if(m.phase!=='aim')return;if(e.key==='ArrowLeft')a.angle-=.025;if(e.key==='ArrowRight')a.angle+=.025;if(e.key==='ArrowUp')adjust(a.power+.025);if(e.key==='ArrowDown')adjust(a.power-.025);if(e.key===' ')fire();}}/>
+   onKeyDown={e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter'].includes(e.key))e.preventDefault();if(!readyRef.current||closeRef.current||solo&&m.player===1)return;const a=aim.current;if(m.phase==='place'){const v=frameGeometry.current.vertical;if(e.key==='ArrowLeft'){if(v)a.y-=10;else a.x-=10;}if(e.key==='ArrowRight'){if(v)a.y+=10;else a.x+=10;}if(e.key==='ArrowUp'){if(v)a.x+=10;else a.y-=10;}if(e.key==='ArrowDown'){if(v)a.x-=10;else a.y+=10;}a.x=clamp(a.x,R,W-R);a.y=clamp(a.y,R,H-R);if(e.key==='Enter')place(m,a.x,a.y);update();return;}if(m.phase!=='aim')return;if(e.key==='ArrowLeft')a.angle-=.025;if(e.key==='ArrowRight')a.angle+=.025;if(e.key==='ArrowUp')adjust(a.power+.025);if(e.key==='ArrowDown')adjust(a.power-.025);if(e.key===' ')fire();}}/>
   <div className="scene-controls pool-controls"><label className="pool-opponent">{t('opponent','對手')} <select disabled={!ready} value={solo?'cpu':'local'} onChange={e=>{setSolo(e.target.value==='cpu');try{localStorage.setItem(saveKey+':mode',e.target.value);}catch{}reset();}}><option value="cpu">CPU</option><option value="local">{t('local P2','本機雙人')}</option></select></label><label className="pool-power">{t('power','力道')} <input aria-label={t('Shot power','擊球力道')} disabled={!canAim} type="range" min=".04" max="1" step=".01" value={power} onChange={e=>adjust(Number(e.target.value))}/> {Math.round(power*100)}%</label><div className="pool-fine-aim" aria-label={t('Fine aim','微調瞄準')}><button type="button" aria-label={t('Aim counterclockwise','逆時針微調')} disabled={!canAim} onPointerDown={e=>repeatNudge(e,-1)} onPointerUp={stopNudge} onPointerCancel={stopNudge} onLostPointerCapture={stopNudge} onClick={()=>nudge(-1)}>[-]</button><span>{t('aim','瞄準')} · 0.5°</span><button type="button" aria-label={t('Aim clockwise','順時針微調')} disabled={!canAim} onPointerDown={e=>repeatNudge(e,1)} onPointerUp={stopNudge} onPointerCancel={stopNudge} onLostPointerCapture={stopNudge} onClick={()=>nudge(1)}>[+]</button></div><button className="pool-shoot" disabled={m.phase==='place'?(!ready||closing||solo&&m.player===1||!validPlacement):!canShoot} onClick={()=>{if(match.current.phase==='place'){if(place(match.current,aim.current.x,aim.current.y))update();}else fire();}}>[{m.phase==='place'?t('place cue','放置母球'):t('shoot','擊球')}]</button><button className="pool-rack" disabled={!ready} onClick={reset}>[{t('rack again','重新排球')}]</button>
   {!m.breaking&&remaining(m)===0&&m.phase==='aim'&&!(solo&&m.player===1)&&<label className="pool-pocket">{t('call pocket','指定球袋')} <select value={m.called} onChange={e=>choose(Number(e.target.value))}><option value={-1}>--</option>{pockets.map((_,i)=><option key={i} value={i}>{i+1}</option>)}</select></label>}</div>
   <p className="scene-note pool-desktop-note">{t('Solo vs CPU or local two-player · aim, drag back and release or use shoot. Open table after break; legal pot retains turn; fouls give ball in hand; call the eight pocket.','單人對電腦或本機雙人輪流 · 瞄準、拉動後放開，或按擊球。開球後為開放球局；合法進球續打；犯規自由球；八號球須指定球袋。')}</p>

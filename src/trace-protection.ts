@@ -6,7 +6,8 @@ export function protectedRects(){
  const roots=gravity?document.querySelectorAll<HTMLElement>('.gravity-bar,.brand,.site-footer'):scene?scene.querySelectorAll<HTMLElement>('.scene-bar,.pool-score,.scene-controls,.scene-note'):document.querySelectorAll<HTMLElement>('main:not([hidden] main), .site-header, .site-footer,.hl-dialog,.visit-memory,.blame-banner,.morse-readout');
  const visible=(r:DOMRect)=>r.width>0&&r.height>0&&r.right>0&&r.bottom>0&&r.left<innerWidth&&r.top<innerHeight;
  const range=document.createRange();
- if(gravity){for(const el of gravity.querySelectorAll<HTMLElement>('.gravity-piece,.gravity-orbit[data-active=true] canvas')){if(getComputedStyle(el).visibility==='hidden'||getComputedStyle(el).opacity==='0')continue;const r=el.getBoundingClientRect();if(visible(r))result.push(r);}}
+ if(gravity){for(const el of gravity.querySelectorAll<HTMLElement>('.gravity-piece,.gravity-repair-cursor')){if(getComputedStyle(el).visibility==='hidden'||getComputedStyle(el).opacity==='0')continue;const r=el.getBoundingClientRect();if(visible(r))result.push(r);}
+  const orbit=gravity.querySelector<HTMLElement>('.gravity-orbit[data-active=true]');if(orbit){const x=Number(orbit.dataset.x),y=Number(orbit.dataset.y),r=Number(orbit.dataset.radius)*(1+.78*Number(orbit.dataset.ring));if(Number.isFinite(x+y+r)&&r>0){const box=new DOMRect(x-r,y-r,2*r,2*r);if(visible(box))result.push(box);}}}
  // Game and split artwork are composited above the trail, not masked as entire rectangles.
  for(const root of roots){
   if(!visible(root.getBoundingClientRect()))continue;

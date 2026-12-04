@@ -42,16 +42,16 @@ export function useWebLLM() {
   };
 
   const generate = async (question: string, onToken: (t: string) => void, language: ChatLanguage = 'en', onStreamDelta?: (text:string)=>void,history:HistoryMessage[]=[]): Promise<void> => {
-    const engine = engineRef.current;
+    const engine = engineRef.current,id=++operation.current;
+    const current=()=>mounted.current&&operation.current===id&&engineRef.current===engine;
     if (!engine) throw new Error('Not initialized');
 
     setStatus('generating');
     try {
-      await engine.generate(question,t=>{if(mounted.current)onToken(t);},language,t=>{if(mounted.current)onStreamDelta?.(t);},history);
-      if(mounted.current)setStatus('ready');
+      await engine.generate(question,t=>{if(current())onToken(t);},language,t=>{if(current())onStreamDelta?.(t);},history);
+      if(current())setStatus('ready');
     } catch (e: unknown) {
-      if(mounted.current){setStatus('error');setErrMsg(e instanceof Error ? e.message : String(e));}
-      throw e;
+      if(current()){setStatus('error');setErrMsg(e instanceof Error ? e.message : String(e));throw e;}
     }
   };
 

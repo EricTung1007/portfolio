@@ -11,17 +11,21 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   await page.goto(base);await page.locator('.portrait').waitFor();
   const footer=page.locator('.site-footer'),input=footer.locator('.hidden-shell input'),world=page.locator('.gravity-world');
   const run=async cmd=>{await input.fill(cmd);await input.press('Enter');};
-  await input.scrollIntoViewIfNeeded();await input.evaluate(el=>{window.originalShell=el;window.originalFooter=el.closest('footer');});
+  await run('pwd');const font=await input.evaluate(el=>{const c=getComputedStyle(el);return [c.fontFamily,c.fontSize,c.lineHeight,c.fontWeight];});for(const selector of ['.shell-command','.shell-response pre','.footer-prompt','.shell-measure','.shell-underline']){const actual=await footer.locator(selector).first().evaluate(el=>{const c=getComputedStyle(el);return [c.fontFamily,c.fontSize,c.lineHeight,c.fontWeight];});assert.deepEqual(actual,font,'same terminal type metrics: '+selector);}
+  await run('clear');await input.scrollIntoViewIfNeeded();await input.evaluate(el=>{window.originalShell=el;window.originalFooter=el.closest('footer');});
+  const before=await footer.boundingBox(),documentHeight=await page.evaluate(()=>document.documentElement.scrollHeight);
   await run('gravity zero');await world.waitFor();
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.site-footer')).position==='fixed');
-  assert(await footer.isVisible());assert(await input.isVisible());
+  assert(await footer.isVisible());assert(await input.isVisible());assert.equal((await footer.boundingBox()).height,before.height);assert.equal(await world.getAttribute('data-world-height'),String(documentHeight));
   assert(await input.evaluate(el=>el===window.originalShell&&el.closest('footer')===window.originalFooter),'live original terminal and footer');
   assert.equal(await world.locator('[data-source=footer-prompt],[data-source=shell-response],[data-source=shell-history-entry]').count(),0,'footer is never captured as a falling object');
   const scroll=await page.evaluate(()=>scrollY);
-  await run('pwd');assert.match(await footer.locator('.shell-response').innerText(),/eric@local:~\$ pwd/);
+  await run('pwd');assert.match(await page.locator('.gravity-bar').innerText(),/\/home\/eric|~|eric/);
   await run('gravity moon');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='moon');
   await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY-260)<1);
-  await run('gravity reverse');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='reverse');
+  await run('gravity aus');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='reverse');
+  await input.fill('draft');await input.press('ArrowUp');assert.equal(await input.inputValue(),'gravity aus');await input.press('ArrowUp');assert.equal(await input.inputValue(),'gravity moon');await input.press('ArrowDown');assert.equal(await input.inputValue(),'gravity aus');await input.press('ArrowDown');assert.equal(await input.inputValue(),'draft');
+  assert.equal((await footer.boundingBox()).height,before.height,'command history cannot expand footer');
   await run('gravity zero');await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY)<1);
   assert.equal(await page.evaluate(()=>scrollY),scroll,'commands do not scroll underlying document');
   await world.evaluate(el=>{
@@ -34,11 +38,12 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   const count=Number(await world.getAttribute('data-pieces'));
   await run('gravity reset');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.repair==='active');
   assert.equal(await world.locator('.gravity-repair-cursor').count(),5);
-  const author=world.locator('.gravity-repair-cursor[data-agent=eric]');assert.equal(await author.locator('b').textContent(),'eric himself');
+  const author=world.locator('.gravity-repair-cursor[data-agent=eric]');assert.match(await author.locator('b').textContent(),/^eric himself(?: [↑↓])?$/,'author label includes an optional off-screen direction');
   const ownership=await world.locator('[data-repair-owner=eric]').evaluateAll(nodes=>nodes.map(n=>n.dataset.source));assert(ownership.includes('identity-name')&&ownership.includes('portrait')&&ownership.includes('ball-canvas'),'author owns identity and oracle');
   assert.equal(await author.evaluate(el=>getComputedStyle(el).color),await page.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--ink').trim().startsWith('#')?(()=>{const c=document.createElement('span');c.style.color='var(--ink)';document.body.append(c);const v=getComputedStyle(c).color;c.remove();return v;})():getComputedStyle(el).color));
   await page.waitForFunction(()=>document.querySelector('.gravity-repair-cursor[data-phase=drag]'));
   await page.screenshot({path:'artifacts/ui/gravity-repair-'+name+'.png'});
+  await run('cat .dream');
   await world.waitFor({state:'detached',timeout:12000});
   const record=await page.evaluate(()=>({...window.repairRecord,phases:[...window.repairRecord.phases]}));
   assert(record.phases.includes('seek')&&record.phases.includes('drag')&&record.phases.includes('drop'),'agents seek, drag, place');
@@ -46,6 +51,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   assert.equal(await page.locator('.gravity-repair-cursor').count(),0);
   assert(await input.evaluate(el=>el===window.originalShell),'shell survives repair');
   assert.notEqual(await footer.evaluate(el=>getComputedStyle(el).position),'fixed');
+  await footer.locator('.shell-response a[href="#/writing/.dream"]').waitFor();assert.match(await footer.locator('.shell-response').innerText(),/cat \.dream/);
   assert.notEqual(await page.locator('html').evaluate(el=>el.style.overflow),'hidden');
   await page.emulateMedia({reducedMotion:'reduce'});
   await run('gravity zero');await world.waitFor();await run('gravity off');await world.waitFor({state:'detached'});assert.equal(await page.locator('.gravity-repair-cursor').count(),0);

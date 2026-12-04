@@ -1,4 +1,6 @@
+import {canvasBallState,rotateScreen,restoreBallState} from './ball-state.js';
 import {planRepair,repairAgents,type RepairAgent} from './gravity-repair.js';
+import {orbitFrame,type OrbitGeometry,type OrbitTransition} from './orbit-transition.js';
 import {captureLines} from './gravity-capture.js';
 import {GravitySimulation,type Body} from './gravity-physics.js';
 import {createRoot} from 'react-dom/client';
@@ -16,12 +18,18 @@ function owner(el:HTMLElement):RepairAgent{if(identityPriority(el)!==undefined)r
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const ease=(q:number)=>1-Math.pow(1-q,3);
 export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promise<TiltPermission>):GravitySession{
- const root=document.documentElement,w=innerWidth,h=innerHeight,scroll0=scrollY;
+ const root=document.documentElement,w=innerWidth,h=innerHeight,scroll0=scrollY,route0=location.hash;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,zh=root.lang.startsWith('zh');
- const layer=document.createElement('div');layer.className='gravity-world';layer.setAttribute('aria-hidden','true');
+ const layer=document.createElement('div');layer.className='gravity-world';
  const pieces:Piece[]=[];const priorFocus=document.activeElement as HTMLElement|null;
  const brand=document.querySelector<HTMLElement>('.brand'),footer=document.querySelector<HTMLElement>('.site-footer');
- const footerOriginalHeight=footer?.offsetHeight??0;root.style.setProperty('--gravity-footer-space',footerOriginalHeight+'px');
+ const originalDocumentHeight=root.scrollHeight,footerOccupiedHeight=footer?.offsetHeight??0,wasHidden=footer?.hidden??false,originalStyle=footer?.getAttribute('style');
+ if(footer&&wasHidden){footer.hidden=false;footer.style.position='fixed';footer.style.visibility='hidden';footer.style.bottom='0';}
+ const footerOriginalHeight=footer?.offsetHeight??0,transcript=footer?.querySelector<HTMLElement>('.gravity-transcript'),transcriptHeight=transcript?.offsetHeight??0;
+ const terminal=footer?.querySelector<HTMLElement>('.footer-terminal'),hadOutput=terminal?.getAttribute('data-has-output')==='true';
+ const footerStyle=footer&&getComputedStyle(footer),terminalStyle=terminal&&getComputedStyle(terminal);if(footerStyle&&footer){root.style.setProperty('--gravity-footer-width',footer.getBoundingClientRect().width+'px');root.style.setProperty('--gravity-footer-padding',footerStyle.padding);root.style.setProperty('--gravity-footer-wrap',footerStyle.flexWrap);root.style.setProperty('--gravity-footer-align',footerStyle.alignItems);}if(terminalStyle&&terminal){root.style.setProperty('--gravity-terminal-flex','0 0 '+terminal.getBoundingClientRect().width+'px');root.style.setProperty('--gravity-terminal-width',terminal.getBoundingClientRect().width+'px');}
+ if(footer&&wasHidden){if(originalStyle===null||originalStyle===undefined)footer.removeAttribute('style');else footer.setAttribute('style',originalStyle);footer.hidden=true;}
+ root.style.setProperty('--gravity-footer-space',footerOccupiedHeight+'px');root.style.setProperty('--gravity-footer-locked',footerOriginalHeight+'px');root.style.setProperty('--gravity-transcript-height',transcriptHeight+'px');root.dataset.gravityHadOutput=String(hadOutput);
  // Capture the entire document, including records above and below the current viewport.
  const selected=Array.from(document.querySelectorAll<HTMLElement>('main '+selector.split(',').join(',main ')+',.site-header nav a,.preferences button,.visit-memory>span,.visit-memory>a,.visit-memory>button,.blame-banner>span,.blame-banner>button'));
  const candidates=selected.filter(el=>{
@@ -39,14 +47,14 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   if(!control){const range=document.createRange();range.selectNodeContents(original);const textRect=range.getBoundingClientRect();if(textRect.width>2&&textRect.height>2)r=textRect;}
   let crop:{x:number;y:number;w:number;h:number}|null=null;
   if(isCanvas&&original.classList.contains('ball-canvas')){
-   const d=Number(original.dataset.ballDiameter);
+   const d=Number(original.dataset.ballDiameter)||2*Math.min(r.width*.345,r.height*.44);
    if(d>8&&d<=Math.min(r.width,r.height)){crop={x:(Number(original.dataset.ballCenterX)||r.width/2)-d/2,y:(Number(original.dataset.ballCenterY)||r.height*.49)-d/2,w:d,h:d};r=new DOMRect(r.left+crop.x,r.top+crop.y,d,d);}
   }
   const appendPiece=(el:HTMLElement,rect:DOMRect,circle=false)=>{
    const width=Math.max(3,Math.min(w-2,rect.width)),height=Math.max(3,rect.height),left=clamp(rect.left,1,Math.max(1,w-width-1)),top=rect.top+scroll0;
    const i=pieces.length;
    Object.assign(el.style,{width:width+'px',height:height+'px',margin:'0',boxSizing:'border-box',overflow:'hidden',position:'absolute',left:'0',top:'0',pointerEvents:'auto',transformOrigin:'50% 50%'});
-   el.dataset.originalX=String(left);el.dataset.originalY=String(top);el.dataset.originalWidth=String(rect.width);el.dataset.originalHeight=String(rect.height);el.dataset.offscreen=String(rect.bottom<=0||rect.top>=h);
+   el.setAttribute('aria-hidden','true');el.dataset.originalX=String(left);el.dataset.originalY=String(top);el.dataset.originalWidth=String(rect.width);el.dataset.originalHeight=String(rect.height);el.dataset.offscreen=String(rect.bottom<=0||rect.top>=h);
    const p:Piece={el,x:left,y:top,w:width,h:height,vx:Math.sin(i*2.4)*24,vy:mode==='zero'?Math.cos(i*1.7)*22:0,angle:0,omega:Math.sin(i*1.618)*.28,circle,x0:left,y0:top,agent:owner(original),priority:identityPriority(original)};el.dataset.repairOwner=p.agent;layer.append(el);pieces.push(p);
   };
   if(!control){
@@ -93,67 +101,92 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   if(!isCanvas&&!isImage&&!original.matches('hr')&&!el.textContent?.trim()&&!el.children.length)continue;
   if(!isCanvas&&!isImage&&computed.backgroundColor==='rgba(0, 0, 0, 0)')el.style.background='var(--paper)';appendPiece(el,r,!!crop);
  }
- for(const original of document.querySelectorAll<HTMLElement>('main .content-section,main .record,main .publication,.site-header')){const r=original.getBoundingClientRect(),cs=getComputedStyle(original);if(!r.width||!r.height||original.closest('[hidden]'))continue;for(const side of ['top','bottom'] as const){const bw=parseFloat(cs.getPropertyValue('border-'+side+'-width'));if(!bw||cs.getPropertyValue('border-'+side+'-style')==='none')continue;const el=document.createElement('div');el.className='gravity-piece gravity-rule';el.dataset.source='divider';el.style.cssText='position:absolute;left:0;top:0;width:'+r.width+'px;height:3px;border-top:'+bw+'px '+cs.getPropertyValue('border-'+side+'-style')+' '+cs.getPropertyValue('border-'+side+'-color');const y=(side==='top'?r.top:r.bottom)-bw/2+scroll0;el.dataset.originalX=String(r.left);el.dataset.originalY=String(y);const p:Piece={el,x:r.left,y,w:Math.min(w-2,r.width),h:3,vx:0,vy:0,angle:0,omega:.05,x0:r.left,y0:y,agent:owner(original)};layer.append(el);pieces.push(p);}}
- if(!pieces.length&&mode!=='zero'){root.style.removeProperty('--gravity-footer-space');return {dispose:()=>{},setMode:()=>{},restore:reset};}
+ for(const original of document.querySelectorAll<HTMLElement>('main .content-section,main .record,main .publication,.site-header')){const r=original.getBoundingClientRect(),cs=getComputedStyle(original);if(!r.width||!r.height||original.closest('[hidden]'))continue;for(const side of ['top','bottom'] as const){const bw=parseFloat(cs.getPropertyValue('border-'+side+'-width'));if(!bw||cs.getPropertyValue('border-'+side+'-style')==='none')continue;const el=document.createElement('div');el.className='gravity-piece gravity-rule';el.dataset.source='divider';el.setAttribute('aria-hidden','true');el.style.cssText='position:absolute;left:0;top:0;width:'+r.width+'px;height:3px;border-top:'+bw+'px '+cs.getPropertyValue('border-'+side+'-style')+' '+cs.getPropertyValue('border-'+side+'-color');const y=(side==='top'?r.top:r.bottom)-bw/2+scroll0;el.dataset.originalX=String(r.left);el.dataset.originalY=String(y);const p:Piece={el,x:r.left,y,w:Math.min(w-2,r.width),h:3,vx:0,vy:0,angle:0,omega:.05,x0:r.left,y0:y,agent:owner(original)};layer.append(el);pieces.push(p);}}
+ if(!pieces.length&&mode!=='zero'){for(const key of ['footer-width','footer-padding','footer-wrap','footer-align','terminal-flex','terminal-width'])root.style.removeProperty('--gravity-'+key);root.style.removeProperty('--gravity-footer-space');root.style.removeProperty('--gravity-footer-locked');root.style.removeProperty('--gravity-transcript-height');delete root.dataset.gravityHadOutput;return {dispose:()=>{},setMode:()=>{},restore:reset};}
  const bar=document.createElement('div');bar.className='gravity-bar';
  const label=document.createElement('span'),btn=document.createElement('button'),tiltBtn=document.createElement('button'),acts=document.createElement('span');
  const select=document.createElement('select');select.className='gravity-mode';select.setAttribute('aria-label',zh?'重力模式':'Gravity mode');
- const modeNames={earth:zh?'地球':'Earth',moon:zh?'月球':'Moon',zero:zh?'零重力':'Zero',reverse:zh?'反向':'Reverse'};
+ const modeNames={earth:zh?'地球':'Earth',moon:zh?'月球':'Moon',zero:zh?'零重力':'Zero',reverse:zh?'澳洲 / AUS':'Australia / AUS'};
  for(const m of gravityModes){const option=document.createElement('option');option.value=m;option.textContent=modeNames[m];select.append(option);}select.value=mode;
- label.textContent='g = '+gravityLabel[mode];label.title=zh?'拖曳物件可施力；場景不可手動捲動。':'Throw pieces; the scene cannot be manually scrolled.';
+ label.setAttribute('role','status');label.textContent=(mode==='reverse'?'AUS · ':'')+'g = '+gravityLabel[mode];label.title=zh?'拖曳物件可施力；場景不可手動捲動。':'Throw pieces; the scene cannot be manually scrolled.';
  btn.type='button';btn.textContent=zh?'[ 還原 ]':'[ reset ]';btn.setAttribute('aria-label',zh?'還原頁面':'Reset page');
  const canTilt=canUseTilt();
  tiltBtn.type='button';tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';tiltBtn.setAttribute('aria-pressed','false');tiltBtn.setAttribute('aria-label',zh?'用手機傾斜控制重力':'Control gravity by tilting the phone');
  acts.className='gravity-acts';acts.append(select);if(canTilt)acts.append(tiltBtn);acts.append(btn);bar.append(label,acts);
  if(reduced)bar.style.animation='none';
  document.body.append(layer,bar);const barH=bar.offsetHeight;
- const originalDocumentHeight=root.scrollHeight;
  // The floor is at the end of the document, not at the current scroll position.
- const ceiling=0,floor=pieces.reduce((end,p)=>Math.max(end,p.y+p.h+16),Math.max(h-barH,originalDocumentHeight-footerOriginalHeight));
- let dockHeight=barH+(footer?.offsetHeight??0),worldH=floor+dockHeight,maxCamera=Math.max(scroll0,0,worldH-h);
- const oldOverflow=document.body.style.overflow,oldRootOverflow=root.style.overflow,oldOverscroll=root.style.overscrollBehavior;
+ const ceiling=0,floor=Math.max(1,originalDocumentHeight-footerOccupiedHeight),worldH=originalDocumentHeight;
+ let dockHeight=barH+footerOriginalHeight,camera=scroll0;
+ const oldOverflow=document.body.style.overflow,oldRootOverflow=root.style.overflow,oldOverscroll=root.style.overscrollBehavior,oldGutter=root.style.scrollbarGutter,oldMinHeight=root.style.minHeight;
+ root.style.minHeight=originalDocumentHeight+'px';
+ if(innerWidth>root.clientWidth)root.style.scrollbarGutter='stable';
  document.body.style.overflow='hidden';root.style.overflow='hidden';root.style.overscrollBehavior='none';root.dataset.gravity=mode;
- // Lock the document even for keyboard scrolling or programmatic focus changes.
  const lockScroll=()=>{if(!disposed&&(Math.abs(scrollY-scroll0)>.5||scrollX!==0))window.scrollTo({left:0,top:scroll0,behavior:'instant'});};
  const sim=new GravitySimulation(pieces,w,floor,ceiling);
  layer.dataset.pieces=String(pieces.length);layer.dataset.offscreen=String(pieces.filter(p=>p.el.dataset.offscreen==='true').length);layer.dataset.worldHeight=String(worldH);
- let orbitRoot:ReturnType<typeof createRoot>|null=null,orbitHolder:HTMLDivElement|null=null;
- const showOrbit=(show:boolean)=>{if(show&&!orbitHolder){orbitHolder=document.createElement('div');orbitHolder.className='gravity-orbit';layer.append(orbitHolder);orbitRoot=createRoot(orbitHolder);orbitRoot.render(createElement(EightBall,{lang:zh?'zh':'en',orbital:true}));}
-  if(orbitHolder){orbitHolder.dataset.active=String(show);orbitHolder.inert=!show;}};
- showOrbit(mode==='zero');
- let g=acceleration[mode],frame=0,last=0,acc=0,elapsed=0,leaving=false,disposed=false,gy=g,gx=0,tiltOn=false,onTilt:((e:DeviceOrientationEvent)=>void)|null=null,tiltTimeout=0;
+ let g=acceleration[mode],frame=0,last=0,acc=0,leaving=false,disposed=false,gy=reduced?g:0,gx=0,tiltOn=false,onTilt:((e:DeviceOrientationEvent)=>void)|null=null,tiltTimeout=0;
  let tiltX=0,tiltY=1,permissionRequest=0,tiltHasSample=false;
  window.addEventListener('scroll',lockScroll,{passive:true});
- let camera=clamp(scroll0,0,maxCamera),targetCamera=camera,follow=!!g;
- const dockLayout=()=>{const footerHeight=footer?.offsetHeight??0,keyboard=Math.max(0,innerHeight-(window.visualViewport?.height??innerHeight)-(window.visualViewport?.offsetTop??0));const previousMax=maxCamera;dockHeight=bar.offsetHeight+footerHeight;worldH=floor+dockHeight;maxCamera=Math.max(scroll0,0,worldH-innerHeight+keyboard);root.style.setProperty('--gravity-footer-height',footerHeight+'px');root.style.setProperty('--gravity-keyboard',keyboard+'px');layer.dataset.worldHeight=String(worldH);if(!leaving){if(Math.abs(targetCamera-previousMax)<1)targetCamera=maxCamera;else targetCamera=clamp(targetCamera,0,maxCamera);camera=clamp(camera,0,maxCamera);}};
+ const dockLayout=()=>{const footerHeight=footer?.offsetHeight??0,keyboard=Math.max(0,innerHeight-(window.visualViewport?.height??innerHeight)-(window.visualViewport?.offsetTop??0));dockHeight=bar.offsetHeight+footerHeight;root.style.setProperty('--gravity-footer-height',footerHeight+'px');root.style.setProperty('--gravity-keyboard',keyboard+'px');};
  const dockObserver=new ResizeObserver(dockLayout);if(footer)dockObserver.observe(footer);dockObserver.observe(bar);window.visualViewport?.addEventListener('resize',dockLayout);window.visualViewport?.addEventListener('scroll',dockLayout);dockLayout();
- let tracked=pieces.filter(p=>p.y>=scroll0&&p.y+p.h<=scroll0+h).sort((a,b)=>Math.abs(a.y-scroll0-h*.45)-Math.abs(b.y-scroll0-h*.45))[0];const rendered=new WeakMap<Piece,string>();
+ const rendered=new WeakMap<Piece,string>();
  let drag:{p:Piece|null;id:number;x:number;y:number;t:number;vx:number;vy:number}|null=null;
+ const ball=pieces.find(p=>p.el.dataset.source==='ball-canvas'),sourceBall=document.querySelector<HTMLCanvasElement>('main .ball-canvas');
+ let orbitRoot:ReturnType<typeof createRoot>|null=null,orbitHolder:HTMLDivElement|null=null,orbitMotion:OrbitTransition|null=null,orbitActive=false,orbitTarget=false,orbitState=canvasBallState(sourceBall);
+ const geometry:OrbitGeometry={x:ball?ball.x+ball.w/2:w/2,y:ball?ball.y-camera+ball.h/2:h/2,radius:ball?ball.w/2:Math.min(w,h)*.22,ring:0};
+ const showOrbit=(show:boolean)=>{
+  if(!ball||show===orbitTarget&&orbitActive===show)return;
+  const now=performance.now();if(orbitMotion)Object.assign(geometry,orbitFrame(orbitMotion,now));
+  orbitTarget=show;
+  if(show&&!orbitActive){if(drag?.p===ball){sim.release();drag=null;}
+   Object.assign(geometry,{x:ball.x+ball.w/2,y:ball.y-camera+ball.h/2,radius:ball.w/2,ring:0});
+   orbitState=rotateScreen(orbitState,ball.angle??0,ball.omega??0);sim.detach(ball);orbitActive=true;ball.el.dataset.orbitHeld='true';
+   orbitHolder=document.createElement('div');orbitHolder.className='gravity-orbit gravity-orbit-continuous';orbitHolder.dataset.active='true';orbitHolder.dataset.painted='false';layer.append(orbitHolder);
+   orbitRoot=createRoot(orbitHolder);
+   orbitRoot.render(createElement(EightBall,{lang:zh?'zh':'en',orbital:true,orbitGeometry:geometry,orbitState}));
+  }
+  if(!orbitActive)return;
+  const next:OrbitGeometry=show?{x:w/2,y:Math.max(30,(h-dockHeight)*.49),radius:Math.max(18,Math.min(w,h-dockHeight)*.235),ring:1}:{x:geometry.x,y:geometry.y,radius:ball.w/2,ring:0};
+  orbitMotion={from:{...geometry},to:next,start:now,duration:reduced?1:show?1250:650};
+ };
+ const updateOrbit=(now:number)=>{
+  if(!orbitActive||!ball)return;
+  if(orbitMotion){Object.assign(geometry,orbitFrame(orbitMotion,now));if(now>=orbitMotion.start+orbitMotion.duration)orbitMotion=null;}
+  // The rigid body and rendered ball share the same continuous position.
+  ball.x=geometry.x-ball.w/2;ball.y=camera+geometry.y-ball.h/2;ball.angle=0;ball.vx=ball.vy=ball.omega=0;
+  const c=orbitHolder?.querySelector<HTMLCanvasElement>('canvas');
+  if(orbitHolder){orbitHolder.dataset.ring=geometry.ring.toFixed(3);orbitHolder.dataset.x=geometry.x.toFixed(2);orbitHolder.dataset.y=geometry.y.toFixed(2);orbitHolder.dataset.radius=geometry.radius.toFixed(2);orbitHolder.style.clipPath='circle('+Math.max(1,geometry.radius*(1+.78*geometry.ring)+12)+'px at '+geometry.x+'px '+geometry.y+'px)';orbitHolder.dataset.phase=orbitMotion?(orbitTarget?'enter':'leave'):'settled';orbitHolder.dataset.painted=String(!!c?.dataset.ballDiameter);}
+  if(!orbitTarget&&!orbitMotion){
+   if(c){orbitState=canvasBallState(c);ball.omega=orbitState.spin[2];const image=ball.el.querySelector('canvas'),r=c.getBoundingClientRect(),sx=c.width/Math.max(1,r.width),sy=c.height/Math.max(1,r.height);if(image){const cx=Number(c.dataset.ballCenterX)||geometry.x,cy=Number(c.dataset.ballCenterY)||geometry.y,rad=Number(c.dataset.ballDiameter)/2||geometry.radius;const ctx=image.getContext('2d');ctx?.clearRect(0,0,image.width,image.height);ctx?.drawImage(c,(cx-rad)*sx,(cy-rad)*sy,2*rad*sx,2*rad*sy,0,0,image.width,image.height);}}
+   orbitRoot?.unmount();orbitHolder?.remove();orbitRoot=null;orbitHolder=null;orbitActive=false;delete ball.el.dataset.orbitHeld;sim.attach(ball);
+  }
+ };
+ showOrbit(mode==='zero');
  const draw=()=>{
   let rotated=0,visible=0;for(const p of pieces){
    const angle=p.angle??0,screenY=p.y-camera,extent=Math.hypot(p.w,p.h)/2;
    const shown=screenY+p.h/2+extent>=-12&&screenY+p.h/2-extent<=h+12;
    const transform=shown?'translate3d('+p.x.toFixed(2)+'px,'+screenY.toFixed(2)+'px,0) rotate('+angle.toFixed(5)+'rad)':'hidden';if(shown)visible++;if(rendered.get(p)!==transform){rendered.set(p,transform);p.el.style.visibility=shown?'visible':'hidden';if(shown)p.el.style.transform=transform;p.el.dataset.angle=angle.toFixed(4);}if(Math.abs(Math.sin(angle))>.045)rotated++;
   }
-  layer.dataset.rotated=String(rotated);layer.dataset.visiblePieces=String(visible);layer.dataset.camera=camera.toFixed(1);layer.dataset.gravityY=gy.toFixed(2);layer.dataset.gravityX=gx.toFixed(2);layer.dataset.mode=mode;layer.dataset.floor=String(floor);layer.dataset.ceiling=String(ceiling);
+  layer.dataset.rotated=String(rotated);layer.dataset.visiblePieces=String(visible);layer.dataset.documentHeight=String(root.scrollHeight);layer.dataset.camera=camera.toFixed(1);layer.dataset.gravityY=gy.toFixed(2);layer.dataset.gravityX=gx.toFixed(2);layer.dataset.mode=mode;layer.dataset.floor=String(floor);layer.dataset.ceiling=String(ceiling);
  };
- if(reduced&&g){camera=targetCamera=g>0?maxCamera:0;const steps=Math.min(1200,Math.ceil((Math.sqrt(2*worldH/Math.abs(g))+2.5)*120));for(let i=0;i<steps;i++)sim.step(1/120,g);}
+ if(reduced&&g){const steps=Math.min(1200,Math.ceil((Math.sqrt(2*worldH/Math.abs(g))+2.5)*120));for(let i=0;i<steps;i++)sim.step(1/120,g);}
  draw();
  function tick(now:number){
   if(document.hidden){last=0;acc=0;frame=requestAnimationFrame(tick);return;}
-  const dt=last?Math.min(.05,(now-last)/1000):0;last=now;acc+=dt;elapsed+=dt;
+  const dt=last?Math.min(.05,(now-last)/1000):0;last=now;acc+=dt;
   const useTilt=tiltOn&&tiltHasSample,magnitude=mode==='zero'&&useTilt?500:Math.abs(g),sign=g<0?-1:1;
   const tx=useTilt?tiltX*magnitude*sign:0,ty=useTilt?tiltY*magnitude*sign:g;
   while(acc>=1/120){const oldY=gy,oldX=gx;gy=approachGravity(gy,ty,1/120,reduced);gx=approachGravity(gx,tx,1/120,reduced);if(Math.abs(gy-oldY)+Math.abs(gx-oldX)>1)sim.wake();sim.step(1/120,gy,gx);acc-=1/120;}
-  if(useTilt&&Math.abs(gy)>Math.max(1,magnitude*.3)&&follow)targetCamera=gy>0?maxCamera:0;
-  if(follow&&!drag){if(tracked&&!reduced&&!useTilt){const y=clamp(tracked.y-h*.45,0,maxCamera);targetCamera=elapsed>Math.sqrt(2*worldH/Math.max(1,Math.abs(g)))+3?(g>0?maxCamera:0):g>0?Math.max(targetCamera,y):g<0?Math.min(targetCamera,y):targetCamera;if(Math.abs(tracked.vy)<15&&Math.abs(tracked.omega??0)<.1&&elapsed>Math.sqrt(2*worldH/Math.max(1,Math.abs(g)))+2)targetCamera=g>0?maxCamera:0;}camera+=(targetCamera-camera)*(1-Math.exp(-dt*3.3));if(Math.abs(targetCamera-camera)<.5)camera=targetCamera;}
+  updateOrbit(now);
   draw();frame=requestAnimationFrame(tick);
  }
  frame=requestAnimationFrame(tick);
  const down=(e:PointerEvent)=>{
   if(leaving||drag||e.button!==0||!e.isPrimary||(e.target as Element)?.closest('.gravity-orbit'))return;
   const p=pieces.find(v=>v.el===e.target||v.el.contains(e.target as Node))??null;
-  e.preventDefault();if(!p)return;follow=false;drag={p,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),vx:0,vy:0};
+  e.preventDefault();if(!p||p.el.dataset.orbitHeld==='true')return;drag={p,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),vx:0,vy:0};
   if(p)sim.hold(p,e.clientX,e.clientY+camera);layer.setPointerCapture(e.pointerId);
  };
  const move=(e:PointerEvent)=>{
@@ -162,12 +195,15 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   if(drag.p)sim.move(clamp(e.clientX,0,w),clamp(e.clientY+camera,ceiling,floor));
   drag.x=e.clientX;drag.y=e.clientY;drag.t=now;
  };
- const up=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.id)return;const fling=performance.now()-drag.t<110&&e.type==='pointerup';sim.release(fling?drag.vx:undefined,fling?drag.vy:undefined);drag=null;follow=mode!=='zero';};
- const wheel=(e:WheelEvent)=>{if(e.cancelable&&!(e.target instanceof Element&&e.target.closest('.gravity-transcript')))e.preventDefault();};
- const touchScroll=(e:TouchEvent)=>{if(e.cancelable&&!(e.target instanceof Element&&e.target.closest('select,.site-footer')))e.preventDefault();};
+ const up=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.id)return;const fling=performance.now()-drag.t<110&&e.type==='pointerup';sim.release(fling?drag.vx:undefined,fling?drag.vy:undefined);drag=null;};
+ const output=(e:Event)=>{const message=(e as CustomEvent<string>).detail;if(message){label.textContent=message.replace(/\s+/g,' ');label.title=message;label.setAttribute('aria-label',message);}};window.addEventListener('portfolio-gravity-output',output);
+ const wheel=(e:WheelEvent)=>{if(e.cancelable)e.preventDefault();};
+ const touchScroll=(e:TouchEvent)=>{if(e.cancelable&&!(e.target instanceof Element&&e.target.closest('select,input,textarea')))e.preventDefault();};
  const leave=()=>{
-  if(leaving||disposed)return;leaving=true;if(reduced){reset();return;}
-  cancelAnimationFrame(frame);drag=null;sim.release();tiltStop();gy=gx=0;layer.style.pointerEvents='none';root.dataset.gravityLeave='';layer.classList.add('out');showOrbit(false);select.disabled=true;tiltBtn.disabled=true;btn.disabled=true;
+  if(leaving||disposed)return;leaving=true;root.dataset.gravityLeave='';window.dispatchEvent(new Event('portfolio-gravity-repairing'));if(reduced){if(ball){const c=orbitHolder?.querySelector<HTMLCanvasElement>('canvas');restoreBallState(c?canvasBallState(c):rotateScreen(orbitState,ball.angle??0,0));}reset();return;}
+  cancelAnimationFrame(frame);drag=null;sim.release();tiltStop();gy=gx=0;layer.style.pointerEvents='none';root.dataset.gravityLeave='';select.disabled=true;tiltBtn.disabled=true;btn.disabled=true;
+  let restoredPose=false;
+  const beginRepair=()=>{if(ball){orbitState=rotateScreen(orbitState,ball.angle??0,0);orbitState.spin=[0,0,0];restoredPose=true;}layer.classList.add('out');
   const cam0=camera,t0=performance.now(),plan=planRepair(pieces,camera,Math.max(120,h-dockHeight),w);
   const labels={eric:'eric himself',profile:zh?'識別':'profile',eng:zh?'工程':'eng',care:zh?'臨床':'care',research:zh?'研究':'research'};
   const cursors=new Map(repairAgents.map(agent=>{
@@ -179,11 +215,15 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   const step=(now:number)=>{
    if(disposed)return;const time=Math.min(plan.total,now-t0),q=time/plan.total;
    camera=cam0+(scroll0-cam0)*ease(q);const state=plan.step(time);draw();
+   const selected=new Set(state.cursors.flatMap(c=>c.members??[]));for(const p of pieces){if(selected.has(p))p.el.dataset.repairSelected=p.agent;else delete p.el.dataset.repairSelected;}
    layer.dataset.restored=String(state.restored);label.textContent=(zh?'重組 ':'repair ')+state.restored+'/'+pieces.length;
-   for(const data of state.cursors){const item=cursors.get(data.agent)!;const x=data.point.x,y=data.point.y-camera;
-    item.cursor.dataset.phase=data.phase;item.cursor.style.transform='translate3d('+x+'px,'+y+'px,0)';item.cursor.style.visibility=data.phase==='done'||y<0||y>innerHeight-dockHeight?'hidden':'visible';item.caption.textContent=labels[data.agent]+(data.count>1?' ×'+data.count:'');}
-   if(state.done){layer.dataset.repair='complete';layer.dataset.repairExact=String(pieces.every(p=>p.x===p.x0&&p.y===p.y0&&p.angle===0));frame=requestAnimationFrame(()=>reset());}else frame=requestAnimationFrame(step);
+   for(const data of state.cursors){const item=cursors.get(data.agent)!;const x=data.point.x,y=data.point.y-camera,edge=y<barH?'up':y>innerHeight-dockHeight?'down':'';
+    item.cursor.dataset.phase=data.phase;item.cursor.dataset.edge=edge;item.cursor.style.transform='translate3d('+clamp(x,4,w-110)+'px,'+clamp(y,barH+5,Math.max(barH+5,innerHeight-dockHeight-25))+'px,0)';item.cursor.style.visibility=data.phase==='done'?'hidden':'visible';item.caption.textContent=labels[data.agent]+(edge?(edge==='up'?' ↑':' ↓'):'')+(data.count>1?' ×'+data.count:'');
+    item.cursor.title=data.phase+' · '+(data.members?.[0]?.el.dataset.source??'');}
+   if(state.done){if(restoredPose)restoreBallState(orbitState);layer.dataset.repair='complete';layer.dataset.repairExact=String(pieces.every(p=>p.x===p.x0&&p.y===p.y0&&p.angle===0));frame=requestAnimationFrame(()=>reset());}else frame=requestAnimationFrame(step);
   };frame=requestAnimationFrame(step);
+  };
+  if(orbitActive){showOrbit(false);const collapse=(now:number)=>{if(disposed)return;updateOrbit(now);draw();if(orbitActive)frame=requestAnimationFrame(collapse);else beginRepair();};frame=requestAnimationFrame(collapse);}else beginRepair();
  };
  btn.addEventListener('click',leave);
  const tiltStop=()=>{permissionRequest++;clearTimeout(tiltTimeout);tiltBtn.disabled=false;tiltBtn.dataset.state='off';if(onTilt)removeEventListener('deviceorientation',onTilt);onTilt=null;tiltOn=false;tiltHasSample=false;tiltX=0;tiltY=1;tiltBtn.setAttribute('aria-pressed','false');tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';};
@@ -193,7 +233,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   onTilt=(e:DeviceOrientationEvent)=>{
    if(e.beta==null||e.gamma==null||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;got=true;tiltHasSample=true;
    const b=e.beta*Math.PI/180,c=e.gamma*Math.PI/180,x=Math.cos(b)*Math.sin(c),y=-Math.sin(b);
-   const a=((screen.orientation?.angle??0)%360+360)%360;
+   const legacy=(window as Window&{orientation?:number}).orientation;const a=((screen.orientation?.angle??legacy??0)%360+360)%360;
    const [r,u]=a===90?[-y,x]:a===180?[-x,-y]:a===270?[y,-x]:[x,y];
    sr+=(r-sr)*.25;sd+=(-u-sd)*.25;tiltX=sr;tiltY=sd;
   };
@@ -212,10 +252,10 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  };
  tiltBtn.addEventListener('click',()=>{if(tiltOn){tiltStop();return;}enableTilt(requestTiltPermission(true));});
  if(canTilt&&initialTilt)enableTilt(initialTilt);
- const setMode=(next:GravityMode)=>{if(leaving||disposed||next===mode||!gravityModes.includes(next))return;mode=next;g=acceleration[next];root.dataset.gravity=mode;select.value=mode;label.textContent='g = '+gravityLabel[mode];elapsed=0;targetCamera=camera;follow=mode!=='zero';tracked=pieces.filter(p=>p.y+p.h>=camera&&p.y<=camera+h).sort((a,b)=>Math.abs(a.y-camera-h*.45)-Math.abs(b.y-camera-h*.45))[0]??tracked;sim.wake();showOrbit(mode==='zero');if(reduced){gy=g;gx=0;targetCamera=g>0?maxCamera:g<0?0:camera;camera=targetCamera;}draw();};
+ const setMode=(next:GravityMode)=>{if(leaving||disposed||next===mode||!gravityModes.includes(next))return;mode=next;g=acceleration[next];root.dataset.gravity=mode;select.value=mode;label.textContent=(mode==='reverse'?'AUS · ':'')+'g = '+gravityLabel[mode];sim.wake();showOrbit(mode==='zero');if(reduced){gy=g;gx=0;}draw();};
  select.addEventListener('change',()=>setMode(select.value as GravityMode));
  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();return;}if(!(e.target instanceof HTMLElement&&e.target.closest('.gravity-bar,.gravity-orbit,.site-footer'))&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)){e.preventDefault();}};
  layer.addEventListener('pointerdown',down);layer.addEventListener('pointermove',move);layer.addEventListener('pointerup',up);layer.addEventListener('pointercancel',up);layer.addEventListener('lostpointercapture',up);window.addEventListener('wheel',wheel,{passive:false,capture:true});window.addEventListener('touchmove',touchScroll,{passive:false,capture:true});
  window.addEventListener('keydown',key,true);const resize=()=>{if(innerWidth!==w||!matchMedia('(pointer:coarse)').matches)reset();else dockLayout();};window.addEventListener('resize',resize);window.addEventListener('hashchange',reset);
- return {setMode,restore:leave,dispose:()=>{disposed=true;dockObserver.disconnect();window.visualViewport?.removeEventListener('resize',dockLayout);window.visualViewport?.removeEventListener('scroll',dockLayout);root.style.removeProperty('--gravity-footer-space');root.style.removeProperty('--gravity-footer-height');root.style.removeProperty('--gravity-keyboard');tiltStop();cancelAnimationFrame(frame);sim.dispose();orbitRoot?.unmount();layer.remove();bar.remove();document.body.style.overflow=oldOverflow;root.style.overflow=oldRootOverflow;root.style.overscrollBehavior=oldOverscroll;window.removeEventListener('scroll',lockScroll);window.removeEventListener('wheel',wheel,true);window.removeEventListener('touchmove',touchScroll,true);delete root.dataset.gravity;requestAnimationFrame(()=>{window.scrollTo({top:scroll0,behavior:'instant'});if(priorFocus?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&priorFocus.matches('input,textarea')))priorFocus.focus({preventScroll:true});});delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',resize);window.removeEventListener('hashchange',reset);}};
+ return {setMode,restore:leave,dispose:()=>{if(ball&&!leaving){const c=orbitHolder?.querySelector<HTMLCanvasElement>('canvas');restoreBallState(c?canvasBallState(c):rotateScreen(orbitState,ball.angle??0,0));}disposed=true;dockObserver.disconnect();window.visualViewport?.removeEventListener('resize',dockLayout);window.visualViewport?.removeEventListener('scroll',dockLayout);root.style.removeProperty('--gravity-footer-space');root.style.removeProperty('--gravity-footer-locked');root.style.removeProperty('--gravity-transcript-height');delete root.dataset.gravityHadOutput;root.style.scrollbarGutter=oldGutter;root.style.minHeight=oldMinHeight;for(const key of ['footer-width','footer-padding','footer-wrap','footer-align','terminal-flex','terminal-width'])root.style.removeProperty('--gravity-'+key);root.style.removeProperty('--gravity-footer-height');root.style.removeProperty('--gravity-keyboard');tiltStop();cancelAnimationFrame(frame);sim.dispose();orbitRoot?.unmount();layer.remove();bar.remove();document.body.style.overflow=oldOverflow;root.style.overflow=oldRootOverflow;root.style.overscrollBehavior=oldOverscroll;window.removeEventListener('scroll',lockScroll);window.removeEventListener('portfolio-gravity-output',output);window.removeEventListener('wheel',wheel,true);window.removeEventListener('touchmove',touchScroll,true);delete root.dataset.gravity;requestAnimationFrame(()=>{if(location.hash!==route0)return;window.scrollTo({top:scroll0,behavior:'instant'});if(priorFocus?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&priorFocus.matches('input,textarea')))priorFocus.focus({preventScroll:true});});delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',resize);window.removeEventListener('hashchange',reset);}};
 }

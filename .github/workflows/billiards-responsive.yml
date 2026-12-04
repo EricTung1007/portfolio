@@ -3,6 +3,14 @@ on:
   pull_request:
     paths:
       - 'src/billiards*'
+      - 'src/ascii-snapshot.ts'
+      - 'src/ball-state.ts'
+      - 'src/shell-history.ts'
+      - 'src/secret-worlds.tsx'
+      - 'src/virtual-shell.ts'
+      - 'src/trace-protection.ts'
+      - 'src/orbit-transition.ts'
+      - 'src/oracle-split.tsx'
       - 'src/gravity*'
       - 'src/hidden-terminal.tsx'
       - 'src/hidden-layer*'

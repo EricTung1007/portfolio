@@ -1,5 +1,74 @@
 # Handoff: eric.exe
 
+Updated 2026-12-04. Active work: [PR #58](https://github.com/EricTung1007/portfolio/pull/58), branch `fix/continuous-gravity-and-ascii-transitions`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
+
+## Current design contract
+
+The visitor operates a personal computer that contains Eric's identity, memory, writing and an eight ball with physical behavior. This is the working interpretation of the user's established design decisions, not user research. Ordinary visitors must be able to read the professional portfolio without interacting with an easter egg. Preserve warm paper/ink and the dark variant, readable typography, actual state-driven feedback, bilingual content, and explicit exits. Exceptions to continuity are intentional: the 180 ms portrait substitution should feel like a barely noticed anomaly; it must not turn into a regular flashing loop. Gravity never changes the underlying document coordinates, automatically follows falling objects, expands the footer, or scrolls the page. The author cursor is monochrome; the four specialist agents retain their roles. In reduced motion use immediate state changes or legible static substitutes.
+
+The original `docs/ascii-design.md` and hidden-layer design spec document earlier approved designs. Their statements retiring the game, global pointer trace, shell, archive or permission prompts are superseded by the later explicit requests for those experiences. Do not remove current features based on those older documents.
+
+## Current construct
+
+```text
+src/main.tsx -> App.tsx (hash routing, language/theme, persistent footer)
+  Home -> ProfileIdentity / BuildText / EightBall
+  LocalAI -> ChatPanel -> useWebLLM -> ChatEngine -> llm.worker.ts
+  Writing -> search index / ArticleBody / ArticleEnd
+  HiddenLayer / VisitMemory / ProfileBlame / CursorTrace / MorseSignal
+  FooterPrompt -> shellCommand -> virtualCommand + event effects
+    gravity -> GravitySession / Matter.js -> whole-document rigid bodies
+      space -> EightBall (same captured pose, ring interpolation)
+      reset -> gravity-repair planner -> 5 agent cursors -> original coordinates
+    billiards / disassemble -> SecretScenes -> portal + focus/scroll lifecycle
+  build -> provenance manifest, historical build archive, CV text, static assets
+```
+
+- `src/ball-state.ts` owns a normalized quaternion, angular velocity vector and last visible oracle answer shared by the home and orbital renderers. The physical body retains its own document position and 2D angle. The ball snapshot is handed off during gravity entry/exit. Pool and the internal D20 retain separate physics intentionally; do not claim a fully shared 3D pool spin or a shared inference state. `ascii-snapshot.ts` caches actual rendered character cells for scene transitions. Do not replace the camera zoom with bitmap enlargement; the fallback is only for missing snapshot data.
+- `GravitySession` in `gravity-world.ts` captures full document line/image/canvas geometry. Physics runs fixed steps at 120 Hz with Matter.js. Viewport camera is fixed at entry scroll coordinate. Footer remains the same real React DOM; its measured height/width and transcript layout are locked. `data-gravity-*` and `data-repair-*` expose actual state for tests and the cursor trail.
+- App coordinates `portfolio-gravity-started`, `portfolio-gravity-repairing`, and `portfolio-gravity-restored`. The shell freezes its rendered transcript, not the underlying history; commands submitted during repair queue and replay after disposal. Normal link-producing commands request restoration so their full output and link become available. Scene activation waits for restoration instead of destroying the physics world. Navigation and emergency cleanup cancel obsolete sessions. Keep asynchronous callbacks versioned and cleanup idempotent.
+- Repair planner groups real source pieces and records their actual positions. `eric himself` restores name, portrait and ball individually; other agents restore their own content in bounded batches. The dashed selection marks actual held members; edge arrows communicate off-screen work without changing the viewport. Exact restoration is tested, but batch movement is an authored approximation, not a human drag robot.
+- The shell exposes read-only profile data, article files and deliberately hidden virtual files. No commands execute an OS process. History is bounded to 100 commands per tab, supports arrows/draft restoration/repeated Ctrl+R, and does not transmit content. Visit memory (`eric_visit_v2`, `eric_eggs_v1`, `eric_read:*`), game (`eric_pool_v1` and related keys), tab session portrait encounter and preferences are independent. `forget --confirm` clears visit/discovery/reading/oracle memory; game and preferences are deliberately retained. The name rewrite is preserved for the live app session.
+- The AI instrument is an independent renderer of actual model/stream state. `useWebLLM` operation IDs guard stale load/generation/unload completion. The verified profile record path and actual local model inference remain separate. No measured real-device GPU throughput or memory claim is made. Runtime/weights may still be cached or active when navigating away, by design; use explicit unload to release the model.
+
+## Changes in the latest pass
+
+| Audit issue | Implementation / correction |
+|---|---|
+| Smoke failure after Escape from zero gravity | `ead78a5`: wait for entire `.gravity-world` to detach; lifecycle events; queue commands during reassembly; freeze output layout while preserving results; replay after release. |
+| Scene activation during gravity | `ead78a5` and `b3d098e`: defer billiards/disassembly until repair complete; queue incompatible shell actions; delay answer link navigation until split closes; guard stale route/scroll restoration. |
+| Stale AI operations | `ead78a5`: generation callbacks and completion use the same operation epoch and engine identity as initialize/unload. |
+| Footer / full-document invariants | Actual DOM `scrollHeight` assertion added alongside measured footer and fixed camera; hidden chat footer is temporarily measured outside normal flow before activation; no permanent growth. |
+| Shared oracle and ASCII continuity | `0d12dc4`: normalized shared snapshot, screen rotation handoff, actual velocity/reading data; one ASCII character surface morph instead of two overlapping balls. Reduced motion and cleanup return the captured state. |
+| Agent repair | `0d12dc4`: selected-member set, per-agent pointer phases and off-screen direction cues, original exact coordinates. |
+| Pointer trail | Limit orbital protection to ball/ring bounds, not the full-screen canvas. |
+| Shell precision | `5a8cca8`: session recall, repeated Ctrl+R, IME guard, path suggestions, checksum command; gravity aliases synced to discovery list. |
+| Portrait and identity | `5a8cca8`, `b3d098e`: name choice survives route remount; pending rewrite settles on interruption; scramble pauses in scenes/background; jittered dwell; return time is calculated on actual viewport exit/reentry. |
+| Returning visitors | Faster builder cadence without changing content; existing scroll-paused typing remains. |
+| Calendar and platform | Local calendar-day relative dates, Nov 21 line rather than forced portrait, distinguish reported platform from inferred extension. |
+| Dream and Morse | Traversed adjacent constellation edges persist in the visit; Morse pauses with remaining unit time in hidden tabs. |
+| Archive | Keep prior loaded iframe visible until selected revision loads, retain per-revision hash/scroll and isolate frame input. |
+| Byte lattice and EOF | Actual bit delta, focus marker, checksum verification through shell; copy success/error resets. |
+| Accessibility / print | Physical clones hidden from AT while orbital controls remain accessible; hidden pool controls lose tab stops; added generated A4 print assertion in smoke. |
+
+## Evidence and remaining work
+
+Baseline before this pass: `181a573` had 3/4 CI checks green. Smoke failed at `scripts/test-browser.mjs:128` while opening `.dream` after premature wait on orbital removal. `ead78a5` passed **all four** workflows: Build check [47274687309](https://github.com/EricTung1007/portfolio/actions/runs/47274687309), Validate [47274687419](https://github.com/EricTung1007/portfolio/actions/runs/47274687419), Browser smoke [47274687395](https://github.com/EricTung1007/portfolio/actions/runs/47274687395), Billiards responsive [47274687383](https://github.com/EricTung1007/portfolio/actions/runs/47274687383). Later `0d12dc4` passed build/validate/smoke but WebKit portrait return timed out; `b3d098e` changes return tracking. `5a8cca8` had a JSX syntax regression in ArticleEnd; corrected in the following commit. Do not inherit green results across commits. [Current checks](https://github.com/EricTung1007/portfolio/pull/58/checks) are the source of truth.
+
+At `e80d9d5`, Build and Validate passed. Browser smoke generated an actual one-page A4 PDF (594.96 × 841.92 pt) and failed only on the overly exact size matcher; the subsequent test accepts a one-point tolerance and retains the page-count and content checks. Responsive repair passed desktop and reached the mobile author-label assertion; the new off-screen direction indicator is valid, so the assertion now accepts the exact author name with an optional ↑ or ↓. These are test-contract corrections, not removed coverage. Final-head CI is still required.
+
+The latest refinements require fresh CI and visual review. Real-device iOS motion permission, orientation sensor calibration, actual WebGPU model loading/inference/abort/release, OS/browser print variations, and final cross-mode surface fidelity need manual confirmation. The A4 automated check is Chromium output, not a physical printer. Pool physics is 2D with approximated spin and does not implement a full professional ruleset. Long article anchor recovery is still paragraph-index based (especially translations with different block counts); it is not semantic paragraph matching. The ordinary site still has legacy source files not reachable from `src/main.tsx`; do not delete them without checking historical builds. The old docs contain historical instructions, not additional live functions. Finish a current-head four-workflow run before merge; update this section with exact run IDs/results and any new limitations.
+
+## Handoff procedure
+
+1. Read README and FEATURES, inspect current HEAD and check branch/PR state. Do not assume this document is ahead of the code.
+2. Use the smallest relevant source edit; preserve the active feature contracts above. Add targeted tests for changes and interruption paths; run the full CI suite.
+3. Use actual screenshots and real-device tests where relevant. If evidence is missing, mark it as such. Update FEATURES and this file with what changed, why, how it was verified, and remaining gaps.
+4. Do not merge a failing PR or claim physical-device/GPU verification from emulation. Keep the archive and profile source content intact.
+
+## Previous handoff (historical reference)
+
+
 Personal portfolio of Eric Tung (software engineer and registered nurse).
 It is a static site. The local AI runs in the visitor's browser. There is no backend.
 

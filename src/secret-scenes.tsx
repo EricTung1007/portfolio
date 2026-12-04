@@ -10,11 +10,12 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
  const pending=useRef<Scene|null>(null),running=useRef(false),route=useRef(view);route.current=view;
  const frame=useRef(0),priorFocus=useRef<HTMLElement|null>(null);
  useEffect(()=>{
-  const activate=(e:Event)=>{
+  let deferred:Scene|null=null;
+ const activate=(e:Event)=>{
    const mode=(e as CustomEvent<string>).detail;
    if(running.current||pending.current)return;
    if(mode!=='billiards'&&mode!=='disassemble')return;
-   if(document.documentElement.dataset.gravity)window.dispatchEvent(new Event('portfolio-gravity-reset'));
+   if(document.documentElement.dataset.gravity){deferred=mode;window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
    pending.current=mode;priorFocus.current=document.activeElement as HTMLElement|null;
    // On touch devices, close the terminal keyboard before measuring the game viewport.
    if(priorFocus.current?.matches('input,textarea,[contenteditable]'))priorFocus.current.blur();
@@ -30,15 +31,16 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
     }frame.current=requestAnimationFrame(locate);
    };frame.current=requestAnimationFrame(locate);
   };
-  const cancelPending=(e:KeyboardEvent)=>{if(e.key==='Escape'&&pending.current){cancelAnimationFrame(frame.current);pending.current=null;priorFocus.current?.blur();}};window.addEventListener('keydown',cancelPending,true);window.addEventListener('portfolio-scene',activate);return()=>{window.removeEventListener('portfolio-scene',activate);window.removeEventListener('keydown',cancelPending,true);cancelAnimationFrame(frame.current);};
+  const resume=()=>{const next=deferred;deferred=null;if(next)activate(new CustomEvent('portfolio-scene',{detail:next}));};window.addEventListener('portfolio-gravity-restored',resume);
+  const cancelPending=(e:KeyboardEvent)=>{if(e.key==='Escape')deferred=null;if(e.key==='Escape'&&pending.current){cancelAnimationFrame(frame.current);pending.current=null;priorFocus.current?.blur();}};window.addEventListener('keydown',cancelPending,true);window.addEventListener('portfolio-scene',activate);return()=>{window.removeEventListener('portfolio-scene',activate);window.removeEventListener('portfolio-gravity-restored',resume);window.removeEventListener('keydown',cancelPending,true);cancelAnimationFrame(frame.current);};
  },[]);
  useEffect(()=>{
   if(!scene)return;const root=document.getElementById('root');const old=document.body.style.overflow;document.body.style.overflow='hidden';document.documentElement.dataset.secretScene=scene;root?.setAttribute('inert','');
-  const block=(e:KeyboardEvent)=>{if(e.key==='Tab'){const nodes=Array.from(document.querySelectorAll<HTMLElement>('.secret-scene button:not(:disabled),.secret-scene input:not(:disabled),.secret-scene select:not(:disabled),.secret-scene a[href],.secret-scene canvas[tabindex]')).filter(n=>n.getClientRects().length);if(nodes.length){const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}return;}if(e.key==='Escape')return;if(e.target instanceof Element&&e.target.closest('.secret-scene'))e.stopPropagation();};
+  const block=(e:KeyboardEvent)=>{if(e.key==='Tab'){const nodes=Array.from(document.querySelectorAll<HTMLElement>('.secret-scene button:not(:disabled),.secret-scene input:not(:disabled),.secret-scene select:not(:disabled),.secret-scene a[href],.secret-scene canvas[tabindex]')).filter(n=>n.getClientRects().length&&n.tabIndex>=0&&getComputedStyle(n).visibility!=='hidden'&&Number(getComputedStyle(n).opacity)>0&&!n.closest('[data-transitioning=true] .scene-controls,[data-closing=true] .scene-controls'));if(nodes.length){const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}return;}if(e.key==='Escape')return;if(e.target instanceof Element&&e.target.closest('.secret-scene'))e.stopPropagation();};
   window.addEventListener('keydown',block);
   return()=>{document.body.style.overflow=old;delete document.documentElement.dataset.secretScene;root?.removeAttribute('inert');window.removeEventListener('keydown',block);};
  },[scene]);
- const close=()=>{setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{const f=priorFocus.current;if(f?.isConnected&&f.getClientRects().length&&f.getBoundingClientRect().top>=0&&f.getBoundingClientRect().bottom<=innerHeight&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.home .ball-canvas')?.focus({preventScroll:true});});};
+ const close=(href?:string)=>{setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{if(href){location.hash=href;return;}const f=priorFocus.current;if(f?.isConnected&&f.getClientRects().length&&f.getBoundingClientRect().top>=0&&f.getBoundingClientRect().bottom<=innerHeight&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.home .ball-canvas')?.focus({preventScroll:true});});};
  if(!scene)return null;
  return createPortal(scene==='billiards'?<Billiards lang={lang} source={source} onClose={close}/>:<OracleSplit lang={lang} source={source} onClose={close}/>,document.body);
 }

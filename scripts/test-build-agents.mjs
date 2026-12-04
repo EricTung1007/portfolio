@@ -17,7 +17,10 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-170,behavior:'instant'}));
   await page.waitForFunction(()=>{const e=document.querySelector('#projects .record h3 .build-text');return e?.dataset.buildPhase==='typing'&&e.querySelector('.build-typed')?.textContent?.length;});
   assert(await agent.evaluate(el=>el===window.engPointer));
+  const fixed=await agent.evaluate(el=>({x:parseFloat(el.style.left),y:parseFloat(el.style.top)}));
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='waiting');
+  const held=await agent.evaluate(el=>({x:parseFloat(el.style.left),y:parseFloat(el.style.top)}));assert(Math.hypot(held.x-fixed.x,held.y-fixed.y)<30,'scroll does not drag cursor with the document');
   await page.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='waiting');
   const partial=await target.locator('.build-typed').textContent();
   await page.waitForTimeout(450);assert.equal(await target.locator('.build-typed').textContent(),partial);assert(await agent.evaluate(el=>el===window.engPointer));await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='waiting');

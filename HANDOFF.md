@@ -1,6 +1,12 @@
 # Handoff: eric.exe
 
-Updated 2026-12-04. Active work: [PR #59](https://github.com/EricTung1007/portfolio/pull/59), branch `feat/terminal-transmissions`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
+Updated 2026-12-04. PR #59 merged; active work: branch `feat/identity-stage-scroll-builders`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
+
+## Identity-first stage and scroll-aware builders (2026-12-04)
+
+The homepage now presents the identity and links before an enlarged centered ASCII ball. The same mounted renderer moves up with the initial stage reveal, then pins at the shared header-relative anchor; only subsequent scroll depth makes it decorative. Route changes preserve the canvas and pose and ease any anchor difference. Short screens can scroll to the controls before the background transition. AI keeps its independent transcript stage. The portrait toggles the existing covered image on double-click/tap or keyboard activation and retains the name rewrite; explicit state is separate from the brief afterimage. The profession resolves to lowercase `a nurse` and `an engineer` with a natural space and a reserved width. Agents hold viewport coordinates during scrolling, re-acquire real insertion points after scrolling settles, and accelerate up to four times for a bounded interval based on measured scroll velocity. Offscreen tasks retain progress. Reduced motion and scene suspension remain intact.
+
+Tests updated in persistent-ball, hidden-polish and build-agents. CI and actual visual/device review are pending; no local build was executed in the connector environment. This section supersedes the prior stage-first layout and scroll-following cursor behavior.
 
 ## Terminal conversation update (2026-12-04)
 

@@ -1,6 +1,6 @@
 # eric.exe / portfolio
 
-Eric Tung's personal portfolio: software engineering, nursing, research, and local-first AI. The public website is a static React application with a terminal-inspired interface, bilingual content, and a collection of deliberately discoverable interactions. Its eight ball is one persistent ASCII-rendered object at the center of the viewport, shared by the portfolio and AI terminal. Content scrolls through its foreground; the ball becomes a noninteractive background without resetting its pose.
+Eric Tung's personal portfolio: software engineering, nursing, research, and local-first AI. The public website is a static React application with a terminal-inspired interface, bilingual content, and a collection of deliberately discoverable interactions. Its eight ball is one persistent ASCII-rendered object centered below the identity on the homepage, shared by the portfolio and AI terminal. As the visitor scrolls, the ball reaches the shared viewport anchor and content scrolls through its foreground; the ball becomes a noninteractive background without resetting its pose.
 
 **Site:** https://erictung1007.github.io/portfolio/  
 **Start here:** [HANDOFF.md](HANDOFF.md) for the implementation and current engineering state. [FEATURES.md](FEATURES.md) is the maintained feature register (contains spoilers).

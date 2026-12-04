@@ -23,7 +23,7 @@ for(const [name,engine,viewport,touch] of [
   await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='zero');
   const initial=await world.evaluate(el=>({camera:el.dataset.camera,scroll:scrollY,count:el.dataset.pieces}));
   await world.evaluate(el=>{window.testGravityWorld=el;window.testGravityPiece=el.querySelector('.gravity-piece');});
-  await page.mouse.wheel(0,-700);await page.mouse.wheel(0,700);
+  if(!touch){await page.mouse.wheel(0,-700);await page.mouse.wheel(0,700);}else{assert(await world.evaluate(el=>getComputedStyle(el).touchAction==='none'),'mobile world disables native panning');assert(await world.evaluate(el=>{const e=new Event('touchmove',{bubbles:true,cancelable:true});el.dispatchEvent(e);return e.defaultPrevented;}),'touch scrolling is cancelled');}
   await page.evaluate(()=>{window.scrollTo(0,0);window.dispatchEvent(new WheelEvent('wheel',{deltaY:800,cancelable:true}));});
   await page.waitForTimeout(200);
   assert.equal(await page.evaluate(()=>scrollY),initial.scroll,'document scroll stays locked');

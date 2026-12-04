@@ -33,13 +33,10 @@ jobs:
           cp -a dist/. /tmp/site/portfolio/
           python3 -m http.server 4173 --bind 127.0.0.1 --directory /tmp/site > /tmp/portfolio-preview.log 2>&1 &
           for n in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null && break; sleep 1; done
+          node scripts/test-gravity-permission.mjs
           node scripts/test-billiards-responsive.mjs
           node scripts/test-hidden-polish.mjs
           node scripts/test-gravity-zoom.mjs
-      - name: Test gravity sensor permissions
-        if: always()
-        run: |
-          node scripts/test-gravity-permission.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -107,7 +107,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   if(orbitHolder){orbitHolder.dataset.active=String(show);orbitHolder.inert=!show;}};
  showOrbit(mode==='zero');
  let g=acceleration[mode],frame=0,last=0,acc=0,elapsed=0,leaving=false,disposed=false,gy=g,gx=0,tiltOn=false,onTilt:((e:DeviceOrientationEvent)=>void)|null=null,tiltTimeout=0;
- let tiltX=0,tiltY=1,permissionRequest=0;
+ let tiltX=0,tiltY=1,permissionRequest=0,tiltHasSample=false;
  window.addEventListener('scroll',lockScroll,{passive:true});
  let camera=clamp(scroll0,0,maxCamera),targetCamera=camera,follow=!!g;
  let tracked=pieces.filter(p=>p.y>=scroll0&&p.y+p.h<=scroll0+h).sort((a,b)=>Math.abs(a.y-scroll0-h*.45)-Math.abs(b.y-scroll0-h*.45))[0];const rendered=new WeakMap<Piece,string>();
@@ -125,11 +125,11 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  function tick(now:number){
   if(document.hidden){last=0;acc=0;frame=requestAnimationFrame(tick);return;}
   const dt=last?Math.min(.05,(now-last)/1000):0;last=now;acc+=dt;elapsed+=dt;
-  const magnitude=mode==='zero'&&tiltOn?500:Math.abs(g),sign=g<0?-1:1;
-  const tx=tiltOn?tiltX*magnitude*sign:0,ty=tiltOn?tiltY*magnitude*sign:g;
+  const useTilt=tiltOn&&tiltHasSample,magnitude=mode==='zero'&&useTilt?500:Math.abs(g),sign=g<0?-1:1;
+  const tx=useTilt?tiltX*magnitude*sign:0,ty=useTilt?tiltY*magnitude*sign:g;
   while(acc>=1/120){const oldY=gy,oldX=gx;gy=approachGravity(gy,ty,1/120,reduced);gx=approachGravity(gx,tx,1/120,reduced);if(Math.abs(gy-oldY)+Math.abs(gx-oldX)>1)sim.wake();sim.step(1/120,gy,gx);acc-=1/120;}
-  if(tiltOn&&Math.abs(gy)>Math.max(1,magnitude*.3)&&follow)targetCamera=gy>0?maxCamera:0;
-  if(follow&&!drag){if(tracked&&!reduced&&!tiltOn){const y=clamp(tracked.y-h*.45,0,maxCamera);targetCamera=elapsed>Math.sqrt(2*worldH/Math.max(1,Math.abs(g)))+3?(g>0?maxCamera:0):g>0?Math.max(targetCamera,y):g<0?Math.min(targetCamera,y):targetCamera;if(Math.abs(tracked.vy)<15&&Math.abs(tracked.omega??0)<.1&&elapsed>Math.sqrt(2*worldH/Math.max(1,Math.abs(g)))+2)targetCamera=g>0?maxCamera:0;}camera+=(targetCamera-camera)*(1-Math.exp(-dt*3.3));if(Math.abs(targetCamera-camera)<.5)camera=targetCamera;}
+  if(useTilt&&Math.abs(gy)>Math.max(1,magnitude*.3)&&follow)targetCamera=gy>0?maxCamera:0;
+  if(follow&&!drag){if(tracked&&!reduced&&!useTilt){const y=clamp(tracked.y-h*.45,0,maxCamera);targetCamera=elapsed>Math.sqrt(2*worldH/Math.max(1,Math.abs(g)))+3?(g>0?maxCamera:0):g>0?Math.max(targetCamera,y):g<0?Math.min(targetCamera,y):targetCamera;if(Math.abs(tracked.vy)<15&&Math.abs(tracked.omega??0)<.1&&elapsed>Math.sqrt(2*worldH/Math.max(1,Math.abs(g)))+2)targetCamera=g>0?maxCamera:0;}camera+=(targetCamera-camera)*(1-Math.exp(-dt*3.3));if(Math.abs(targetCamera-camera)<.5)camera=targetCamera;}
   draw();frame=requestAnimationFrame(tick);
  }
  frame=requestAnimationFrame(tick);
@@ -157,12 +157,12 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   };frame=requestAnimationFrame(step);
  };
  btn.addEventListener('click',leave);
- const tiltStop=()=>{permissionRequest++;clearTimeout(tiltTimeout);tiltBtn.disabled=false;tiltBtn.dataset.state='off';if(onTilt)removeEventListener('deviceorientation',onTilt);onTilt=null;tiltOn=false;tiltX=0;tiltY=1;tiltBtn.setAttribute('aria-pressed','false');tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';};
+ const tiltStop=()=>{permissionRequest++;clearTimeout(tiltTimeout);tiltBtn.disabled=false;tiltBtn.dataset.state='off';if(onTilt)removeEventListener('deviceorientation',onTilt);onTilt=null;tiltOn=false;tiltHasSample=false;tiltX=0;tiltY=1;tiltBtn.setAttribute('aria-pressed','false');tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';};
  const tiltStart=()=>{
   if(tiltOn||disposed||leaving)return;
   let got=false,sr=0,sd=1;
   onTilt=(e:DeviceOrientationEvent)=>{
-   if(e.beta==null||e.gamma==null)return;got=true;
+   if(e.beta==null||e.gamma==null||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;got=true;tiltHasSample=true;
    const b=e.beta*Math.PI/180,c=e.gamma*Math.PI/180,x=Math.cos(b)*Math.sin(c),y=-Math.sin(b);
    const a=((screen.orientation?.angle??0)%360+360)%360;
    const [r,u]=a===90?[-y,x]:a===180?[-x,-y]:a===270?[y,-x]:[x,y];

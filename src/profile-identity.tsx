@@ -2,12 +2,12 @@ import {useEffect,useRef,useState} from 'react';
 import {discover} from './visitor-memory.js';
 import {portraitEncounter,consumePortrait,PORTRAIT_DWELL,PORTRAIT_FLASH,PORTRAIT_RETURN_GAP,PORTRAIT_COOLDOWN} from './portrait-memory.js';
 import {SON_SRC} from './hidden-layer.js';
-import {scrambleRole,roleArticle,ROLE_TRANSITION_MS,type Profession} from './role-scramble.js';
+import {scrambleRolePhrase,rolePhrase,ROLE_TRANSITION_MS,type Profession} from './role-scramble.js';
 type Lang='en'|'zh';
 const EN='Eric Tung',ZH='董哲豪';let rememberedChinese=false;
 export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
  const portrait=useRef<HTMLButtonElement>(null),alternate=useRef<HTMLImageElement>(null),lastTouch=useRef(-Infinity),tap=useRef<{x:number;y:number;at:number}|null>(null),down=useRef<{x:number;y:number}|null>(null);
- const [flash,setFlash]=useState(false),[chinese,setChinese]=useState(rememberedChinese),[typing,setTyping]=useState(false),[name,setName]=useState(rememberedChinese?ZH:EN);
+ const [flash,setFlash]=useState(false),[covered,setCovered]=useState(rememberedChinese),[chinese,setChinese]=useState(rememberedChinese),[typing,setTyping]=useState(false),[name,setName]=useState(rememberedChinese?ZH:EN);
  const rewrite=useRef(0),busy=useRef(false),current=useRef(rememberedChinese?ZH:EN);
  useEffect(()=>{
   let frame=0,poll=0,visibleSince=0,flashAt=0,lastFlash=-Infinity,awaySince=0,returnReady=portraitEncounter()==='seen',ready=false,disposed=false,dwell=PORTRAIT_DWELL;
@@ -18,6 +18,8 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
   };
   function tick(now:number){
    frame=0;if(disposed)return;
+   // Explicit portrait selection takes precedence over the brief afterimage.
+   if(rememberedChinese){flashAt=0;visibleSince=0;setFlash(false);return;}
    if(flashAt){if(!isVisible()||now-flashAt>=PORTRAIT_FLASH){flashAt=0;setFlash(false);}else{frame=requestAnimationFrame(tick);return;}}
    const state=portraitEncounter();
    if(state==='idle'){visibleSince=0;return;}
@@ -37,14 +39,16 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
   function wake(){if(disposed)return;clearTimeout(poll);poll=0;if(!frame&&(portraitEncounter()!=='idle'||flashAt))frame=requestAnimationFrame(tick);}
   const onViewport=()=>{if(portraitEncounter()!=='idle'&&!isVisible()&&!awaySince)awaySince=performance.now();wake();};
   window.addEventListener('scroll',onViewport,{passive:true});window.addEventListener('resize',onViewport,{passive:true});
-  const memoryClear=()=>{rememberedChinese=false;busy.current=false;clearTimeout(rewrite.current);current.current=EN;setName(EN);setChinese(false);setTyping(false);setFlash(false);flashAt=0;visibleSince=0;returnReady=false;awaySince=0;lastFlash=-Infinity;};
+  const memoryClear=()=>{rememberedChinese=false;setCovered(false);busy.current=false;clearTimeout(rewrite.current);current.current=EN;setName(EN);setChinese(false);setTyping(false);setFlash(false);flashAt=0;visibleSince=0;returnReady=false;awaySince=0;lastFlash=-Infinity;};
   window.addEventListener('portfolio-portrait-encounter',wake);window.addEventListener('portfolio-memory-cleared',memoryClear);document.addEventListener('visibilitychange',wake);wake();
   return()=>{disposed=true;clearTimeout(poll);cancelAnimationFrame(frame);window.removeEventListener('scroll',onViewport);window.removeEventListener('resize',onViewport);window.removeEventListener('portfolio-portrait-encounter',wake);window.removeEventListener('portfolio-memory-cleared',memoryClear);document.removeEventListener('visibilitychange',wake);};
  },[]);
  useEffect(()=>{const settle=()=>{if(busy.current&&(document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)){clearTimeout(rewrite.current);busy.current=false;current.current=rememberedChinese?ZH:EN;setName(current.current);setChinese(rememberedChinese);setTyping(false);}};document.addEventListener('visibilitychange',settle);const observer=new MutationObserver(settle);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});return()=>{clearTimeout(rewrite.current);observer.disconnect();document.removeEventListener('visibilitychange',settle);};},[]);
  const changeName=()=>{
   if(busy.current)return;
-  const next=!chinese,target=next?ZH:EN;rememberedChinese=next;
+  const next=!chinese,target=next?ZH:EN;rememberedChinese=next;setCovered(next);setFlash(false);
+  if(next)discover('portrait');
+  window.dispatchEvent(new Event('portfolio-portrait-encounter'));
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){current.current=target;setName(target);setChinese(next);return;}
   busy.current=true;setTyping(true);
   const erase=()=>{if(current.current){current.current=Array.from(current.current).slice(0,-1).join('');setName(current.current);rewrite.current=window.setTimeout(erase,55);}else rewrite.current=window.setTimeout(()=>write(0),130);};
@@ -53,20 +57,20 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
   rewrite.current=window.setTimeout(erase,140);
  };
  const role=lang==='zh'?'軟體工程師 / 護理師':'Software engineer / Registered nurse';
- return <div className="name-block"><button ref={portrait} type="button" className="portrait-wrap" aria-label={lang==='zh'?'Eric 肖像；按 Enter 切換姓名':'Portrait of Eric; press Enter to change name'} data-afterimage={flash?'true':'false'}
+ return <div className="name-block"><button ref={portrait} type="button" className="portrait-wrap" aria-label={lang==='zh'?'Eric 肖像；按 Enter 切換肖像及姓名':'Portrait of Eric; press Enter to switch portrait and name'} aria-pressed={covered} data-covered={covered?'true':'false'} data-afterimage={flash&&!covered?'true':'false'}
  onDoubleClick={()=>{if(performance.now()-lastTouch.current>650)changeName();}}
  onPointerDown={e=>{if(e.pointerType==='touch'&&e.isPrimary)down.current={x:e.clientX,y:e.clientY};}}
  onPointerCancel={()=>{down.current=null;tap.current=null;}}
  onPointerUp={e=>{if(e.pointerType!=='touch'||!e.isPrimary)return;const start=down.current;down.current=null;if(!start||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12){tap.current=null;return;}const now=performance.now(),prev=tap.current;if(prev&&now-prev.at<380&&Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<24){tap.current=null;lastTouch.current=now;changeName();}else tap.current={x:e.clientX,y:e.clientY,at:now};}}
  onKeyDown={e=>{if(!e.repeat&&(e.key==='Enter'||e.key===' ')){e.preventDefault();changeName();}}}>
   <img src={base+'portrait.webp'} alt="Che-Hao (Eric) Tung" className="portrait" decoding="async" fetchPriority="high" draggable={false}/>
-  <img ref={alternate} className="portrait-son" src={SON_SRC} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={flash?'true':'false'}/>
+  <img ref={alternate} className="portrait-son" src={SON_SRC} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={covered||flash?'true':'false'}/>
  </button><div className="profile-name"><h1 className="identity-name" aria-label={chinese?ZH:EN} data-rewriting={typing?'true':'false'}><span className="identity-reserve" aria-hidden="true">{EN}</span><span className="identity-ink" aria-hidden="true">{name}{typing&&<span className="caret identity-caret">_</span>}</span></h1><p className="role">{chinese?<AmbiguousRole/>:role}</p></div></div>;
 }
 
-/** The fixed sentence stays legible while the profession resolves from random letters. */
+/** The fixed sentence stays legible while the complete role phrase resolves. */
 function AmbiguousRole(){
- const [display,setDisplay]=useState<{role:Profession;text:string;scrambling:boolean}>({role:'ENGINEER',text:'ENGINEER',scrambling:false});
+ const [display,setDisplay]=useState<{role:Profession;text:string;scrambling:boolean}>({role:'ENGINEER',text:rolePhrase('ENGINEER'),scrambling:false});
  const [reducedMotion,setReducedMotion]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
  const root=useRef<HTMLSpanElement>(null);
  useEffect(()=>{
@@ -80,17 +84,17 @@ function AmbiguousRole(){
    const target:Profession=role==='ENGINEER'?'NURSE':'ENGINEER',from=performance.now();
    role=target;
    const tick=()=>{const p=Math.min(1,(performance.now()-from)/ROLE_TRANSITION_MS);
-    setDisplay({role:target,text:scrambleRole(target,p),scrambling:p<1});
+    setDisplay({role:target,text:scrambleRolePhrase(target,p),scrambling:p<1});
     if(p<1)timer=window.setTimeout(tick,45);else hold();
    };tick();
   }
   const sync=()=>{stop();setReducedMotion(reduced.matches);
-   setDisplay({role,text:role,scrambling:false});
+   setDisplay({role,text:rolePhrase(role),scrambling:false});
    if(visible&&!document.hidden&&!reduced.matches&&!document.documentElement.dataset.gravity&&!document.documentElement.dataset.secretScene)hold();
   };
   const observer=new IntersectionObserver(entries=>{const next=entries.some(e=>e.isIntersecting&&e.intersectionRatio>=.5);if(next!==visible){visible=next;sync();}},{threshold:.5});
   observer.observe(node);const sceneObserver=new MutationObserver(sync);sceneObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});reduced.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);
   return()=>{stop();observer.disconnect();sceneObserver.disconnect();reduced.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
  },[]);
- return <span ref={root} className="ambiguous-role" lang="en" aria-label="This is not an engineer. This is not a nurse."><span aria-hidden="true">This is not {!reducedMotion?<span className="role-word"><span className="role-reserve"><span className="role-article">an</span>{' '}<span>ENGINEER</span></span><span className="role-ink" data-scrambling={display.scrambling}><span className="role-article">{roleArticle(display.role)}</span>{' '}<span className="role-letters">{display.text}</span></span></span>:<span className="role-static">an ENGINEER / a NURSE</span>}</span></span>;
+ return <span ref={root} className="ambiguous-role" lang="en" aria-label="This is not an engineer. This is not a nurse."><span aria-hidden="true">This is not {!reducedMotion?<span className="role-word"><span className="role-reserve">an ENGINEER</span><span className="role-ink role-letters" data-scrambling={display.scrambling}>{display.text}</span></span>:<span className="role-static">an ENGINEER / a NURSE</span>}</span></span>;
 }

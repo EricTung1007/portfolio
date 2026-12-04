@@ -16,35 +16,47 @@ export function BuildText({text,agent,delay=0,duration=680,lang,replay=0}:Props)
  useEffect(()=>{
   const node=root.current;if(!node)return;
   const pref=matchMedia('(prefers-reduced-motion: reduce)');
-  let frame=0,timer=0,started=false,finished=false;
-  const settle=()=>{if(finished)return;finished=true;cancelAnimationFrame(frame);clearTimeout(timer);observer.disconnect();completed.add(key);setCount(chars.length);setRunning(false);};
-  const interrupt=()=>{settle();};
+  let frame=0,started=false,finished=false,visible=false,elapsed=0,last=0,shown=-1;
+  const visibleNow=()=>{const r=node.getBoundingClientRect(),header=document.querySelector('.site-header')?.getBoundingClientRect().bottom??0;
+   return !document.hidden&&!document.documentElement.dataset.gravity&&!document.documentElement.dataset.secretScene&&r.bottom>Math.max(0,header)&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;};
+  const settle=()=>{if(finished)return;finished=true;cancelAnimationFrame(frame);frame=0;observer.disconnect();completed.add(key);setCount(chars.length);setRunning(false);};
+  const interrupt=()=>settle();
   const changed=()=>{if(pref.matches)settle();};
-  const start=()=>{if(started||finished)return;started=true;
-   if(completed.has(key)||pref.matches){settle();return;}
-   setCount(0);
-   timer=window.setTimeout(()=>{
-    const from=performance.now();setRunning(true);let last=-1;
-    const tick=(now:number)=>{const progress=Math.min(1,(now-from)/duration)*total;let n=0;while(n<thresholds.length&&thresholds[n]<=progress)n++;if(n!==last){last=n;setCount(n);}if(n>=chars.length){settle();return;}frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);
-   },delay);
+  const pause=()=>{cancelAnimationFrame(frame);frame=0;last=0;setRunning(false);};
+  const tick=(now:number)=>{
+   frame=0;if(finished)return;
+   if(!visibleNow()){pause();return;}
+   if(last)elapsed+=Math.min(50,Math.max(0,now-last));last=now;
+   if(elapsed>=delay){setRunning(true);const progress=Math.min(1,(elapsed-delay)/duration)*total;let n=0;while(n<thresholds.length&&thresholds[n]<=progress)n++;if(n!==shown){shown=n;setCount(n);}if(n>=chars.length){settle();return;}}
+   frame=requestAnimationFrame(tick);
   };
-  const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();start();}},{threshold:.12});
+  const sync=()=>{if(finished)return;const next=visibleNow();if(!next){visible=false;pause();return;}visible=true;if(!started){if(completed.has(key)||pref.matches){settle();return;}started=true;setCount(0);}if(!frame){last=0;frame=requestAnimationFrame(tick);}};
+  const observer=new IntersectionObserver(()=>sync(),{threshold:[0,.12,1]});
   const languageChanged=previousLanguage.current!==lang;previousLanguage.current=lang;
   if(completed.has(key)||pref.matches||languageChanged||replay>0||performance.now()<suppressUntil){settle();}else{observer.observe(node);}
+  const viewport=()=>{if(started||visible)sync();};
+  window.addEventListener('scroll',viewport,{passive:true,capture:true});window.addEventListener('resize',viewport,{passive:true});document.addEventListener('visibilitychange',viewport);
   window.addEventListener('pointerdown',interrupt,{passive:true,capture:true});
   window.addEventListener('keydown',interrupt,{capture:true});
   pref.addEventListener('change',changed);
-  return()=>{cancelAnimationFrame(frame);clearTimeout(timer);observer.disconnect();window.removeEventListener('pointerdown',interrupt,true);window.removeEventListener('keydown',interrupt,true);pref.removeEventListener('change',changed);};
+  return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('scroll',viewport,true);window.removeEventListener('resize',viewport);document.removeEventListener('visibilitychange',viewport);window.removeEventListener('pointerdown',interrupt,true);window.removeEventListener('keydown',interrupt,true);pref.removeEventListener('change',changed);};
  },[key,delay,duration]);
  const complete=count>=chars.length;
  useLayoutEffect(()=>{
   const node=root.current,ink=typed.current,marker=cursor.current;
   if(!running||!node||!ink||!marker)return;
-  const parent=node.getBoundingClientRect(),range=document.createRange();
-  range.selectNodeContents(ink);const rects=range.getClientRects(),last=rects[rects.length-1];
-  const x=last?last.right-parent.left:0,y=last?last.top-parent.top:0;
-  marker.style.left=x+'px';marker.style.top=y+'px';
-  marker.dataset.flip=(parent.left+x+80>innerWidth)?'true':'false';
+  let raf=0,disposed=false;
+  const position=()=>{raf=0;if(disposed)return;const parent=node.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(ink);const rects=range.getClientRects(),last=rects[rects.length-1];
+   const x=last?last.right-parent.left:0,y=last?last.top-parent.top:0;
+   marker.style.left=x+'px';marker.style.top=y+'px';
+   const top=document.querySelector('.site-header')?.getBoundingClientRect().bottom??0;
+   marker.dataset.clipped=String(parent.top+y<top||parent.top+y>innerHeight);
+   marker.dataset.flip=String(parent.left+x+marker.offsetWidth+12>innerWidth);
+  };
+  const update=()=>{if(!raf)raf=requestAnimationFrame(position);};
+  position();const resize=new ResizeObserver(update);resize.observe(node);
+  window.addEventListener('scroll',update,{capture:true,passive:true});window.addEventListener('resize',update,{passive:true});void document.fonts.ready.then(()=>{if(!disposed)update();});
+  return()=>{disposed=true;cancelAnimationFrame(raf);resize.disconnect();window.removeEventListener('scroll',update,true);window.removeEventListener('resize',update);};
  },[count,running]);
  const label=agent?({profile:lang==='zh'?'識別':'profile',eng:lang==='zh'?'工程':'eng',care:lang==='zh'?'臨床':'care',research:lang==='zh'?'研究':'research'}[agent]):'';
  return <span ref={root} className={'build-text'+(agent?' build-'+agent:'')} data-build-phase={complete?'done':running?'typing':'waiting'}>

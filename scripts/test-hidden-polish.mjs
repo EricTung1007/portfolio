@@ -29,12 +29,14 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const frames=await page.evaluate(()=>window.portraitFrames),on=frames.find(f=>f.visible),off=frames.find(f=>!f.visible&&f.at>=on.at);
   assert(on.aligned,'aligned portrait frames');assert(off.at-on.at>=100&&off.at-on.at<=400,'brief afterimage duration');
   assert.equal(await son.isVisible(),false);
-  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.profile-name .role')?.textContent==='Le Fils du huit');
+  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.ambiguous-role')?.textContent?.includes('Ceci n’est pas'));
   await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
+  await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='un infirmier');
   await page.screenshot({path:'artifacts/ui/portrait-'+name+'.png'});
   await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
-  await page.getByRole('button',{name:'Rotate left',exact:true}).tap();await wrap.scrollIntoViewIfNeeded();await page.waitForTimeout(1000);
-  assert.equal(await page.evaluate(()=>window.portraitFrames.filter(f=>f.visible).length),1,'only one surprise per tab session');
+  await page.getByRole('button',{name:'Rotate left',exact:true}).tap();await wrap.scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.portraitFrames.filter(f=>f.visible).length>=2);await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
+  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(900);await wrap.scrollIntoViewIfNeeded();await page.waitForFunction(()=>window.portraitFrames.filter(f=>f.visible).length>=3);await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
+  const glimpses=await page.evaluate(()=>window.portraitFrames.filter(f=>f.visible).length);await page.waitForTimeout(2200);assert.equal(await page.evaluate(()=>window.portraitFrames.filter(f=>f.visible).length),glimpses,'no periodic flash while staring');
   const prompt=page.locator('.footer-prompt'),input=page.locator('.hidden-shell input');
   await prompt.scrollIntoViewIfNeeded();const initial=await prompt.boundingBox();
   await prompt.tap();assert.equal(await input.evaluate(el=>document.activeElement===el),true);assert.equal(await page.locator('.footer-terminal .caret').count(),1);

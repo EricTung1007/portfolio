@@ -77,3 +77,8 @@
 .identity-ink{position:absolute;left:0;top:0;white-space:nowrap}
 .identity-name .identity-caret{animation:none;display:inline;color:var(--accent)}
 .profile-name .role{min-height:1.5em}
+
+.ambiguous-role{display:inline-block;max-width:100%;white-space:normal}
+.role-word{display:inline-grid;grid-template-areas:"word";vertical-align:baseline;color:var(--accent)}
+.role-reserve,.role-ink{grid-area:word;white-space:nowrap}.role-reserve{visibility:hidden}
+.role-static{color:var(--accent)}

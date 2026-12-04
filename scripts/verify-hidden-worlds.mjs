@@ -98,3 +98,4 @@ try{
  console.log('PASS reversible zoom focus, full-screen peak and continuous gravity acceleration');
  console.log('PASS billiards rules, bounded physics, spoiler gating, local memory and virtual shell');
 }finally{rmSync(dir,{recursive:true,force:true});}
+

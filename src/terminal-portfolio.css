@@ -493,9 +493,9 @@ html[data-gravity] .site-footer{height:var(--gravity-footer-locked,var(--gravity
 .ai-terminal .terminal-composer input:focus-visible{outline:0}
 
 /* The site is one stage. Only the information layer changes routes. */
-:root{--stage-viewport-height:100svh;--persistent-width:min(940px,calc(100vw - 12px));--persistent-canvas-height:max(110px,min(650px,calc(var(--stage-viewport-height)*.70),calc(var(--stage-viewport-height) - var(--site-header-height,66px) - 214px)));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px);--stage-clearance:max(var(--persistent-slot-height),calc(var(--stage-viewport-height) - var(--site-header-height,66px) - 160px));--persistent-top-gap:max(0px,calc((var(--stage-clearance) - var(--persistent-slot-height))/2))}
+:root{--stage-viewport-height:100svh;--persistent-width:min(1200px,calc(100vw - 6px));--persistent-canvas-height:max(100px,min(760px,calc(var(--stage-viewport-height)*.82),calc(var(--stage-viewport-height) - 2*max(126px,calc(var(--site-header-height,66px) + 8px))),calc(var(--persistent-width)*1.05)));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px);--persistent-top:calc((var(--stage-viewport-height) - var(--persistent-canvas-height))/2);--stage-clearance:max(var(--persistent-slot-height),calc(var(--persistent-top) + var(--persistent-slot-height) - var(--site-header-height,66px) + 12px))}
 html{scrollbar-gutter:stable}
-.persistent-ball{position:fixed;top:calc(var(--site-header-height,66px) + var(--persistent-top-gap));left:50%;right:auto;transform:translateX(-50%);width:var(--persistent-width);height:var(--persistent-slot-height);margin:0;max-width:none;z-index:2;opacity:var(--ball-opacity,.30);pointer-events:none;transition:opacity .22s ease;contain:layout style}
+.persistent-ball{position:fixed;top:var(--persistent-top);left:50%;right:auto;transform:translateX(-50%);width:var(--persistent-width);height:var(--persistent-slot-height);margin:0;max-width:none;z-index:2;opacity:var(--ball-opacity,.43);pointer-events:none;transition:opacity .22s ease;contain:layout style}
 .persistent-ball .ball-canvas{height:var(--persistent-canvas-height);width:100%;mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-size:100% 100%;-webkit-mask-repeat:no-repeat}
 .persistent-ball .ball-controls{justify-content:center;gap:14px;flex-wrap:wrap}
 .persistent-ball .ball-help{min-height:18px}
@@ -511,7 +511,7 @@ html{scrollbar-gutter:stable}
 .home .intro-copy .name-block{margin-top:16px;margin-bottom:16px}
 .home .intro-copy .intro-description{max-width:64ch}
 .home .content-section{max-width:880px;margin-inline:auto}
-.ai-page{display:block;width:min(1120px,calc(100% - 72px));height:max(100px,calc(var(--app-viewport-height,100dvh) - var(--site-header-height,66px) - var(--terminal-footer-height,96px)));min-height:0;overflow:hidden;padding:0}
+.ai-page{display:block;width:min(1120px,calc(100% - 72px));height:var(--terminal-chat-height,max(100px,calc(var(--app-viewport-height,100dvh) - var(--site-header-height,66px) - var(--terminal-footer-height,96px))));min-height:0;overflow:hidden;padding:0}
 .ai-page>.ai-chat{height:100%;min-height:0;max-height:none;display:flex;flex-direction:column;border:0;padding:0}
 .ai-chat>.rpg-panel{height:100%;max-height:100%;min-height:0}
 .ai-chat .chat-scroll{order:0;flex:1 1 0;min-height:0;padding:0 6px 14px 0;mask-image:none;-webkit-mask-image:none;scrollbar-gutter:stable;scroll-behavior:auto}
@@ -531,9 +531,9 @@ html[data-ball-summon] .persistent-ball :is(.ball-controls,.ball-help){visibilit
 html[data-gravity] .persistent-ball{visibility:hidden;pointer-events:none}
 html[data-gravity] .persistent-ball *{pointer-events:none!important}
 html[data-secret-scene=billiards] #root .persistent-ball{opacity:var(--pool-source,1);transition:none}
-html[data-secret-scene=disassemble] #root .persistent-ball{opacity:var(--split-source,1);transition:none}
+html[data-split-live] #root .persistent-ball,html[data-secret-scene=disassemble] #root .persistent-ball{z-index:999;opacity:1;transition:none;overflow:visible}
 @media(max-width:800px){
- :root{--persistent-width:min(740px,calc(100vw - 8px));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px)}
+ :root{--persistent-width:min(820px,calc(100vw - 6px));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px)}
  .home .intro{gap:6px;padding-bottom:28px}
  .home .intro-copy .name-block{margin-top:12px;margin-bottom:12px}
  .ai-page{width:calc(100% - 40px)}
@@ -596,3 +596,10 @@ html:not([data-gravity]) .site-footer .gravity-transcript[data-has-ai=true]{max-
 .ai-terminal .chat-toolbar{font-size:12px;min-height:32px}
 .ai-chat .chat-latest{position:absolute;right:0;bottom:36px;z-index:3;background:var(--paper);border:1px solid var(--line)}
 @media(max-width:800px){.ai-terminal .chat-toolbar{font-size:11px}}
+
+/* The real shared prompt is docked at the end of the AI viewport, and lives
+   in normal document flow on the portfolio. Its route animation is measured. */
+html:not([data-gravity]) .site-footer[data-session=ai]{position:fixed;left:0;right:0;bottom:var(--terminal-viewport-bottom,0px);z-index:4;margin-inline:auto;background:var(--paper)}
+.shared-prompt-row{position:relative}
+html[data-split-live] .persistent-ball .ball-canvas{mask-image:none!important;-webkit-mask-image:none!important;pointer-events:none!important}
+html[data-split-live] .persistent-ball :is(.ball-controls,.ball-help){visibility:hidden}

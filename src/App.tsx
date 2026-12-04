@@ -88,6 +88,7 @@ export default function App(){
  const [aiVisited,setAiVisited]=useState(view==='chat');
  const [aiDraft,setAIDraft]=useState(''),[aiHost,setAIHost]=useState<HTMLDivElement|null>(null),[aiMessages,setAIMessages]=useState<TerminalMessage[]>([]);
  const terminalBridge=useRef<TerminalAIBridge|null>(null),footerRef=useRef<HTMLElement>(null);
+ const promptFrom=useRef<DOMRect|null>(null),promptAnimation=useRef<Animation|null>(null);
  const [aiState,setAIState]=useState<AIState>('idle'),[aiProgress,setAIProgress]=useState(0),[aiStream,setAIStream]=useState<BallStream>({glyphs:[],chunks:0,characters:0});
  const beginAI=useCallback(()=>setAIStream({glyphs:[],chunks:0,characters:0}),[]);
  const streamAI=useCallback((text:string)=>setAIStream(old=>{const added=Array.from(text).filter(c=>!/\s/u.test(c));return {chunks:old.chunks+1,characters:old.characters+added.length,glyphs:[...old.glyphs,...added].slice(-GLYPH_LIMIT)};}),[]);
@@ -102,6 +103,7 @@ export default function App(){
   const el=headerRef.current;if(!el)return;
   let frame=0,stageWidth=0;
   const update=()=>{frame=0;const root=document.documentElement,height=el.getBoundingClientRect().height+'px',viewport=(window.visualViewport?.height??window.innerHeight)+'px';
+   root.style.setProperty('--terminal-viewport-bottom',Math.max(0,innerHeight-(window.visualViewport?.height??innerHeight)-(window.visualViewport?.offsetTop??0))+'px');
    // The scene uses layout-viewport geometry, not the transient keyboard viewport.
    if(stageWidth!==innerWidth||!matchMedia('(pointer:coarse)').matches){stageWidth=innerWidth;root.style.setProperty('--stage-viewport-height',innerHeight+'px');}if(root.style.getPropertyValue('--site-header-height')!==height)root.style.setProperty('--site-header-height',height);if(root.style.getPropertyValue('--app-viewport-height')!==viewport)root.style.setProperty('--app-viewport-height',viewport);};
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
@@ -109,10 +111,24 @@ export default function App(){
  },[]);
  useEffect(()=>{
   const previous=history.scrollRestoration;history.scrollRestoration='manual';
-  const go=()=>{const from=routeRef.current,to=getView();if(from===to)return;if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));if(from==='weekly')weeklyScroll.current=scrollY;if(from==='home')homeScroll.current=scrollY;restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;routeRef.current=to;setView(to);};
+  const go=()=>{const from=routeRef.current,to=getView();if(from===to)return;if((from==='chat'||to==='chat')&&!document.documentElement.dataset.gravity){promptFrom.current=footerRef.current?.querySelector('.shared-prompt-row')?.getBoundingClientRect()??null;promptAnimation.current?.cancel();promptAnimation.current=null;}if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));if(from==='weekly')weeklyScroll.current=scrollY;if(from==='home')homeScroll.current=scrollY;restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;routeRef.current=to;setView(to);};
   window.addEventListener('hashchange',go);return()=>{window.removeEventListener('hashchange',go);history.scrollRestoration=previous;};
  },[]);
- useLayoutEffect(()=>{window.scrollTo({top:restoreScroll.current,behavior:'instant'});restoreScroll.current=0;},[view]);
+ useLayoutEffect(()=>{
+  window.scrollTo({top:restoreScroll.current,behavior:'instant'});restoreScroll.current=0;
+  const previous=promptFrom.current;promptFrom.current=null;
+  const row=footerRef.current?.querySelector<HTMLElement>('.shared-prompt-row');
+  if(!previous||!row||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const next=row.getBoundingClientRect(),edge=innerHeight+Math.max(previous.height,next.height)+8;
+  // An offscreen footer enters from the real bottom edge, never from a fake copy
+  // or a rapid scroll through the entire portfolio. A visible prompt retains its pixel position.
+  const a=Math.min(edge,Math.max(-previous.height,previous.top)),z=Math.min(edge,Math.max(-next.height,next.top));
+  const dy=a-next.top,finish=z-next.top,dx=previous.left-next.left;
+  if(Math.abs(dy-finish)<1&&Math.abs(dx)<1)return;
+  const anim=row.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate(0px,'+finish+'px)'}],{duration:360,easing:'cubic-bezier(.2,.75,.25,1)'});
+  promptAnimation.current=anim;row.dataset.transitioning='true';
+  anim.finished.catch(()=>{}).finally(()=>{if(promptAnimation.current===anim){promptAnimation.current=null;delete row.dataset.transitioning;}});
+ },[view]);
  useEffect(()=>{const title=view==='post:.dream'?'.dream':view==='post:.history'?'git log':view==='post:.answer'?'0x2A':view.startsWith('post:')?getPost(view.slice(5),lang)?.title:view.startsWith('missing:')?t(lang,'command not found','找不到指令'):view==='chat'?t(lang,'Local AI','本地 AI'):view==='weekly'?t(lang,'Writing','週刊'):null;const visibleTitle=title?title+' | '+filename:filename+' | '+t(lang,'Software engineer / Registered nurse','軟體工程師 / 護理師');document.documentElement.dataset.visibleTitle=visibleTitle;if(!document.hidden)document.title=visibleTitle;},[view,lang,filename]);
  useEffect(()=>{
   const el=headerRef.current;if(!el||!reading)return;let frame=0;
@@ -124,10 +140,10 @@ export default function App(){
  useLayoutEffect(()=>{
   const footer=footerRef.current;if(!footer||view!=='chat'||gravity)return;
   const root=document.documentElement;let frame=0;
-  const measure=()=>{frame=0;const height=footer.getBoundingClientRect().height+'px';if(root.style.getPropertyValue('--terminal-footer-height')!==height)root.style.setProperty('--terminal-footer-height',height);};
+  const measure=()=>{frame=0;const dock=footer.getBoundingClientRect(),height=dock.height+'px';if(root.style.getPropertyValue('--terminal-footer-height')!==height)root.style.setProperty('--terminal-footer-height',height);const main=document.querySelector('.ai-page');if(main){const h=Math.max(80,dock.top-main.getBoundingClientRect().top)+'px';if(root.style.getPropertyValue('--terminal-chat-height')!==h)root.style.setProperty('--terminal-chat-height',h);}};
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};measure();
-  const observer=new ResizeObserver(schedule);observer.observe(footer);
-  return()=>{observer.disconnect();cancelAnimationFrame(frame);};
+  const observer=new ResizeObserver(schedule);observer.observe(footer);if(headerRef.current)observer.observe(headerRef.current);const main=document.querySelector('.ai-page');if(main)observer.observe(main);window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);
+  return()=>{observer.disconnect();cancelAnimationFrame(frame);window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);root.style.removeProperty('--terminal-chat-height');};
  },[view,gravity]);
  useEffect(()=>{document.documentElement.lang=lang==='zh'?'zh-Hant':'en';storePreference('eric_language',lang);},[lang]);
  useEffect(()=>{document.documentElement.dataset.theme=theme;storePreference('eric_terminal_theme',theme);document.querySelector('meta[name=theme-color]')?.setAttribute('content',getComputedStyle(document.documentElement).getPropertyValue('--paper').trim());},[theme]);

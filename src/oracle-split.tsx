@@ -1,6 +1,6 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ORACLE_ANSWERS} from './ball-behavior.js';
-import {readSurface,drawSurface} from './ascii-snapshot.js';
+
 type Lang='en'|'zh';
 type Vec=[number,number,number];
 const phi=(1+Math.sqrt(5))/2;
@@ -21,9 +21,39 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
  const zh=lang==='zh',t=(en:string,cn:string)=>zh?cn:en,faceRef=useRef(face);faceRef.current=face;
  const close=()=>{if(closed.current)return;drag.current=null;closed.current=true;target.current=0;setClosing(true);};
  useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};window.addEventListener('keydown',h,true);return()=>window.removeEventListener('keydown',h,true);},[]);
- useEffect(()=>{
-  const c=canvas.current;if(!c)return;const ctx=c.getContext('2d');if(!ctx)return;
-  const surface=readSurface(source),original=document.createElement('canvas'),sr=source?.getBoundingClientRect(),sourceX=Number(source?.dataset.ballCenterX)||((sr?.width??0)/2),sourceY=Number(source?.dataset.ballCenterY)||((sr?.height??0)*.49);if(source){original.width=source.width;original.height=source.height;original.getContext('2d')?.drawImage(source,0,0);}
+ useLayoutEffect(()=>{
+  const c=canvas.current;if(!c||!source)return;const ctx=c.getContext('2d'),shell=source.getContext('2d');if(!ctx||!shell)return;
+  const sr=source.getBoundingClientRect(),parent=source.parentElement!.getBoundingClientRect();
+  const sourceX=Number(source.dataset.ballCenterX)||sr.width/2,sourceY=Number(source.dataset.ballCenterY)||sr.height/2;
+  const worldX=sr.left+sourceX,worldY=sr.top+sourceY,originalR=Number(source.dataset.ballDiameter)/2||Math.min(sr.width,sr.height)*.48;
+  const original=document.createElement('canvas');original.width=source.width;original.height=source.height;original.getContext('2d')!.drawImage(source,0,0);
+  const savedStyle=source.getAttribute('style'),originalWidth=source.width,originalHeight=source.height;
+  const facing=source.dataset.q??'',root=document.documentElement;
+  root.dataset.splitLive='true';source.dataset.splitFacing=facing;
+  const screenW=innerWidth,screenH=innerHeight,vertical=screenW<originalR*3.2;
+  source.dataset.splitAxis=vertical?'y':'x';source.dataset.splitCenter=worldX.toFixed(2)+','+worldY.toFixed(2);
+  Object.assign(source.style,{position:'absolute',left:-parent.left+'px',top:-parent.top+'px',width:screenW+'px',height:screenH+'px',maxWidth:'none',maskImage:'none',webkitMaskImage:'none'});
+  const sdpr=Math.min(2,devicePixelRatio||1);source.width=Math.round(screenW*sdpr);source.height=Math.round(screenH*sdpr);
+  // The shell is cut in screen space at the exact captured facing. No replacement
+  // texture, opacity fade, camera interpolation or change to the sphere's radius.
+  const margin=vertical?Math.min(worldY-originalR-8,screenH-worldY-originalR-8):Math.min(worldX-originalR-8,screenW-worldX-originalR-8);
+  const maxSpread=Math.max(0,Math.min(originalR*1.12,margin));
+  function drawShell(open:number,accent:string){
+   shell!.setTransform(sdpr,0,0,sdpr,0,0);shell!.clearRect(0,0,screenW,screenH);
+   const spread=maxSpread*open;
+   for(const side of [-1,1]){
+    const dx=vertical?0:side*spread,dy=vertical?side*spread:0;
+    shell!.save();shell!.beginPath();
+    if(vertical)shell!.rect(sr.left+dx,side<0?sr.top+dy:worldY+dy,sr.width,side<0?sourceY:sr.height-sourceY);
+    else shell!.rect(side<0?sr.left+dx:worldX+dx,sr.top+dy,side<0?sourceX:sr.width-sourceX,sr.height);
+    shell!.clip();shell!.drawImage(original,sr.left+dx,sr.top+dy,sr.width,sr.height);shell!.restore();
+    // An exposed section edge follows the same radius and separation, rather
+    // than painting a new generic hemisphere over the original glyphs.
+    if(open>.015){shell!.save();shell!.strokeStyle=accent;shell!.globalAlpha=Math.min(1,open*3)*.65;shell!.lineWidth=1;shell!.setLineDash([2,3]);shell!.beginPath();if(vertical)shell!.ellipse(worldX,worldY+dy,originalR*.985,Math.min(8,spread*.10),0,0,2*Math.PI);else shell!.ellipse(worldX+dx,worldY,Math.min(8,spread*.10),originalR*.985,0,0,2*Math.PI);shell!.stroke();shell!.restore();}
+   }
+   source!.dataset.splitAmount=String(open);source!.dataset.splitSpread=String(spread);
+  }
+  drawShell(0,getComputedStyle(root).getPropertyValue('--accent').trim());
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');let frame=0,last=0,paintKey='',light=0;
   function draw(now:number){
    if(!c||!ctx)return;frame=requestAnimationFrame(draw);if(document.hidden){last=0;return;}const dt=Math.min(.05,last?(now-last)/1000:.016);last=now;
@@ -36,27 +66,10 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    const style=getComputedStyle(document.documentElement),ink=style.getPropertyValue('--ink').trim(),paper=style.getPropertyValue('--paper').trim(),accent=style.getPropertyValue('--accent').trim(),line=style.getPropertyValue('--line').trim();
    const targetLight=document.documentElement.dataset.theme==='dark'?1:0;light=reduced.matches?targetLight:light+(targetLight-light)*(1-Math.exp(-dt*10));if(Math.abs(light-targetLight)<.003)light=targetLight;
    const key=[w,h,dpr,ink,paper,accent,p,closed.current,angle.current.x,angle.current.y,faceRef.current,light].join('|');if(key===paintKey)return;paintKey=key;
-   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle=paper;ctx.globalAlpha=closed.current?p:Math.min(1,amount.current*5);if(closed.current||amount.current<.99)ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
-   const radius=Math.min(w*.175,h*.32,135),cx=(sr?sr.left+sourceX-r.left:w/2)*(1-p)+w/2*p,cy=(sr?sr.top+sourceY-r.top:h/2)*(1-p)+h*.48*p;
-   const R=(sr?(Number(source?.dataset.ballDiameter)/2||Math.min(sr.width*.345,sr.height*.44)):radius)*(1-p)+radius*p,spread=Math.min(w*.31,R*2.05)*p,font=Math.max(7,Math.min(14,R/12)),cw=font*.61,ch=font;
+   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.globalAlpha=1;drawShell(p,accent);
+   const cx=worldX-r.left,cy=worldY-r.top,R=originalR,spread=maxSpread*p,font=Math.max(7,Math.min(14,R/12)),cw=font*.61,ch=font;
    function glyph(g:string,x:number,y:number,col=ink,a=1,size=font){ctx!.font='600 '+size+'px "Geist Mono",monospace';ctx!.textAlign='center';ctx!.textBaseline='middle';ctx!.fillStyle=col;ctx!.globalAlpha=a;ctx!.fillText(g,x,y);}
-   // A split plane travels through the sphere, then the two shell halves separate.
-   for(const side of [-1,1])for(let y=-R;y<=R;y+=ch)for(let x=-R;x<=R;x+=cw){
-    const u=x/R,v=y/R,q=u*u+v*v;if(q>1||side*u<0)continue;
-    const z=Math.sqrt(1-q),tilt=p*side*.40;
-    const xx=x*Math.cos(tilt)+z*R*Math.sin(tilt);
-    const shade=clamp(.45+z*.38-u*(.18-light*.3)-v*.20),ramp=' .:-=+*#@';
-    const g=ramp[Math.min(ramp.length-1,Math.floor((1-shade*.7)*ramp.length))];
-    glyph(g,cx+xx+side*spread,cy+y,ink,Math.min(1,p/.18));
-   }
-   if(p>.035)for(const side of [-1,1])for(let y=-R;y<=R;y+=ch)for(let z=-R;z<=R;z+=cw){
-    if(y*y+z*z>R*R)continue;
-    const ring=Math.sqrt(y*y+z*z)/R;
-    if(ring<.84&&ring>.67)continue;
-    glyph(ring>.90?'#':ring>.84?'+':'.',cx+side*spread+z*Math.sin(p*.40),cy+y,ring>.84?accent:line,p);
-   }
-   if(p<.18&&source&&original.width){const alpha=1-p/.18;if(surface)drawSurface(ctx,surface,cx,cy,R,alpha,w,h);else{ctx.globalAlpha=alpha;const sw=sr?.width??R*3,sh=sr?.height??R*3;ctx.drawImage(original,cx-sourceX,cy-sourceY,sw,sh);}ctx.globalAlpha=1;}
-   const open=smooth((p-.16)/.84),scale=R*.51*open,rot=(v:Vec)=>{
+   const open=smooth((p-.16)/.84),scale=Math.min(R*.42,spread*.68)*open,rot=(v:Vec)=>{
     const a=angle.current.x,b=angle.current.y,xx=v[0]*Math.cos(b)+v[2]*Math.sin(b),zz=-v[0]*Math.sin(b)+v[2]*Math.cos(b),yy=v[1]*Math.cos(a)-zz*Math.sin(a);
     return [cx+xx*scale,cy+yy*scale,v[1]*Math.sin(a)+zz*Math.cos(a)] as Vec;
    };
@@ -68,14 +81,10 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    for(const [a,b] of edges){const v=projected[a],u=projected[b],dist=Math.hypot(u[0]-v[0],u[1]-v[1]);const front=(u[2]+v[2])/2>0,marked=selected.includes(a)&&selected.includes(b);
     for(let i=0;i<=dist;i+=Math.max(4,cw)){const f=dist?i/dist:0;glyph(marked?'#':front?'+':'.',v[0]+(u[0]-v[0])*f,v[1]+(u[1]-v[1])*f,marked?accent:ink,open*(front||marked?1:.24));}}
    for(let i=0;i<projected.length;i++){const v=projected[i];glyph('*',v[0],v[1],selected.includes(i)?accent:ink,open*(v[2]>0?1:.36));}
-   // Liquid and answer window are separate projected character rings.
-   for(let i=0;i<48;i++){const a=i*Math.PI/24;glyph(i%4===0?'+':'.',cx+Math.cos(a)*R*.72,cy+Math.sin(a)*R*.21+R*1.03*open,accent,open*.65);}
-   if(open>.6){const windowX=cx+spread+R*.45,windowY=cy-R*.23,rr=R*.28;for(let i=0;i<32;i++){const a=i*Math.PI/16;glyph(i%2?'·':'+',windowX+Math.cos(a)*rr,windowY+Math.sin(a)*rr,accent,open);}for(let j=0;j<=8;j++){const a=j/8;glyph(':',windowX-rr*.58*(1-a),windowY+rr*.42-rr*1.08*a,accent,open);glyph(':',windowX+rr*.58*(1-a),windowY+rr*.42-rr*1.08*a,accent,open);glyph('-',windowX-rr*.58+rr*1.16*a,windowY+rr*.42,accent,open);}glyph('01 / SHELL',cx-spread,cy-R-24,accent,open,Math.max(9,font*.85));glyph('02 / WINDOW',cx+spread,cy-R-24,accent,open,Math.max(9,font*.85));glyph('03 / D20',cx,cy+R*1.43,accent,open,Math.max(9,font*.85));}
-   ctx.globalAlpha=1;c.dataset.splitAmount=String(p);c.dataset.renderer=surface?'ascii-glyphs':'raster-fallback';
-   document.documentElement.style.setProperty('--split-home',String(1-Math.min(1,p*5)));document.documentElement.style.setProperty('--split-source','0');
+   ctx.globalAlpha=1;c.dataset.splitAmount=String(p);c.dataset.renderer='live-source-canvas';c.dataset.sourceFacing=facing;c.dataset.sourceCenter=worldX.toFixed(2)+','+worldY.toFixed(2);
    if(closed.current&&amount.current===0){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>callback.current(destination.current));}
   }
-  frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);document.documentElement.style.removeProperty('--split-home');document.documentElement.style.removeProperty('--split-source');};
+  frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);if(savedStyle===null)source.removeAttribute('style');else source.setAttribute('style',savedStyle);source.width=originalWidth;source.height=originalHeight;source.getContext('2d')?.drawImage(original,0,0);delete source.dataset.splitAmount;delete source.dataset.splitSpread;delete source.dataset.splitFacing;delete source.dataset.splitCenter;delete source.dataset.splitAxis;delete root.dataset.splitLive;};
  },[source]);
  const select=(n:number)=>{if(closed.current)return;const i=(n+20)%20;setFace(i);const f=faces[i],v=f.reduce((sum,j)=>[sum[0]+verts[j][0],sum[1]+verts[j][1],sum[2]+verts[j][2]] as Vec,[0,0,0] as Vec);alignFace.current={x:Math.atan2(v[1],Math.hypot(v[0],v[2])),y:Math.atan2(-v[0],v[2])};};
  return <div className="secret-scene" role="dialog" aria-modal="true" aria-label={t('Oracle exploded view','八號球拆解')} data-closing={closing}>

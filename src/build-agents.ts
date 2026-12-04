@@ -31,7 +31,7 @@ function follow(w:Worker,t:BuildTask,now:number){
  const target=screenInsertion(t);
  if(!scrolling(now)){w.point=target;return;}
  // The worker steers through viewport space while the document moves beneath it.
- const dx=target.x-w.point.x,dy=target.y-w.point.y,d=Math.hypot(dx,dy),step=Math.min(d,24+18*speed(now));
+ const dx=target.x-w.point.x,dy=target.y-w.point.y,d=Math.hypot(dx,dy),step=Math.min(d,24+12*speed(now));
  if(d>0)w.point={x:w.point.x+dx*step/d,y:w.point.y+dy*step/d};
 }
 function ensure(w:Worker){
@@ -126,7 +126,7 @@ function onScroll(){
  scrollYBefore=y;scrollAt=now;
  if(blocked())return;
  // A deliberate fast pass buys a short catch-up budget; a slow scroll keeps the authored cadence.
- const boost=clamp(1+Math.max(0,delta/dt-.65)*1.1,1,6);
+ const boost=clamp(1+Math.max(0,delta/dt-.65)*2.4,1,20);
  pace=Math.max(now<paceUntil?pace:1,boost);
  if(boost>1)paceUntil=now+1800;
  wake();

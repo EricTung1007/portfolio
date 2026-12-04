@@ -5,7 +5,7 @@ import type {OrbitGeometry} from './orbit-transition.js';
 import {ballSnapshot,readBallState,writeBallState,type BallSnapshot} from './ball-state.js';
 import {scrollRotate,type BallScroll} from './ball-scroll.js';
 import {rememberSurface} from './ascii-snapshot.js';
-import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
+import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,inferenceMotor,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
 export type BallStream={glyphs:string[];chunks:number;characters:number};
@@ -61,7 +61,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   const c=canvas.current;if(!c)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let scrollApplied=scrollMotion?.distance??0;
-  let frame=0,last=0,time=0,visible=true,ink='',paper='',accent='',paintKey='',paintCount=0;
+  let frame=0,last=0,time=0,motor=0,visible=true,ink='',paper='',accent='',paintKey='',paintCount=0;
   let lastBox:{x:number;y:number;w:number;h:number;vw:number;vh:number}|null=null,rx=0,ry=0,rvx=0,rvy=0,themeAt=-Infinity,lightShift=0,lightFrom=0,lightTo=0,savedAt=0,savedQ='';
   const persist=()=>{if((persistent||!live.current.stream)&&!orbital)savePose(readBallState()?.q??pose.current.q);};window.addEventListener('pagehide',persist);
   const lightDark=()=>document.documentElement.dataset.theme==='dark'?1:0;
@@ -71,16 +71,16 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   readTheme();lightShift=lightFrom=lightTo=lightDark();const mo=new MutationObserver(()=>{readTheme();lightFrom=lightShift;lightTo=lightDark();themeAt=performance.now();});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});io.observe(c);
   function draw(now:number){
-   frame=requestAnimationFrame(draw);if(!orbital&&(persistent||!live.current.stream)&&(document.documentElement.dataset.secretScene||document.documentElement.dataset.gravity)){last=0;return;}if((!visible&&paintCount>0)||document.hidden){interruptAim();last=0;paintKey='';pose.current.vx=0;pose.current.vy=0;pose.current.vz=0;contact.current.target=0;contact.current.light=0;return;}
+   frame=requestAnimationFrame(draw);if(!orbital&&(persistent||!live.current.stream)&&(document.documentElement.dataset.secretScene||document.documentElement.dataset.gravity||document.documentElement.dataset.splitLive)){last=0;return;}if((!visible&&paintCount>0)||document.hidden){interruptAim();last=0;paintKey='';pose.current.vx=0;pose.current.vy=0;pose.current.vz=0;contact.current.target=0;contact.current.light=0;return;}
    const scrollDelta=(scrollMotion?.distance??scrollApplied)-scrollApplied;
-   const motionActive=!!scrollDelta||!!orbitGeometry||pose.current.active||pose.current.reset||!!pose.current.rollStart||oracle.current.align||frontAim.current.align||Math.hypot(pose.current.vx,pose.current.vy,pose.current.vz)>.035;
+   const motionActive=live.current.state==='thinking'||motor>.008||!!scrollDelta||!!orbitGeometry||pose.current.active||pose.current.reset||!!pose.current.rollStart||oracle.current.align||frontAim.current.align||Math.hypot(pose.current.vx,pose.current.vy,pose.current.vz)>.035;
    if(now-last<(motionActive?15:24))return;
    const dt=last?Math.min(.1,(now-last)/1000):.016;last=now;
    const rect=c!.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
    const dpr=Math.min(2,devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
    const model=live.current,position=pose.current,pausedNow=stop.current||reduced.matches,glow=contact.current;
    if(scrollDelta){const step=pausedNow||position.active?scrollDelta:Math.abs(scrollDelta)<.2?scrollDelta:scrollDelta*(1-Math.exp(-dt*22));scrollApplied+=step;if(!pausedNow&&!position.active){position.q=scrollRotate(position.q,step);suppressAim.current=true;interruptAim();}}
-   const box={x:rect.left+w/2,y:rect.top+h*.49,w,h,vw:innerWidth,vh:innerHeight};
+   const box={x:rect.left+w/2,y:rect.top+h*(persistent?.5:.49),w,h,vw:innerWidth,vh:innerHeight};
    if(lastBox&&!persistent&&!live.current.stream&&!orbital&&!pausedNow&&!position.active&&!document.documentElement.dataset.secretScene&&(box.vw!==lastBox.vw||(!matchMedia('(pointer: coarse)').matches&&box.vh!==lastBox.vh))){
     const dx=lastBox.x-box.x,dy=lastBox.y-box.y;rx+=dx;ry+=dy;rvx+=dx*.8;rvy+=dy*.8;
     if(Math.abs(box.vw-lastBox.vw)+Math.abs(box.vh-lastBox.vh)>15){discover('window');}
@@ -102,9 +102,11 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    if(c!.width!==pw||c!.height!==ph){c!.width=pw;c!.height=ph;}
    const ctx=c!.getContext('2d');if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
    const p=pose.current,active=live.current.state==='thinking',loading=live.current.state==='loading',still=stop.current||reduced.matches;
+   motor=still||p.active||p.reset||p.rollStart?0:inferenceMotor(motor,persistent&&active,dt);
+   c!.dataset.inferenceSpin=motor.toFixed(3);
    if(!still)time+=dt;
    const isInstrument=live.current.stream!==undefined;
-   p.r=orbital?(orbitGeometry?.radius??Math.min(w*.265,h*.265)):Math.min(w*(persistent ? .475 : isInstrument ? .45 : .345),h*(persistent ? .465 : isInstrument ? .465 : .44));const R=p.r;
+   p.r=orbital?(orbitGeometry?.radius??Math.min(w*.265,h*.265)):Math.min(w*(persistent ? .49 : isInstrument ? .45 : .345),h*(persistent ? .48 : isInstrument ? .465 : .44));const R=p.r;
    c!.dataset.ballDiameter=String(Math.round(2*R));
    if(p.reset){const target=p.turnBack?back:identity;p.q=still?target:slerp(p.q,target,Math.min(1,dt*12));if(Math.abs(p.q[p.turnBack?1:3])>.9999){p.q=target;p.reset=false;}}
    if(p.rollStart){
@@ -114,8 +116,10 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     else{if(!p.rollSettling){p.rollFrom=p.q;p.rollSettling=true;}const f=clamp((age-.68)/.47,0,1);p.q=slerp(p.rollFrom,identity,1-(1-f)**3);}
    }else if(!p.active&&!p.reset&&!still){
     const step=angularStep([p.vx,p.vy,p.vz],dt);[p.vx,p.vy,p.vz]=step.velocity;p.q=applyAngular(p.q,step.delta);
-    // Only the inference state drives a slow autonomous roll.
-    if((persistent||!isInstrument)&&(active||loading))p.q=roll(p.q,dt*(active ? .26 : .10),dt*.08);
+    // Real inference kicks the existing sphere into a fast, tilted-axis roll.
+    // It continues even behind transcript text and before the first token.
+    if(motor>0)p.q=applyAngular(p.q,[-.34*motor*dt,.90*motor*dt,.27*motor*dt]);
+    else if((persistent||!isInstrument)&&loading)p.q=roll(p.q,dt*.10,dt*.08);
    }
    const f=flow.current,src=live.current.stream;
    if(active){
@@ -151,7 +155,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const targetX=p.active&&!persistent?clamp(p.dx*.055,-13,13):0,targetY=p.active&&!persistent?clamp(p.dy*.055,-13,13):0;
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);if(!p.active&&Math.abs(p.x)+Math.abs(p.y)<.07){p.x=0;p.y=0;}
    const mx=Math.max(0,w/2-R-3),my=Math.max(0,Math.min(h*.49,h*.51)-R-3);if(Math.abs(rx)>mx){rx=clamp(rx,-mx,mx);rvx*=-.35;}if(Math.abs(ry)>my){ry=clamp(ry,-my,my);rvy*=-.35;}
-   const cx=(orbitGeometry?.x??w/2)+p.x+rx,cy=(orbitGeometry?.y??h*.49)+p.y+ry+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055)*(orbitGeometry?.ring??1):0);displayCenter.current={x:cx,y:cy};c!.dataset.ballCenterX=String(cx);c!.dataset.ballCenterY=String(cy);
+   const cx=(orbitGeometry?.x??w/2)+p.x+rx,cy=(orbitGeometry?.y??h*(persistent?.5:.49))+p.y+ry+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055)*(orbitGeometry?.ring??1):0);displayCenter.current={x:cx,y:cy};c!.dataset.ballCenterX=String(cx);c!.dataset.ballCenterY=String(cy);
    const size=isInstrument&&!persistent?clamp(R/16,6.0,12):orbital&&orbitGeometry?clamp(R/15,6.0,9.6):clamp(w/91,6.0,9.6);
    ctx.font='600 '+size+'px '+textureFont;const cw=ctx.measureText('M').width,ch=size*1.14;ctx.textAlign='center';ctx.textBaseline='middle';
    // Ray-cast every terminal character cell onto the visible hemisphere. The white
@@ -180,11 +184,11 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     const rim=windowFace&&o[2]>-.90;
     const triangleEdge=triangle&&(o[1]<-.23||Math.abs(o[0])>(.30-o[1])*.76-.035);
     const light=clamp(.38+z*.40-sx*(.24-lightShift*.30)-sy*.30,0,1);
-    const spec=Math.pow(Math.max(0,z*.83-sx*(.38-lightShift*.48)-sy*.39),18);
+    const spec=Math.pow(Math.max(0,z*.83-sx*(.38-lightShift*.48)-sy*.39),10);
     // The contact glint follows the actual point on the curved surface, not a floating particle.
-    const contactSpec=glow.light*.16*Math.exp(-((sx-glow.px)**2+(sy-glow.py)**2)*16);
+    const contactSpec=glow.light*.44*Math.exp(-((sx-glow.px)**2+(sy-glow.py)**2)*5.5);
     const ripple=0;
-    const density=disc&&!number?clamp(.08+(1-light)*.23,.04,.35):clamp(.88-light*.30-spec*.52-contactSpec+ripple,.24,1);
+    const density=disc&&!number?clamp(.08+(1-light)*.23,.04,.35):clamp(.88-light*.30-spec*.72-contactSpec+ripple,.12,1);
     let glyph=blackRamp[Math.min(blackRamp.length-1,Math.round(density*(blackRamp.length-1)))];
     if(disc&&number)glyph='@';
     if(windowFace)glyph=rim?'=':isInstrument?' ':triangleEdge?'+':triangle?(hasFortune?' ':':'):'.';

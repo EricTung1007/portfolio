@@ -201,6 +201,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {messages.length===0&&<div className="local-ai-suggestions">{t.branches.map(group=>group[0]).map(q=><button type="button" key={q} disabled={busy||loading} onClick={()=>void handleSend(q)}>{q} -&gt;</button>)}</div>}
       </div>
       <div className="chat-toolbar">
+        <button type="button" onClick={()=>{followLatest.current=false;if(scrollRef.current)scrollRef.current.scrollTop=0;}}>{language==='zh'?'[球體]':'[ball]'}</button>
         <span className="chat-toolbar-label"><span aria-hidden="true">{busy||loading?'[~]':active?'[+]':status==='error'?'[!]':'[ ]'}</span> {loading?(language==='zh'?'載入中':'loading'):busy?(language==='zh'?'生成中':'generating'):status==='error'?(language==='zh'?'模型錯誤':'model error'):active?(language==='zh'?'本地模型就緒':'local model ready'):(language==='zh'?'公開資料查詢':'profile records')}</span>
         {busy&&<button type="button" onClick={()=>{stopped.current=true;stop();}}>{language==='zh'?'停止生成':'stop generation'}</button>}{loading&&<button type="button" onClick={()=>{try{sessionStorage.removeItem('portfolio-model-loading');}catch{}void unload();}}>{language==='zh'?'取消載入':'cancel loading'}</button>}
         {messages.length>0&&<button type="button" disabled={busy||loading} onClick={()=>{setMessages([]);recall.current={index:-1,draft:''};clearCopy();followLatest.current=true;setShowLatest(false);}}>{language==='zh'?'清除對話':'clear chat'}</button>}

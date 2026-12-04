@@ -114,3 +114,11 @@ let lastReading:number|null=null;
 export function recordReading(index:number){if(Number.isInteger(index)&&index>=0&&index<ORACLE_ANSWERS.length)lastReading=index;}
 export function currentReading(){return lastReading;}
 export function shellReading(draw?:()=>number){if(lastReading===null)recordReading(randomAnswerIndex(draw));return lastReading!;}
+
+/** Inference applies a distinct motor impulse to the current quaternion.
+ * Manual input and reduced motion take precedence. No simulated tokens. */
+export function inferenceMotor(current:number,thinking:boolean,dt:number){
+ const target=thinking?3.8:0;
+ const next=target+(current-target)*Math.exp(-Math.max(0,dt)/(thinking?.095:.32));
+ return Math.abs(next-target)<.008?target:next;
+}

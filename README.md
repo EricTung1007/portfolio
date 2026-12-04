@@ -85,3 +85,5 @@ Zero gravity retains the original command input without an opaque footer slab an
 The AI sphere idles on a right-tilted axis, smoothly aligns its window for real loading/generation, then resumes rotation from that pose. Token flow uses fixed projected cells on the ordinary shell and is occluded by the intact front eight and rear window; the final drain continues as the ball resumes its motor.
 
 Gravity folds the live footer to a compact command row while preserving history and document space. The cursor trail uses an ordered sparse lattice. Billiards aligns the upright eight during the initial camera zoom, not after it.
+
+Maintainers: [TRANSITIONS.md](TRANSITIONS.md) records the transition contract, finite state families, directed coverage, source audit and evidence boundaries. Run `node scripts/test-transition-matrix.mjs` against the built preview for the route/scene transition matrix (see HANDOFF for current verification status).

@@ -115,7 +115,7 @@ function Dialog({title,onClose,children}:{title:string;onClose:()=>void;children
  const box=useRef<HTMLDivElement>(null),close=useRef<HTMLButtonElement>(null);
  useEffect(()=>{
   const before=document.activeElement as HTMLElement|null;close.current?.focus();
-  return()=>{before?.focus?.();};
+  return()=>{if(before?.isConnected&&!before.closest('[hidden],[inert]')&&before.getClientRects().length)before.focus({preventScroll:true});};
  },[]);
  const keys=(e:ReactKeyboardEvent)=>{
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose();return;}

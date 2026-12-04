@@ -10,7 +10,7 @@ export const eggs:Egg[]=[
  {id:'05',name:'dream',hint:'Visit the constellation.',zh:'探索星圖。',command:'cat .dream'},
  {id:'06',name:'morse',hint:'Transmit a signal through the page.',zh:'透過頁面傳送訊號。',command:'morse'},
  {id:'07',name:'history',hint:'Operate a historical revision.',zh:'操作歷史版本。',command:'time travel'},
- {id:'08',name:'portrait',hint:'Use the eight ball, then look again. If something seems off, investigate the portrait.',zh:'使用八號球，再看一次肖像。若察覺異常，試著探索肖像。',command:'play / look again / double-click or double-tap / Enter'},
+ {id:'08',name:'portrait',hint:'Use the eight ball, then look again. If something seems off, investigate the portrait.',zh:'使用八號球，再看一次肖像。若察覺異常，試著探索肖像。',command:'play / look again / click or tap / Enter'},
  {id:'09',name:'handover',hint:'Type sbar outside an input; print for a handover sheet.',zh:'在輸入框外輸入 sbar；列印交班單。',command:'sbar'},
  {id:'10',name:'instrument',hint:'Hold d over the oracle.',zh:'指向八號球並按住 d。',command:'instrument / hold d over ball'},
  {id:'11',name:'platform',hint:'Triple-click the filename.',zh:'連按網站檔名三次。',command:'uname'},

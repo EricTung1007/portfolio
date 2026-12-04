@@ -28,7 +28,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C18 | Article Markdown, responsive tables, line-numbered code/copy/expand, sources, resume | article-body, markdown, hidden-layer | smoke + markdown; semantic anchors not implemented |
 | C19 | Local AI autofocus, initial guide and optional model controls, profile records and WebGPU LFM3, cache/capability, worker fallback, real stream glyphs, cancel/unload | ChatPanel, hooks, chat-engine, llm.worker | pure/filter/context and profile smoke; actual GPU pending |
 | C20 | Build metadata/provenance and executable historical snapshots | build-history, secret-scenes, secret-worlds | build + smoke; loaded-frame handoff visual review |
-| C21 | Recovery, reduced motion, focus ownership, stable scene cleanup | App, secret-scenes, gravity-world | smoke/repair/zoom; real devices pending |
+| C21 | Recovery, reduced motion, focus ownership, interrupted route assembly, scene ownership and cleanup | App, route-assembly, secret-scenes, gravity-world | [transition contract and matrix](TRANSITIONS.md), smoke/repair/zoom; real devices pending |
 
 ## Discovery index (29 registered entries)
 

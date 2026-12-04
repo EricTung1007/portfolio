@@ -149,7 +149,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    c!.dataset.aiAngularVelocity=aiVelocity.map(v=>v.toFixed(5)).join(',');
    const o=oracle.current,backDot=-inverseRotate(p.q,0,0,1)[2];
    const quiet=!!(persistent&&(sceneHandoff||model.decorative||isInstrument||suppressAim.current));
-   const blocked=quiet||orbital||(!isInstrument&&(active||loading||draining))||p.active||!!p.rollStart||p.reset||stop.current;
+   const blocked=quiet||automatic||orbital||(!isInstrument&&(active||loading||draining))||p.active||!!p.rollStart||p.reset||stop.current;
    const previous=o.gate;if(!quiet)o.gate=advanceOracle(previous,now,backDot,Math.hypot(p.vx,p.vy,p.vz),blocked);
    if(previous.revealed&&!o.gate.revealed){o.answer=null;o.align=false;setFortune(null);}
    if(!previous.revealed&&o.gate.revealed){if(!isInstrument){o.answer=randomAnswerIndex();recordReading(o.answer);setFortune(o.answer);if(ORACLE_ANSWERS[o.answer][0]==='42')discover('answer');}o.at=now;o.align=true;p.vx=0;p.vy=0;p.vz=0;}

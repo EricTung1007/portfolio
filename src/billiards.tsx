@@ -34,7 +34,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
  const update=()=>setVersion(v=>v+1);const m=match.current;
  const zh=lang==='zh',t=(en:string,cn:string)=>zh?cn:en;
  const close=()=>{if(closeRef.current)return;drag.current=null;clearTimeout(holdTimer.current);closeRef.current=true;setClosing(true);};
- useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};window.addEventListener('keydown',h,true);return()=>window.removeEventListener('keydown',h,true);},[]);
+ useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};window.addEventListener('keydown',h,true);window.addEventListener('portfolio-scene-close',close);return()=>{window.removeEventListener('keydown',h,true);window.removeEventListener('portfolio-scene-close',close);};},[]);
  useLayoutEffect(()=>{
   const c=canvas.current,overlay=transitionCanvas.current,scene=sceneRef.current;if(!c||!overlay||!scene)return;
   const gameCtx=c.getContext('2d'),transitionCtx=overlay.getContext('2d');if(!gameCtx||!transitionCtx)return;

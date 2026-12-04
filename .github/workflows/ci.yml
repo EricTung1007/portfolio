@@ -189,6 +189,7 @@ jobs:
           node scripts/test-build-agents.mjs
           node scripts/test-hidden-polish.mjs
           node scripts/test-gravity-zoom.mjs
+          node scripts/test-transition-matrix.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

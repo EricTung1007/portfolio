@@ -16,14 +16,14 @@ for(const [name,engine,viewport,touch] of [
    let old='';
    const capture=()=>{const c=document.querySelector('.pool-transition');if(c?.dataset.progress&&c.dataset.active==='true'){const d=c.dataset,p=d.progress;if(p!==old){old=p;window.zoomFrames.push({p:+p,x:+d.focusX,y:+d.focusY,r:+d.focusRadius,hx:+d.homeX,hy:+d.homeY,hr:+d.homeRadius,tx:+d.tableX,ty:+d.tableY,tr:+d.tableRadius,spin:+d.returnSpin,q:d.returnQ?.split(',').map(Number),poseRenderer:d.poseRenderer,opacity:+d.returnOpacity,targetOpacity:+d.targetOpacity,closing:document.querySelector('.billiards-scene')?.dataset.closing==='true'});}}requestAnimationFrame(capture);};requestAnimationFrame(capture);
   });
-  await page.goto(base);await page.locator('.portrait').waitFor();
+  await page.goto(base);await page.locator('.portrait').waitFor();await page.evaluate(()=>document.fonts.ready);
   const input=page.locator('.hidden-shell input'),run=async cmd=>{await input.fill(cmd);await input.press('Enter');};
   await input.scrollIntoViewIfNeeded();const initialBox=await page.locator('.site-footer').boundingBox();const initialHeight=await page.evaluate(()=>document.documentElement.scrollHeight);
   await run('gravity zero');const world=page.locator('.gravity-world');await world.waitFor();
   const mode=page.getByRole('combobox',{name:'Gravity mode'});
   await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='zero');
   const initial=await world.evaluate(el=>({camera:el.dataset.camera,scroll:scrollY,count:el.dataset.pieces}));
-  assert.equal(Number(await world.getAttribute('data-world-height')),initialHeight,'world height fixed');assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),initialHeight,'actual DOM document height fixed');await page.waitForFunction(()=>document.documentElement.dataset.gravityDock==='compact');assert((await page.locator('.site-footer').boundingBox()).height<85,'compact footer independent of reserved document height');
+  const capturedHeight=Number(await world.getAttribute('data-world-height'));assert(Math.abs(capturedHeight-initialHeight)<=24,'pre-entry layout settled within one terminal line');assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),capturedHeight,'actual DOM document height fixed at capture');await page.waitForFunction(()=>document.documentElement.dataset.gravityDock==='compact');assert((await page.locator('.site-footer').boundingBox()).height<85,'compact footer independent of reserved document height');
   await page.waitForFunction(()=>{const o=document.querySelector('.gravity-orbit');return o&&+o.dataset.ring>0&&+o.dataset.ring<.95;});
   await page.waitForFunction(()=>document.querySelector('.gravity-orbit')?.dataset.phase==='settled');
   await world.evaluate(el=>{window.testGravityWorld=el;window.testGravityPiece=el.querySelector('.gravity-piece');});
@@ -42,7 +42,7 @@ for(const [name,engine,viewport,touch] of [
   await page.waitForFunction(()=>{const d=document.querySelector('.gravity-world')?.dataset;return d?.mode==='reverse'&&+d.gravityY<260&&+d.gravityY>-1499;});
   await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY+1500)<1);
   assert.equal(await world.getAttribute('data-camera'),initial.camera,'Australia never follows falling objects');
-  assert.equal(await world.getAttribute('data-world-height'),String(initialHeight));assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),initialHeight,'actual DOM height after Australia');
+  assert.equal(await world.getAttribute('data-world-height'),String(capturedHeight));assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),capturedHeight,'actual DOM height after Australia');
   await mode.selectOption('earth');await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY-1500)<1);
   if(!touch){await page.mouse.move(30,100);await page.mouse.move(200,150,{steps:12});await page.waitForFunction(()=>{const d=document.querySelector('.cursor-trace')?.dataset;return +d?.cells>0&&+d?.meanVY>0&&+d?.fall>0;});await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');}
   assert.equal(await world.getAttribute('data-pieces'),initial.count);

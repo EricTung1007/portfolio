@@ -86,7 +86,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
    const minY=Math.max(-1,Math.floor((py-ry-originY)/cellY)),maxY=Math.min(Math.ceil(innerHeight/cellY),Math.floor((py+ry-originY)/cellY));
    for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++){
     const strength=brushStrength(originX+(x+.5)*cellX-px,originY+(y+.5)*cellY-py,scale);
-    // A stable sparse fringe, not independently random glyphs or jitter.
+    // Ordered nested lattice; the continuous brush supplies the stroke shape.
     if(strength<.10||!trailCellOccupied(x,y,strength))continue;
     const key=active?'g:'+x+','+y+','+Math.floor(now/35):x+','+y,old=cells.get(key);
     if(old&&agedStrength(old.strength,now-old.birth)>strength)continue;

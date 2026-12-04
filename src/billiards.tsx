@@ -128,7 +128,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    if(projectedSphere&&original?.surface&&returnCtx&&returnMix>0){
     if(returnLayer.width!==target.width||returnLayer.height!==target.height){returnLayer.width=target.width;returnLayer.height=target.height;}
     returnCtx.setTransform(dpr,0,0,dpr,0,0);returnCtx.clearRect(0,0,w,h);
-    const exact=smooth((.06-elapsed)/.06),alpha=returnMix*returnOpacity;
+    const exact=smooth((.035-elapsed)/.035),alpha=returnMix*returnOpacity;
     if(exact<1)drawTransitionSphere(returnCtx,original.surface,returnQ,focus.x,focus.y,focus.radius,alpha*(1-exact),ink,accent,targetLight===1,w,h);
     if(exact>0){returnCtx.globalAlpha=alpha*exact;const d=2*focus.radius;returnCtx.drawImage(original.canvas,focus.x-focus.radius,focus.y-focus.radius,d,d);returnCtx.globalAlpha=1;}
     if(settle>0&&holder?.dataset.background==='true'){returnCtx.globalCompositeOperation='destination-out';returnCtx.globalAlpha=settle;for(const cut of protectedRects(false,true))returnCtx.fillRect(cut.left-r.left-3,cut.top-r.top-2,cut.width+6,cut.height+4);returnCtx.globalAlpha=1;returnCtx.globalCompositeOperation='source-over';}

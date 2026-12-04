@@ -83,3 +83,5 @@ Billiards uses the same quaternion path in both directions: the captured ball ro
 Zero gravity retains the original command input without an opaque footer slab and fits the ball and orbital ring to the current visual viewport, including phone keyboard-height changes.
 
 The AI sphere idles on a right-tilted axis, smoothly aligns its window for real loading/generation, then resumes rotation from that pose. Token flow uses fixed projected cells on the ordinary shell and is occluded by the intact front eight and rear window; the final drain continues as the ball resumes its motor.
+
+Gravity folds the live footer to a compact command row while preserving history and document space. The cursor trail uses an ordered sparse lattice. Billiards aligns the upright eight during the initial camera zoom, not after it.

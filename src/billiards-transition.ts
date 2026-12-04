@@ -31,10 +31,10 @@ export function poolReturnPose(t:number,destination:number[]):Q{
 }
 
 /** The same physical pose is sampled in either camera direction. At progress
- * zero the saved oracle faces exactly as captured; by .62 the table's number
+ * zero the saved oracle faces exactly as captured; at the zoom peak the table's number
  * eight is upright and facing the viewer, before switching glyph resolution.
  * Reversing an incomplete entry retraces the actual displayed orientation. */
-export function poolPoseProgress(progress:number){return clamp((.62-progress)/.56);}
+export function poolPoseProgress(progress:number){return 1-clamp(progress/FOCUS_POINT);}
 export function poolTransitionPose(progress:number,saved:number[]):Q{
  return poolReturnPose(poolPoseProgress(progress),saved);
 }

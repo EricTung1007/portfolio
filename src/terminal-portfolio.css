@@ -453,7 +453,6 @@ html[data-gravity] .site-footer{flex-wrap:var(--gravity-footer-wrap,nowrap);alig
 .gravity-repair-cursor[data-edge]:not([data-edge=""]){opacity:.8}
 .gravity-repair-cursor[data-edge]:not([data-edge=""]) svg{opacity:.6}
 
-html[data-gravity] .site-footer{height:var(--gravity-footer-locked,var(--gravity-footer-space));min-height:var(--gravity-footer-locked,var(--gravity-footer-space));max-height:var(--gravity-footer-locked,var(--gravity-footer-space))}
 .dream-field line.traced{stroke:var(--accent);stroke-width:.25;stroke-dasharray:none;opacity:.65}
 .dream-star.visited:not(.lit){color:var(--accent)}
 .provenance-note:focus-within{outline:1px solid var(--accent);outline-offset:3px}
@@ -670,3 +669,19 @@ html[data-gravity] .site-footer>.footer-details{flex:0 1 auto;margin-left:auto;m
 .gravity-orbit-continuous[data-painted=false]{visibility:hidden}
 html[data-gravity] .gravity-piece[data-orbit-held=true]:has(~.gravity-orbit[data-painted=false]){opacity:1}
 @media(max-width:480px){html[data-gravity] .site-footer>.footer-links{gap:4px 9px}html[data-gravity] .site-footer>.footer-details{margin-left:0}}
+
+/* Fold the actual terminal, not a replacement panel. History remains in the DOM. */
+html[data-gravity][data-gravity-dock] .site-footer{
+ height:auto;min-height:0;max-height:none;width:var(--gravity-footer-width,min(1120px,calc(100% - 40px)));
+ padding:calc(4px + 6px*var(--gravity-dock-open,0)) 0 calc(max(4px,env(safe-area-inset-bottom)) + 6px*var(--gravity-dock-open,0));
+ gap:calc(6px*var(--gravity-dock-open,0)) 14px;flex-wrap:wrap;align-items:center;pointer-events:none;
+ transform:translateY(var(--gravity-dock-shift,0px));overflow:hidden;border-top:0;background:transparent;box-shadow:none;clip-path:none;
+}
+html[data-gravity][data-gravity-dock] .site-footer>.footer-terminal{flex:1 1 100%;width:100%;min-width:0}
+html[data-gravity][data-gravity-dock] .site-footer .gravity-transcript{display:block;height:auto;min-height:0;max-height:calc(var(--gravity-dock-history,0px)*var(--gravity-dock-open,0));overflow:hidden;pointer-events:none;margin:0}
+html[data-gravity][data-gravity-dock] .site-footer>.footer-links,html[data-gravity][data-gravity-dock] .site-footer>.footer-details{overflow:hidden;min-height:0;margin-block:0;pointer-events:none}
+html[data-gravity][data-gravity-dock] .site-footer>.footer-links{max-height:calc(var(--gravity-dock-links,0px)*var(--gravity-dock-open,0))}
+html[data-gravity][data-gravity-dock] .site-footer>.footer-details{max-height:calc(var(--gravity-dock-details,0px)*var(--gravity-dock-open,0))}
+html[data-gravity][data-gravity-dock=compact] .site-footer :is(.gravity-transcript,.footer-links,.footer-details){visibility:hidden}
+html[data-gravity][data-gravity-dock] .site-footer .shared-prompt-row{pointer-events:auto;border-top:1px solid var(--line);background:var(--paper)}
+html[data-gravity][data-gravity-dock] .site-footer .terminal-enter{pointer-events:auto}

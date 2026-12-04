@@ -23,7 +23,7 @@ for(const [name,engine,viewport,touch] of [
   const mode=page.getByRole('combobox',{name:'Gravity mode'});
   await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='zero');
   const initial=await world.evaluate(el=>({camera:el.dataset.camera,scroll:scrollY,count:el.dataset.pieces}));
-  assert.equal(Number(await world.getAttribute('data-world-height')),initialHeight,'world height fixed');assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),initialHeight,'actual DOM document height fixed');assert(Math.abs((await page.locator('.site-footer').boundingBox()).height-initialBox.height)<1,'footer height fixed');
+  assert.equal(Number(await world.getAttribute('data-world-height')),initialHeight,'world height fixed');assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),initialHeight,'actual DOM document height fixed');await page.waitForFunction(()=>document.documentElement.dataset.gravityDock==='compact');assert((await page.locator('.site-footer').boundingBox()).height<85,'compact footer independent of reserved document height');
   await page.waitForFunction(()=>{const o=document.querySelector('.gravity-orbit');return o&&+o.dataset.ring>0&&+o.dataset.ring<.95;});
   await page.waitForFunction(()=>document.querySelector('.gravity-orbit')?.dataset.phase==='settled');
   await world.evaluate(el=>{window.testGravityWorld=el;window.testGravityPiece=el.querySelector('.gravity-piece');});
@@ -68,8 +68,8 @@ for(const [name,engine,viewport,touch] of [
   assert(first.q&&entryDot(first.q,q1)>.9999,'entry begins at the actual captured orientation');
   assert(entered.some(f=>f.poseRenderer==='spherical'&&f.spin>.15&&f.spin<.85&&f.q?.every(Number.isFinite)&&entryDot(f.q,upright)<.99),'the visible entry shell actually rotates');
   assert(end.q&&entryDot(end.q,upright)>.99999&&end.spin===0,'the table eight is upright and faces the viewer');
-  const beforeTable=entered.find(f=>f.p>=.63&&f.p<.82);
-  assert(beforeTable&&entryDot(beforeTable.q,upright)>.99999,'orientation settles before table glyph handoff');
+  const beforeTable=entered.find(f=>f.p>=.48&&f.p<.63);
+  assert(beforeTable&&entryDot(beforeTable.q,upright)>.99999,'orientation settles at zoom peak');assert(entered.some(f=>f.p>.12&&f.p<.40&&f.r>first.r&&f.spin>.1&&f.spin<.9&&entryDot(f.q,upright)<.99),'zoom and physical rotation overlap on approach');
   assert.equal(await table.getAttribute('data-orientation'),touch?'portrait':'landscape');
   if(!touch){await page.mouse.move(35,100);await page.mouse.move(200,180,{steps:12});assert.equal(await page.locator('.cursor-trace').getAttribute('data-cells'),'0');assert.equal(await page.locator('.cursor-trace').evaluate(el=>getComputedStyle(el).display),'none');}
   const capturedPose=await page.locator('.persistent-ball canvas').getAttribute('data-q');

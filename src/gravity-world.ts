@@ -1,3 +1,4 @@
+import {agentLabel} from './agent-labels.js';
 import {gravityDock} from './gravity-dock.js';
 import {unmaskedBall} from './ball-composite.js';
 import {canvasBallState,rotateScreen,restoreBallState} from './ball-state.js';
@@ -218,11 +219,11 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   let restoredPose=false;
   const beginRepair=()=>{if(ball){/* Repair already animates the rigid body's screen angle to zero. Do not bake that discarded angle into the restored texture. */orbitState.spin=[0,0,0];restoredPose=true;}layer.classList.add('out');
   const cam0=camera,t0=performance.now(),plan=planRepair(pieces,camera,Math.max(120,h-dockHeight),w);
-  const labels={eric:'eric himself',profile:zh?'識別':'profile',eng:zh?'工程':'eng',care:zh?'臨床':'care',research:zh?'研究':'research'};
+  const labelFor=(agent:RepairAgent)=>agent==='eric'?'eric himself':agentLabel(agent,zh?'zh':'en');
   const cursors=new Map(repairAgents.map(agent=>{
    const cursor=document.createElement('span');cursor.className='gravity-repair-cursor build-cursor build-'+agent;cursor.dataset.agent=agent;cursor.setAttribute('aria-hidden','true');
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 16 20');svg.setAttribute('width','13');svg.setAttribute('height','16');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M1 1 1 15 5 11.5 8.5 18 11 16.5 7.5 10.5 14 10Z');path.setAttribute('fill','currentColor');path.setAttribute('stroke','var(--paper)');path.setAttribute('stroke-width','1');svg.append(path);
-   const caption=document.createElement('b');caption.textContent=labels[agent];cursor.append(svg,caption);layer.append(cursor);return [agent,{cursor,caption}] as const;
+   const caption=document.createElement('b');caption.textContent=labelFor(agent);cursor.append(svg,caption);layer.append(cursor);return [agent,{cursor,caption}] as const;
   }));
   layer.dataset.repair='active';layer.dataset.restored='0';
   const step=(now:number)=>{
@@ -231,7 +232,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    const selected=new Set(state.cursors.flatMap(c=>c.members??[]));for(const p of pieces){if(selected.has(p))p.el.dataset.repairSelected=p.agent;else delete p.el.dataset.repairSelected;}
    layer.dataset.restored=String(state.restored);label.textContent=(zh?'重組 ':'repair ')+state.restored+'/'+pieces.length;
    for(const data of state.cursors){const item=cursors.get(data.agent)!;const x=data.point.x,y=data.point.y-camera,edge=y<barH?'up':y>innerHeight-dockHeight?'down':'';
-    item.cursor.dataset.phase=data.phase;item.cursor.dataset.edge=edge;item.cursor.style.transform='translate3d('+clamp(x,4,w-110)+'px,'+clamp(y,barH+5,Math.max(barH+5,innerHeight-dockHeight-25))+'px,0)';item.cursor.style.visibility=data.phase==='done'?'hidden':'visible';item.caption.textContent=labels[data.agent]+(edge?(edge==='up'?' ↑':' ↓'):'')+(data.count>1?' ×'+data.count:'');
+    item.cursor.dataset.phase=data.phase;item.cursor.dataset.edge=edge;item.cursor.style.transform='translate3d('+clamp(x,4,w-110)+'px,'+clamp(y,barH+5,Math.max(barH+5,innerHeight-dockHeight-25))+'px,0)';item.cursor.style.visibility=data.phase==='done'?'hidden':'visible';item.caption.textContent=labelFor(data.agent)+(edge?(edge==='up'?' ↑':' ↓'):'')+(data.count>1?' ×'+data.count:'');
     item.cursor.title=data.phase+' · '+(data.members?.[0]?.el.dataset.source??'');}
    if(state.done){if(restoredPose){restoreBallState(orbitState);
     if(root.dataset.sceneHandoff&&ball&&sourceBall){const image=ball.el.querySelector('canvas'),rect=sourceBall.getBoundingClientRect(),cx=Number(sourceBall.dataset.ballCenterX),cy=Number(sourceBall.dataset.ballCenterY),diameter=Number(sourceBall.dataset.ballDiameter),sx=sourceBall.width/Math.max(1,rect.width),sy=sourceBall.height/Math.max(1,rect.height);const ctx=sourceBall.getContext('2d');if(image&&ctx&&diameter>0&&Number.isFinite(cx+cy)){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,sourceBall.width,sourceBall.height);ctx.drawImage(image,(cx-diameter/2)*sx,(cy-diameter/2)*sy,diameter*sx,diameter*sy);ctx.restore();sourceBall.dataset.q=orbitState.q.join(',');}}

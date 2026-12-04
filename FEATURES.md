@@ -67,3 +67,5 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 ID 18 is not registered. Never silently renumber existing eggs or count historical unmounted experiments as active features. `ls .eggs`, `cat .eggs/<id>`, and `--spoiler` are themselves part of C09; reading spoilers does not mark discoveries as completed. Additional public context includes `/humans.txt`, email/time-zone overlap, actual CV links, resource-size disclosure and source-grounded profile responses. The function register must be updated with the implementation and verification status, not used as a marketing list.
 
 Shared object implementation and remaining visual boundaries: [TRANSITIONS.md](TRANSITIONS.md). `ball-geometry.ts`, `ball-material.ts` and `route-assembly.ts` share pose, shell/window projection and real DOM reveal; builders share exact scroll-following insertion and the common prompt uses natural width.
+
+Builder and gravity-repair display labels share `src/agent-labels.ts` (profile/個人, eng/工程, care/臨床, academia/學術); internal research identity remains unchanged.

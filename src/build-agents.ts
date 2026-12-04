@@ -1,6 +1,7 @@
 import {protectedRects} from './trace-protection.js';
 import {backlogPace,MAX_BUILD_PACE} from './build-pace.js';
-export type Agent='profile'|'eng'|'care'|'research';
+import {agentLabel,type Agent} from './agent-labels.js';
+export type {Agent} from './agent-labels.js';
 type Point={x:number;y:number};
 type Phase='waiting'|'moving'|'typing'|'leaving';
 export type BuildTask={id:string;agent:Agent;lang:'en'|'zh';node:HTMLSpanElement;length:number;count:number;elapsed:number;delay:number;duration:number;thresholds:number[];total:number;done:boolean;paint:(count:number,running:boolean)=>void};
@@ -8,7 +9,6 @@ type Worker={agent:Agent;cursor:HTMLSpanElement|null;task:BuildTask|null;anchor:
 const agents:Agent[]=['profile','eng','care','research'];
 const workers=agents.map<Worker>(agent=>({agent,cursor:null,task:null,anchor:null,phase:'waiting',point:{x:0,y:0},from:{x:0,y:0},since:0,duration:0,last:0,started:false,pace:1,backlog:0}));
 const tasks=new Set<BuildTask>();
-const labels={profile:'識別',eng:'工程',care:'臨床',research:'研究'};
 let scrollAt=-Infinity,scrollYBefore=0,pace=1,paceUntil=0;
 const scrolling=(now:number)=>now-scrollAt<130;
 const scrollSpeed=(now:number)=>now<paceUntil?pace:1;
@@ -45,7 +45,7 @@ function ensure(w:Worker){
 }
 function remove(w:Worker){w.cursor?.remove();w.cursor=null;w.task=null;w.anchor=null;w.started=false;w.phase='waiting';w.last=0;w.pace=1;w.backlog=0;if(layer&&!layer.childElementCount){layer.remove();layer=null;}}
 function render(w:Worker,lang:'en'|'zh',edge=''){
- const c=ensure(w),label=lang==='zh'?labels[w.agent]:w.agent;
+ const c=ensure(w),label=agentLabel(w.agent,lang);
  c.dataset.backlog=String(Math.round(w.backlog));c.dataset.phase=w.phase;c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(w,performance.now()));c.dataset.task=w.task?.id??w.anchor?.id??'';c.dataset.edge=edge;
  c.querySelector('b')!.textContent=label+(w.phase==='waiting'?(lang==='zh'?' · 待命':' · waiting')+edge:'');
  c.style.left=w.point.x+'px';c.style.top=w.point.y+'px';
@@ -61,7 +61,7 @@ function beginMove(w:Worker,t:BuildTask,now:number){
 }
 type Parking={blocked:DOMRect[];occupied:DOMRect[]};
 function park(w:Worker,lang:'en'|'zh',parking:Parking){
- const c=ensure(w),label=lang==='zh'?labels[w.agent]:w.agent;
+ const c=ensure(w),label=agentLabel(w.agent,lang);
  c.dataset.phase='waiting';c.dataset.flip='true';c.dataset.parked='true';c.querySelector('b')!.textContent=label+(lang==='zh'?' · 待命':' · waiting');
  const top=Math.ceil(header()+8),right=innerWidth-8,bottom=innerHeight-8;
  const overlaps=(a:DOMRect,b:DOMRect)=>a.left<b.right+4&&a.right>b.left-4&&a.top<b.bottom+4&&a.bottom>b.top-4;

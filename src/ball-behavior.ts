@@ -118,9 +118,9 @@ export function shellReading(draw?:()=>number){if(lastReading===null)recordReadi
 /** Inference applies a distinct motor impulse to the current quaternion.
  * Manual input and reduced motion take precedence. No simulated tokens. */
 export function tokenFlowOwnsSurface(active:boolean,draining:boolean,glyphCount:number){return glyphCount>0&&(active||draining);}
-export function inferenceMotor(current:number,thinking:boolean,dt:number,tokenFlow=false){
- // No residual motor motion on the first token or while the last tokens drain.
- if(tokenFlow)return 0;
+/** Terminal cells are discrete, with one glyph per projected position. */
+export function tapeCellIndex(sequence:number,head:number,capacity:number){return sequence-Math.floor(head)+capacity;}
+export function inferenceMotor(current:number,thinking:boolean,dt:number){
  const target=thinking?3.8:0;
  const next=target+(current-target)*Math.exp(-Math.max(0,dt)/(thinking?.095:.32));
  return Math.abs(next-target)<.008?target:next;

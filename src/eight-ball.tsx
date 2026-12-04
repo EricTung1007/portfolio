@@ -6,7 +6,7 @@ import {ballSnapshot,readBallState,writeBallState,type BallSnapshot} from './bal
 import {scrollRotate,type BallScroll} from './ball-scroll.js';
 import {rememberSurface} from './ascii-snapshot.js';
 import {ballBacking,publishBallFrame} from './ball-composite.js';
-import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,inferenceMotor,tokenFlowOwnsSurface,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
+import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,oracleLines,tapeHead,drainHead,tapePosition,tapeCellIndex,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,inferenceMotor,tokenFlowOwnsSurface,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
 export type BallStream={glyphs:string[];chunks:number;characters:number};
@@ -118,12 +118,11 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    }
    const drain=now-f.ended,draining=!active&&!still&&f.glyphs.length>0&&drain>=0&&drain<DRAIN_MS;
    if(!active&&!draining){f.glyphs=[];f.head=f.count;}
-   // Real incoming and draining characters own the projected lattice before
-   // the motor is evaluated. Before the first token the inference roll is
-   // still useful; once the tape starts, the quaternion remains readable.
-   const tapePriority=tokenFlowOwnsSurface(active,draining,f.glyphs.length);
-   c!.dataset.motionOwner=tapePriority?'tokens':'ball';
-   motor=sceneHandoff||still||p.active||p.reset||p.rollStart||now<manualUntil.current?0:inferenceMotor(motor,persistent&&active,dt,tapePriority);
+   // Rotation and token flow have independent coordinates. The shell keeps
+   // rolling; real glyphs own their projected terminal cells until they leave.
+   const tapePriority=persistent&&tokenFlowOwnsSurface(active,draining,f.glyphs.length);
+   c!.dataset.motionOwner=tapePriority?'tokens+rotation':'ball';
+   motor=sceneHandoff||still||p.active||p.reset||p.rollStart||now<manualUntil.current?0:inferenceMotor(motor,persistent&&(active||draining),dt);
    c!.dataset.inferenceSpin=motor.toFixed(3);
    if(!still)time+=dt;
    const isInstrument=live.current.stream!==undefined;
@@ -136,7 +135,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     else if(age<.68){p.q=roll(p.q,dt*(8-5*age),dt*2.4);}
     else{if(!p.rollSettling){p.rollFrom=p.q;p.rollSettling=true;}const f=clamp((age-.68)/.47,0,1);p.q=slerp(p.rollFrom,identity,1-(1-f)**3);}
    }else if(!p.active&&!p.reset&&!still){
-    if(tapePriority){p.vx=p.vy=p.vz=0;}else{const step=angularStep([p.vx,p.vy,p.vz],dt);[p.vx,p.vy,p.vz]=step.velocity;p.q=applyAngular(p.q,step.delta);}
+    const step=angularStep([p.vx,p.vy,p.vz],dt);[p.vx,p.vy,p.vz]=step.velocity;p.q=applyAngular(p.q,step.delta);
     // Real inference kicks the existing sphere into a fast, tilted-axis roll.
     // It continues even behind transcript text and before the first token.
     if(motor>0)p.q=applyAngular(p.q,[-.34*motor*dt,.90*motor*dt,.27*motor*dt]);
@@ -174,9 +173,9 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const cells:{x:number;y:number;glyph:string;alpha:number;color:string;slot:number}[]=[];
    const slots:{x:number;y:number;alpha:number}[]=[];
    const hasFortune=!isInstrument&&o.answer!==null&&!active&&!loading&&!draining;
-   const surfaceText=isInstrument?instrumentStatus(live.current.state,draining,lang==='zh'):hasFortune&&o.answer!==null?ORACLE_ANSWERS[o.answer][lang==='zh'?1:0]:'';
+   const surfaceText=tapePriority?'':isInstrument?instrumentStatus(live.current.state,draining,lang==='zh'):hasFortune&&o.answer!==null?ORACLE_ANSWERS[o.answer][lang==='zh'?1:0]:'';
    const reveal=isInstrument?1:hasFortune?(still?1:clamp((now-o.at)/650,0,1)*clamp((backDot-.65)/.3,0,1)*Math.exp(-Math.hypot(p.vx,p.vy,p.vz)*.3)):0;
-   const stress=p.active&&!still?Math.min(.035,Math.hypot(p.dx,p.dy)/R*.014)*(.75+.5*glow.pressure):0;
+   const stress=p.active&&!still&&!tapePriority?Math.min(.035,Math.hypot(p.dx,p.dy)/R*.014)*(.75+.5*glow.pressure):0;
    const direction=Math.hypot(p.dx,p.dy)||1,axisX=Math.abs(p.dx)/direction,axisY=Math.abs(p.dy)/direction;
    const stretchX=1+stress*(axisX-.55*axisY),stretchY=1+stress*(axisY-.55*axisX);
    const ringText='LOCAL FIRST / 0x2A / FREE TO THINK / 010101 / ';const ringCount=orbital?(orbitGeometry?Math.floor(ringText.length*orbitGeometry.ring):still?ringText.length:Math.min(ringText.length,Math.floor(time*19))):0;
@@ -204,14 +203,15 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     if(windowFace)glyph=rim?'=':isInstrument?' ':triangleEdge?'+':triangle?(hasFortune?' ':':'):'.';
     const rimLevel=isInstrument&&loading ? .26+.70*loadRim(-o[0],o[1],model.loadProgress):.60+.28*aimProgress;
     const alpha=windowFace?(rim ? rimLevel : triangleEdge ? .58+.22*aimProgress : .26):disc&&!number ? .76 :clamp(.66+z*.32,.65,1);
-    // Reading order is top-left to bottom-right on the projected character grid.
-    // The protected front eight and back window are never overwritten by model output.
-    const slot=!disc&&!windowFace?slots.length:-1;
-    if(slot>=0)slots.push({x,y,alpha});
+    // A rotating front disc or rear window must never insert/remove tape
+    // positions mid-stream. All projected sphere cells have stable indices
+    // during real token flow; occupied cells temporarily replace the material.
+    const slot=tapePriority||(!disc&&!windowFace)?slots.length:-1;
+    if(slot>=0)slots.push({x,y,alpha:tapePriority?clamp(.66+z*.32,.65,1):alpha});
     cells.push({x,y,glyph,alpha,color:windowFace?accent:ink,slot});
    }
    if(persistent||!isInstrument)rememberSurface(c!,{radius:R,size,cellWidth:cw,font:textureFont,cells:cells.map(({x,y,glyph,alpha,color})=>({x:x-cx,y:y-cy,glyph,alpha,color}))});
-   f.capacity=slots.length;
+   f.capacity=slots.length;c!.dataset.tapeCapacity=String(f.capacity);
    if(draining)f.head=drainHead(f.endHead,f.count,f.capacity,drain);
    // Position glyphs by absolute sequence number rather than hashing or re-shuffling.
    // Fractional positions slide inside a row; at a wrap, a pair of short fades preserves
@@ -221,6 +221,11 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    if((active||draining)&&glyphs.length&&slots.length){
     const first=f.count-glyphs.length;
     for(let j=0;j<glyphs.length;j++){
+     if(tapePriority){
+      const index=tapeCellIndex(first+j,f.head,slots.length),cell=slots[index];
+      if(cell){coverage[index]=1;moving.push({glyph:glyphs[j],x:cell.x,y:cell.y,alpha:cell.alpha});}
+      continue;
+     }
      const pos=tapePosition(first+j,f.head,slots.length),lo=Math.floor(pos),hi=lo+1,t=pos-lo;
      if(pos<=-1||pos>=slots.length)continue;
      const a=slots[lo],b=slots[hi],wa=1-t,wb=t;

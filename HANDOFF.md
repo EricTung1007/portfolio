@@ -4,7 +4,7 @@ Updated 2026-12-04. PR #61 merged; active work: branch `feat/fixed-oracle-contin
 
 ## AI token-flow priority (2026-12-04)
 
-Real token arrival and the drain phase now own the projected lattice before the inference motor is evaluated. The pre-token waiting state may still spin, but the first actual glyph cancels motor velocity and automatic inertial rolling without changing the current quaternion. The final glyph drain retains this priority; manual drag or explicit alignment remains available, and release no longer adds competing inertia while the tape is active. No simulated tokens or changes to model output. Added deterministic first-token, drain and pre-token motor tests. Actual model-stream visual review remains required.
+The inference motor remains active during waiting, generation and the final drain. Real tokens use every projected sphere cell as a stable screen-space tape, independent of the rotating front disc and rear window. This prevents material rotation from changing tape capacity or reshuffling characters. Each occupied cell replaces its shell glyph at full coverage; tokens advance by whole cells, with stable brightness independent of rotating material. The rear status label yields to the actual token flow. The sphere keeps its quaternion, shading and uncovered markings throughout. Manual drag, explicit alignment and reduced-motion preferences retain their existing precedence. Added deterministic tests for motor continuity and unique integer tape indices. Actual model-stream visual review pending.
 
 ## Gravity zero viewport and terminal continuity (2026-12-04)
 

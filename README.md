@@ -82,4 +82,4 @@ Billiards uses the same quaternion path in both directions: the captured ball ro
 
 Zero gravity retains the original command input without an opaque footer slab and fits the ball and orbital ring to the current visual viewport, including phone keyboard-height changes.
 
-Real AI token flow takes priority over automatic rotation from its first visible glyph through the final drain; the waiting-for-first-token state can still spin.
+The AI sphere continues rotating throughout generation and drain. Real tokens have priority over shell glyphs on a stable projected character lattice.

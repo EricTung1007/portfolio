@@ -104,7 +104,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  const select=document.createElement('select');select.className='gravity-mode';select.setAttribute('aria-label',zh?'重力模式':'Gravity mode');
  const modeNames={earth:zh?'地球':'Earth',moon:zh?'月球':'Moon',zero:zh?'零重力':'Zero',reverse:zh?'澳洲 / AUS':'Australia / AUS'};
  for(const m of gravityModes){const option=document.createElement('option');option.value=m;option.textContent=modeNames[m];select.append(option);}select.value=mode;
- label.textContent=(mode==='reverse'?'AUS · ':'')+'g = '+gravityLabel[mode];label.title=zh?'拖曳物件可施力；場景不可手動捲動。':'Throw pieces; the scene cannot be manually scrolled.';
+ label.setAttribute('role','status');label.textContent=(mode==='reverse'?'AUS · ':'')+'g = '+gravityLabel[mode];label.title=zh?'拖曳物件可施力；場景不可手動捲動。':'Throw pieces; the scene cannot be manually scrolled.';
  btn.type='button';btn.textContent=zh?'[ 還原 ]':'[ reset ]';btn.setAttribute('aria-label',zh?'還原頁面':'Reset page');
  const canTilt=canUseTilt();
  tiltBtn.type='button';tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';tiltBtn.setAttribute('aria-pressed','false');tiltBtn.setAttribute('aria-label',zh?'用手機傾斜控制重力':'Control gravity by tilting the phone');
@@ -192,11 +192,11 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   drag.x=e.clientX;drag.y=e.clientY;drag.t=now;
  };
  const up=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.id)return;const fling=performance.now()-drag.t<110&&e.type==='pointerup';sim.release(fling?drag.vx:undefined,fling?drag.vy:undefined);drag=null;};
- const output=(e:Event)=>{if(leaving)return;const message=(e as CustomEvent<string>).detail;if(message){label.textContent=message.replace(/\s+/g,' ');label.title=message;}};window.addEventListener('portfolio-gravity-output',output);
+ const output=(e:Event)=>{const message=(e as CustomEvent<string>).detail;if(message){label.textContent=message.replace(/\s+/g,' ');label.title=message;label.setAttribute('aria-label',message);}};window.addEventListener('portfolio-gravity-output',output);
  const wheel=(e:WheelEvent)=>{if(e.cancelable)e.preventDefault();};
  const touchScroll=(e:TouchEvent)=>{if(e.cancelable&&!(e.target instanceof Element&&e.target.closest('select,input,textarea')))e.preventDefault();};
  const leave=()=>{
-  if(leaving||disposed)return;leaving=true;if(reduced){reset();return;}
+  if(leaving||disposed)return;leaving=true;root.dataset.gravityLeave='';window.dispatchEvent(new Event('portfolio-gravity-repairing'));if(reduced){reset();return;}
   cancelAnimationFrame(frame);drag=null;sim.release();tiltStop();gy=gx=0;layer.style.pointerEvents='none';root.dataset.gravityLeave='';select.disabled=true;tiltBtn.disabled=true;btn.disabled=true;
   const beginRepair=()=>{layer.classList.add('out');
   const cam0=camera,t0=performance.now(),plan=planRepair(pieces,camera,Math.max(120,h-dockHeight),w);

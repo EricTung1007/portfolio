@@ -5,7 +5,7 @@ export const eggs:Egg[]=[
  {id:'01',name:'answer',hint:'Turn the oracle or search 0x2a in writing.',zh:'翻轉八號球，或在週刊搜尋 0x2a。',command:'cat .answer'},
  {id:'02',name:'plan',hint:'Read the author’s hidden plan.',zh:'閱讀作者的隱藏計畫。',command:'cat .plan'},
  {id:'03',name:'signature',hint:'Checksum of the public profile.',zh:'公開履歷的校驗碼。',command:'cat .sig'},
- {id:'04',name:'gravity',hint:'Change the gravity of the interface; Esc or [ reset ] restores it.',zh:'改變介面重力；Esc 或 [ 還原 ] 復原。',command:'gravity enabled / gravity moon / gravity zero / gravity reverse'},
+ {id:'04',name:'gravity',hint:'Change the gravity of the interface; Esc or [ reset ] restores it.',zh:'改變介面重力；Esc 或 [ 還原 ] 復原。',command:'gravity enabled / gravity moon / gravity space (zero) / gravity australia (aus, reverse) / gravity reset (off)'},
  {id:'05',name:'dream',hint:'Visit the constellation.',zh:'探索星圖。',command:'cat .dream'},
  {id:'06',name:'morse',hint:'Transmit a signal through the page.',zh:'透過頁面傳送訊號。',command:'morse'},
  {id:'07',name:'history',hint:'Operate a historical revision.',zh:'操作歷史版本。',command:'time travel'},

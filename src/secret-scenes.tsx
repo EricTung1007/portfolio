@@ -10,11 +10,12 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
  const pending=useRef<Scene|null>(null),running=useRef(false),route=useRef(view);route.current=view;
  const frame=useRef(0),priorFocus=useRef<HTMLElement|null>(null);
  useEffect(()=>{
-  const activate=(e:Event)=>{
+  let deferred:Scene|null=null;
+ const activate=(e:Event)=>{
    const mode=(e as CustomEvent<string>).detail;
    if(running.current||pending.current)return;
    if(mode!=='billiards'&&mode!=='disassemble')return;
-   if(document.documentElement.dataset.gravity)window.dispatchEvent(new Event('portfolio-gravity-reset'));
+   if(document.documentElement.dataset.gravity){deferred=mode;window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
    pending.current=mode;priorFocus.current=document.activeElement as HTMLElement|null;
    // On touch devices, close the terminal keyboard before measuring the game viewport.
    if(priorFocus.current?.matches('input,textarea,[contenteditable]'))priorFocus.current.blur();
@@ -30,7 +31,8 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
     }frame.current=requestAnimationFrame(locate);
    };frame.current=requestAnimationFrame(locate);
   };
-  const cancelPending=(e:KeyboardEvent)=>{if(e.key==='Escape'&&pending.current){cancelAnimationFrame(frame.current);pending.current=null;priorFocus.current?.blur();}};window.addEventListener('keydown',cancelPending,true);window.addEventListener('portfolio-scene',activate);return()=>{window.removeEventListener('portfolio-scene',activate);window.removeEventListener('keydown',cancelPending,true);cancelAnimationFrame(frame.current);};
+  const resume=()=>{const next=deferred;deferred=null;if(next)activate(new CustomEvent('portfolio-scene',{detail:next}));};window.addEventListener('portfolio-gravity-restored',resume);
+  const cancelPending=(e:KeyboardEvent)=>{if(e.key==='Escape')deferred=null;if(e.key==='Escape'&&pending.current){cancelAnimationFrame(frame.current);pending.current=null;priorFocus.current?.blur();}};window.addEventListener('keydown',cancelPending,true);window.addEventListener('portfolio-scene',activate);return()=>{window.removeEventListener('portfolio-scene',activate);window.removeEventListener('portfolio-gravity-restored',resume);window.removeEventListener('keydown',cancelPending,true);cancelAnimationFrame(frame.current);};
  },[]);
  useEffect(()=>{
   if(!scene)return;const root=document.getElementById('root');const old=document.body.style.overflow;document.body.style.overflow='hidden';document.documentElement.dataset.secretScene=scene;root?.setAttribute('inert','');

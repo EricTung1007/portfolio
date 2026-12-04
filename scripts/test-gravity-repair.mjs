@@ -43,6 +43,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   assert.equal(await author.evaluate(el=>getComputedStyle(el).color),await page.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--ink').trim().startsWith('#')?(()=>{const c=document.createElement('span');c.style.color='var(--ink)';document.body.append(c);const v=getComputedStyle(c).color;c.remove();return v;})():getComputedStyle(el).color));
   await page.waitForFunction(()=>document.querySelector('.gravity-repair-cursor[data-phase=drag]'));
   await page.screenshot({path:'artifacts/ui/gravity-repair-'+name+'.png'});
+  await run('cat .dream');
   await world.waitFor({state:'detached',timeout:12000});
   const record=await page.evaluate(()=>({...window.repairRecord,phases:[...window.repairRecord.phases]}));
   assert(record.phases.includes('seek')&&record.phases.includes('drag')&&record.phases.includes('drop'),'agents seek, drag, place');
@@ -50,6 +51,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   assert.equal(await page.locator('.gravity-repair-cursor').count(),0);
   assert(await input.evaluate(el=>el===window.originalShell),'shell survives repair');
   assert.notEqual(await footer.evaluate(el=>getComputedStyle(el).position),'fixed');
+  await footer.locator('.shell-response a[href="#/writing/.dream"]').waitFor();assert.match(await footer.locator('.shell-response').innerText(),/cat \.dream/);
   assert.notEqual(await page.locator('html').evaluate(el=>el.style.overflow),'hidden');
   await page.emulateMedia({reducedMotion:'reduce'});
   await run('gravity zero');await world.waitFor();await run('gravity off');await world.waitFor({state:'detached'});assert.equal(await page.locator('.gravity-repair-cursor').count(),0);

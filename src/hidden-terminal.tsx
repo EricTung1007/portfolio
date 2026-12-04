@@ -4,11 +4,14 @@ import {discover} from './visitor-memory.js';
 import {shellCommand,applyShellEffect,type ShellResult} from './easter-eggs.js';
 
 export function FooterPrompt({lang}:{lang:'en'|'zh'}){
- const [cwd,setCwd]=useState('~');const [input,setInput]=useState(''),[output,setOutput]=useState<ShellResult|null>(null);
+ const [cwd,setCwd]=useState('~'),cwdRef=useRef('~');const [input,setInput]=useState(''),[output,setOutput]=useState<ShellResult|null>(null);
  const [focused,setFocused]=useState(false),[selection,setSelection]=useState({start:0,end:0});
  const transcriptRef=useRef<HTMLDivElement>(null),field=useRef<HTMLInputElement>(null),form=useRef<HTMLFormElement>(null),caret=useRef<HTMLSpanElement>(null),mirror=useRef<HTMLSpanElement>(null);
  const zh=lang==='zh',commands=useRef<string[]>([]),historyIndex=useRef(0),draft=useRef('');
- const [transcript,setTranscript]=useState<{command:string;result:ShellResult|null;cwd:string}[]>([]);
+ type Entry={command:string;result:ShellResult|null;cwd:string};
+ const [transcript,setTranscript]=useState<Entry[]>([]),[frozen,setFrozen]=useState<Entry[]|null>(null),[repairing,setRepairing]=useState(false);
+ const entries=useRef(transcript);entries.current=transcript;const queue=useRef<string[]>([]),executeRef=useRef<(cmd:string)=>void>(()=>{});
+ useEffect(()=>{const start=()=>setFrozen(entries.current.slice()),repair=()=>setRepairing(true),restored=()=>{setFrozen(null);setRepairing(false);const pending=queue.current.splice(0);for(const cmd of pending)executeRef.current(cmd);};window.addEventListener('portfolio-gravity-started',start);window.addEventListener('portfolio-gravity-repairing',repair);window.addEventListener('portfolio-gravity-restored',restored);return()=>{window.removeEventListener('portfolio-gravity-started',start);window.removeEventListener('portfolio-gravity-repairing',repair);window.removeEventListener('portfolio-gravity-restored',restored);};},[]);
  const syncSelection=()=>{const el=field.current;if(el)setSelection({start:el.selectionStart??el.value.length,end:el.selectionEnd??el.value.length});};
  // The original prompt is always the input. No expanding panel or second cursor.
  const focus=()=>field.current?.focus({preventScroll:true});
@@ -19,29 +22,37 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
  },[input,selection.start]);
  const replaceInput=(value:string)=>{setInput(value);setSelection({start:value.length,end:value.length});requestAnimationFrame(()=>{field.current?.setSelectionRange(value.length,value.length);syncSelection();});};
  const clear=()=>{setInput('');setSelection({start:0,end:0});setOutput(null);setTranscript([]);historyIndex.current=commands.current.length;draft.current='';};
- return <section className="footer-terminal" data-has-output={Boolean(transcript.length||output)} data-focused={focused}>
-  <form ref={form} className="hidden-shell" onSubmit={e=>{
-   e.preventDefault();if(e.nativeEvent instanceof KeyboardEvent&&e.nativeEvent.isComposing)return;if(!input.trim())return;
-   const cmd=input.trim();commands.current.push(cmd);historyIndex.current=commands.current.length;draft.current='';
-   const result=shellCommand(input,lang,false,performance.now(),new Date(),cwd);if(result?.cwd)setCwd(result.cwd);replaceInput('');setOutput(null);
-   if(result?.action==='exit'){clear();setCwd('~');field.current?.blur();return;}
+ const status=(message:string)=>window.dispatchEvent(new CustomEvent('portfolio-gravity-output',{detail:message}));
+ const execute=(cmd:string)=>{
+   const active=Boolean(document.documentElement.dataset.gravity),dir=cwdRef.current;
+   const result=shellCommand(cmd,lang,false,performance.now(),new Date(),dir);
+   if(result?.cwd){cwdRef.current=result.cwd;setCwd(result.cwd);}
+   if(result?.action==='exit'){clear();cwdRef.current='~';setCwd('~');field.current?.blur();return;}
    const gravityAction=['gravity','moon','zero','reverse','gravity-reset'].includes(result?.action??'');
    if(applyShellEffect(result?.action)){if(gravityAction&&matchMedia('(pointer: coarse)').matches)field.current?.blur();return;}
-   if(result?.action==='clear'){if(!document.documentElement.dataset.gravity)setTranscript([]);else setOutput(null);}else if(!document.documentElement.dataset.gravity)setTranscript(v=>[...v.slice(-24),{command:cmd,result,cwd}]);
-   if(document.documentElement.dataset.gravity&&result?.text)window.dispatchEvent(new CustomEvent('portfolio-gravity-output',{detail:result.text}));
-   // Keep the next prompt visible after long output without moving the document on every keystroke.
-   requestAnimationFrame(()=>{if(document.documentElement.dataset.gravity){const pane=transcriptRef.current;if(pane)pane.scrollTop=pane.scrollHeight;}else field.current?.scrollIntoView({block:'nearest',behavior:'instant'});});
+   if(result?.action==='clear')setTranscript([]);else setTranscript(v=>[...v.slice(-99),{command:cmd,result,cwd:dir}]);
+   if(active){status(result?.text??'');if(result?.href)window.dispatchEvent(new Event('portfolio-gravity-restore'));}
+   else requestAnimationFrame(()=>field.current?.scrollIntoView({block:'nearest',behavior:'instant'}));
+ };
+ executeRef.current=execute;
+ const visibleEntries=frozen??transcript;
+ return <section className="footer-terminal" data-has-output={Boolean(visibleEntries.length||output&&!frozen)} data-focused={focused} data-repairing={repairing}>
+  <form ref={form} className="hidden-shell" onSubmit={e=>{
+   e.preventDefault();if(e.nativeEvent instanceof KeyboardEvent&&e.nativeEvent.isComposing)return;if(!input.trim())return;
+   const cmd=input.trim();commands.current.push(cmd);historyIndex.current=commands.current.length;draft.current='';replaceInput('');setOutput(null);
+   if('gravityLeave' in document.documentElement.dataset){queue.current.push(cmd);status(lang==='zh'?'已排入佇列；重組後執行':'Queued until reassembly completes');return;}
+   execute(cmd);
   }} onKeyDown={e=>{
    if(e.nativeEvent.isComposing||e.target!==field.current)return;
    if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const h=commands.current;if(historyIndex.current===h.length)draft.current=input;historyIndex.current=Math.max(0,Math.min(h.length,historyIndex.current+(e.key==='ArrowUp'?-1:1)));replaceInput(h[historyIndex.current]??draft.current);return;}
-   if(e.key==='Tab'&&!e.shiftKey&&input){const matches=completeShell(input,cwd,lang);if(matches.length){e.preventDefault();const prefix=matches.reduce((a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(0,i);});replaceInput(prefix);if(matches.length>1)setOutput({text:matches.join('  ')});return;}}
+   if(e.key==='Tab'&&!e.shiftKey&&input){const matches=completeShell(input,cwd,lang);if(matches.length){e.preventDefault();const prefix=matches.reduce((a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(0,i);});replaceInput(prefix);if(matches.length>1){const message=matches.join('  ');if(frozen)status(message);else setOutput({text:message});}return;}}
    if(e.key==='Escape'&&!document.documentElement.dataset.gravity){e.preventDefault();field.current?.blur();}
-   if(e.key.toLowerCase()==='r'&&e.ctrlKey&&!e.metaKey){e.preventDefault();const query=input.trim(),match=[...commands.current].reverse().find(c=>c.includes(query));if(match)replaceInput(match);else setOutput({text:zh?'找不到歷史指令':'No matching history'});return;}
-   if(e.key.toLowerCase()==='l'&&e.ctrlKey&&!e.metaKey){e.preventDefault();setTranscript([]);setOutput(null);}
+   if(e.key.toLowerCase()==='r'&&e.ctrlKey&&!e.metaKey){e.preventDefault();const query=input.trim(),match=[...commands.current].reverse().find(c=>c.includes(query));if(match)replaceInput(match);else if(frozen)status(zh?'找不到歷史指令':'No matching history');else setOutput({text:zh?'找不到歷史指令':'No matching history'});return;}
+   if(e.key.toLowerCase()==='l'&&e.ctrlKey&&!e.metaKey){e.preventDefault();setTranscript([]);setOutput(null);if(frozen)status(zh?'已清除輸出':'Output cleared');}
    if(e.key.toLowerCase()==='c'&&e.ctrlKey&&!e.metaKey&&selection.start===selection.end){e.preventDefault();setTranscript(v=>[...v.slice(-24),{command:input+'^C',result:null,cwd}]);replaceInput('');setOutput(null);}
   }}>
-   <div ref={transcriptRef} className="gravity-transcript">{transcript.map((entry,i)=><section key={i} className={i===transcript.length-1&&!output?'shell-response':'shell-history-entry'}><pre className="shell-command">{'eric@local:'+entry.cwd+'$ '+entry.command}</pre>{entry.result?.text&&<pre>{entry.result.text}</pre>}{entry.result?.href&&<a href={entry.result.href}>{entry.result.label} ↗</a>}</section>)}
-   {output&&<section className="shell-response" role="status"><pre>{output.text}</pre>{output.href&&<a href={output.href}>{output.label} ↗</a>}</section>}
+   <div ref={transcriptRef} className="gravity-transcript">{visibleEntries.map((entry,i)=><section key={i} className={i===visibleEntries.length-1&&(!output||frozen)?'shell-response':'shell-history-entry'}><pre className="shell-command">{'eric@local:'+entry.cwd+'$ '+entry.command}</pre>{entry.result?.text&&<pre>{entry.result.text}</pre>}{entry.result?.href&&<a href={entry.result.href}>{entry.result.label} ↗</a>}</section>)}
+   {output&&!frozen&&<section className="shell-response" role="status"><pre>{output.text}</pre>{output.href&&<a href={output.href}>{output.label} ↗</a>}</section>}
    </div><label className="footer-prompt" onClick={focus}>
     <span className="shell-prompt-name" aria-hidden="true">{'eric@local:'+cwd+'$'}</span>
     <span className="shell-input-line">

@@ -43,6 +43,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
 }
 export function VisitMemory({lang,view}:{lang:Lang;view:string}){
  const [prior]=useState(lastVisit),[open,setOpen]=useState(()=>!!lastVisit()),route=useRef(view);route.current=view;
+ useEffect(()=>{const clear=()=>setOpen(false);window.addEventListener('portfolio-memory-cleared',clear);return()=>window.removeEventListener('portfolio-memory-cleared',clear);},[]);
  const zh=lang==='zh',url=compareVisit(__BUILD_COMMIT__);
  useEffect(()=>{let timer=0;const save=()=>saveVisit(route.current,scrollY,__BUILD_COMMIT__);const scroll=()=>{clearTimeout(timer);timer=window.setTimeout(save,300);};const visibility=()=>{if(document.hidden)save();};window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',visibility);save();return()=>{clearTimeout(timer);window.removeEventListener('scroll',scroll);window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',visibility);};},[]);
  useEffect(()=>{const id=requestAnimationFrame(()=>saveVisit(view,scrollY,__BUILD_COMMIT__));if(view.startsWith('post:.'))discover(view.slice(6)==='answer'?'answer':view.slice(6));if(view.startsWith('missing:'))discover('not-found');return()=>cancelAnimationFrame(id);},[view]);

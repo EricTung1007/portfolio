@@ -2,8 +2,9 @@ import {resolvePath} from './shell-paths.js';
 import {virtualCommand} from './virtual-shell.js';
 import {discover} from './visitor-memory.js';
 import {knowledge} from './data.js';
+import {moonPhase,MOON_NAMES} from './hidden-helpers.js';
 import {deviceFilename} from './platform-filename.js';
-import {ORACLE_ANSWERS,randomAnswerIndex} from './ball-behavior.js';
+import {ORACLE_ANSWERS,shellReading} from './ball-behavior.js';
 type Lang='en'|'zh';
 export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument';cwd?:string;href?:string;label?:string};
 export function publicChecksum(){
@@ -18,11 +19,11 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  const t=(en:string,cn:string)=>zh?cn:en;
  // The AI's factual questions are not a shell. Only exact, distinctive commands
  // or an explicit shell prompt are intercepted there.
- if(chat&&!explicit&&!['ls -a','man portfolio','cat .answer','cat .plan','cat .sig','fortune','uptime','pwd','tree','42','0x2a','gravity enabled','gravity on','gravity moon','gravity zero','cat .gravity','uname','cat .history','cat .dream','time travel','reverse gravity','gravity reverse','cat .morse','morse','sudo','billiards','billiards --8ball','pool','disassemble','disassemble 8ball','git blame','git diff --since-last-visit','ls .eggs','sbar','instrument'].includes(q))return null;
+ if(chat&&!explicit&&!['ls -a','man portfolio','cat .answer','cat .plan','cat .sig','fortune','uptime','pwd','tree','42','0x2a','gravity enabled','gravity on','gravity moon','gravity zero','cat .gravity','uname','cat .history','cat .dream','time travel','reverse gravity','gravity reverse','cat .morse','morse','sudo','billiards','billiards --8ball','pool','disassemble','disassemble 8ball','git blame','git diff --since-last-visit','ls .eggs','sbar','instrument','moon','forget','forget --confirm'].includes(q))return null;
  const virtual=virtualCommand(input,lang,cwd);if(virtual)return virtual;
  const names:Record<string,string>={'cat .plan':'plan','cat .sig':'signature','cat .gravity':'gravity','cat .morse':'morse','morse':'morse','sudo':'sudo','uname':'platform'};if(names[q])discover(names[q]);
  switch(q){
- case 'help':case 'man portfolio':return {text:'whoami  pwd  ls  tree  uptime  date  fortune\nls -a  cat <file>  clear  exit\nls .eggs  cat .eggs/ID  [spoilers gated]\ncat experience | grep AI | wc -l'};
+ case 'help':case 'man portfolio':return {text:'whoami  pwd  cd  ls  tree  uptime  date  fortune\nls -a  cat <file>  grep  wc -l  diff  clear  exit\nls .eggs  cat .eggs/ID  [spoilers gated]\ncat experience | grep AI | wc -l'};
  case 'whoami':return {text:knowledge.profile.name+'\n'+knowledge.profile.tagline};
  case 'pwd':return {text:'~/work'};
  case 'ls':return {text:'projects/  experience/  research/  weekly/  CV.pdf'};
@@ -38,10 +39,11 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  case 'reverse gravity':case 'gravity reverse':return {text:'g = -9.81',action:'reverse'};
  case 'cat .dream':return {text:'* . * . *\n./.dream',href:'#/writing/.dream',label:'.dream'};
  case 'time travel':case 'cat .history':return {text:'git log --oneline',href:'#/writing/.history',label:'.history'};
- case 'cat .morse':case 'morse':return {text:'···−−−···  /  ·−·−·−\n.... . .-.. .-.. ---',action:'morse'};
+ case 'cat .morse':case 'morse':return {text:'.... . .-.. .-.. --- / transmitting HELLO',action:'morse'};
  case 'sudo':return {text:'You are already free.'};
  case 'uname':return {text:deviceFilename()};
- case 'fortune':return {text:ORACLE_ANSWERS[randomAnswerIndex()][zh?1:0]};
+ case 'fortune':{const i=shellReading();if(ORACLE_ANSWERS[i][0]==='42')discover('answer');return {text:ORACLE_ANSWERS[i][zh?1:0]};}
+ case 'moon':{const m=moonPhase(now);discover('moon');return {text:MOON_NAMES[lang][m.index]+' · '+Math.round(m.illumination*100)+'%'};}
  case 'date':return {text:now.toLocaleString(zh?'zh-TW':'en-GB',{dateStyle:'medium',timeStyle:'medium'})};
  case 'uptime':{const seconds=Math.max(0,Math.floor(elapsed/1000));return {text:t('page session','本頁工作階段')+' '+Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m '+seconds%60+'s'};}
  case 'clear':return {text:'',action:'clear'};

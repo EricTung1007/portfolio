@@ -158,7 +158,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
   let saved='';
   const change=()=>{
    if(document.hidden){discover('tab');saved=document.title;document.title=t(live.current.lang,'ceci n’est pas un portfolio','這不是一個作品集');}
-   else if(saved){document.title=saved;saved='';}
+   else if(saved){document.title=document.documentElement.dataset.visibleTitle||saved;saved='';}
   };
   document.addEventListener('visibilitychange',change);
   return()=>{document.removeEventListener('visibilitychange',change);if(saved)document.title=saved;};

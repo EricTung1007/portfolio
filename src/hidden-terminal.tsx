@@ -32,10 +32,10 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
   }} onKeyDown={e=>{
    if(e.nativeEvent.isComposing||e.target!==field.current)return;
    if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const h=commands.current;if(historyIndex.current===h.length)draft.current=input;historyIndex.current=Math.max(0,Math.min(h.length,historyIndex.current+(e.key==='ArrowUp'?-1:1)));replaceInput(h[historyIndex.current]??draft.current);return;}
-   if(e.key==='Tab'&&!e.shiftKey&&input){const matches=completeShell(input,cwd);if(matches.length){e.preventDefault();const prefix=matches.reduce((a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(0,i);});replaceInput(prefix);if(matches.length>1)setOutput({text:matches.join('  ')});return;}}
+   if(e.key==='Tab'&&!e.shiftKey&&input){const matches=completeShell(input,cwd,lang);if(matches.length){e.preventDefault();const prefix=matches.reduce((a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(0,i);});replaceInput(prefix);if(matches.length>1)setOutput({text:matches.join('  ')});return;}}
    if(e.key==='Escape'&&!document.documentElement.dataset.gravity){e.preventDefault();field.current?.blur();}
    if(e.key.toLowerCase()==='r'&&e.ctrlKey&&!e.metaKey){e.preventDefault();const query=input.trim(),match=[...commands.current].reverse().find(c=>c.includes(query));if(match)replaceInput(match);else setOutput({text:zh?'找不到歷史指令':'No matching history'});return;}
-   if(e.key.toLowerCase()==='l'&&e.ctrlKey&&!e.metaKey){e.preventDefault();clear();}
+   if(e.key.toLowerCase()==='l'&&e.ctrlKey&&!e.metaKey){e.preventDefault();setTranscript([]);setOutput(null);}
    if(e.key.toLowerCase()==='c'&&e.ctrlKey&&!e.metaKey&&selection.start===selection.end){e.preventDefault();setTranscript(v=>[...v.slice(-24),{command:input+'^C',result:null,cwd}]);replaceInput('');setOutput(null);}
   }}>
    {transcript.map((entry,i)=><section key={i} className={i===transcript.length-1&&!output?'shell-response':'shell-history-entry'}><pre className="shell-command">{'eric@local:'+entry.cwd+'$ '+entry.command}</pre>{entry.result?.text&&<pre>{entry.result.text}</pre>}{entry.result?.href&&<a href={entry.result.href}>{entry.result.label} ↗</a>}</section>)}

@@ -1,3 +1,4 @@
+import {resolvePath} from './shell-paths.js';
 import {virtualCommand} from './virtual-shell.js';
 import {discover} from './visitor-memory.js';
 import {knowledge} from './data.js';
@@ -11,7 +12,8 @@ export function publicChecksum(){
  return (h>>>0).toString(16).padStart(8,'0');
 }
 export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performance.now(),now=new Date(),cwd='~'):ShellResult|null{
- const q=input.trim().replace(/^\$\s+/,'').replace(/\s+/g,' ').toLowerCase(),zh=lang==='zh';
+ let q=input.trim().replace(/^\$\s+/,'').replace(/\s+/g,' ').toLowerCase();const zh=lang==='zh';
+ const path=q.match(/^cat (\S+)$/);if(path){const candidate=resolvePath(path[1],cwd);if(/^~\/\.(answer|plan|sig|gravity|dream|morse|history)$/.test(candidate))q='cat '+candidate.slice(2);}
  const explicit=/^\$\s/.test(input.trim());
  const t=(en:string,cn:string)=>zh?cn:en;
  // The AI's factual questions are not a shell. Only exact, distinctive commands

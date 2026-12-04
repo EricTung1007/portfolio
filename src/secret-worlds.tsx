@@ -13,10 +13,10 @@ export function Dream({lang}:{lang:'en'|'zh'}){
  const [selected,setSelected]=useState<number|null>(null);
  const active=selected===null?null:stars[selected];
  return <main className="shell writing reading dream-page"><a className="prompt" href="#/weekly">&lt;- cd weekly</a><h1>.dream</h1>
- <div className="dream-field" onPointerLeave={()=>setSelected(null)}>
+ <div className="dream-field" onPointerLeave={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}}>
  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{edges.map(([a,b])=><line key={a+':'+b} x1={stars[a].x} y1={stars[a].y} x2={stars[b].x} y2={stars[b].y} className={selected===a||selected===b?'lit':''}/>)}</svg>
- {stars.map((s,i)=><a key={s.name} href={s.href} style={{left:s.x+'%',top:s.y+'%'}} className={'dream-star'+(selected===i?' lit':'')} aria-label={lang==='zh'?s.zh:s.name} onPointerEnter={()=>setSelected(i)} onFocus={()=>setSelected(i)} onBlur={()=>setSelected(null)}>{s.g}</a>)}
- <span className="dream-coordinate">{active?(lang==='zh'?active.zh:active.name):' . . . '}</span></div>
+ {stars.map((s,i)=><a key={s.name} href={s.href} style={{left:s.x+'%',top:s.y+'%'}} className={'dream-star'+(selected===i?' lit':'')} aria-label={lang==='zh'?s.zh:s.name} onPointerEnter={e=>{if(e.pointerType==='mouse')setSelected(i);}} onFocus={()=>{if(!matchMedia('(pointer:coarse)').matches)setSelected(i);}} onBlur={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}} onClick={e=>{if(matchMedia('(pointer:coarse)').matches&&selected!==i){e.preventDefault();setSelected(i);}}>{s.g}</a>)}
+ <span className="dream-coordinate">{active?(lang==='zh'?active.zh:active.name)+(matchMedia('(pointer:coarse)').matches?' · '+(lang==='zh'?'再點一次開啟':'tap again to open'):''):' . . . '}</span></div>
  </main>;
 }
 const history=[
@@ -32,6 +32,7 @@ export function HistoryArchive({lang}:{lang:'en'|'zh'}){
  const snapshot=manifest?.[v.sha],url=snapshot?.available?import.meta.env.BASE_URL+'archive/'+v.sha+'/index.html':null;
  return <main className="shell writing reading archive-page"><a className="prompt" href="#/weekly">&lt;- cd weekly</a><h1>git log</h1>
  <input type="range" min={0} max={history.length-1} step={1} value={i} onChange={e=>setI(Number(e.target.value))} aria-label={lang==='zh'?'歷史版本':'Historical revision'}/>
+ <nav className="history-ticks" aria-label={lang==='zh'?'版本刻度':'Revision stops'}>{history.map((item,index)=><button key={item.sha} aria-pressed={index===i} onClick={()=>setI(index)}>{String(index+1).padStart(2,'0')} · {item.date.slice(5)}</button>)}</nav>
  <div className="archive-revision"><time dateTime={v.date}>{v.date}</time><h2>{lang==='zh'?v.zh:v.en}</h2><code>{v.sha.slice(0,12)}</code>
  <a href={'https://github.com/EricTung1007/portfolio/tree/'+v.sha} target="_blank" rel="noopener noreferrer">{lang==='zh'?'歷史原始碼':'Source snapshot'} ↗</a><a href={'https://github.com/EricTung1007/portfolio/commit/'+v.sha} target="_blank" rel="noopener noreferrer">git show ↗</a></div>
  <section className="history-preview"><div className="history-preview-toolbar"><span>{lang==='zh'?'歷史實際建置，內容不代表現況。':'Historical build · not current profile information.'}</span>{url&&<a href={url} target="_blank" rel="noopener noreferrer">{lang==='zh'?'開啟完整版本':'Open full revision'} ↗</a>}</div>
@@ -39,10 +40,13 @@ export function HistoryArchive({lang}:{lang:'en'|'zh'}){
  </main>;
 }
 export function MorseSignal(){
- const timer=useRef(0);
+ const timer=useRef(0),[signal,setSignal]=useState<{text:string;index:number}|null>(null);
+ const clear=()=>{clearTimeout(timer.current);setSignal(null);delete document.documentElement.dataset.morse;};
  useEffect(()=>{
-  const clear=()=>{clearTimeout(timer.current);delete document.documentElement.dataset.morse;};
-  const signal=()=>{clear();const units=[1,1,1,1,1,3,3,1,3,1,3,3,1,1,1,1,1,7];let i=0;const next=()=>{if(i>=units.length){clear();return;}document.documentElement.dataset.morse=i%2===0?'on':'off';timer.current=window.setTimeout(next,units[i++]*140);};if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;next();};
-  window.addEventListener('portfolio-morse',signal);return()=>{clear();window.removeEventListener('portfolio-morse',signal);};
- },[]);return null;
+  const play=()=>{clear();const code='.... . .-.. .-.. ---',units:{on:boolean;duration:number;index:number}[]=[];
+   for(let i=0;i<code.length;i++){const c=code[i];if(c===' '){units.push({on:false,duration:2,index:i});continue;}units.push({on:true,duration:c==='.'?1:3,index:i},{on:false,duration:1,index:i});}
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches){setSignal({text:code,index:code.length});timer.current=window.setTimeout(clear,6000);return;}
+   let i=0;const next=()=>{if(i>=units.length){delete document.documentElement.dataset.morse;setSignal({text:code,index:code.length});timer.current=window.setTimeout(clear,4000);return;}const u=units[i++];document.documentElement.dataset.morse=u.on?'on':'off';setSignal({text:code,index:u.index});timer.current=window.setTimeout(next,u.duration*200);};next();};
+  window.addEventListener('portfolio-morse',play);const key=(e:KeyboardEvent)=>{if(e.key==='Escape')clear();};window.addEventListener('keydown',key);return()=>{clearTimeout(timer.current);delete document.documentElement.dataset.morse;window.removeEventListener('portfolio-morse',play);window.removeEventListener('keydown',key);};
+ },[]);return signal?<aside className="morse-readout" aria-label="Morse signal"><span>{signal.text.slice(0,signal.index)}</span><strong>{signal.text[signal.index]??' / HELLO'}</strong><span className="muted">{signal.text.slice(signal.index+1)}</span><button onClick={clear} aria-label="Stop signal">[x]</button></aside>:null;
 }

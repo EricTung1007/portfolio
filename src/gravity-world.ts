@@ -99,7 +99,7 @@ export function startGravity(mode:GravityMode,reset:()=>void){
  if(mode==='zero'){const holder=document.createElement('div');holder.className='gravity-orbit';layer.append(holder);orbitRoot=createRoot(holder);orbitRoot.render(createElement(EightBall,{lang:zh?'zh':'en',orbital:true}));}
  const g=mode==='moon'?260:mode==='zero'?0:mode==='reverse'?-1500:1500;
  let frame=0,last=0,acc=0,elapsed=0,leaving=false,disposed=false,gy=g,gx=0,tiltOn=false,onTilt:((e:DeviceOrientationEvent)=>void)|null=null,tiltTimeout=0;
- let camera=clamp(scroll0,0,maxCamera),targetCamera=g>0?maxCamera:g<0?0:camera,follow=!!g;
+ let camera=clamp(scroll0,0,maxCamera),targetCamera=camera,follow=!!g;
  const tracked=pieces.filter(p=>p.y>=scroll0&&p.y+p.h<=scroll0+h).sort((a,b)=>Math.abs(a.y-scroll0-h*.45)-Math.abs(b.y-scroll0-h*.45))[0];const rendered=new WeakMap<Piece,string>();
  let drag:{p:Piece|null;id:number;x:number;y:number;t:number;vx:number;vy:number}|null=null;
  const draw=()=>{
@@ -110,13 +110,13 @@ export function startGravity(mode:GravityMode,reset:()=>void){
   }
   layer.dataset.rotated=String(rotated);layer.dataset.visiblePieces=String(visible);layer.dataset.camera=camera.toFixed(1);
  };
- if(reduced&&g){camera=targetCamera;const steps=Math.min(1200,Math.ceil((Math.sqrt(2*worldH/Math.abs(g))+2.5)*120));for(let i=0;i<steps;i++)sim.step(1/120,g);}
+ if(reduced&&g){camera=targetCamera=g>0?maxCamera:0;const steps=Math.min(1200,Math.ceil((Math.sqrt(2*worldH/Math.abs(g))+2.5)*120));for(let i=0;i<steps;i++)sim.step(1/120,g);}
  draw();
  function tick(now:number){
   if(document.hidden){last=0;acc=0;frame=requestAnimationFrame(tick);return;}
   const dt=last?Math.min(.05,(now-last)/1000):0;last=now;acc+=dt;elapsed+=dt;
   while(acc>=1/120){sim.step(1/120,gy,gx);acc-=1/120;}
-  if(follow&&!drag){if(tracked&&!reduced&&!tiltOn){const y=clamp(tracked.y-h*.45,0,maxCamera);targetCamera=g>0?Math.min(maxCamera,Math.max(targetCamera===maxCamera?scroll0:targetCamera,y)):g<0?Math.max(0,Math.min(targetCamera===0?scroll0:targetCamera,y)):targetCamera;if(Math.abs(tracked.vy)<15&&Math.abs(tracked.omega??0)<.1&&elapsed>Math.sqrt(2*worldH/Math.max(1,Math.abs(g)))+2)targetCamera=g>0?maxCamera:0;}camera+=(targetCamera-camera)*(1-Math.exp(-dt*3.3));if(Math.abs(targetCamera-camera)<.5)camera=targetCamera;}
+  if(follow&&!drag){if(tracked&&!reduced&&!tiltOn){const y=clamp(tracked.y-h*.45,0,maxCamera);targetCamera=elapsed>Math.sqrt(2*worldH/Math.max(1,Math.abs(g)))+3?(g>0?maxCamera:0):g>0?Math.max(targetCamera,y):g<0?Math.min(targetCamera,y):targetCamera;if(Math.abs(tracked.vy)<15&&Math.abs(tracked.omega??0)<.1&&elapsed>Math.sqrt(2*worldH/Math.max(1,Math.abs(g)))+2)targetCamera=g>0?maxCamera:0;}camera+=(targetCamera-camera)*(1-Math.exp(-dt*3.3));if(Math.abs(targetCamera-camera)<.5)camera=targetCamera;}
   draw();frame=requestAnimationFrame(tick);
  }
  frame=requestAnimationFrame(tick);

@@ -86,9 +86,9 @@ export function NotFound({lang,path}:{lang:Lang;path:string}){
 
 /* 2, 10, 7. Footer details: night line, calendar lines, build info. */
 export function FooterDetails({lang}:{lang:Lang}){
- const [open,setOpen]=useState(false),[info,setInfo]=useState('');
- const now=new Date(),lines:string[]=[];
- useEffect(()=>{if(isNight(now))discover('night');if(isNursesDay(now)||magritteDay(now))discover('calendar');},[]);
+ const [open,setOpen]=useState(false),[info,setInfo]=useState('');const [now,setNow]=useState(()=>new Date());const lines:string[]=[];
+ useEffect(()=>{const id=window.setInterval(()=>setNow(new Date()),60000);const wake=()=>setNow(new Date());document.addEventListener('visibilitychange',wake);return()=>{clearInterval(id);document.removeEventListener('visibilitychange',wake);};},[]);
+ useEffect(()=>{if(isNight(now))discover('night');if(isNursesDay(now)||magritteDay(now))discover('calendar');},[now]);
  if(isNight(now))lines.push(t(lang,'Still up? Night shift, or just curious? Either is fine.','還沒睡？值夜班，還是只是好奇？都好。'));
  if(isNursesDay(now))lines.push(t(lang,'May 12 is International Nurses Day.','5 月 12 日是國際護師節。'));
  const toggle=()=>{
@@ -228,12 +228,13 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
   const slug=view.slice(5);if(!slug||slug.startsWith('.'))return;
   const key='eric_read:'+slug;
   const max=()=>document.documentElement.scrollHeight-innerHeight;
+  const blocks=()=>Array.from(document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)'));let anchor:{index:number;offset:number}|null=null;try{const v=JSON.parse(localStorage.getItem(key+':anchor')??'null');if(v&&Number.isInteger(v.index)&&Number.isFinite(v.offset))anchor=v;}catch{}
   let saved=0;try{saved=parseFloat(localStorage.getItem(key)||'0')||0;}catch{/* private mode */}
   const timer=window.setTimeout(()=>{
-   if(saved>.08&&saved<.96&&scrollY<40&&max()>0){discover('resume');show({text:t(live.current.lang,'resume at ','接著讀 ')+Math.round(saved*100)+'%',action:{label:'↓',run:()=>{scrollTo({top:saved*max(),behavior:reduced()?'auto':'smooth'});setToast(null);}}},7000);}
+   if(saved>.08&&saved<.96&&scrollY<40&&max()>0){discover('resume');show({text:t(live.current.lang,'resume at ','接著讀 ')+Math.round(saved*100)+'%',action:{label:'↓',run:()=>{const block=anchor?blocks()[anchor.index]:null;scrollTo({top:block?scrollY+block.getBoundingClientRect().top+(anchor?.offset??0):saved*max(),behavior:reduced()?'auto':'smooth'});setToast(null);}}},7000);}
   },700);
   let frame=0;
-  const save=()=>{frame=0;const m=max();if(m<=0)return;const p=scrollY/m;try{if(p>=.97)localStorage.removeItem(key);else if(p>.05)localStorage.setItem(key,p.toFixed(3));}catch{/* ignore */}};
+  const save=()=>{frame=0;const m=max();if(m<=0)return;const p=scrollY/m;try{if(p>=.97){localStorage.removeItem(key);localStorage.removeItem(key+':anchor');}else if(p>.05){localStorage.setItem(key,p.toFixed(3));const list=blocks(),index=list.findIndex(b=>b.getBoundingClientRect().bottom>100);if(index>=0)localStorage.setItem(key+':anchor',JSON.stringify({index,offset:-list[index].getBoundingClientRect().top}));}}catch{/* ignore */}};
   const onScroll=()=>{if(!frame)frame=requestAnimationFrame(save);};
   addEventListener('scroll',onScroll,{passive:true});
   return()=>{clearTimeout(timer);cancelAnimationFrame(frame);removeEventListener('scroll',onScroll);};

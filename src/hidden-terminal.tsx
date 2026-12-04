@@ -41,7 +41,7 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
    {transcript.map((entry,i)=><section key={i} className={i===transcript.length-1&&!output?'shell-response':'shell-history-entry'}><pre className="shell-command">{'eric@local:'+entry.cwd+'$ '+entry.command}</pre>{entry.result?.text&&<pre>{entry.result.text}</pre>}{entry.result?.href&&<a href={entry.result.href}>{entry.result.label} ↗</a>}</section>)}
    {output&&<section className="shell-response" role="status"><pre>{output.text}</pre>{output.href&&<a href={output.href}>{output.label} ↗</a>}</section>}
    <label className="footer-prompt" onClick={focus}>
-    <span className="shell-prompt-name" aria-hidden="true" >{'eric@local:'+cwd+'
+    <span className="shell-prompt-name" aria-hidden="true">{'eric@local:'+cwd+'$'}</span>
     <span className="shell-input-line">
      <input ref={field} aria-label={zh?'本地終端機指令':'Local shell command'} value={input} onChange={e=>{setInput(e.target.value);setOutput(null);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);discover('shell');syncSelection();}} onBlur={()=>setFocused(false)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go"/>
      <span className="shell-measure" ref={mirror} aria-hidden="true"/>
@@ -60,29 +60,6 @@ export function HiddenAnswer({lang}:{lang:'en'|'zh'}){
    {Array.from({length:8},(_,i)=>{const bit=7-i,on=Boolean(value&(1<<bit));return <button key={bit} type="button" aria-label={(zh?'位元 ':'Bit ')+bit} aria-pressed={on} onClick={()=>setValue(v=>v^(1<<bit))}><small>{1<<bit}</small><span>{on?'1':'0'}</span></button>;})}
   </div>
   <p className="byte-result" aria-live="polite">DEC {value.toString().padStart(3,'0')} · HEX 0x{value.toString(16).toUpperCase().padStart(2,'0')} · BIN {value.toString(2).padStart(8,'0')} · ASCII {value>=32&&value<=126?String.fromCharCode(value):'--'}</p>
-  <p>{value===42?(zh?'二十一種答案，其中一個是宇宙的答案。':'Twenty-one possible answers. One for the universe.'):(zh?'改變一個位元，改變整個答案。':'One bit changes the answer.')}</p>
-  <a className="prompt" href="#/portfolio">{zh?'返回八號球':'./8ball'} -&gt;</a>
- </main>;
-}
-}</span>
-    <span className="shell-input-line">
-     <input ref={field} aria-label={zh?'本地終端機指令':'Local shell command'} value={input} onChange={e=>{setInput(e.target.value);setOutput(null);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);discover('shell');syncSelection();}} onBlur={()=>setFocused(false)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go"/>
-     <span className="shell-measure" ref={mirror} aria-hidden="true"/>
-     <span ref={caret} className="caret shell-underline" aria-hidden="true" hidden={focused&&selection.start!==selection.end}>_</span>
-    </span>
-   </label>
-  </form>
- </section>;
-}
-export function HiddenAnswer({lang}:{lang:'en'|'zh'}){
- const [value,setValue]=useState(42),zh=lang==='zh';
- return <main className="shell writing reading hidden-answer">
-  <a className="prompt" href="#/weekly">&lt;- {zh?'cd 週刊':'cd weekly'}</a>
-  <h1>0x{value.toString(16).toUpperCase().padStart(2,'0')}</h1>
-  <div className="byte-lattice" role="group" aria-label={zh?'八位元':'Eight-bit byte'}>
-   {Array.from({length:8},(_,i)=>{const bit=7-i,on=Boolean(value&(1<<bit));return <button key={bit} type="button" aria-label={(zh?'位元 ':'Bit ')+bit} aria-pressed={on} onClick={()=>setValue(v=>v^(1<<bit))}><small>{1<<bit}</small><span>{on?'1':'0'}</span></button>;})}
-  </div>
-  <p className="byte-result" aria-live="polite">DEC {value.toString().padStart(3,'0')} · HEX 0x{value.toString(16).toUpperCase().padStart(2,'0')}</p>
   <p>{value===42?(zh?'二十一種答案，其中一個是宇宙的答案。':'Twenty-one possible answers. One for the universe.'):(zh?'改變一個位元，改變整個答案。':'One bit changes the answer.')}</p>
   <a className="prompt" href="#/portfolio">{zh?'返回八號球':'./8ball'} -&gt;</a>
  </main>;

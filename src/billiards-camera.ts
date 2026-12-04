@@ -1,8 +1,8 @@
 import {W,H,R,POCKET} from './billiards-engine.js';
 export type Camera={scale:number;x:number;y:number;vertical:boolean};
-export function tableLayout(width:number,height:number):Camera{
+export function tableLayout(width:number,height:number,portrait?:boolean):Camera{
  // Preserve the table's 2:1 physical aspect ratio. Rotate the camera, never the match.
- const vertical=height>width*1.12;
+ const vertical=portrait??(height>width*1.12);
  const tw=vertical?H:W,th=vertical?W:H;
  const padding=Math.max(14,Math.min(28,Math.min(width,height)*.045));
  // Include all six pocket rims and the rail diamonds in the visible rectangle.

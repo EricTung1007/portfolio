@@ -83,9 +83,8 @@
 .role-reserve,.role-ink{grid-area:word;white-space:nowrap}.role-reserve{visibility:hidden}
 .role-static{color:var(--accent)}
 .role-word{color:inherit}.role-letters{color:var(--accent)}
-.role-ink[data-scrambling=true] .role-letters{opacity:.82}
+.role-ink[data-scrambling=true]{opacity:.82}
 
 /* Reserve the same article slot and profession origin for every scramble frame. */
-.role-reserve,.role-ink{display:inline-grid;grid-template-columns:2ch 8ch;column-gap:.65ch;align-items:baseline;font-family:var(--mono);justify-items:start}
-.role-article{justify-self:end}
+.role-reserve,.role-ink{display:block;font-family:var(--mono);text-align:left;justify-self:start}
 .role-letters{text-align:left}

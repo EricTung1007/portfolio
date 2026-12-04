@@ -9,8 +9,8 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C01 | Work homepage, identity, current role, projects, experience, publications, education, CV | App, data, localization | browser smoke, public CV audit |
 | C02 | English/Traditional Chinese, light/dark, platform filename, favicon | App, hidden-layer, platform-filename | localization + browser smoke |
 | C03 | Profile/eng/care/research builders; one persistent cursor per agent, sequential visible task queue, pause/resume, departure only after all assigned work | build-text, build-agents | build-agents and hidden-polish; visual pacing review |
-| C04 | Aligned portrait, repeated 180 ms afterimage after real ball use, name rewrite | profile-identity, portrait-memory | hidden-polish Chromium/WebKit |
-| C05 | English identity negation, aligned ENGINEER/NURSE scramble | role-scramble, profile-identity | pure checks + hidden-polish |
+| C04 | Aligned portrait, repeated 180 ms afterimage after real ball use, explicit reversible covered portrait and name rewrite | profile-identity, portrait-memory | hidden-polish Chromium/WebKit |
+| C05 | English identity negation; full `a NURSE` / `an ENGINEER` phrase scramble, fixed phrase origin | role-scramble, profile-identity | pure checks + hidden-polish |
 | C06 | Real ray-cast ASCII eight ball, drag, keyboard, inertia, resize, oracle and A/B roll | eight-ball, ball-behavior, ball-state | ball behavior + smoke; shared state across 2D/3D remains bounded |
 | C23 | Centered persistent eight ball, single-column shared stage, AI transcript depth, tilted scroll rotation, foreground protection and cross-route continuity | persistent-ball, ball-scroll, eight-ball | pure quaternion checks and persistent-ball Chromium/WebKit; visual review pending |
 | C07 | Global cursor trace, fall under gravity, fade and protection of readable content | cursor-trace, trace-field, trace-motion, trace-protection | unit + gravity zoom; inspect orbit/scene overlap |
@@ -41,7 +41,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | 05 | dream | `cat .dream`; seven linked stars, explored edges | secret-worlds; smoke |
 | 06 | morse | `morse`, `cat .morse`; real HELLO timing, pause/background/stop/reduced | secret-worlds; polish |
 | 07 | history | `time travel`, `cat .history`; real historical builds and revision scroll | C20 |
-| 08 | portrait | real ball interaction then return; double-click/tap or Enter rewrites identity | C04-C05 |
+| 08 | portrait | real ball interaction then return; double-click/tap or Enter toggles the covered portrait and rewrites identity | C04-C05 |
 | 09 | handover | `sbar` / type sbar; structured handover dialog | hidden-layer; polish |
 | 10 | instrument | `instrument` / hold d over ball; quaternion/angular metrics | hidden-layer/eight-ball; smoke |
 | 11 | platform | triple-click brand / `uname`; browser-reported platform vs inferred suffix | hidden-layer/platform-filename; smoke |

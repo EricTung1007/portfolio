@@ -1,3 +1,4 @@
+import {identity} from './ball-geometry.js';
 import {captureSceneAssembly} from './route-assembly.js';
 import {protectedRects} from './trace-protection.js';
 import {canvasBallState} from './ball-state.js';
@@ -102,7 +103,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    // the very same continuous orientation, ending on an upright front eight.
    const spinT=poolPoseProgress(elapsed),returnQ=poolTransitionPose(elapsed,destination.q);
    const projectedSphere=!!(transitioning&&original?.surface&&returnCtx);
-   const returnMix=projectedSphere?smooth((.82-elapsed)/.19):0;
+   const returnMix=projectedSphere&&(elapsed<=.48||focus.radius>=10)?1:0;
    const holder=source?.closest<HTMLElement>('.persistent-ball'),destinationOpacity=Number(holder?.style.getPropertyValue('--ball-opacity')||1),settle=exiting?smooth((.22-elapsed)/.22):0,returnOpacity=1+(destinationOpacity-1)*settle;
    overlay.dataset.targetOpacity=String(destinationOpacity);overlay.dataset.poseRenderer=projectedSphere&&returnMix>0?'spherical':'table';overlay.dataset.returnSpin=String(spinT);overlay.dataset.returnQ=returnQ.join(',');overlay.dataset.returnOpacity=String(returnOpacity);
    if(reveal>0){
@@ -115,6 +116,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    }
    const ball=(id:number,bx:number,by:number,opacity:number,shrink=1,roll=0)=>{
     const rad=R*scale*shrink,pt=screen(bx,by),px=pt.x,py=pt.y;if(px+rad<0||py+rad<0||px-rad>w||py-rad>h)return;
+    if(id===8&&rad>=10&&original?.surface){drawTransitionSphere(ctx,original.surface,identity,px,py,rad,opacity,ink,accent,light,w,h);return;}
     const f=Math.max(4,transitioning?rad*.20:Math.min(rad*.45,18)),dx=f*.61,dy=f;
     if(rad>=10)for(let yy=-rad;yy<=rad;yy+=dy)for(let xx=-rad;xx<=rad;xx+=dx){const q=(xx*xx+yy*yy)/(rad*rad);if(q>1)continue;const z=Math.sqrt(1-q),shade=clamp(.5+z*.4-xx/rad*(.2-light*.3)-yy/rad*.25,0,1);const stripe=id>8&&Math.abs(yy*Math.cos(roll)+xx*Math.sin(roll))>rad*.48;const ramp=id===0||stripe?' .:-=':'.:-=+*#@';glyph(ramp[Math.min(ramp.length-1,Math.floor((1-shade*.62)*ramp.length))],px+xx,py+yy,id===8?ink:accent,opacity,f);}
     if(rad<10){
@@ -130,7 +132,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
     if(returnLayer.width!==target.width||returnLayer.height!==target.height){returnLayer.width=target.width;returnLayer.height=target.height;}
     returnCtx.setTransform(dpr,0,0,dpr,0,0);returnCtx.clearRect(0,0,w,h);
     const exact=smooth((.035-elapsed)/.035),alpha=returnMix*returnOpacity;
-    if(exact<1)drawTransitionSphere(returnCtx,original.surface,returnQ,focus.x,focus.y,focus.radius,alpha*(1-exact),ink,accent,targetLight===1,w,h);
+    if(exact<1)drawTransitionSphere(returnCtx,original.surface,returnQ,focus.x,focus.y,focus.radius,alpha*(1-exact),ink,accent,light,w,h);
     if(exact>0){returnCtx.globalAlpha=alpha*exact;const d=2*focus.radius;returnCtx.drawImage(original.canvas,focus.x-focus.radius,focus.y-focus.radius,d,d);returnCtx.globalAlpha=1;}
     if(settle>0&&holder?.dataset.background==='true'){returnCtx.globalCompositeOperation='destination-out';returnCtx.globalAlpha=settle;for(const cut of protectedRects(false,true))returnCtx.fillRect(cut.left-r.left-3,cut.top-r.top-2,cut.width+6,cut.height+4);returnCtx.globalAlpha=1;returnCtx.globalCompositeOperation='source-over';}
     ctx.globalAlpha=1;ctx.drawImage(returnLayer,0,0,w,h);

@@ -18,7 +18,7 @@ function collect(main:HTMLElement,top=document.querySelector('.site-header')?.ge
   if(children.length&&!atomic&&(node===main||r.height>80||node.matches('.intro-copy,.ai-chat,.ai-guide,.chat-scroll,.article-body,#chat-settings'))){children.forEach(unit);return;}
   if(node===main&&!children.length)return;
   const horizontal=r.height<=52;
-  const right=horizontal?r.width:0,lower=horizontal?0:Math.max(1,r.bottom-Math.max(top,r.top));
+  const right=horizontal?r.width:0,lower=horizontal?0:r.height;
   const cut=node.dataset.routeCut?.split(',').map(Number);
   const start=cut?clamp(1-(right?cut[0]/right:cut[1]/lower)):-1;
   const prior=originalClip.get(node)??node.style.clipPath;
@@ -65,7 +65,7 @@ export function captureSceneAssembly(scene:HTMLElement){
   if(a===lastPage&&b===lastControls)return;
   lastPage=a;lastControls=b;
   for(const u of page)paintUnit(u,a);
-  for(const u of controls)paintUnit(u,b);
+  for(const u of controls)paintUnit(u,u.node.matches('.scene-bar')?Math.max(b,1-a):b);
   controlGroups.forEach((n,i)=>{n.inert=inert[i]||b<.999;});
   scene.dataset.pageOpen=a.toFixed(4);scene.dataset.controlsOpen=b.toFixed(4);
   frameEvent();

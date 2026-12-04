@@ -87,3 +87,5 @@ The AI sphere idles on a right-tilted axis, smoothly aligns its window for real 
 Gravity folds the live footer to a compact command row while preserving history and document space. The cursor trail uses an ordered sparse lattice. Billiards aligns the upright eight during the initial camera zoom, not after it.
 
 Maintainers: [TRANSITIONS.md](TRANSITIONS.md) records the transition contract, finite state families, directed coverage, source audit and evidence boundaries. Run `node scripts/test-transition-matrix.mjs` against the built preview for the route/scene transition matrix (see HANDOFF for current verification status).
+
+The oracle, scroll and AI motors and pool camera share quaternion geometry and the same sampled shell/window material. Normal navigation and physical scene chrome share the real block retraction/reveal primitive. Builder roles: profile (identity and recent writing), eng (software projects), care (clinical/career records), research (research, publications and education). Typing agents track their insertion directly during scrolling; the terminal uses a natural-width prompt with one character space before the live input.

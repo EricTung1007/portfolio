@@ -1,9 +1,9 @@
 import {inverseRotate,type Q} from './ball-geometry.js';
-import {sampleBallMaterial,windowGlyph} from './ball-material.js';
+import {sampleBallMaterial,windowGlyph,drawBallWindow,type WindowTexture} from './ball-material.js';
 // Preserve the visible character surface, not pixels. Transitions re-render
 // each glyph at its continuously changing camera scale.
 export type AsciiGlyph={x:number;y:number;glyph:string;alpha:number;color:string};
-export type AsciiSurface={radius:number;size:number;cellWidth:number;cells:AsciiGlyph[];font:string;instrument?:boolean;hasFortune?:boolean};
+export type AsciiSurface={radius:number;size:number;cellWidth:number;cells:AsciiGlyph[];font:string;instrument?:boolean;hasFortune?:boolean;window?:WindowTexture};
 const surfaces=new WeakMap<HTMLCanvasElement,AsciiSurface>();
 export function rememberSurface(canvas:HTMLCanvasElement,surface:AsciiSurface){surfaces.set(canvas,surface);}
 export function readSurface(canvas:HTMLCanvasElement|null){return canvas?surfaces.get(canvas):undefined;}
@@ -17,7 +17,7 @@ export function drawSurface(ctx:CanvasRenderingContext2D,surface:AsciiSurface,x:
 
 /** The same shell is ray-cast in object space in both camera directions.
  * Near the saved pose the complete captured surface preserves its answer text. */
-export function drawTransitionSphere(ctx:CanvasRenderingContext2D,surface:AsciiSurface,q:number[],x:number,y:number,radius:number,opacity:number,ink:string,accent:string,dark:boolean,w:number,h:number){
+export function drawTransitionSphere(ctx:CanvasRenderingContext2D,surface:AsciiSurface,q:number[],x:number,y:number,radius:number,opacity:number,ink:string,accent:string,lightShift:number,w:number,h:number){
  if(opacity<=0||radius<=0)return;
  const size=Math.max(4,Math.min(radius*.20,surface.size*radius/surface.radius)),cw=size*surface.cellWidth/surface.size,ch=size*1.14;
  const pose=q as Q;
@@ -25,11 +25,12 @@ export function drawTransitionSphere(ctx:CanvasRenderingContext2D,surface:AsciiS
  const startX=Math.max(-Math.ceil(radius/cw),Math.floor((-x-cw)/cw)),endX=Math.min(Math.ceil(radius/cw),Math.ceil((w-x+cw)/cw)),startY=Math.max(-Math.ceil(radius/ch),Math.floor((-y-ch)/ch)),endY=Math.min(Math.ceil(radius/ch),Math.ceil((h-y+ch)/ch));
  for(let i=startX;i<=endX;i++)for(let j=startY;j<=endY;j++){
   const sx=i*cw/radius,sy=j*ch/radius,rr=sx*sx+sy*sy;if(rr>=1)continue;const z=Math.sqrt(1-rr);
-  const [ox,oy,oz]=inverseRotate(pose,sx,sy,z),m=sampleBallMaterial(sx,sy,z,ox,oy,oz,dark?1:0);
+  const [ox,oy,oz]=inverseRotate(pose,sx,sy,z),m=sampleBallMaterial(sx,sy,z,ox,oy,oz,lightShift);
   const glyph=m.windowFace?windowGlyph(m,!!surface.instrument,!!surface.hasFortune):m.glyph;
   if(glyph===' ')continue;
   ctx.fillStyle=m.windowFace?accent:ink;ctx.globalAlpha=opacity*(m.windowFace?(m.rim?.60:m.triangleEdge?.58:.26):m.alpha);
   ctx.fillText(glyph,x+i*cw,y+j*ch,cw*1.02);
  }
+ if(surface.window)drawBallWindow(ctx,surface.window,pose,x,y,radius,accent,1,1,opacity);
  ctx.restore();
 }

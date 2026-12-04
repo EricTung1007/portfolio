@@ -30,12 +30,10 @@ function screenInsertion(t:BuildTask):Point{
  const p=insertion(t),top=header()+3;
  return {x:clamp(p.x,2,Math.max(2,innerWidth-14)),y:clamp(p.y,top,Math.max(top,innerHeight-24))};
 }
-function follow(w:Worker,t:BuildTask,now:number){
- const target=screenInsertion(t);
- if(!scrolling(now)){w.point=target;return;}
- // The worker steers through viewport space while the document moves beneath it.
- const dx=target.x-w.point.x,dy=target.y-w.point.y,d=Math.hypot(dx,dy),step=Math.min(d,24+12*speed(w,now));
- if(d>0)w.point={x:w.point.x+dx*step/d,y:w.point.y+dy*step/d};
+function follow(w:Worker,t:BuildTask){
+ // A typing cursor is attached to its actual insertion point. Scroll moves
+ // that point with the document; it is not a new autonomous travel target.
+ w.point=screenInsertion(t);
 }
 function ensure(w:Worker){
  if(w.cursor)return w.cursor;
@@ -105,7 +103,7 @@ function tick(now:number){
   if(w.cursor){w.cursor.style.visibility='visible';delete w.cursor.dataset.parked;delete w.cursor.dataset.parkCompact;}
   if(w.task&&(w.task.done||!visible(w.task)||!tasks.has(w.task))){
    if(!w.task.done)w.task.paint(w.task.count,false);
-   if(w.task.done&&visible(w.task)&&!scrolling(now))w.point=insertion(w.task);w.anchor=w.task;w.task=null;w.last=0;
+   if(w.task.done&&visible(w.task))w.point=screenInsertion(w.task);w.anchor=w.task;w.task=null;w.last=0;
   }
   if(!pending.length){
    if(!w.started||!w.cursor)continue;
@@ -130,7 +128,7 @@ function tick(now:number){
    if(p>=1){w.phase='typing';w.last=now;t.paint(t.count,true);}
    render(w,lang);again=true;continue;
   }
-  w.phase='typing';follow(w,t,now);t.paint(t.count,true);
+  w.phase='typing';follow(w,t);t.paint(t.count,true);
   if(w.last)t.elapsed+=Math.min(50,Math.max(0,now-w.last))*speed(w,now);w.last=now;
   if(w.cursor)w.cursor.dataset.pace=String(speed(w,now));
   if(t.elapsed>=t.delay){
@@ -146,12 +144,13 @@ function tick(now:number){
 export function wake(){if(tasks.size&&!frame)frame=requestAnimationFrame(tick);}
 // Called after React commits the actual typed glyphs. Keep the visible pointer
 // on the insertion point, including at a newly wrapped line.
-export function syncBuildInsertion(id:string){const w=workers.find(w=>w.task?.id===id&&w.phase==='typing');if(w?.task&&w.cursor&&!blocked()&&!scrolling(performance.now())){w.point=screenInsertion(w.task);render(w,w.task.lang);}}
+export function syncBuildInsertion(id:string){const w=workers.find(w=>w.task?.id===id&&w.phase==='typing');if(w?.task&&w.cursor&&!blocked()&&visible(w.task)){w.point=screenInsertion(w.task);render(w,w.task.lang);}}
 function onScroll(){
  const y=window.scrollY,delta=Math.abs(y-scrollYBefore);if(delta<.5)return;
  const now=performance.now(),dt=Math.max(16,Math.min(160,now-scrollAt));
  scrollYBefore=y;scrollAt=now;
  if(blocked())return;
+ for(const w of workers)if(w.phase==='typing'&&w.task&&w.cursor&&visible(w.task)){follow(w,w.task);render(w,w.task.lang);}
  // A deliberate fast pass buys a short catch-up budget; a slow scroll keeps the authored cadence.
  const boost=clamp(1+Math.max(0,delta/dt-.65)*2.4,1,MAX_BUILD_PACE);
  pace=Math.max(now<paceUntil?pace:1,boost);

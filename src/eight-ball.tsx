@@ -1,4 +1,4 @@
-import {sampleBallMaterial,windowGlyph} from './ball-material.js';
+import {sampleBallMaterial,windowGlyph,drawBallWindow} from './ball-material.js';
 import {identity,back,normalized,forwardRotate,inverseRotate,slerp,roll,applyAngular,type Q} from './ball-geometry.js';
 import {useEffect,useRef,useState} from 'react';
 import {discover,loadPose,savePose} from './visitor-memory.js';
@@ -9,7 +9,7 @@ import {scrollRotate,type BallScroll} from './ball-scroll.js';
 import {rememberSurface} from './ascii-snapshot.js';
 import {stepAIOrientation,AI_WINDOW,type AngularVelocity} from './ai-ball-motion.js';
 import {ballBacking,publishBallFrame,type TrailGuard} from './ball-composite.js';
-import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,oracleLines,tapeHead,drainHead,tapePosition,visibleTapeCell,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,tokenFlowOwnsSurface,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
+import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,tapeHead,drainHead,tapePosition,visibleTapeCell,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,tokenFlowOwnsSurface,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
 export type BallStream={glyphs:string[];chunks:number;characters:number};
@@ -192,7 +192,8 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     if(slot>=0)slots.push({x,y,alpha:tapePriority?clamp(.66+z*.32,.65,1):alpha,protected:protectedSurface});
     cells.push({x,y,glyph,alpha,color:windowFace?accent:ink,slot});
    }
-   if(persistent||!isInstrument)rememberSurface(c!,{radius:R,size,cellWidth:cw,font:textureFont,instrument:isInstrument,hasFortune,cells:cells.map(({x,y,glyph,alpha,color})=>({x:x-cx,y:y-cy,glyph,alpha,color}))});
+   const windowTexture={text:surfaceText,lang,instrument:isInstrument,reveal,font:textFont};
+   if(persistent||!isInstrument)rememberSurface(c!,{radius:R,size,cellWidth:cw,font:textureFont,instrument:isInstrument,hasFortune,window:windowTexture,cells:cells.map(({x,y,glyph,alpha,color})=>({x:x-cx,y:y-cy,glyph,alpha,color}))});
    f.capacity=slots.length;c!.dataset.tapeCapacity=String(f.capacity);
    if(draining)f.head=drainHead(f.endHead,f.count,f.capacity,drain);
    // Position glyphs by absolute sequence number rather than hashing or re-shuffling.
@@ -230,30 +231,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    // The answer is itself a spherical texture. Each letter sits on the back
    // hemisphere, rotates with the ball, and is foreshortened by its surface tangent.
    // No HTML panel, billboard or background is drawn over the canvas.
-   let painted=0;
-   if(surfaceText){
-    const lines=oracleLines(surfaceText,lang==='zh');
-    const spacing=isInstrument?(lang==='zh' ? .22 : .080):(lang==='zh' ? .137 : .066),leading=.153,font=R*(isInstrument?(lang==='zh' ? .20 : .133):(lang==='zh' ? .125 : .112));
-    ctx.font='700 '+font+'px '+textFont;ctx.fillStyle=accent;
-    for(let row=0;row<lines.length;row++){
-     const chars=Array.from(lines[row]);
-     for(let col=0;col<chars.length;col++){
-      if(chars[col]===' ')continue;
-      const u=(col-(chars.length-1)/2)*spacing,v=(row-(lines.length-1)/2)*leading;
-      const depth=Math.sqrt(1-u*u-v*v);
-      const world=forwardRotate(p.q,-u,v,-depth);
-      if(world[2]<=.08)continue;
-      const right=forwardRotate(p.q,-1,0,u/depth),down=forwardRotate(p.q,0,1,v/depth);
-      const det=right[0]*down[1]-right[1]*down[0];if(det<=.04)continue;
-      const alpha=clamp((reveal-row*.10-col*.014)*1.65,0,1)*clamp(world[2]*2,0,1);
-      if(alpha<.01)continue;
-      ctx.save();ctx.translate(cx+world[0]*R*stretchX,cy+world[1]*R*stretchY);
-      ctx.transform(right[0]*stretchX,right[1]*stretchY,down[0]*stretchX,down[1]*stretchY,0,0);
-      ctx.globalAlpha=alpha;ctx.fillText(chars[col],0,0);ctx.restore();painted++;
-     }
-    }
-    ctx.font='600 '+size+'px '+textureFont;
-   }
+   const painted=drawBallWindow(ctx,windowTexture,p.q,cx,cy,R,accent,stretchX,stretchY);
    c!.dataset.oraclePainted=String(isInstrument?0:painted);
    c!.dataset.statusPainted=String(isInstrument?painted:0);
    c!.dataset.modelWindow=isInstrument?surfaceText:'';

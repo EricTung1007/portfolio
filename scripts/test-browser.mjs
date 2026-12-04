@@ -23,7 +23,7 @@ try{
  const canvas=page.locator('.ball-canvas').first();await page.waitForTimeout(200);
  assert(await canvas.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v!==0)));
  assert.equal(await page.locator('.agent-workspace,.merge-slot,.decision-controls').count(),0,'retired interaction removed');
- assert(await page.locator('.portrait').evaluate(el=>el.clientWidth>=110),'larger portrait');
+ assert(await page.locator('.portrait').evaluate(el=>{const r=el.getBoundingClientRect();return r.height>=110&&Math.abs(r.width/r.height-.75)<.015&&getComputedStyle(el).borderTopWidth==='0px';}),'large borderless portrait at native aspect ratio');
  assert.equal(await page.locator('.name-block .caret').count(),0,'no idle identity caret');
  assert(await page.locator('.hero-links a').first().isVisible(),'real action available during build');
  await page.mouse.move(32,300);await page.mouse.move(200,340,{steps:12});

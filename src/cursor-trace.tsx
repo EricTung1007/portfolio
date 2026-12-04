@@ -63,7 +63,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   }
   const moveSample=(e:PointerEvent)=>{
    if(e.pointerType==='touch'||(e.buttons&&!document.documentElement.dataset.gravity)||document.hidden||reduced.matches||!fine.matches){last=null;return;}
-   if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable],.ball-canvas,.pool-table,.split-canvas')){last=null;return;}
+   if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable],.ball-canvas')){last=null;return;}
    const x=e.clientX,y=e.clientY,now=e.timeStamp>0&&Math.abs(e.timeStamp-performance.now())<1000?e.timeStamp:performance.now();
    // A new stroke starts fresh; never bridge a pause or an excluded surface.
    if(!last||now-last.t>150){last={x,y,t:now,speed:0,scale:1};return;}

@@ -7,7 +7,7 @@ export function protectedRects(){
  const visible=(r:DOMRect)=>r.width>0&&r.height>0&&r.right>0&&r.bottom>0&&r.left<innerWidth&&r.top<innerHeight;
  const range=document.createRange();
  if(gravity){for(const el of gravity.querySelectorAll<HTMLElement>('.gravity-piece,.gravity-orbit[data-active=true] canvas')){if(getComputedStyle(el).visibility==='hidden'||getComputedStyle(el).opacity==='0')continue;const r=el.getBoundingClientRect();if(visible(r))result.push(r);}}
- if(scene){for(const el of scene.querySelectorAll<HTMLElement>('.pool-table,.split-canvas,.pool-transition[data-active=true]')){const r=el.getBoundingClientRect();if(visible(r))result.push(r);}}
+ // Game and split artwork are composited above the trail, not masked as entire rectangles.
  for(const root of roots){
   if(!visible(root.getBoundingClientRect()))continue;
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(node){

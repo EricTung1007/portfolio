@@ -386,5 +386,5 @@ html[data-gravity=zero] .gravity-piece[data-source=ball-canvas]{opacity:0;pointe
 /* Trace stays behind every readable surface, including the physical pieces.
    Secret scenes use their own canvas protection mask, never intercept input. */
 html[data-gravity] .cursor-trace{display:block;z-index:8}
-html[data-secret-scene] .cursor-trace{display:block;z-index:1001}
+html[data-secret-scene] .cursor-trace{display:block;z-index:999}
 @media(prefers-reduced-motion:reduce){.cursor-trace{display:none!important}}

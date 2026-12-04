@@ -156,12 +156,6 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
 
   return (
     <section className="rpg-panel terminal-surface ai-terminal" aria-label={t.desk}>
-      <div className="chat-toolbar">
-        <span className="chat-toolbar-label"><span aria-hidden="true">{busy||loading?'[~]':active?'[+]':status==='error'?'[!]':'[ ]'}</span> {loading?(language==='zh'?'載入中':'loading'):busy?(language==='zh'?'生成中':'generating'):status==='error'?(language==='zh'?'模型錯誤':'model error'):active?(language==='zh'?'本地模型就緒':'local model ready'):(language==='zh'?'公開資料查詢':'profile records')}</span>
-        {busy&&<button type="button" onClick={()=>{stopped.current=true;stop();}}>{language==='zh'?'停止生成':'stop generation'}</button>}{loading&&<button type="button" onClick={()=>{try{sessionStorage.removeItem('portfolio-model-loading');}catch{}void unload();}}>{language==='zh'?'取消載入':'cancel loading'}</button>}
-        {messages.length>0&&<button type="button" disabled={busy||loading} onClick={()=>{setMessages([]);recall.current={index:-1,draft:''};clearCopy();followLatest.current=true;setShowLatest(false);}}>{language==='zh'?'清除對話':'clear chat'}</button>}
-        <button type="button" aria-expanded={settingsOpen} aria-controls="chat-settings" onClick={()=>{setSettingsOpen(v=>!v);if(!settingsOpen){followLatest.current=false;requestAnimationFrame(()=>{if(scrollRef.current)scrollRef.current.scrollTop=0;});}}}>{settingsOpen?'[-]':'[+]'} {language==='zh'?'模型':'model'}</button>
-      </div>
       <div className="chat-scroll" ref={scrollRef} onScroll={e=>{const el=e.currentTarget;const near=el.scrollHeight-el.scrollTop-el.clientHeight<90;followLatest.current=near;setShowLatest(messages.length>0&&!near);}} aria-label={language==='zh'?'對話與模型設定':'Conversation and model settings'} tabIndex={0}>
       <div className="ball-slot" aria-hidden="true"/>
       <header className="ai-heading"><h1>eric@ai</h1><p className="ai-session-caption">{language==='zh'?'本地個人資料介面':'local profile interface'}</p></header>
@@ -216,6 +210,12 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {lastQuestion.current&&!busy&&!loading&&messages[messages.length-1]?.failed&&<button type="button" onClick={()=>{setInput(lastQuestion.current);}}>{language==='zh'?'編輯前次問題':'edit last question'}</button>}
       {latestAnswer && !busy && <div className="rpg-stamp-row"><button type="button" className={`rpg-stamp ${copied ? 'impressed' : ''}`} onClick={()=>void copyAnswer()} aria-label={t.copy}>{copied?(language==='zh'?'[+] 已複製':'[+] COPIED'):copyError?(language==='zh'?'[!] 複製失敗':'[!] COPY FAILED'):t.copy}</button><span className="sr-only" role="status">{copied?t.copied:copyError?(language==='zh'?'複製失敗，請手動選取文字。':'Clipboard unavailable. Select the text manually.'):''}</span></div>}
       {messages.length===0&&<div className="local-ai-suggestions">{t.branches.map(group=>group[0]).map(q=><button type="button" key={q} disabled={busy||loading} onClick={()=>void handleSend(q)}>{q} -&gt;</button>)}</div>}
+      </div>
+      <div className="chat-toolbar">
+        <span className="chat-toolbar-label"><span aria-hidden="true">{busy||loading?'[~]':active?'[+]':status==='error'?'[!]':'[ ]'}</span> {loading?(language==='zh'?'載入中':'loading'):busy?(language==='zh'?'生成中':'generating'):status==='error'?(language==='zh'?'模型錯誤':'model error'):active?(language==='zh'?'本地模型就緒':'local model ready'):(language==='zh'?'公開資料查詢':'profile records')}</span>
+        {busy&&<button type="button" onClick={()=>{stopped.current=true;stop();}}>{language==='zh'?'停止生成':'stop generation'}</button>}{loading&&<button type="button" onClick={()=>{try{sessionStorage.removeItem('portfolio-model-loading');}catch{}void unload();}}>{language==='zh'?'取消載入':'cancel loading'}</button>}
+        {messages.length>0&&<button type="button" disabled={busy||loading} onClick={()=>{setMessages([]);recall.current={index:-1,draft:''};clearCopy();followLatest.current=true;setShowLatest(false);}}>{language==='zh'?'清除對話':'clear chat'}</button>}
+        <button type="button" aria-expanded={settingsOpen} aria-controls="chat-settings" onClick={()=>{setSettingsOpen(v=>!v);if(!settingsOpen){followLatest.current=false;requestAnimationFrame(()=>{if(scrollRef.current)scrollRef.current.scrollTop=0;});}}}>{settingsOpen?'[-]':'[+]'} {language==='zh'?'模型':'model'}</button>
       </div>
       {showLatest&&<button type="button" className="chat-latest" onClick={jumpLatest}>{language==='zh'?'↓ 最新回答':'↓ latest answer'}</button>}
       {inputError&&<p role="alert" className="muted chat-error">{inputError}</p>}

@@ -42,6 +42,6 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.waitForTimeout(3500);await page.screenshot({path:'artifacts/ui/gravity-pile-'+name+'.png'});
   await page.getByRole('button',{name:'Reset page',exact:true}).tap();await world.waitFor({state:'detached'});
   assert.equal(await page.locator('html').getAttribute('data-gravity'),null);
-  assert.equal(errors.length,0,errors.join('\n'));console.log('PASS '+name+': aligned portrait, single-line terminal, portrait billiards, whole-page gravity and restoration');
+  assert.equal(errors.length,0,errors.join('\n'));console.log('PASS '+name+': aligned portrait, single-line terminal, portrait billiards, whole-page gravity, restoration, shell paths, spoilers, SBAR, saved billiards, binary keys and Morse');
  }finally{await browser.close();}
 }

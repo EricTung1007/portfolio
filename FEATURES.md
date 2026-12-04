@@ -1,0 +1,65 @@
+# Feature register (spoilers)
+
+Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter-egg menu. Active code and `src/visitor-memory.ts` are authoritative. Keep the IDs stable. `Implemented` means code is present; it does not mean current-head CI or manual hardware verification has passed. For evidence and current blockers read [HANDOFF.md](HANDOFF.md). Add a row or update the relevant row when a feature changes.
+
+## Core experience
+
+| ID | Feature / behavior | Main source | Verification / open boundary |
+|---|---|---|---|
+| C01 | Work homepage, identity, current role, projects, experience, publications, education, CV | App, data, localization | browser smoke, public CV audit |
+| C02 | English/Traditional Chinese, light/dark, platform filename, favicon | App, hidden-layer, platform-filename | localization + browser smoke |
+| C03 | Profile/eng/care/research builders; scroll-synced typing, real caret origin, faster repeat visits | build-text | hidden-polish; visual pacing review |
+| C04 | Aligned portrait, repeated 180 ms afterimage after real ball use, name rewrite | profile-identity, portrait-memory | hidden-polish Chromium/WebKit |
+| C05 | English identity negation, aligned ENGINEER/NURSE scramble | role-scramble, profile-identity | pure checks + hidden-polish |
+| C06 | Real ray-cast ASCII eight ball, drag, keyboard, inertia, resize, oracle and A/B roll | eight-ball, ball-behavior, ball-state | ball behavior + smoke; shared state across 2D/3D remains bounded |
+| C07 | Global cursor trace, fall under gravity, fade and protection of readable content | cursor-trace, trace-field, trace-motion, trace-protection | unit + gravity zoom; inspect orbit/scene overlap |
+| C08 | Single-line footer shell, one real caret, selection, draft, arrows, Tab, repeated Ctrl+R, IME, clear/exit | hidden-terminal, shell-history | hidden-polish, repair tests |
+| C09 | Read-only VFS: cwd, ls, tree, cat, grep, wc, diff, checksum, suggestions | virtual-shell, shell-paths, terminal-files | pure shell checks |
+| C10 | Earth, Moon, Space/Zero, Australia/AUS/Reverse, fixed viewport/document height and live footer | gravity-world, gravity-mode, gravity-physics | repair, portrait, zoom, gravity tests |
+| C11 | Motion permission on initial user gesture, tilt, retry/denial, orientation mapping | gravity-sensor, gravity-world | permission emulation; physical phone pending |
+| C12 | Repair by profile, eng, care, research and eric himself; exact placement and off-screen cues | gravity-repair, gravity-world | pure plan, repair browsers |
+| C13 | Space ball moves from actual source, ring grows/retracts, same pose and reading | orbit-transition, ball-state, gravity-world | pure interpolation + zoom browsers; visual review |
+| C14 | ASCII 8-ball billiards: CPU/local 2P, rules, pocket call, foul reason, aim, touch, nudge, save | billiards-engine, billiards-camera, billiards | unit + responsive + smoke; approximate 2D physics |
+| C15 | Reversible ASCII zoom, character-surface morph, interruption/exit | billiards-transition, ascii-snapshot, secret-scenes | zoom tests; perceptual continuity manual |
+| C16 | D20 exploded oracle, pointer/keyboard, visible face selection, separation, reversible close | oracle-split, secret-scenes | smoke; face/exit/rapid controls visual review |
+| C17 | Weekly full-text search, highlight/snippet, keyboard selection and route return | App, posts | smoke |
+| C18 | Article Markdown, responsive tables, line-numbered code/copy/expand, sources, resume | article-body, markdown, hidden-layer | smoke + markdown; semantic anchors not implemented |
+| C19 | Local AI profile records and WebGPU LFM3, cache/capability, worker fallback, real stream glyphs, cancel/unload | ChatPanel, hooks, chat-engine, llm.worker | pure/filter/context and profile smoke; actual GPU pending |
+| C20 | Build metadata/provenance and executable historical snapshots | build-history, secret-scenes, secret-worlds | build + smoke; loaded-frame handoff visual review |
+| C21 | Recovery, reduced motion, focus ownership, stable scene cleanup | App, secret-scenes, gravity-world | smoke/repair/zoom; real devices pending |
+
+## Discovery index (29 registered entries)
+
+| Egg | Name | Trigger / feature | Source and verification |
+|---|---|---|---|
+| 01 | answer | `cat .answer`, oracle or search `0x2a`; interactive byte lattice and real decimal/hex/bin/ASCII delta | hidden-terminal, ball-behavior; smoke/polish |
+| 02 | plan | `cat .plan` | easter-eggs; unit |
+| 03 | signature | `cat .sig`, FNV-1a of actual public profile | easter-eggs; unit |
+| 04 | gravity | `gravity enabled`, moon, zero/space, reverse/australia/aus, reset/off | C10-C13 |
+| 05 | dream | `cat .dream`; seven linked stars, explored edges | secret-worlds; smoke |
+| 06 | morse | `morse`, `cat .morse`; real HELLO timing, pause/background/stop/reduced | secret-worlds; polish |
+| 07 | history | `time travel`, `cat .history`; real historical builds and revision scroll | C20 |
+| 08 | portrait | real ball interaction then return; double-click/tap or Enter rewrites identity | C04-C05 |
+| 09 | handover | `sbar` / type sbar; structured handover dialog | hidden-layer; polish |
+| 10 | instrument | `instrument` / hold d over ball; quaternion/angular metrics | hidden-layer/eight-ball; smoke |
+| 11 | platform | triple-click brand / `uname`; browser-reported platform vs inferred suffix | hidden-layer/platform-filename; smoke |
+| 12 | build | copyright toggle; real commit/build/resource timing | hidden-layer; smoke |
+| 13 | moon | theme button inspection / `moon`; computed approximate phase | hidden-helpers; unit |
+| 14 | night | 00:00-04:59 local clock | hidden-layer; unit |
+| 15 | calendar | May 12 nurses day, Nov 21 Magritte line | hidden-layer/hidden-helpers; unit |
+| 16 | tab | switch tabs; temporary title, restore visible route title | hidden-layer; manual/browser |
+| 17 | eof | article end; actual source checksum, copy and `checksum weekly/<slug>.md` | hidden-layer/virtual-shell; unit/smoke |
+| 19 | sudo | `sudo` | easter-eggs; unit |
+| 20 | billiards | `billiards`, `pool` | C14-C15 |
+| 21 | disassemble | `disassemble` | C16 |
+| 22 | blame | `git blame`; actual provenance, changed fields and source links | secret-scenes/build-history; smoke |
+| 23 | return | revisit, `cat .visit`, `git diff --since-last-visit`; clear visitor memory | visitor-memory/secret-scenes; unit/polish |
+| 24 | window | rapid desktop resize affects physical ball | eight-ball; ball behavior/smoke |
+| 25 | roll | press 8 on home | eight-ball; smoke |
+| 26 | keys | ? shortcut help | hidden-layer; smoke |
+| 27 | shell | footer or : | C08-C09 |
+| 28 | resume | return to partly read article | hidden-layer; browser/manual |
+| 29 | not-found | nonexistent route, terminal-like error and suggestion | hidden-layer, hidden-helpers; smoke/unit |
+| 30 | print | browser print -> A4 SBAR handover sheet | hidden-layer/print CSS; automated Chromium PDF check; printer/device pending |
+
+ID 18 is not registered. Never silently renumber existing eggs or count historical unmounted experiments as active features. `ls .eggs`, `cat .eggs/<id>`, and `--spoiler` are themselves part of C09; reading spoilers does not mark discoveries as completed. Additional public context includes `/humans.txt`, email/time-zone overlap, actual CV links, resource-size disclosure and source-grounded profile responses. The function register must be updated with the implementation and verification status, not used as a marketing list.

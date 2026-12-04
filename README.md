@@ -1,0 +1,72 @@
+# eric.exe / portfolio
+
+Eric Tung's personal portfolio: software engineering, nursing, research, and local-first AI. The public website is a static React application with a terminal-inspired interface, bilingual content, and a collection of deliberately discoverable interactions. Its eight ball is a rendered object, not a video or a static illustration.
+
+**Site:** https://erictung1007.github.io/portfolio/  
+**Start here:** [HANDOFF.md](HANDOFF.md) for the implementation and current engineering state. [FEATURES.md](FEATURES.md) is the maintained feature register (contains spoilers).
+
+## Develop locally
+
+Requirements: Node.js 22, npm, Git, and Poppler (`pdftotext`, `pdfinfo`). Install Poppler with `brew install poppler` on macOS or `sudo apt-get install poppler-utils` on Ubuntu. On Windows use WSL or add Poppler binaries to PATH. A first build may download pinned fonts and npm packages.
+
+```sh
+npm ci
+npm run dev
+npm run build
+npm run preview
+```
+
+Vite prints the local development URL. The output is `dist/` and uses relative asset URLs. `npm run build:archive` additionally builds historical Git revisions and requires access to their Git objects and dependencies. The normal build generates public-profile provenance and an archive manifest; missing historical builds are represented honestly, not replaced with fabricated screenshots. The CI browser job builds the historical pages. Do not manually edit `src/resume.generated.ts`: `scripts/sync-resume.mjs` extracts `public/CV.pdf`.
+
+## User-facing application
+
+| Route | Purpose |
+|---|---|
+| `#/portfolio` | Work, profile, experience, research, education and CV |
+| `#/chat` | Evidence-grounded profile questions and opt-in WebGPU local inference |
+| `#/weekly` | Bilingual weekly publications with full-text search |
+| `#/writing/<slug>` | Article reader with code/table controls and reading memory |
+
+The footer is a small read-only virtual shell, not a real OS shell. Try `help`, `pwd`, `ls`, `cd projects`, `ls`, or `cat profile.en`. Arrow Up/Down recall commands; Tab completes; Ctrl+R searches backwards. `ls .eggs` shows the discovery index without revealing locked entries. Gravity and games are optional experiences; the ordinary CV and navigation never require discovering them.
+
+## Architecture
+
+| Area | Entry points |
+|---|---|
+| Application/routing | `src/main.tsx`, `src/App.tsx` |
+| Active theme and responsive layout | `src/terminal-portfolio.css`, `src/hidden-layer.css`, `src/secret-scenes.css` |
+| Source of public facts | `src/data/knowledge.json`, `src/localization.ts`, `public/CV.pdf` |
+| Publications | `content/posts/`, `content/posts/zh/`, `src/posts.ts`, `src/markdown.ts` |
+| Oracle and transitions | `src/eight-ball.tsx`, `src/ball-state.ts`, `src/ball-behavior.ts`, `src/ascii-snapshot.ts` |
+| Gravity and repair | `src/gravity-world.ts`, `src/gravity-physics.ts`, `src/gravity-repair.ts`, `src/orbit-transition.ts` |
+| Billiards and disassembly | `src/billiards*.ts*`, `src/oracle-split.tsx`, `src/secret-scenes.tsx` |
+| Shell and visitor state | `src/hidden-terminal.tsx`, `src/virtual-shell.ts`, `src/easter-eggs.ts`, `src/visitor-memory.ts` |
+| Local AI | `src/components/ChatPanel.tsx`, `src/hooks.tsx`, `src/chat-engine.ts`, `src/llm.worker.ts` |
+
+The site does not have an application backend. Model weights are downloaded only with opt-in; browser/runtime capabilities vary. Visitor memory, billiards state and preferences use local browser storage. Shell command recall is tab-session storage. No new tracking or external permission is needed for the portfolio; motion sensing is explicitly consented to by the browser. Historical iframes and external links have their own boundaries.
+
+## Verification
+
+`npm run build` type-checks, bundles, executes pure hidden-world checks and generates provenance. To run the browser suites exactly as CI does:
+
+```sh
+npm install --no-save --package-lock=false playwright@1.56.1
+npx playwright install chromium webkit --with-deps
+mkdir -p /tmp/site/portfolio
+cp -a dist/. /tmp/site/portfolio/
+python3 -m http.server 4173 --bind 127.0.0.1 --directory /tmp/site
+# in another terminal:
+node scripts/test-browser.mjs
+node scripts/test-gravity-repair.mjs
+node scripts/test-gravity-portrait.mjs
+node scripts/test-gravity-permission.mjs
+node scripts/test-billiards-responsive.mjs
+node scripts/test-hidden-polish.mjs
+node scripts/test-gravity-zoom.mjs
+```
+
+Use `npm run build:archive` before the full smoke test if historical builds are not available. For exact workflow steps see `.github/workflows/`. Screenshots are saved to `artifacts/ui/`. Browser emulation is not a physical iPhone sensor or GPU test. See [HANDOFF.md](HANDOFF.md) for verification evidence and remaining risks.
+
+## Contribute
+
+Read the active design principles in `HANDOFF.md`, preserve ordinary portfolio navigation, and treat transitions as continuity of real objects and states. Prefer small changes with tests over a new framework. Preserve the ASCII character surface, the single real terminal caret, and the original document geometry. Update `FEATURES.md` and `HANDOFF.md` when you change a feature. Old design specs and unmounted experiments are historical references, not the current requirements.

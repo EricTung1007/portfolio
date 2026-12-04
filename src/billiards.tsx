@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react';
+import {armPortrait} from './portrait-memory.js';
 import {W,H,R,POCKET,pockets,rack,shoot,step,place,canPlace,remaining,computerShot,computerPlacement,serializeMatch,deserializeMatch,firstContact,type Match} from './billiards-engine.js';
 import {tableLayout,projected,toScreen,toTable,aimAt,type Camera} from './billiards-camera.js';
 import {zoomFocus,type Focus} from './billiards-transition.js';
@@ -70,7 +71,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    c.dataset.orientation=layout.vertical?'portrait':'landscape';c.dataset.tableScale=scale.toFixed(4);c.dataset.tableX=x.toFixed(3);c.dataset.tableY=y.toFixed(3);c.dataset.ballDiameter=(2*R*scale).toFixed(2);c.dataset.ready=String(interactive);
    const matchNow=match.current;
    if(rackFrom.current&&now-rackFrom.current.at>=(reduced.matches?0:560)){rackFrom.current=null;setRacking(false);}
-   const shot=pendingShot.current;if(shot&&!out&&now-shot.at>=(reduced.matches?0:180)){pendingShot.current=null;setStroking(false);shoot(matchNow,shot.angle,shot.power);}
+   const shot=pendingShot.current;if(shot&&!out&&now-shot.at>=(reduced.matches?0:180)){pendingShot.current=null;setStroking(false);if(shoot(matchNow,shot.angle,shot.power)&&(!cpu.current||matchNow.player===0))armPortrait();}
    if(now-savedAt>1000&&matchNow.shots){savedAt=now;save();}
    c.dataset.phase=matchNow.phase;c.dataset.shots=String(matchNow.shots);c.dataset.aimAngle=String(aim.current.angle);c.dataset.cue=matchNow.balls[0].x+','+matchNow.balls[0].y;
    if(cpu.current&&!pendingShot.current&&!rackFrom.current&&matchNow.player===1&&elapsed===1&&!out&&!document.hidden&&(matchNow.phase==='aim'||matchNow.phase==='place')){

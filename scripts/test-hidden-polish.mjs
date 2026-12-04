@@ -8,17 +8,55 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
  try{
   const page=await browser.newPage({viewport:{width:390,height:600},isMobile:true,hasTouch:true,deviceScaleFactor:3,reducedMotion:'no-preference'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const scrollPage=await browser.newPage({viewport:{width:1000,height:580},reducedMotion:'no-preference'});
+  try{
+   await scrollPage.goto(base);await scrollPage.locator('.portrait').waitFor();
+   const target=scrollPage.locator('#projects .record h3 .build-text').first();
+   await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-180,behavior:'instant'}));
+   await scrollPage.waitForFunction(()=>{const e=document.querySelector('#projects .record h3 .build-text');return e?.dataset.buildPhase==='typing'&&!!e.querySelector('.build-typed')?.textContent;});
+   const aligned=await target.evaluate(el=>{const marker=el.querySelector('.build-cursor'),typed=el.querySelector('.build-typed'),range=document.createRange();range.selectNodeContents(typed);const rs=range.getClientRects(),last=rs[rs.length-1],r=el.getBoundingClientRect();return Math.abs(parseFloat(marker.style.left)-(last.right-r.left))<2&&Math.abs(parseFloat(marker.style.top)-(last.top-r.top))<2;});assert(aligned,'builder cursor at real text insertion point');
+   await scrollPage.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+   await scrollPage.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='waiting');
+   const partial=await target.locator('.build-typed').textContent();assert(partial&&partial.length>0);await scrollPage.waitForTimeout(750);assert.equal(await target.locator('.build-typed').textContent(),partial,'offscreen typing pauses');assert.equal(await target.locator('.build-cursor').count(),0);
+   await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-180,behavior:'instant'}));
+   await scrollPage.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='done');
+   assert.equal(await target.locator('.build-cursor').count(),0,'completed builder cursor disappears');
+  }finally{await scrollPage.close();}
   await page.goto(base);await page.locator('.portrait').waitFor();
   const avatar=page.locator('.portrait'),wrap=page.locator('.portrait-wrap');
   await avatar.evaluate(img=>img.decode());const original=await avatar.boundingBox();const src=await avatar.getAttribute('src');
   assert.match(src,/portrait\.webp$/);
-  // Actual touch activation; the two images occupy exactly the same rectangle.
-  await wrap.tap();await wrap.tap();const son=page.locator('.portrait-son');await son.waitFor();await son.evaluate(img=>img.decode());
-  const overlay=await son.boundingBox();for(const k of ['x','y','width','height'])assert(Math.abs(original[k]-overlay[k])<1,'aligned '+k);
-  assert.equal(await son.evaluate(el=>getComputedStyle(el).animationName),'none');
-  assert.deepEqual(await son.evaluate(el=>[el.naturalWidth,el.naturalHeight]),await avatar.evaluate(el=>[el.naturalWidth,el.naturalHeight]));
+  // Fresh visit: no picture substitution or purposeless idle cursor.
+  const son=page.locator('.portrait-son'),identity=page.locator('.identity-name');
+  await son.evaluate(img=>img.decode());assert.equal(await son.isVisible(),false);
+  assert.equal(await identity.locator('.identity-caret').count(),0);
+  await wrap.tap();await wrap.tap();
+  await page.waitForFunction(()=>document.querySelector('.identity-ink')?.textContent?.includes('董哲豪'));
+  await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
+  assert.equal(await son.isVisible(),false,'double tap rewrites name, not picture');
+  assert.equal(await identity.locator('.identity-caret').count(),0);
+  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
+  await page.evaluate(()=>{window.portraitFrames=[];const el=document.querySelector('.portrait-wrap');new MutationObserver(()=>{if(el.dataset.afterimage==='true'){const a=el.querySelector('.portrait').getBoundingClientRect(),b=el.querySelector('.portrait-son').getBoundingClientRect();window.portraitFrames.push({at:performance.now(),visible:true,aligned:['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<1)});}else window.portraitFrames.push({at:performance.now(),visible:false});}).observe(el,{attributes:true,attributeFilter:['data-afterimage']});});
+  await page.getByRole('button',{name:'Rotate right',exact:true}).tap();await wrap.evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));
+  await page.waitForFunction(()=>window.portraitFrames.some(f=>f.visible));
+  await page.waitForFunction(()=>window.portraitFrames.some(f=>!f.visible));
+  const frames=await page.evaluate(()=>window.portraitFrames),on=frames.find(f=>f.visible),off=frames.find(f=>!f.visible&&f.at>=on.at);
+  assert(on.aligned,'aligned portrait frames');assert(off.at-on.at>=100&&off.at-on.at<=400,'brief afterimage duration');
+  assert.equal(await son.isVisible(),false);
+  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.ambiguous-role')?.textContent?.includes('This is not'));
+  await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
+  await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='an ENGINEER');
+  const roleBox=await page.locator('.role-word').boundingBox(),engineerOrigin=await page.locator('.role-letters').boundingBox();
+  await page.waitForFunction(()=>{const el=document.querySelector('.role-ink');const word=el?.querySelector('.role-letters')?.textContent;return el?.dataset.scrambling==='true'&&/^[A-Z]{5}$/.test(word??'')&&word!=='NURSE';});
+  await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='a NURSE'&&document.querySelector('.role-ink')?.dataset.scrambling==='false');
+  const nurseBox=await page.locator('.role-word').boundingBox(),nurseOrigin=await page.locator('.role-letters').boundingBox();assert(Math.abs(roleBox.width-nurseBox.width)<1&&Math.abs(roleBox.height-nurseBox.height)<1,'role substitution preserves layout');assert(Math.abs(engineerOrigin.x-nurseOrigin.x)<1&&Math.abs(engineerOrigin.y-nurseOrigin.y)<1,'ENGINEER and NURSE share exact text origin');
+  await page.waitForFunction(()=>{const el=document.querySelector('.role-ink');return el?.dataset.scrambling==='true'&&/^[A-Z]{8}$/.test(el.querySelector('.role-letters')?.textContent??'');});
+  await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='an ENGINEER'&&document.querySelector('.role-ink')?.dataset.scrambling==='false');
   await page.screenshot({path:'artifacts/ui/portrait-'+name+'.png'});
-  await wrap.tap();await wrap.tap();await son.waitFor({state:'detached'});
+  await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
+  await page.getByRole('button',{name:'Rotate left',exact:true}).tap();await wrap.evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));await page.waitForFunction(()=>window.portraitFrames.filter(f=>f.visible).length>=2);await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
+  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await page.waitForTimeout(900);await wrap.evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));await page.waitForFunction(()=>window.portraitFrames.filter(f=>f.visible).length>=3);await page.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
+  const glimpses=await page.evaluate(()=>window.portraitFrames.filter(f=>f.visible).length);await page.waitForTimeout(2200);assert.equal(await page.evaluate(()=>window.portraitFrames.filter(f=>f.visible).length),glimpses,'no periodic flash while staring');
   const prompt=page.locator('.footer-prompt'),input=page.locator('.hidden-shell input');
   await prompt.scrollIntoViewIfNeeded();const initial=await prompt.boundingBox();
   await prompt.tap();assert.equal(await input.evaluate(el=>document.activeElement===el),true);assert.equal(await page.locator('.footer-terminal .caret').count(),1);
@@ -55,6 +93,22 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.goto(base+'#/writing/.answer');await page.locator('.byte-lattice').waitFor();const bit=page.getByRole('button',{name:'Bit 0',exact:true});await bit.focus();await bit.press('1');assert.match(await page.locator('.byte-result').innerText(),/DEC 043/);await bit.press('0');assert.match(await page.locator('.byte-result').innerText(),/DEC 042/);
   await page.goto(base+'#/portfolio');await page.locator('.portrait').waitFor();
   await page.emulateMedia({reducedMotion:'reduce'});await run('morse');await page.locator('.morse-readout').waitFor();assert.match(await page.locator('.morse-readout').innerText(),/HELLO/);await page.getByRole('button',{name:'Stop signal'}).tap();await page.locator('.morse-readout').waitFor({state:'detached'});
+  // A separate fresh visitor: entering the game alone must not arm the portrait.
+  const poolVisitor=await browser.newPage({viewport:{width:390,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  try{
+   await poolVisitor.goto(base);await poolVisitor.locator('.portrait').waitFor();
+   const command=poolVisitor.locator('.hidden-shell input'),table=poolVisitor.locator('.pool-table');
+   await command.fill('billiards');await command.press('Enter');await table.waitFor();
+   await poolVisitor.waitForFunction(()=>document.querySelector('.pool-table')?.dataset.ready==='true');
+   assert.equal(await poolVisitor.evaluate(()=>sessionStorage.getItem('eric_portrait_encounter_v1')),null);
+   await poolVisitor.locator('.pool-shoot').tap();await poolVisitor.waitForFunction(()=>Number(document.querySelector('.pool-table')?.dataset.shots)===1);
+   assert.equal(await poolVisitor.evaluate(()=>sessionStorage.getItem('eric_portrait_encounter_v1')),'armed');
+   await poolVisitor.locator('.scene-bar button').tap();await table.waitFor({state:'detached'});
+   await poolVisitor.locator('.portrait-wrap').evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-innerHeight*.35),behavior:'instant'}));
+   await poolVisitor.waitForFunction(()=>sessionStorage.getItem('eric_portrait_encounter_v1')==='seen');
+   await poolVisitor.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
+   assert.equal(await poolVisitor.locator('.identity-name').getAttribute('aria-label'),'Eric Tung');
+  }finally{await poolVisitor.close();}
   assert.equal(errors.length,0,errors.join('\n'));console.log('PASS '+name+': aligned portrait, single-line terminal, portrait billiards, whole-page gravity, restoration, shell paths, spoilers, SBAR, saved billiards, binary keys and Morse');
  }finally{await browser.close();}
 }

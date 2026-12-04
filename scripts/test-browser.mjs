@@ -11,7 +11,7 @@ try{
  await page.addInitScript(()=>{window.__buildObserved=false;new MutationObserver(()=>{if(document.querySelector('.build-text[data-build-phase=typing] .build-typed')?.textContent?.length)window.__buildObserved=true;}).observe(document,{subtree:true,childList:true,attributes:true,characterData:true});});
  await page.goto(base);await page.locator('.portrait').waitFor();
  await page.waitForFunction(()=>window.__buildObserved);
- await page.waitForFunction(()=>document.querySelector('.name-block h1 .build-text')?.dataset.buildPhase==='done');
+ await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
  await page.evaluate(async()=>{await document.fonts.load('600 16px "Geist Mono"');await document.fonts.load('400 16px Geist');});
  assert(await page.evaluate(()=>Array.from(document.fonts).filter(f=>/Geist/.test(f.family)).every(f=>f.status==='loaded')&&Array.from(document.fonts).some(f=>f.family.includes('Geist Mono'))),'self-hosted typefaces loaded');
  assert.match(await page.locator('.name-block h1').evaluate(el=>getComputedStyle(el).fontFamily),/Geist Mono/);
@@ -24,7 +24,7 @@ try{
  assert(await canvas.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v!==0)));
  assert.equal(await page.locator('.agent-workspace,.merge-slot,.decision-controls').count(),0,'retired interaction removed');
  assert(await page.locator('.portrait').evaluate(el=>el.clientWidth>=110),'larger portrait');
- assert.equal(await page.locator('.name-block .caret').evaluate(el=>getComputedStyle(el).animationName),'terminal-caret');
+ assert.equal(await page.locator('.name-block .caret').count(),0,'no idle identity caret');
  assert(await page.locator('.hero-links a').first().isVisible(),'real action available during build');
  await page.mouse.move(32,300);await page.mouse.move(200,340,{steps:12});
  await page.waitForFunction(()=>Number(document.querySelector('.cursor-trace')?.dataset.cells)>10&&Number(document.querySelector('.cursor-trace')?.dataset.rings)>0);
@@ -32,7 +32,7 @@ try{
  const heading=await page.locator('.name-block h1').boundingBox();
  await page.mouse.move(heading.x-30,heading.y+heading.height/2);await page.mouse.move(heading.x+heading.width+30,heading.y+heading.height/2,{steps:12});
  await page.waitForFunction(()=>Number(document.querySelector('.cursor-trace')?.dataset.protectedRects)>0&&Number(document.querySelector('.cursor-trace')?.dataset.cells)>0);
- assert(await page.evaluate(()=>{const c=document.querySelector('.cursor-trace'),r=document.querySelector('.name-block h1 .build-reserve').getBoundingClientRect(),d=c.width/innerWidth;const data=c.getContext('2d').getImageData(Math.floor((r.left+2)*d),Math.floor((r.top+2)*d),Math.max(1,Math.floor((r.width-4)*d)),Math.max(1,Math.floor((r.height-4)*d))).data;return !data.some((v,i)=>i%4===3&&v!==0);}), 'trace cannot overlap the actual heading text');
+ assert(await page.evaluate(()=>{const c=document.querySelector('.cursor-trace'),r=document.querySelector('.identity-ink').getBoundingClientRect(),d=c.width/innerWidth;const data=c.getContext('2d').getImageData(Math.floor((r.left+2)*d),Math.floor((r.top+2)*d),Math.max(1,Math.floor((r.width-4)*d)),Math.max(1,Math.floor((r.height-4)*d))).data;return !data.some((v,i)=>i%4===3&&v!==0);}), 'trace cannot overlap the actual heading text');
  await page.waitForFunction(()=>document.querySelector('.cursor-trace')?.dataset.cells==='0');
  await page.evaluate(async()=>{const fire=(x,y)=>document.body.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:x,clientY:y,pointerType:'mouse'}));fire(40,400);for(let i=1;i<=5;i++){await new Promise(r=>setTimeout(r,60));fire(40+i*5,400);}});
  const wide=Number(await page.locator('.cursor-trace').getAttribute('data-brush-width'));

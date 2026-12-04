@@ -1,4 +1,5 @@
 // Visitor state stays in this browser. No identifiers or analytics.
+import {resetPortraitEncounter} from './portrait-memory.js';
 export type Egg={id:string;name:string;hint:string;zh:string;command:string};
 export const eggs:Egg[]=[
  {id:'01',name:'answer',hint:'Turn the oracle or search 0x2a in writing.',zh:'翻轉八號球，或在週刊搜尋 0x2a。',command:'cat .answer'},
@@ -8,7 +9,7 @@ export const eggs:Egg[]=[
  {id:'05',name:'dream',hint:'Visit the constellation.',zh:'探索星圖。',command:'cat .dream'},
  {id:'06',name:'morse',hint:'Transmit a signal through the page.',zh:'透過頁面傳送訊號。',command:'morse'},
  {id:'07',name:'history',hint:'Operate a historical revision.',zh:'操作歷史版本。',command:'time travel'},
- {id:'08',name:'portrait',hint:'Double-click the portrait; Enter works too.',zh:'雙擊肖像或按 Enter。',command:'double-click / double-tap / Enter'},
+ {id:'08',name:'portrait',hint:'Use the eight ball, then look again. If something seems off, investigate the portrait.',zh:'使用八號球，再看一次肖像。若察覺異常，試著探索肖像。',command:'play / look again / double-click or double-tap / Enter'},
  {id:'09',name:'handover',hint:'Type sbar outside an input; print for a handover sheet.',zh:'在輸入框外輸入 sbar；列印交班單。',command:'sbar'},
  {id:'10',name:'instrument',hint:'Hold d over the oracle.',zh:'指向八號球並按住 d。',command:'instrument / hold d over ball'},
  {id:'11',name:'platform',hint:'Triple-click the filename.',zh:'連按網站檔名三次。',command:'uname'},
@@ -39,7 +40,7 @@ export const discovered=():string[]=>{const v=read<unknown>(foundKey,[]);return 
 export function discover(name:string){const egg=eggs.find(e=>e.name===name);if(!egg)return;const ids=discovered();if(!ids.includes(egg.id))write(foundKey,[...ids,egg.id]);}
 export function previousVisit():Visit|null{const v=read<Visit|null>(key,null);return v&&typeof v.route==='string'&&typeof v.commit==='string'&&Number.isFinite(v.at)&&Number.isFinite(v.scroll)&&Array.isArray(v.read)?{...v,read:v.read.filter(x=>typeof x==='string')}:null;}
 let prior=previousVisit();
-export function clearVisitMemory(){try{localStorage.removeItem(key);localStorage.removeItem(foundKey);for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('eric_read:'))localStorage.removeItem(k);}}catch{/* optional */}prior=null;}
+export function clearVisitMemory(){try{localStorage.removeItem(key);localStorage.removeItem(foundKey);for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('eric_read:'))localStorage.removeItem(k);}}catch{/* optional */}prior=null;resetPortraitEncounter();}
 export const lastVisit=()=>prior;
 export function saveVisit(route:string,scroll:number,commit:string){
  const v=previousVisit(),readIds=v?.read??[];if(route.startsWith('post:')&&!route.startsWith('post:.')&&!readIds.includes(route.slice(5)))readIds.push(route.slice(5));

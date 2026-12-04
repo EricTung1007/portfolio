@@ -7,6 +7,23 @@ import assert from 'node:assert/strict';
 const dir=mkdtempSync(join(tmpdir(),'hidden-worlds-test-'));
 try{
  const build=async entry=>{const target=join(dir,entry.split('/').pop().replace(/\.ts$/,'.mjs'));execFileSync('./node_modules/.bin/esbuild',[entry,'--bundle','--platform=node','--format=esm','--outfile='+target],{stdio:'inherit'});return import(pathToFileURL(target).href);};
+ const {scrambleRole,roleArticle}=await build('src/role-scramble.ts');
+ for(const role of ['ENGINEER','NURSE']){
+  const start=scrambleRole(role,0,()=>.3),middle=scrambleRole(role,.5,()=>.3);
+  assert.equal(start.length,role.length);assert.match(start,/^[A-Z]+$/);assert.notEqual(start,role);
+  assert.equal(middle.slice(0,Math.floor(role.length/2)),role.slice(0,Math.floor(role.length/2)));
+  assert.notEqual(middle,role);assert.equal(scrambleRole(role,1),role);
+ }
+ assert.equal(roleArticle('ENGINEER'),'an');assert.equal(roleArticle('NURSE'),'a');
+ console.log('PASS profession scramble resolves uppercase letters and correct English articles');
+ const {planRepair,repairAgents}=await build('src/gravity-repair.ts');
+ const bodies=repairAgents.flatMap((agent,i)=>Array.from({length:7},(_,j)=>({agent,x:20+j*12,y:300+i*40,w:20,h:10,x0:100+i*60,y0:50+j*20,angle:1.2})));
+ const initial=bodies.map(p=>({...p})),repair=planRepair(bodies,0,500,800);assert.equal(repairAgents.length,5);
+ const core=[{agent:'eric',priority:2,x:10,y:30,w:12,h:12,x0:70,y0:90},{agent:'eric',priority:0,x:20,y:40,w:15,h:10,x0:80,y0:100},{agent:'eric',priority:1,x:30,y:50,w:20,h:30,x0:90,y0:110}];const authorRepair=planRepair(core,0,500,800);authorRepair.step(820);assert.equal(core[1].x,core[1].x0);assert.equal(core[0].x,10);assert.equal(core[2].x,30);assert.equal(authorRepair.step(authorRepair.total).restored,3);
+ const seek=repair.step(100);assert.equal(seek.cursors.every(c=>c.phase==='seek'),true);assert.deepEqual(bodies,initial);
+ const dragging=repair.step(400);assert.equal(dragging.cursors.every(c=>c.phase==='drag'),true);assert.ok(bodies.some((p,i)=>p.x!==initial[i].x));
+ assert.ok(repair.step(900).restored>0);
+ assert.equal(repair.step(repair.total).restored,bodies.length);assert.ok(bodies.every(p=>p.x===p.x0&&p.y===p.y0&&p.angle===0));
  const {rack,shoot,step,settle,place,canPlace,remaining,computerShot,computerPlacement,serializeMatch,deserializeMatch,firstContact,W,H,R}=await build('src/billiards-engine.ts');
  const {tableLayout,toScreen,toTable,aimAt}=await build('src/billiards-camera.ts');
  for(const [w,h,vertical] of [[1440,760,false],[374,600,true],[304,420,true],[600,270,false],[768,900,true]]){
@@ -36,7 +53,7 @@ try{
  const storage=new Map();globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
  const memory=await build('src/visitor-memory.ts');assert.match(memory.spoilerFile('ls .eggs','en').text,/\[locked\]/);assert.match(memory.spoilerFile('cat .eggs/20','en').text,/SPOILER WARNING/);assert.doesNotMatch(memory.spoilerFile('cat .eggs/20','en').text,/rack/);assert.match(memory.spoilerFile('cat .eggs/20 --spoiler','en').text,/billiards/);assert.equal(memory.discovered().length,0);memory.discover('billiards');assert.match(memory.spoilerFile('cat .eggs/20','en').text,/billiards/);
  memory.saveVisit('post:example',80,'abcdef1');memory.savePose([0,0,0,1]);assert.deepEqual(memory.loadPose(),[0,0,0,1]);assert.deepEqual(memory.previousVisit().read,['example']);
- const {shellCommand}=await build('src/easter-eggs.ts');assert.equal(shellCommand('billiards','en').action,'billiards');assert.equal(shellCommand('disassemble','en').action,'disassemble');assert.equal(shellCommand('git blame','en').action,'blame');assert.match(shellCommand('cat experience | grep AI','en').text,/AI/);assert.match(shellCommand('ls projects | wc -l','en').text,/^\d+$/);assert.equal(shellCommand('what is billiards?','en',true),null);assert.match(shellCommand('rm -rf /','en').text,/command not found/);
+ const {shellCommand}=await build('src/easter-eggs.ts');assert.equal(shellCommand('gravity reset','en').action,'gravity-reset');assert.equal(shellCommand('gravity off','en',true).action,'gravity-reset');assert.equal(shellCommand('billiards','en').action,'billiards');assert.equal(shellCommand('disassemble','en').action,'disassemble');assert.equal(shellCommand('git blame','en').action,'blame');assert.match(shellCommand('cat experience | grep AI','en').text,/AI/);assert.match(shellCommand('ls projects | wc -l','en').text,/^\d+$/);assert.equal(shellCommand('what is billiards?','en',true),null);assert.match(shellCommand('rm -rf /','en').text,/command not found/);
  const paths=await build('src/shell-paths.ts');assert.equal(paths.resolvePath('../.eggs','~/projects'),'~/.eggs');assert.equal(paths.resolvePath('/weekly'),'~/weekly');assert.equal(paths.lineDiff('a\nb\nc','a\nnew\nb\nc'),'+ new');
  assert.equal(shellCommand('cd .eggs','en').cwd,'~/.eggs');assert.match(shellCommand('ls','en',false,0,new Date(),'~/.eggs').text,/\[locked\]/);assert.match(shellCommand('cat 21','en',false,0,new Date(),'~/.eggs').text,/SPOILER WARNING/);assert.equal(shellCommand('sbar','en').action,'sbar');
  const projectFiles=shellCommand('ls projects','en').text.split('\n');assert.ok(projectFiles.length>=1&&projectFiles[0].endsWith('.json'));assert.match(shellCommand('cat projects/'+projectFiles[0],'en').text,/"title"/);assert.match(shellCommand('cat '+projectFiles[0],'en',false,0,new Date(),'~/projects').text,/"title"/);assert.equal(shellCommand('wc -l projects','en').text,String(projectFiles.length));assert.match(shellCommand('cat ../.sig','en',false,0,new Date(),'~/projects').text,/FNV-1a/);assert.match(shellCommand('moon','en').text,/%/);

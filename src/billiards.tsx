@@ -7,9 +7,9 @@ const ease=(x:number)=>1-Math.pow(1-clamp(x,0,1),4);
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElement|null;onClose:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),match=useRef<Match>(rack()),aim=useRef({angle:0,power:.72,x:220,y:250}),drag=useRef<{x:number;y:number;angle:number;id:number;touch:boolean}|null>(null);
- const [,setVersion]=useState(0),[power,setPower]=useState(.72),[closing,setClosing]=useState(false),[solo,setSolo]=useState(true),[ready,setReady]=useState(false),[touchUI,setTouchUI]=useState(()=>matchMedia('(pointer: coarse)').matches);
+ const [,setVersion]=useState(0),[power,setPower]=useState(.72),[closing,setClosing]=useState(false),[solo,setSolo]=useState(true),[ready,setReady]=useState(false),[touchUI,setTouchUI]=useState(()=>(matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&innerWidth<=1024));
  const readyRef=useRef(false);
- useEffect(()=>{const media=matchMedia('(pointer: coarse)');const sync=()=>setTouchUI(media.matches);media.addEventListener('change',sync);return()=>media.removeEventListener('change',sync);},[]);
+ useEffect(()=>{const media=matchMedia('(pointer: coarse)');const sync=()=>setTouchUI(media.matches||navigator.maxTouchPoints>0&&innerWidth<=1024);media.addEventListener('change',sync);window.addEventListener('resize',sync);return()=>{media.removeEventListener('change',sync);window.removeEventListener('resize',sync);};},[]);
  const cpu=useRef(true),cpuAt=useRef(0);cpu.current=solo;
  const closeRef=useRef(false),callback=useRef(onClose);callback.current=onClose;
  const sourceImage=useRef<{canvas:HTMLCanvasElement;rect:DOMRect}|null>(null);
@@ -31,7 +31,9 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    if(c.width!==Math.round(r.width*dpr)||c.height!==Math.round(r.height*dpr)){c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);}
    const w=r.width,h=r.height,style=getComputedStyle(document.documentElement),ink=style.getPropertyValue('--ink').trim(),paper=style.getPropertyValue('--paper').trim(),accent=style.getPropertyValue('--accent').trim(),line=style.getPropertyValue('--line').trim();
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle=paper;ctx.globalAlpha=clamp(elapsed/.27,0,1);ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
-   const layout=tableLayout(w,h),s=layout.scale,eight=match.current.balls.find(b=>b.id===8)!,anchor=projected(eight.x,eight.y,layout.vertical);
+   const vw=window.visualViewport?.width??innerWidth,vh=window.visualViewport?.height??innerHeight;
+   const portrait=matchMedia('(orientation: portrait)').matches||vh>vw;
+   const layout=tableLayout(w,h,portrait),s=layout.scale,eight=match.current.balls.find(b=>b.id===8)!,anchor=projected(eight.x,eight.y,layout.vertical);
    if(frameGeometry.current.vertical!==layout.vertical)drag.current=null;
    const src=sourceImage.current?.rect,initialRadius=src?(Number(source?.dataset.ballDiameter)/2||Math.min(src.width*.345,src.height*.44)):Math.min(w,h)*.22;
    const startScale=Math.max(s,initialRadius/R),scale=mix(startScale,s,p);

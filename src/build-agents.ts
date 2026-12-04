@@ -23,6 +23,17 @@ function insertion(t:BuildTask):Point{
  if(reserve){range.selectNodeContents(reserve);const r=range.getClientRects()[0];if(r)return {x:r.left,y:r.top};}
  const r=t.node.getBoundingClientRect();return {x:r.left,y:r.top};
 }
+function screenInsertion(t:BuildTask):Point{
+ const p=insertion(t),top=header()+3;
+ return {x:clamp(p.x,2,Math.max(2,innerWidth-14)),y:clamp(p.y,top,Math.max(top,innerHeight-24))};
+}
+function follow(w:Worker,t:BuildTask,now:number){
+ const target=screenInsertion(t);
+ if(!scrolling(now)){w.point=target;return;}
+ // The worker steers through viewport space while the document moves beneath it.
+ const dx=target.x-w.point.x,dy=target.y-w.point.y,d=Math.hypot(dx,dy),step=Math.min(d,24+18*speed(now));
+ if(d>0)w.point={x:w.point.x+dx*step/d,y:w.point.y+dy*step/d};
+}
 function ensure(w:Worker){
  if(w.cursor)return w.cursor;
  if(!layer){layer=document.createElement('div');layer.className='builder-layer';layer.setAttribute('aria-hidden','true');document.body.append(layer);}
@@ -34,7 +45,7 @@ function ensure(w:Worker){
 function remove(w:Worker){w.cursor?.remove();w.cursor=null;w.task=null;w.anchor=null;w.started=false;w.phase='waiting';w.last=0;if(layer&&!layer.childElementCount){layer.remove();layer=null;}}
 function render(w:Worker,lang:'en'|'zh',edge=''){
  const c=ensure(w),label=lang==='zh'?labels[w.agent]:w.agent;
- c.dataset.phase=w.phase;c.dataset.task=w.task?.id??w.anchor?.id??'';c.dataset.edge=edge;
+ c.dataset.phase=w.phase;c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(performance.now()));c.dataset.task=w.task?.id??w.anchor?.id??'';c.dataset.edge=edge;
  c.querySelector('b')!.textContent=label+(w.phase==='waiting'?(lang==='zh'?' · 待命':' · waiting')+edge:'');
  c.style.left=w.point.x+'px';c.style.top=w.point.y+'px';
  // Freeze the label orientation while moving out so the entire glyph exits
@@ -42,7 +53,7 @@ function render(w:Worker,lang:'en'|'zh',edge=''){
  if(w.phase!=='leaving')c.dataset.flip=String(w.point.x+c.offsetWidth+12>innerWidth);
 }
 function beginMove(w:Worker,t:BuildTask,now:number){
- const target=insertion(t),first=!w.started;
+ const target=screenInsertion(t),first=!w.started;
  w.task=t;w.anchor=t;w.phase='moving';w.last=0;
  if(first){w.started=true;w.point={x:target.x<innerWidth/2?-100:innerWidth+100,y:clamp(target.y,header()+5,innerHeight-20)};}
  w.from={...w.point};w.since=now;w.duration=clamp(170+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.48,180,650)/Math.sqrt(speed(now));
@@ -65,16 +76,9 @@ function tick(now:number){
   if(!owned.length){remove(w);continue;}
   const lang=owned[0].lang,pending=owned.filter(t=>!t.done);
   if(w.cursor)w.cursor.style.visibility='visible';
-  if(scrolling(now)&&w.started&&w.cursor&&w.phase!=='leaving'){
-   if(w.task&&!w.task.done)w.task.paint(w.task.count,false);
-   w.task=null;w.phase='waiting';w.last=0;
-   // The cursor belongs to the viewport; scrolling moves the document, not the agent.
-   render(w,lang);again=true;continue;
-  }
-  if(scrolling(now)&&!w.started){again=true;continue;}
   if(w.task&&(w.task.done||!visible(w.task)||!tasks.has(w.task))){
    if(!w.task.done)w.task.paint(w.task.count,false);
-   if(w.task.done&&w.task.node.isConnected)w.point=insertion(w.task);w.anchor=w.task;w.task=null;w.last=0;
+   if(w.task.done&&visible(w.task)&&!scrolling(now))w.point=insertion(w.task);w.anchor=w.task;w.task=null;w.last=0;
   }
   if(!pending.length){
    if(!w.started||!w.cursor)continue;
@@ -94,12 +98,12 @@ function tick(now:number){
   }
   const t=w.task!;
   if(w.phase==='moving'){
-   const end=insertion(t),p=clamp((now-w.since)/w.duration,0,1),e=ease(p);
+   const end=screenInsertion(t),p=clamp((now-w.since)/w.duration,0,1),e=ease(p);
    w.point={x:w.from.x+(end.x-w.from.x)*e,y:w.from.y+(end.y-w.from.y)*e};
    if(p>=1){w.phase='typing';w.last=now;t.paint(t.count,true);}
    render(w,lang);again=true;continue;
   }
-  w.phase='typing';w.point=insertion(t);t.paint(t.count,true);
+  w.phase='typing';follow(w,t,now);t.paint(t.count,true);
   if(w.last)t.elapsed+=Math.min(50,Math.max(0,now-w.last))*speed(now);w.last=now;
   if(w.cursor)w.cursor.dataset.pace=String(speed(now));
   if(t.elapsed>=t.delay){
@@ -115,11 +119,12 @@ function tick(now:number){
 export function wake(){if(tasks.size&&!frame)frame=requestAnimationFrame(tick);}
 // Called after React commits the actual typed glyphs. Keep the visible pointer
 // on the insertion point, including at a newly wrapped line.
-export function syncBuildInsertion(id:string){const w=workers.find(w=>w.task?.id===id&&w.phase==='typing');if(w?.task&&w.cursor&&!blocked()&&!scrolling(performance.now())){w.point=insertion(w.task);render(w,w.task.lang);}}
+export function syncBuildInsertion(id:string){const w=workers.find(w=>w.task?.id===id&&w.phase==='typing');if(w?.task&&w.cursor&&!blocked()&&!scrolling(performance.now())){w.point=screenInsertion(w.task);render(w,w.task.lang);}}
 function onScroll(){
  const y=window.scrollY,delta=Math.abs(y-scrollYBefore);if(delta<.5)return;
  const now=performance.now(),dt=Math.max(16,Math.min(160,now-scrollAt));
  scrollYBefore=y;scrollAt=now;
+ if(blocked())return;
  // A deliberate fast pass buys a short catch-up budget; a slow scroll keeps the authored cadence.
  const boost=clamp(1+Math.max(0,delta/dt-.65)*.9,1,4);
  pace=Math.max(now<paceUntil?pace:1,boost);

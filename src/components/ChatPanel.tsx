@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import {useTerminalCaret} from '../terminal-caret.js';
-import {TerminalNotices,useTerminalNotices} from '../terminal-transmission.js';
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
+import type {TerminalAIBridge} from '../hidden-terminal.js';
 import { useWebLLM } from '../hooks.js';
 import type { ChatLanguage } from '../chat-engine.js';
 import { resolveProfileQuestion } from '../desk-answers.js';
@@ -40,21 +39,16 @@ const COPY = {
 } as const;
 
 function AnswerCopy({text,language}:{text:string;language:ChatLanguage}){const [state,setState]=useState('');const timer=useRef(0);useEffect(()=>()=>clearTimeout(timer.current),[]);return <button className="answer-copy" type="button" aria-label={language==='zh'?'複製此回答':'Copy this answer'} onClick={async()=>{try{await navigator.clipboard.writeText(text);setState('[+]');}catch{setState('[!]');}clearTimeout(timer.current);timer.current=window.setTimeout(()=>setState(''),1600);}}>{state||(language==='zh'?'[複製]':'[copy]')}</button>;}
-export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, language, onStateChange, onStreamDelta, onLoadProgress }: {
+export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, language, onStateChange, onStreamDelta, onLoadProgress, input, setInput, terminalBridge, onTranscriptHost }: {
+  input:string;setInput:(value:string)=>void;terminalBridge:MutableRefObject<TerminalAIBridge|null>;onTranscriptHost:(node:HTMLDivElement|null)=>void;
   onGenerationStart: () => void; onGenerationEnd: () => void; onAnswer?: (answer:string) => void; language: ChatLanguage; onStateChange?: (state:'idle'|'loading'|'thinking'|'ready'|'error')=>void; onStreamDelta?: (text:string)=>void; onLoadProgress?:(progress:number)=>void;
 }) {
-  const notices=useTerminalNotices();
-  const [input, setInput] = useState('');
-  const field=useRef<HTMLInputElement>(null),mirror=useRef<HTMLSpanElement>(null),caret=useRef<HTMLSpanElement>(null);
-  const [selection,setSelection]=useState({start:0,end:0}),[focused,setFocused]=useState(false);
-  const syncSelection=()=>{const el=field.current;if(el)setSelection({start:el.selectionStart??el.value.length,end:el.selectionEnd??el.value.length});};
-  useTerminalCaret(input,selection.start,field,mirror,caret);
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [copied, setCopied] = useState(false);
   const [copyError,setCopyError]=useState(false);const copyTimer=useRef<number>(0);
   const sending=useRef(false),stopped=useRef(false),lastQuestion=useRef('');type Metrics={start:number;first:number|null;end:number|null;chars:number};const [metrics,setMetrics]=useState<Metrics|null>(null);const stats=useRef<Metrics|null>(null);
-  const recall=useRef({index:-1,draft:''}),composing=useRef(false);
-  const recallInput=(direction:-1|1,node:HTMLInputElement)=>{const history=messages.filter(m=>m.role==='user').map(m=>m.content);if(!history.length)return false;const r=recall.current;if(r.index===-1){if(direction===1)return false;r.draft=input;r.index=history.length;}const next=Math.max(0,Math.min(history.length,r.index+direction));r.index=next;setInput(next===history.length?r.draft:history[next]);if(next===history.length)r.index=-1;requestAnimationFrame(()=>{node.setSelectionRange(node.value.length,node.value.length);syncSelection();});return true;};
+  const recall=useRef({index:-1,draft:''});
+  const recallInput=(direction:-1|1,draft:string):string|null=>{const history=messages.filter(m=>m.role==='user').map(m=>m.content);if(!history.length)return null;const r=recall.current;if(r.index===-1){if(direction===1)return null;r.draft=draft;r.index=history.length;}const next=Math.max(0,Math.min(history.length,r.index+direction));r.index=next;const value=next===history.length?r.draft:history[next];if(next===history.length)r.index=-1;return value;};
   const [inputError,setInputError]=useState('');
   const [cached,setCached]=useState<boolean|null>(null);
 
@@ -105,7 +99,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   };
   const handleSend = async (question = input) => {
     const q = question.trim();
-    if (!q || busy || loading || sending.current || composing.current) return;
+    if (!q || busy || loading || sending.current) return;
     if(bytes(q)>QUESTION_BYTES){setInputError(language==='zh'?'問題過長，請分段提問。':'Question too long for the local context. Split it into shorter questions.');return;}
     lastQuestion.current=q;setInputError('');recall.current={index:-1,draft:''};followLatest.current=true;setShowLatest(false);
     const shell=shellCommand(q,language,true);
@@ -154,12 +148,16 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     } finally {const stat=stats.current;if(stat){stat.end=performance.now();setMetrics({...stat});}sending.current=false;onGenerationEnd(); }
   };
 
+  useLayoutEffect(()=>{
+    terminalBridge.current={send:handleSend,recall:recallInput,resetRecall:()=>{recall.current.index=-1;}};
+    return()=>{terminalBridge.current=null;};
+  });
   return (
     <section className="rpg-panel terminal-surface ai-terminal" aria-label={t.desk}>
       <div className="chat-scroll" ref={scrollRef} onScroll={e=>{const el=e.currentTarget;const near=el.scrollHeight-el.scrollTop-el.clientHeight<90;followLatest.current=near;setShowLatest(messages.length>0&&!near);}} aria-label={language==='zh'?'對話與模型設定':'Conversation and model settings'} tabIndex={0}>
       <div className="ball-slot" aria-hidden="true"/>
-      <header className="ai-heading"><h1>eric@ai</h1><p className="ai-session-caption">{language==='zh'?'本地個人資料介面':'local profile interface'}</p></header>
-      <TerminalNotices entries={notices} lang={language}/>
+      <header className="ai-heading"><h1>eric@ai &gt; </h1><p className="ai-session-caption">{language==='zh'?'本地個人資料介面':'local profile interface'}</p></header>
+      <div ref={onTranscriptHost} className="local-transcript-host"/>
       <div id="chat-settings" hidden={!settingsOpen}>
       <p className="local-ai-intro">{t.intro}</p>
       {!active && (
@@ -219,11 +217,6 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       </div>
       {showLatest&&<button type="button" className="chat-latest" onClick={jumpLatest}>{language==='zh'?'↓ 最新回答':'↓ latest answer'}</button>}
       {inputError&&<p role="alert" className="muted chat-error">{inputError}</p>}
-      <form className="rpg-input terminal-composer" onSubmit={(e) => { e.preventDefault(); void handleSend(); }}>
-        <label htmlFor="ai-terminal-input" className="terminal-sender">visitor@local &gt;</label>
-        <span className="shell-input-line"><input ref={field} id="ai-terminal-input" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send" value={input} onChange={e=>{recall.current.index=-1;setInput(e.target.value);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);syncSelection();}} onBlur={()=>setFocused(false)} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;syncSelection();}} onKeyDown={e=>{if(composing.current||e.nativeEvent.isComposing||e.keyCode===229)return;if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.currentTarget.selectionStart===e.currentTarget.selectionEnd){const node=e.currentTarget;if(recall.current.index!==-1||node.selectionStart===node.value.length){if(recallInput(e.key==='ArrowUp'?-1:1,node))e.preventDefault();}}}} placeholder={t.placeholder} aria-label={t.placeholder} disabled={busy||loading} /><span className="shell-measure" ref={mirror} aria-hidden="true"/><span ref={caret} className="caret shell-underline" hidden={busy||loading||(focused&&selection.start!==selection.end)} aria-hidden="true">_</span></span>
-        <button type="submit" disabled={!input.trim() || busy || loading}>[{t.send.toLowerCase()}]</button>
-      </form>
     </section>
   );
 }

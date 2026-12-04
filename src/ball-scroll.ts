@@ -10,7 +10,14 @@ export function scrollRotate(q:ScrollPose,pixels:number):ScrollPose{
  const out:ScrollPose=[c*a+x*w+y*d-z*b,c*b-x*d+y*w+z*a,c*d+x*b-y*a+z*w,c*w-x*a-y*b-z*d];
  const n=Math.hypot(...out)||1;return out.map(v=>v/n) as ScrollPose;
 }
-export function ballOpacity(scroll:number,travel:number){
- const f=Math.max(0,Math.min(1,(scroll-8)/Math.max(1,travel)));
- return 1-.925*f*f*(3-2*f);
+export const BALL_BACKGROUND_OPACITY=.30;
+type Interval={top:number;bottom:number};
+/** The document's empty window moves; the object never does.
+ * The actual visible overlap controls illumination and input eligibility. */
+export function ballStageLight(slot:Interval|null,object:Interval,clip:Interval){
+ const height=Math.max(1,object.bottom-object.top);
+ const overlap=slot?Math.max(0,Math.min(slot.bottom,object.bottom,clip.bottom)-Math.max(slot.top,object.top,clip.top)):0;
+ const coverage=Math.min(1,overlap/height),active=coverage>=.98;
+ const f=Math.max(0,Math.min(1,(coverage-.45)/.53));
+ return {coverage,active,opacity:active?1:BALL_BACKGROUND_OPACITY+(1-BALL_BACKGROUND_OPACITY)*f*f*(3-2*f)};
 }

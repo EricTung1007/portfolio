@@ -1,6 +1,6 @@
 import {useLayoutEffect,type RefObject} from 'react';
 
-/** Both terminal inputs measure the actual selection, font and horizontal scroll. */
+/** The shared terminal input measures the actual selection, font and horizontal scroll. */
 export function useTerminalCaret(input:string,start:number,field:RefObject<HTMLInputElement>,mirror:RefObject<HTMLSpanElement>,caret:RefObject<HTMLSpanElement>){
  useLayoutEffect(()=>{
   const el=field.current,m=mirror.current,c=caret.current;if(!el||!m||!c)return;

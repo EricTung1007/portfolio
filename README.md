@@ -1,6 +1,6 @@
 # eric.exe / portfolio
 
-Eric Tung's personal portfolio: software engineering, nursing, research, and local-first AI. The public website is a static React application with a terminal-inspired interface, bilingual content, and a collection of deliberately discoverable interactions. Its eight ball is one persistent ASCII-rendered object centered below the identity on the homepage, shared by the portfolio and AI terminal. As the visitor scrolls, the ball reaches the shared viewport anchor and content scrolls through its foreground; the ball becomes a noninteractive background without resetting its pose. The interactive portrait has a reversible identity state; see the feature register for its deliberate discovery behavior.
+Eric Tung's personal portfolio: software engineering, nursing, research, and local-first AI. The public website is a static React application with a terminal-inspired interface, bilingual content, and a collection of deliberately discoverable interactions. Its eight ball is one enlarged persistent ASCII-rendered object at a fixed viewport anchor shared by every route. The homepage's empty window follows the identity and precedes the work; only its overlap with the stationary ball illuminates and activates it. Elsewhere the ball remains visible as a masked background. The interactive portrait has a reversible identity state; see the feature register for its deliberate discovery behavior.
 
 **Site:** https://erictung1007.github.io/portfolio/  
 **Start here:** [HANDOFF.md](HANDOFF.md) for the implementation and current engineering state. [FEATURES.md](FEATURES.md) is the maintained feature register (contains spoilers).
@@ -27,7 +27,7 @@ Vite prints the local development URL. The output is `dist/` and uses relative a
 | `#/weekly` | Bilingual weekly publications with full-text search |
 | `#/writing/<slug>` | Article reader with code/table controls and reading memory |
 
-The footer is a small read-only virtual shell, not a real OS shell. Try `help`, `pwd`, `ls`, `cd projects`, `ls`, or `cat profile.en`. Arrow Up/Down recall commands; Tab completes; Ctrl+R searches backwards. `ls .eggs` shows the discovery index without revealing locked entries. Gravity and games are optional experiences; the ordinary CV and navigation never require discovering them.
+The footer is a small read-only virtual shell, not a real OS shell. Local AI uses the same mounted input, caret, width and footer dock; its transcript includes the actual local messages and preserves AI and shell drafts separately. Try `help`, `pwd`, `ls`, `cd projects`, `ls`, or `cat profile.en`. Arrow Up/Down recall commands; Tab completes; Ctrl+R searches backwards. `ls .eggs` shows the discovery index without revealing locked entries. Gravity and games are optional experiences; the ordinary CV and navigation never require discovering them.
 
 ## Architecture
 

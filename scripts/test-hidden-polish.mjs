@@ -14,6 +14,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
    const target=scrollPage.locator('#projects .record h3 .build-text').first();
    await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-180,behavior:'instant'}));
    await scrollPage.waitForFunction(()=>{const e=document.querySelector('#projects .record h3 .build-text');return e?.dataset.buildPhase==='typing'&&!!e.querySelector('.build-typed')?.textContent;});
+   await scrollPage.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.scrolling==='false');
    const aligned=await target.evaluate(el=>{const marker=document.querySelector('.build-agent-cursor[data-agent=eng]'),typed=el.querySelector('.build-typed'),range=document.createRange();range.selectNodeContents(typed);const rs=range.getClientRects(),last=rs[rs.length-1],r=el.getBoundingClientRect();return Math.abs(parseFloat(marker.style.left)-last.right)<2&&Math.abs(parseFloat(marker.style.top)-last.top)<2;});assert(aligned,'builder cursor at real text insertion point');
    await scrollPage.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
    await scrollPage.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='waiting');

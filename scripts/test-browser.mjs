@@ -43,6 +43,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('#projects h2 .build-text')?.dataset.buildPhase==='done');
  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  await page.screenshot({path:'artifacts/ui/home.png',fullPage:true});
+ await page.locator('.home .ball-slot').evaluate(el=>window.scrollTo({top:Math.max(0,scrollY+el.getBoundingClientRect().top-(document.querySelector('.site-header')?.getBoundingClientRect().bottom??0)),behavior:'instant'}));await page.waitForFunction(()=>document.querySelector('.persistent-ball')?.dataset.background==='false');
  await page.mouse.move(10,150);await page.waitForTimeout(850);const paint=await canvas.getAttribute('data-paint-count');await page.waitForTimeout(250);assert.equal(await canvas.getAttribute('data-paint-count'),paint,'idle ball does not repaint');
  const before=await canvas.evaluate(c=>c.toDataURL());const box=await canvas.boundingBox();
  await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.waitForFunction(()=>Number(document.querySelector('.ball-canvas')?.dataset.contactGlow)>.7);await page.mouse.down();

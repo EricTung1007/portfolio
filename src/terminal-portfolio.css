@@ -353,3 +353,7 @@ html[data-gravity] .visit-memory,html[data-gravity] .blame-banner{visibility:hid
 .gravity-rule{pointer-events:auto;cursor:grab}
 html[data-secret-scene] .cursor-trace{display:none}
 .footer-terminal .shell-prompt-name{max-width:55%;overflow:hidden;text-overflow:ellipsis}
+
+.model-metrics{font:11px/1.5 var(--mono);color:var(--sub);font-variant-numeric:tabular-nums;margin:4px 0}
+.answer-copy{font:10px/1.5 var(--mono);color:var(--sub);background:transparent;border:0;padding:4px 0}
+.answer-copy:hover{color:var(--accent)}

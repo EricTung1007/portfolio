@@ -15,9 +15,10 @@ export function useWebLLM() {
 
   const engineRef = useRef<import('./chat-engine.js').ChatEngine | null>(null);
 
-  const mounted=useRef(true);
-  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;const e=engineRef.current;engineRef.current=null;void e?.dispose().catch(()=>{});};},[]);
+  const mounted=useRef(true),operation=useRef(0);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;operation.current++;const e=engineRef.current;engineRef.current=null;void e?.dispose().catch(()=>{});};},[]);
   const initialize = async (modelId: string) => {
+    const id=++operation.current;
     setStatus('downloading');
     setProgress(0);
     setProgressText('');
@@ -26,16 +27,16 @@ export function useWebLLM() {
     try {
       await engineRef.current?.dispose();
       const engine = new (await import('./chat-engine.js')).ChatEngine(modelId);
-      if(!mounted.current)return;
+      if(!mounted.current||operation.current!==id){await engine.dispose();return;}
       engineRef.current=engine;
       await engine.initialize((p, text) => {
-        if(mounted.current){setProgress(p);setProgressText(text);}
+        if(mounted.current&&operation.current===id){setProgress(p);setProgressText(text);}
       });
-      if(!mounted.current){await engine.dispose();return;}
+      if(!mounted.current||operation.current!==id){await engine.dispose();return;}
       setStatus('ready');
       setProgress(100);
     } catch (e: unknown) {
-      const failed=engineRef.current;engineRef.current=null;void failed?.dispose().catch(()=>{});
+      if(operation.current!==id)return;const failed=engineRef.current;engineRef.current=null;void failed?.dispose().catch(()=>{});
       if(mounted.current){setStatus('error');setErrMsg(e instanceof Error ? e.message : String(e));}
     }
   };
@@ -54,6 +55,7 @@ export function useWebLLM() {
     }
   };
 
-  const unload=async()=>{const e=engineRef.current;engineRef.current=null;try{await e?.dispose();}catch{}finally{if(mounted.current){setStatus('not-initialized');setProgress(0);setProgressText('');setErrMsg(null);}}};
-  return { status, error: errMsg, progress, progressText, initialize, generate, unload };
+  const unload=async()=>{const id=++operation.current,e=engineRef.current;engineRef.current=null;try{await e?.dispose();}catch{}finally{if(mounted.current&&operation.current===id){setStatus('not-initialized');setProgress(0);setProgressText('');setErrMsg(null);}}};
+  const stop=()=>engineRef.current?.cancel();
+  return { status, error: errMsg, progress, progressText, initialize, generate, unload, stop };
 }

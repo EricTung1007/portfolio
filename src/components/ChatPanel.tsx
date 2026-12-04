@@ -37,6 +37,7 @@ const COPY = {
   },
 } as const;
 
+function AnswerCopy({text,language}:{text:string;language:ChatLanguage}){const [state,setState]=useState('');const timer=useRef(0);useEffect(()=>()=>clearTimeout(timer.current),[]);return <button className="answer-copy" type="button" aria-label={language==='zh'?'複製此回答':'Copy this answer'} onClick={async()=>{try{await navigator.clipboard.writeText(text);setState('[+]');}catch{setState('[!]');}clearTimeout(timer.current);timer.current=window.setTimeout(()=>setState(''),1600);}}>{state||(language==='zh'?'[複製]':'[copy]')}</button>;}
 export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, language, onStateChange, onStreamDelta, onLoadProgress }: {
   onGenerationStart: () => void; onGenerationEnd: () => void; onAnswer?: (answer:string) => void; language: ChatLanguage; onStateChange?: (state:'idle'|'loading'|'thinking'|'ready'|'error')=>void; onStreamDelta?: (text:string)=>void; onLoadProgress?:(progress:number)=>void;
 }) {
@@ -44,7 +45,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [copied, setCopied] = useState(false);
   const [copyError,setCopyError]=useState(false);const copyTimer=useRef<number>(0);
-  const sending=useRef(false);
+  const sending=useRef(false),stopped=useRef(false),lastQuestion=useRef('');type Metrics={start:number;first:number|null;end:number|null;chars:number};const [metrics,setMetrics]=useState<Metrics|null>(null);const stats=useRef<Metrics|null>(null);
   const recall=useRef({index:-1,draft:''}),composing=useRef(false);
   const recallInput=(direction:-1|1,node:HTMLInputElement)=>{const history=messages.filter(m=>m.role==='user').map(m=>m.content);if(!history.length)return false;const r=recall.current;if(r.index===-1){if(direction===1)return false;r.draft=input;r.index=history.length;}const next=Math.max(0,Math.min(history.length,r.index+direction));r.index=next;setInput(next===history.length?r.draft:history[next]);if(next===history.length)r.index=-1;requestAnimationFrame(()=>node.setSelectionRange(node.value.length,node.value.length));return true;};
   const [inputError,setInputError]=useState('');
@@ -54,7 +55,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   const [tier, setTier] = useState<BrowserModelTier>(()=>recommendedTier(getPlatformFlavor()));
   const [previousInterrupted,setPreviousInterrupted]=useState(()=>{try{return sessionStorage.getItem('portfolio-model-loading')==='1';}catch{return false;}});
   const [capability, setCapability] = useState<BrowserCapability | null>(null);
-  const { status, progress, progressText, error, initialize, generate, unload } = useWebLLM();
+  const { status, progress, progressText, error, initialize, generate, unload, stop } = useWebLLM();
   const scrollRef = useRef<HTMLDivElement>(null);
   const followLatest=useRef(true);
   const [showLatest,setShowLatest]=useState(false);
@@ -99,7 +100,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     const q = question.trim();
     if (!q || busy || loading || sending.current || composing.current) return;
     if(bytes(q)>QUESTION_BYTES){setInputError(language==='zh'?'問題過長，請分段提問。':'Question too long for the local context. Split it into shorter questions.');return;}
-    setInputError('');recall.current={index:-1,draft:''};followLatest.current=true;setShowLatest(false);
+    lastQuestion.current=q;setInputError('');recall.current={index:-1,draft:''};followLatest.current=true;setShowLatest(false);
     const shell=shellCommand(q,language,true);
     if(shell){
       setInput('');clearCopy();setSettingsOpen(false);
@@ -117,14 +118,14 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       setMessages(items=>[...items,{role:'user' as const,content:q},{role:'assistant' as const,content:response,failed:!verified,related:verified?sourceLink(verified,language):null}].slice(-MAX_HISTORY_MESSAGES));
       return;
     }
-    sending.current=true;setInput('');
+    sending.current=true;stopped.current=false;setInput('');stats.current={start:performance.now(),first:null,end:null,chars:0};setMetrics({...stats.current});
     clearCopy();setSettingsOpen(false);
     setMessages(items => [...items, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: '', generated:true, related:sourceLink(referenceFor(q,history,language),language) }].slice(-MAX_HISTORY_MESSAGES));
     onGenerationStart();
     try {
       let complete = '';
       await generate(q, token => {
-        complete += token;
+        complete += token;const stat=stats.current;if(stat){stat.first??=performance.now();stat.chars+=Array.from(token).length;if(stat.chars%16<token.length)setMetrics({...stat});}
         setMessages(items => {
           const updated = [...items], index = updated.length - 1;
           if (updated[index]?.role === 'assistant')
@@ -132,10 +133,10 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
           return updated;
         });
       }, language, onStreamDelta,history);
-      if (complete) onAnswer?.(complete);else setMessages(items=>items.map((item,i)=>i===items.length-1?{...item,content:language==='zh'?'模型未輸出文字，請重新提問。':'The model returned no visible text. Try another question.' ,failed:true,related:null}:item));
+      if(stopped.current){setMessages(items=>items.map((item,i)=>i===items.length-1?{...item,content:(item.content||'')+'\n['+(language==='zh'?'已停止生成':'Generation stopped')+']',failed:true,related:null}:item));}else if (complete) onAnswer?.(complete);else setMessages(items=>items.map((item,i)=>i===items.length-1?{...item,content:language==='zh'?'模型未輸出文字，請重新提問。':'The model returned no visible text. Try another question.' ,failed:true,related:null}:item));
     } catch {
       // Do not leave an empty or partial, misleading response after a runtime error.
-      const fallback = language==='zh'?'模型生成失敗。請重新載入模型或查閱履歷。':'Model generation failed. Reload the model or consult the CV.';
+      const fallback = stopped.current?(language==='zh'?'已停止生成。':'Generation stopped.'):(language==='zh'?'模型生成失敗。請重新載入模型或查閱履歷。':'Model generation failed. Reload the model or consult the CV.');
       setMessages(items => {
         const updated = [...items], index = updated.length - 1;
         if (updated[index]?.role === 'assistant')
@@ -143,13 +144,14 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
         return updated;
       });
       onAnswer?.(fallback);
-    } finally { sending.current=false;onGenerationEnd(); }
+    } finally {const stat=stats.current;if(stat){stat.end=performance.now();setMetrics({...stat});}sending.current=false;onGenerationEnd(); }
   };
 
   return (
     <section className="rpg-panel" aria-label={t.desk}>
       <div className="chat-toolbar">
         <span className="chat-toolbar-label"><span aria-hidden="true">{busy||loading?'[~]':active?'[+]':status==='error'?'[!]':'[ ]'}</span> {loading?(language==='zh'?'載入中':'loading'):busy?(language==='zh'?'生成中':'generating'):status==='error'?(language==='zh'?'模型錯誤':'model error'):active?(language==='zh'?'本地模型就緒':'local model ready'):(language==='zh'?'公開資料查詢':'profile records')}</span>
+        {busy&&<button type="button" onClick={()=>{stopped.current=true;stop();}}>{language==='zh'?'停止生成':'stop generation'}</button>}{loading&&<button type="button" onClick={()=>{try{sessionStorage.removeItem('portfolio-model-loading');}catch{}void unload();}}>{language==='zh'?'取消載入':'cancel loading'}</button>}
         {messages.length>0&&<button type="button" disabled={busy||loading} onClick={()=>{setMessages([]);recall.current={index:-1,draft:''};clearCopy();followLatest.current=true;setShowLatest(false);}}>{language==='zh'?'清除對話':'clear chat'}</button>}
         <button type="button" aria-expanded={settingsOpen} aria-controls="chat-settings" onClick={()=>{setSettingsOpen(v=>!v);if(!settingsOpen){followLatest.current=false;requestAnimationFrame(()=>{if(scrollRef.current)scrollRef.current.scrollTop=0;});}}}>{settingsOpen?'[-]':'[+]'} {language==='zh'?'模型':'model'}</button>
       </div>
@@ -192,15 +194,17 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {active&&<div className="model-session"><span>{language==='zh'?'本地模型 · 4K 滑動上下文':'Local model · 4K rolling context'}</span><button type="button" onClick={()=>{setSettingsOpen(true);void unload();}} disabled={busy}>{language==='zh'?'釋放模型':'unload'}</button></div>}
       {active&&<small className="model-generated-note">{language==='zh'?'公開資料直接查詢；開放式回答由本地模型生成，請核對來源。':'Direct facts use profile records; open-ended answers are generated locally. Check the sources.'}</small>}
       </div>
+      {metrics&&metrics.first!==null&&<p className="model-metrics">TTFT {((metrics.first-metrics.start)/1000).toFixed(2)}s · {metrics.chars} {language==='zh'?'字元':'chars'}{metrics.end!==null&&metrics.end>metrics.first?' · '+(metrics.chars/((metrics.end-metrics.first)/1000)).toFixed(1)+' chars/s':''}</p>}
       {messages.length>0&&<div className="rpg-conversation" role="log" aria-live="polite" aria-busy={busy}>
         {messages.map((item, index) => (
           <div className={`rpg-message ${item.role}`} key={index}>
             <span className="rpg-speaker">{item.role === 'user' ? (language==='zh'?'$ 你':'$ you') : item.shell?'› shell':item.failed?(language==='zh'?'› 提示':'› notice'):item.generated?'› AI':(language==='zh'?'› 公開資料':'› record')}</span>
-            <p>{item.content}{busy&&index===messages.length-1&&item.role==='assistant'&&<span className="stream-caret" aria-hidden="true">_</span>}</p>
+            <p>{item.content}{busy&&index===messages.length-1&&item.role==='assistant'&&<span className="stream-caret" aria-hidden="true">_</span>}</p>{item.role==='assistant'&&item.content&&!busy&&<AnswerCopy text={item.content} language={language}/>}
             {item.related && <a className="rpg-evidence" href={item.related.href} target={item.related.href.startsWith('#/')?undefined:'_blank'} rel="noopener noreferrer">{item.shell?'':item.generated?(language==='en'?'PROFILE REFERENCE · ':'個人資料參考 · '):(language==='en'?'SOURCE · ':'資料來源 · ')}{item.related.label} ↗</a>}
           </div>
         ))}
       </div>}
+      {lastQuestion.current&&!busy&&!loading&&messages.at(-1)?.failed&&<button type="button" onClick={()=>{setInput(lastQuestion.current);}}>{language==='zh'?'編輯前次問題':'edit last question'}</button>}
       {latestAnswer && !busy && <div className="rpg-stamp-row"><button type="button" className={`rpg-stamp ${copied ? 'impressed' : ''}`} onClick={()=>void copyAnswer()} aria-label={t.copy}>{copied?(language==='zh'?'[+] 已複製':'[+] COPIED'):copyError?(language==='zh'?'[!] 複製失敗':'[!] COPY FAILED'):t.copy}</button><span className="sr-only" role="status">{copied?t.copied:copyError?(language==='zh'?'複製失敗，請手動選取文字。':'Clipboard unavailable. Select the text manually.'):''}</span></div>}
       {messages.length===0&&<div className="local-ai-suggestions">{t.branches.map(group=>group[0]).map(q=><button type="button" key={q} disabled={busy||loading} onClick={()=>void handleSend(q)}>{q} -&gt;</button>)}</div>}
       </div>

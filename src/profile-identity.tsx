@@ -4,13 +4,13 @@ import {portraitEncounter,consumePortrait,PORTRAIT_DWELL,PORTRAIT_FLASH,PORTRAIT
 import {SON_SRC} from './hidden-layer.js';
 import {scrambleRole,roleArticle,ROLE_TRANSITION_MS,type Profession} from './role-scramble.js';
 type Lang='en'|'zh';
-const EN='Eric Tung',ZH='董哲豪';
+const EN='Eric Tung',ZH='董哲豪';let rememberedChinese=false;
 export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
  const portrait=useRef<HTMLButtonElement>(null),alternate=useRef<HTMLImageElement>(null),lastTouch=useRef(-Infinity),tap=useRef<{x:number;y:number;at:number}|null>(null),down=useRef<{x:number;y:number}|null>(null);
- const [flash,setFlash]=useState(false),[chinese,setChinese]=useState(false),[typing,setTyping]=useState(false),[name,setName]=useState(EN);
- const rewrite=useRef(0),busy=useRef(false),current=useRef(EN);
+ const [flash,setFlash]=useState(false),[chinese,setChinese]=useState(rememberedChinese),[typing,setTyping]=useState(false),[name,setName]=useState(rememberedChinese?ZH:EN);
+ const rewrite=useRef(0),busy=useRef(false),current=useRef(rememberedChinese?ZH:EN);
  useEffect(()=>{
-  let frame=0,poll=0,visibleSince=0,flashAt=0,lastFlash=-Infinity,awaySince=0,returnReady=portraitEncounter()==='seen',ready=false,disposed=false;
+  let frame=0,poll=0,visibleSince=0,flashAt=0,lastFlash=-Infinity,awaySince=0,returnReady=portraitEncounter()==='seen',ready=false,disposed=false,dwell=PORTRAIT_DWELL;
   const img=alternate.current;if(img)void img.decode().then(()=>{ready=true;wake();}).catch(()=>{});
   const isVisible=()=>{const el=portrait.current;if(!el||document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)return false;const r=el.getBoundingClientRect(),top=document.querySelector('.site-header')?.getBoundingClientRect().bottom??0;
    if(r.width<=0||r.height<=0)return false;const area=Math.max(0,Math.min(r.right,innerWidth)-Math.max(r.left,0))*Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,top));if(area<r.width*r.height*.75)return false;
@@ -24,8 +24,8 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
    if(ready&&isVisible()){
     awaySince=0;
     if(state==='armed'||returnReady){
-     if(!visibleSince)visibleSince=now;
-     if(now-visibleSince>=PORTRAIT_DWELL&&now-lastFlash>=PORTRAIT_COOLDOWN){
+     if(!visibleSince){visibleSince=now;dwell=PORTRAIT_DWELL+Math.random()*240-100;}
+     if(now-visibleSince>=dwell&&now-lastFlash>=PORTRAIT_COOLDOWN){
       visibleSince=0;returnReady=false;lastFlash=now;flashAt=now;consumePortrait();setFlash(true);discover('portrait');if(!frame)frame=requestAnimationFrame(tick);return;
      }
     }
@@ -34,14 +34,14 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
    if(visibleSince)frame=requestAnimationFrame(tick);else poll=window.setTimeout(()=>{poll=0;wake();},140);
   }
   function wake(){if(disposed)return;clearTimeout(poll);poll=0;if(!frame&&(portraitEncounter()!=='idle'||flashAt))frame=requestAnimationFrame(tick);}
-  const memoryClear=()=>{setFlash(false);flashAt=0;visibleSince=0;returnReady=false;awaySince=0;lastFlash=-Infinity;};
+  const memoryClear=()=>{rememberedChinese=false;busy.current=false;clearTimeout(rewrite.current);current.current=EN;setName(EN);setChinese(false);setTyping(false);setFlash(false);flashAt=0;visibleSince=0;returnReady=false;awaySince=0;lastFlash=-Infinity;};
   window.addEventListener('portfolio-portrait-encounter',wake);window.addEventListener('portfolio-memory-cleared',memoryClear);document.addEventListener('visibilitychange',wake);wake();
   return()=>{disposed=true;clearTimeout(poll);cancelAnimationFrame(frame);window.removeEventListener('portfolio-portrait-encounter',wake);window.removeEventListener('portfolio-memory-cleared',memoryClear);document.removeEventListener('visibilitychange',wake);};
  },[]);
- useEffect(()=>()=>clearTimeout(rewrite.current),[]);
+ useEffect(()=>{const settle=()=>{if(busy.current&&(document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)){clearTimeout(rewrite.current);busy.current=false;current.current=rememberedChinese?ZH:EN;setName(current.current);setChinese(rememberedChinese);setTyping(false);}};document.addEventListener('visibilitychange',settle);const observer=new MutationObserver(settle);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});return()=>{clearTimeout(rewrite.current);observer.disconnect();document.removeEventListener('visibilitychange',settle);};},[]);
  const changeName=()=>{
   if(busy.current)return;
-  const next=!chinese,target=next?ZH:EN;
+  const next=!chinese,target=next?ZH:EN;rememberedChinese=next;
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){current.current=target;setName(target);setChinese(next);return;}
   busy.current=true;setTyping(true);
   const erase=()=>{if(current.current){current.current=Array.from(current.current).slice(0,-1).join('');setName(current.current);rewrite.current=window.setTimeout(erase,55);}else rewrite.current=window.setTimeout(()=>write(0),130);};
@@ -83,11 +83,11 @@ function AmbiguousRole(){
   }
   const sync=()=>{stop();setReducedMotion(reduced.matches);
    setDisplay({role,text:role,scrambling:false});
-   if(visible&&!document.hidden&&!reduced.matches)hold();
+   if(visible&&!document.hidden&&!reduced.matches&&!document.documentElement.dataset.gravity&&!document.documentElement.dataset.secretScene)hold();
   };
   const observer=new IntersectionObserver(entries=>{const next=entries.some(e=>e.isIntersecting&&e.intersectionRatio>=.5);if(next!==visible){visible=next;sync();}},{threshold:.5});
-  observer.observe(node);reduced.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);
-  return()=>{stop();observer.disconnect();reduced.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
+  observer.observe(node);const sceneObserver=new MutationObserver(sync);sceneObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});reduced.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);
+  return()=>{stop();observer.disconnect();sceneObserver.disconnect();reduced.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);};
  },[]);
  return <span ref={root} className="ambiguous-role" lang="en" aria-label="This is not an engineer. This is not a nurse."><span aria-hidden="true">This is not {!reducedMotion?<span className="role-word"><span className="role-reserve"><span className="role-article">an</span>{' '}<span>ENGINEER</span></span><span className="role-ink" data-scrambling={display.scrambling}><span className="role-article">{roleArticle(display.role)}</span>{' '}<span className="role-letters">{display.text}</span></span></span>:<span className="role-static">an ENGINEER / a NURSE</span>}</span></span>;
 }

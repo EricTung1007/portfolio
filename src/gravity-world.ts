@@ -20,7 +20,7 @@ const ease=(q:number)=>1-Math.pow(1-q,3);
 export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promise<TiltPermission>):GravitySession{
  const root=document.documentElement,w=innerWidth,h=innerHeight,scroll0=scrollY;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,zh=root.lang.startsWith('zh');
- const layer=document.createElement('div');layer.className='gravity-world';layer.setAttribute('aria-hidden','true');
+ const layer=document.createElement('div');layer.className='gravity-world';
  const pieces:Piece[]=[];const priorFocus=document.activeElement as HTMLElement|null;
  const brand=document.querySelector<HTMLElement>('.brand'),footer=document.querySelector<HTMLElement>('.site-footer');
  const footerOriginalHeight=footer?.offsetHeight??0,transcript=footer?.querySelector<HTMLElement>('.gravity-transcript'),transcriptHeight=transcript?.offsetHeight??0,originalDocumentHeight=root.scrollHeight;
@@ -51,7 +51,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    const width=Math.max(3,Math.min(w-2,rect.width)),height=Math.max(3,rect.height),left=clamp(rect.left,1,Math.max(1,w-width-1)),top=rect.top+scroll0;
    const i=pieces.length;
    Object.assign(el.style,{width:width+'px',height:height+'px',margin:'0',boxSizing:'border-box',overflow:'hidden',position:'absolute',left:'0',top:'0',pointerEvents:'auto',transformOrigin:'50% 50%'});
-   el.dataset.originalX=String(left);el.dataset.originalY=String(top);el.dataset.originalWidth=String(rect.width);el.dataset.originalHeight=String(rect.height);el.dataset.offscreen=String(rect.bottom<=0||rect.top>=h);
+   el.setAttribute('aria-hidden','true');el.dataset.originalX=String(left);el.dataset.originalY=String(top);el.dataset.originalWidth=String(rect.width);el.dataset.originalHeight=String(rect.height);el.dataset.offscreen=String(rect.bottom<=0||rect.top>=h);
    const p:Piece={el,x:left,y:top,w:width,h:height,vx:Math.sin(i*2.4)*24,vy:mode==='zero'?Math.cos(i*1.7)*22:0,angle:0,omega:Math.sin(i*1.618)*.28,circle,x0:left,y0:top,agent:owner(original),priority:identityPriority(original)};el.dataset.repairOwner=p.agent;layer.append(el);pieces.push(p);
   };
   if(!control){
@@ -98,7 +98,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   if(!isCanvas&&!isImage&&!original.matches('hr')&&!el.textContent?.trim()&&!el.children.length)continue;
   if(!isCanvas&&!isImage&&computed.backgroundColor==='rgba(0, 0, 0, 0)')el.style.background='var(--paper)';appendPiece(el,r,!!crop);
  }
- for(const original of document.querySelectorAll<HTMLElement>('main .content-section,main .record,main .publication,.site-header')){const r=original.getBoundingClientRect(),cs=getComputedStyle(original);if(!r.width||!r.height||original.closest('[hidden]'))continue;for(const side of ['top','bottom'] as const){const bw=parseFloat(cs.getPropertyValue('border-'+side+'-width'));if(!bw||cs.getPropertyValue('border-'+side+'-style')==='none')continue;const el=document.createElement('div');el.className='gravity-piece gravity-rule';el.dataset.source='divider';el.style.cssText='position:absolute;left:0;top:0;width:'+r.width+'px;height:3px;border-top:'+bw+'px '+cs.getPropertyValue('border-'+side+'-style')+' '+cs.getPropertyValue('border-'+side+'-color');const y=(side==='top'?r.top:r.bottom)-bw/2+scroll0;el.dataset.originalX=String(r.left);el.dataset.originalY=String(y);const p:Piece={el,x:r.left,y,w:Math.min(w-2,r.width),h:3,vx:0,vy:0,angle:0,omega:.05,x0:r.left,y0:y,agent:owner(original)};layer.append(el);pieces.push(p);}}
+ for(const original of document.querySelectorAll<HTMLElement>('main .content-section,main .record,main .publication,.site-header')){const r=original.getBoundingClientRect(),cs=getComputedStyle(original);if(!r.width||!r.height||original.closest('[hidden]'))continue;for(const side of ['top','bottom'] as const){const bw=parseFloat(cs.getPropertyValue('border-'+side+'-width'));if(!bw||cs.getPropertyValue('border-'+side+'-style')==='none')continue;const el=document.createElement('div');el.className='gravity-piece gravity-rule';el.dataset.source='divider';el.setAttribute('aria-hidden','true');el.style.cssText='position:absolute;left:0;top:0;width:'+r.width+'px;height:3px;border-top:'+bw+'px '+cs.getPropertyValue('border-'+side+'-style')+' '+cs.getPropertyValue('border-'+side+'-color');const y=(side==='top'?r.top:r.bottom)-bw/2+scroll0;el.dataset.originalX=String(r.left);el.dataset.originalY=String(y);const p:Piece={el,x:r.left,y,w:Math.min(w-2,r.width),h:3,vx:0,vy:0,angle:0,omega:.05,x0:r.left,y0:y,agent:owner(original)};layer.append(el);pieces.push(p);}}
  if(!pieces.length&&mode!=='zero'){for(const key of ['footer-width','footer-padding','footer-wrap','footer-align','terminal-flex','terminal-width'])root.style.removeProperty('--gravity-'+key);root.style.removeProperty('--gravity-footer-space');root.style.removeProperty('--gravity-transcript-height');delete root.dataset.gravityHadOutput;return {dispose:()=>{},setMode:()=>{},restore:reset};}
  const bar=document.createElement('div');bar.className='gravity-bar';
  const label=document.createElement('span'),btn=document.createElement('button'),tiltBtn=document.createElement('button'),acts=document.createElement('span');
@@ -197,7 +197,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  const wheel=(e:WheelEvent)=>{if(e.cancelable)e.preventDefault();};
  const touchScroll=(e:TouchEvent)=>{if(e.cancelable&&!(e.target instanceof Element&&e.target.closest('select,input,textarea')))e.preventDefault();};
  const leave=()=>{
-  if(leaving||disposed)return;leaving=true;root.dataset.gravityLeave='';window.dispatchEvent(new Event('portfolio-gravity-repairing'));if(reduced){reset();return;}
+  if(leaving||disposed)return;leaving=true;root.dataset.gravityLeave='';window.dispatchEvent(new Event('portfolio-gravity-repairing'));if(reduced){if(ball){const c=orbitHolder?.querySelector<HTMLCanvasElement>('canvas');restoreBallState(c?canvasBallState(c):rotateScreen(orbitState,ball.angle??0,0));}reset();return;}
   cancelAnimationFrame(frame);drag=null;sim.release();tiltStop();gy=gx=0;layer.style.pointerEvents='none';root.dataset.gravityLeave='';select.disabled=true;tiltBtn.disabled=true;btn.disabled=true;
   let restoredPose=false;
   const beginRepair=()=>{if(ball){orbitState=rotateScreen(orbitState,ball.angle??0,0);orbitState.spin=[0,0,0];restoredPose=true;}layer.classList.add('out');
@@ -230,7 +230,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   onTilt=(e:DeviceOrientationEvent)=>{
    if(e.beta==null||e.gamma==null||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;got=true;tiltHasSample=true;
    const b=e.beta*Math.PI/180,c=e.gamma*Math.PI/180,x=Math.cos(b)*Math.sin(c),y=-Math.sin(b);
-   const a=((screen.orientation?.angle??0)%360+360)%360;
+   const legacy=(window as Window&{orientation?:number}).orientation;const a=((screen.orientation?.angle??legacy??0)%360+360)%360;
    const [r,u]=a===90?[-y,x]:a===180?[-x,-y]:a===270?[y,-x]:[x,y];
    sr+=(r-sr)*.25;sd+=(-u-sd)*.25;tiltX=sr;tiltY=sd;
   };

@@ -1,3 +1,4 @@
+import {suggestRoute,fnv1a} from './hidden-helpers.js';
 import {folders,resolvePath,lineDiff} from './shell-paths.js';
 import {localizedKnowledge} from './localization.js';
 import {compareVisit,lastVisit,spoilerFile,previousVisit,discovered,eggs,clearVisitMemory} from './visitor-memory.js';
@@ -10,7 +11,7 @@ export const registerWeeklyRows=(fn:(lang:Lang)=>string)=>{weeklyRows=fn;};
 export const registerWeeklyFiles=(fn:(lang:Lang)=>WeeklyFile[])=>{weeklyFiles=fn;};
 const root=['projects/','experience/','research/','weekly/','CV.pdf','profile.en','profile.zh','.eggs/','.answer','.plan','.sig','.gravity','.dream','.morse','.history','.visit'];
 const aggregate=['projects','experience','research','weekly','profile.en','profile.zh'];
-export const shellWords=['help','whoami','pwd','cd ','ls','ls -a','ls .eggs','cat ','cat .eggs/','tree','grep ','wc -l','diff profile.en profile.zh','find . -name \'.*\'','git blame','git diff --since-last-visit','cat .visit','billiards','disassemble','time travel','clear','exit','sbar','instrument','moon','forget','gravity enabled','gravity moon','gravity zero','gravity space','gravity reverse','gravity australia','gravity aus','gravity reset','gravity off',...aggregate.map(f=>'cat '+f)];
+export const shellWords=['help','whoami','pwd','cd ','ls','ls -a','ls .eggs','cat ','cat .eggs/','tree','grep ','wc -l','checksum ','diff profile.en profile.zh','find . -name \'.*\'','git blame','git diff --since-last-visit','cat .visit','billiards','disassemble','time travel','clear','exit','sbar','instrument','moon','forget','gravity enabled','gravity moon','gravity zero','gravity space','gravity reverse','gravity australia','gravity aus','gravity reset','gravity off',...aggregate.map(f=>'cat '+f)];
 const slug=(s:string)=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function records(lang:Lang){
  const k=localizedKnowledge(lang),canonical=localizedKnowledge('en'),out=new Map<string,string>();
@@ -44,13 +45,14 @@ function pipeline(s:string){const parts:string[]=[];let quote='',part='';for(con
 export function completeShell(input:string,cwd='~',lang:Lang='en'){
  const names=[...root,...records(lang).keys(),...eggs.map(e=>'.eggs/'+e.id)];
  const local=names.map(n=>cwd==='~'?n:n.startsWith(cwd.slice(2)+'/')?n.slice(cwd.length-1):'../'+n);
- const verbs=['cat ','ls ','cd ','grep '];return [...new Set([...shellWords,...verbs.flatMap(v=>local.map(n=>v+n)),...verbs.flatMap(v=>names.map(n=>v+'~/'+n))])].filter(w=>w.startsWith(input));
+ const verbs=['cat ','ls ','cd ','grep ','checksum '];return [...new Set([...shellWords,...verbs.flatMap(v=>local.map(n=>v+n)),...verbs.flatMap(v=>names.map(n=>v+'~/'+n))])].filter(w=>w.startsWith(input));
 }
 export function virtualCommand(input:string,lang:Lang,cwd='~'):ShellResult|null{
  const q=input.trim().replace(/^\$\s+/,'');const zh=lang==='zh',err=(s:string)=>({text:s});
  const parsed=words(q);
- const noFile=(verb:string,path:string)=>err(verb+': '+(zh?'找不到檔案或目錄':'no such file or directory')+' · '+path);
+ const noFile=(verb:string,path:string)=>{const full=resolvePath(path,cwd).slice(2),leaf=full.split('/').pop()??'',parent=full.slice(0,Math.max(0,full.length-leaf.length));const options=[...root,...records(lang).keys()].filter(n=>!n.startsWith('.')&&n.startsWith(parent)).map(n=>({name:n.slice(parent.length).replace(/\/$/,''),path:n})).filter(n=>!n.name.includes('/'));const guess=suggestRoute(leaf,options);return err(verb+': '+(zh?'找不到檔案或目錄':'no such file or directory')+' · '+path+(guess?'\n'+(zh?'你是不是想找：':'did you mean: ')+verb+' ~/'+guess.path:''));};
  if(q==='pwd')return {text:cwd};
+ if(parsed?.[0]==='checksum'&&parsed.length===2){const file=resolvePath(parsed[1],cwd).slice(2);if(file.startsWith('.'))return noFile('checksum',parsed[1]);const body=readFile(file,lang);return body===null?noFile('checksum',parsed[1]):{text:'FNV-1a '+fnv1a(body)+'  '+file};}
  if(parsed?.[0]==='cd'&&parsed.length<=2){const dest=resolvePath(parsed[1]??'~',cwd);return folders.includes(dest)?{text:'',cwd:dest}:noFile('cd',parsed[1]??'');}
  const candidate=parsed?.[0]==='cat'&&parsed[1]?resolvePath(parsed[1],cwd).slice(2):'';
  const spoiler=spoilerFile(candidate.startsWith('.eggs/')?'cat '+candidate+(parsed?.[2]==='--spoiler'?' --spoiler':''):q,lang);if(spoiler)return spoiler;
@@ -59,7 +61,7 @@ export function virtualCommand(input:string,lang:Lang,cwd='~'):ShellResult|null{
  if(q==='find . -name \'.*\''||q==='find . -name ".*"')return {text:root.filter(f=>f.startsWith('.')).join('\n')};
  if(q==='sbar')return {text:'SBAR',action:'sbar'};
  if(q==='instrument')return {text:'oracle / instrument',action:'instrument'};
- if(q==='forget')return {text:zh?'清除本機的造訪、閱讀及彩蛋紀錄：forget --confirm':'Clear local visit, reading and discovery history: forget --confirm'};
+ if(q==='forget')return {text:zh?'清除本機的造訪、閱讀、占卜球與彩蛋紀錄：forget --confirm。保留撞球存檔、指令歷史及語言與主題設定。':'Clear local visit, reading, oracle and discovery history: forget --confirm. Pool save, shell recall and language/theme preferences are kept.'};
  if(q==='forget --confirm'){clearVisitMemory();window.dispatchEvent(new Event('portfolio-memory-cleared'));return {text:zh?'已清除本機造訪、閱讀及彩蛋紀錄。':'Local visit, reading and discovery history cleared.'};}
  if(q==='cat .visit'||candidate==='.visit'){const prior=lastVisit(),current=previousVisit();return {text:prior?('last session  '+new Date(prior.at).toISOString()+'\nrevision      '+prior.commit+'\nroute         '+prior.route+'\nscroll        '+Math.round(prior.scroll)+' px\nvisited articles\n'+(current?.read.join('\n')||'(none)')+'\noracle quaternion '+(current?.pose?.map(n=>n.toFixed(3)).join(' ')??'(unset)')+'\n.eggs         '+discovered().length+' found'):(zh?'沒有前次造訪紀錄。':'No previous visit.')};}
  if(q==='git blame')return {text:zh?'顯示公開履歷來源。':'Inspect provenance of public profile records.',action:'blame'};

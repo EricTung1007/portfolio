@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 type Agent='profile'|'eng'|'care'|'research';
 const completed=new Set<string>();let suppressUntil=0;
+const returning=(()=>{try{return Boolean(localStorage.getItem('eric_visit_v2'));}catch{return false;}})();
 export function suppressBuildAnimation(){suppressUntil=performance.now()+1500;}
 const split=(text:string)=>typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text),s=>s.segment):Array.from(text);
 type Props={text:string;agent?:Agent;delay?:number;duration?:number;lang:'en'|'zh';replay?:number};
@@ -27,7 +28,8 @@ export function BuildText({text,agent,delay=0,duration=680,lang,replay=0}:Props)
    frame=0;if(finished)return;
    if(!visibleNow()){pause();return;}
    if(last)elapsed+=Math.min(50,Math.max(0,now-last));last=now;
-   if(elapsed>=delay){setRunning(true);const progress=Math.min(1,(elapsed-delay)/duration)*total;let n=0;while(n<thresholds.length&&thresholds[n]<=progress)n++;if(n!==shown){shown=n;setCount(n);}if(n>=chars.length){settle();return;}}
+   const startDelay=returning?delay*.65:delay,typingDuration=returning?duration*.72:duration;
+   if(elapsed>=startDelay){setRunning(true);const progress=Math.min(1,(elapsed-startDelay)/typingDuration)*total;let n=0;while(n<thresholds.length&&thresholds[n]<=progress)n++;if(n!==shown){shown=n;setCount(n);}if(n>=chars.length){settle();return;}}
    frame=requestAnimationFrame(tick);
   };
   const sync=()=>{if(finished)return;const next=visibleNow();if(!next){pause();return;}if(!started){if(completed.has(key)||pref.matches){settle();return;}started=true;setCount(0);}if(!frame){last=0;frame=requestAnimationFrame(tick);}};

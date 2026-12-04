@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {loadHistory,storeHistory,reverseHistory} from './shell-history.js';
 import {completeShell} from './virtual-shell.js';
 import {discover} from './visitor-memory.js';
 import {shellCommand,applyShellEffect,type ShellResult} from './easter-eggs.js';
@@ -7,7 +8,7 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
  const [cwd,setCwd]=useState('~'),cwdRef=useRef('~');const [input,setInput]=useState(''),[output,setOutput]=useState<ShellResult|null>(null);
  const [focused,setFocused]=useState(false),[selection,setSelection]=useState({start:0,end:0});
  const transcriptRef=useRef<HTMLDivElement>(null),field=useRef<HTMLInputElement>(null),form=useRef<HTMLFormElement>(null),caret=useRef<HTMLSpanElement>(null),mirror=useRef<HTMLSpanElement>(null);
- const zh=lang==='zh',commands=useRef<string[]>([]),historyIndex=useRef(0),draft=useRef('');
+ const zh=lang==='zh',commands=useRef<string[]>(loadHistory()),historyIndex=useRef(commands.current.length),draft=useRef(''),reverse=useRef<{query:string;index:number}|null>(null),composing=useRef(false);
  type Entry={command:string;result:ShellResult|null;cwd:string};
  const [transcript,setTranscript]=useState<Entry[]>([]),[frozen,setFrozen]=useState<Entry[]|null>(null),[repairing,setRepairing]=useState(false);
  const entries=useRef(transcript);entries.current=transcript;const queue=useRef<string[]>([]),executeRef=useRef<(cmd:string)=>void>(()=>{});
@@ -38,16 +39,16 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
  const visibleEntries=frozen??transcript;
  return <section className="footer-terminal" data-has-output={Boolean(visibleEntries.length||output&&!frozen)} data-focused={focused} data-repairing={repairing}>
   <form ref={form} className="hidden-shell" onSubmit={e=>{
-   e.preventDefault();if(e.nativeEvent instanceof KeyboardEvent&&e.nativeEvent.isComposing)return;if(!input.trim())return;
-   const cmd=input.trim();commands.current.push(cmd);historyIndex.current=commands.current.length;draft.current='';replaceInput('');setOutput(null);
+   e.preventDefault();if(composing.current||e.nativeEvent instanceof KeyboardEvent&&e.nativeEvent.isComposing)return;if(!input.trim())return;
+   const cmd=input.trim();if(commands.current[commands.current.length-1]!==cmd){commands.current=[...commands.current.slice(-99),cmd];storeHistory(commands.current);}reverse.current=null;historyIndex.current=commands.current.length;draft.current='';replaceInput('');setOutput(null);
    if('gravityLeave' in document.documentElement.dataset){queue.current.push(cmd);status(lang==='zh'?'已排入佇列；重組後執行':'Queued until reassembly completes');return;}
    execute(cmd);
   }} onKeyDown={e=>{
-   if(e.nativeEvent.isComposing||e.target!==field.current)return;
-   if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const h=commands.current;if(historyIndex.current===h.length)draft.current=input;historyIndex.current=Math.max(0,Math.min(h.length,historyIndex.current+(e.key==='ArrowUp'?-1:1)));replaceInput(h[historyIndex.current]??draft.current);return;}
+   if(composing.current||e.nativeEvent.isComposing||e.target!==field.current)return;
+   if(e.key==='ArrowUp'||e.key==='ArrowDown'){reverse.current=null;e.preventDefault();const h=commands.current;if(historyIndex.current===h.length)draft.current=input;historyIndex.current=Math.max(0,Math.min(h.length,historyIndex.current+(e.key==='ArrowUp'?-1:1)));replaceInput(h[historyIndex.current]??draft.current);return;}
    if(e.key==='Tab'&&!e.shiftKey&&input){const matches=completeShell(input,cwd,lang);if(matches.length){e.preventDefault();const prefix=matches.reduce((a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(0,i);});replaceInput(prefix);if(matches.length>1){const message=matches.join('  ');if(frozen)status(message);else setOutput({text:message});}return;}}
    if(e.key==='Escape'&&!document.documentElement.dataset.gravity){e.preventDefault();field.current?.blur();}
-   if(e.key.toLowerCase()==='r'&&e.ctrlKey&&!e.metaKey){e.preventDefault();const query=input.trim(),match=[...commands.current].reverse().find(c=>c.includes(query));if(match)replaceInput(match);else if(frozen)status(zh?'找不到歷史指令':'No matching history');else setOutput({text:zh?'找不到歷史指令':'No matching history'});return;}
+   if(e.key.toLowerCase()==='r'&&e.ctrlKey&&!e.metaKey){e.preventDefault();const prior=reverse.current,query=prior?.query??input.trim(),match=reverseHistory(commands.current,query,prior?.index??commands.current.length);if(match){reverse.current={query,index:match.index};replaceInput(match.value);}else if(frozen)status(zh?'找不到歷史指令':'No matching history');else setOutput({text:zh?'找不到歷史指令':'No matching history'});return;}
    if(e.key.toLowerCase()==='l'&&e.ctrlKey&&!e.metaKey){e.preventDefault();setTranscript([]);setOutput(null);if(frozen)status(zh?'已清除輸出':'Output cleared');}
    if(e.key.toLowerCase()==='c'&&e.ctrlKey&&!e.metaKey&&selection.start===selection.end){e.preventDefault();setTranscript(v=>[...v.slice(-24),{command:input+'^C',result:null,cwd}]);replaceInput('');setOutput(null);}
   }}>
@@ -56,7 +57,7 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
    </div><label className="footer-prompt" onClick={focus}>
     <span className="shell-prompt-name" aria-hidden="true">{'eric@local:'+cwd+'$'}</span>
     <span className="shell-input-line">
-     <input ref={field} aria-label={zh?'本地終端機指令':'Local shell command'} value={input} onChange={e=>{if(historyIndex.current!==commands.current.length){historyIndex.current=commands.current.length;draft.current=e.target.value;}setInput(e.target.value);setOutput(null);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);discover('shell');syncSelection();}} onBlur={()=>setFocused(false)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go"/>
+     <input ref={field} aria-label={zh?'本地終端機指令':'Local shell command'} value={input} maxLength={4096} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;syncSelection();}} onChange={e=>{reverse.current=null;if(historyIndex.current!==commands.current.length){historyIndex.current=commands.current.length;draft.current=e.target.value;}setInput(e.target.value);setOutput(null);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);discover('shell');syncSelection();}} onBlur={()=>setFocused(false)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go"/>
      <span className="shell-measure" ref={mirror} aria-hidden="true"/>
      <span ref={caret} className="caret shell-underline" aria-hidden="true" hidden={focused&&selection.start!==selection.end}>_</span>
     </span>

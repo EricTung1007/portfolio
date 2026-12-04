@@ -44,7 +44,8 @@ export function readMinutes(body:string){
 }
 export function daysAgo(date:string,now:Date){
  const then=Date.parse(date+'T00:00:00Z');
- return Number.isFinite(then)?Math.max(0,Math.floor((now.getTime()-then)/86400000)):0;
+ const today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
+ return Number.isFinite(then)?Math.max(0,Math.floor((today-then)/86400000)):0;
 }
 export function dateNote(date:string,body:string,lang:Lang,now=new Date()){
  const d=daysAgo(date,now),m=readMinutes(body);

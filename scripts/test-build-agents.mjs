@@ -6,9 +6,14 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
  try{
   const page=await browser.newPage({viewport:{width:1080,height:650},reducedMotion:'no-preference'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);
+  const profile=page.locator('.build-agent-cursor[data-agent=profile]');
+  await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=profile]')?.dataset.phase==='typing');
+  const following=await page.evaluate(async()=>{const samples=[];for(let i=0;i<8;i++){scrollBy(0,12);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const c=document.querySelector('.build-agent-cursor[data-agent=profile]');if(c?.dataset.phase!=='typing')continue;const task=Array.from(document.querySelectorAll('.build-text')).find(t=>t.dataset.buildTask===c.dataset.task),ink=task?.querySelector('.build-typed');if(!ink?.textContent)continue;const range=document.createRange();range.selectNodeContents(ink);const r=Array.from(range.getClientRects()).pop(),header=document.querySelector('.site-header').getBoundingClientRect().bottom;if(r){const y=Math.max(header+3,Math.min(innerHeight-24,r.top)),x=Math.max(2,Math.min(innerWidth-14,r.right));samples.push(Math.hypot(x-parseFloat(c.style.left),y-parseFloat(c.style.top)));}}return samples;});
+  assert(following.every(d=>d<2),'profile cursor follows actual typed insertion while scrolling');
+  await page.evaluate(()=>scrollTo(0,0));
   const agent=page.locator('.build-agent-cursor[data-agent=eng]');
   const tasks=page.locator('.build-text.build-eng');
-  await page.waitForFunction(()=>document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase==='typing');
+  await page.waitForFunction(()=>{const c=document.querySelector('.build-agent-cursor[data-agent=eng]'),t=document.querySelector('.intro .build-text.build-eng');return c&&(c.dataset.phase==='typing'||t?.dataset.buildPhase==='done');});
   await agent.evaluate(el=>{window.engPointer=el;});
   await page.waitForFunction(()=>document.querySelector('.intro .build-text.build-eng')?.dataset.buildPhase==='done');
   await page.waitForFunction(()=>['waiting','moving','typing'].includes(document.querySelector('.build-agent-cursor[data-agent=eng]')?.dataset.phase));

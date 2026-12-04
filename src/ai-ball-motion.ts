@@ -1,15 +1,10 @@
 // Mirror the homepage's left-tilted scroll axis in world/screen coordinates.
-export type Quaternion=[number,number,number,number];
+import {normalized as norm,mul,type Q} from './ball-geometry.js';
+export type Quaternion=Q;
 export type AngularVelocity=[number,number,number];
 export const AI_IDLE_AXIS:AngularVelocity=[.5,-Math.sqrt(3)/2,0];
 export const AI_IDLE_SPEED=.62;
 export const AI_WINDOW:Quaternion=[0,1,0,0];
-const norm=(q:Quaternion):Quaternion=>{const n=Math.hypot(...q)||1;return q.map(v=>v/n) as Quaternion;};
-const mul=(a:Quaternion,b:Quaternion):Quaternion=>[
- a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
- a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],
- a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],
- a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
 /** A damped angular motor retains velocity and pose across actual AI states.
  * Alignment targets the whole upright quaternion, not just its back normal. */
 export function stepAIOrientation(q:Quaternion,velocity:AngularVelocity,dt:number,align:boolean){

@@ -329,14 +329,14 @@ html,body{overflow-x:clip}
 .footer-terminal{min-width:0;max-width:100%;flex:1 1 27ch}
 .footer-terminal[data-has-output=true]{flex-basis:100%;width:100%}
 .footer-terminal .hidden-shell{margin:0;max-width:none;font:inherit;min-width:0}
-.footer-terminal .footer-prompt{display:flex;align-items:baseline;gap:.5ch;min-height:24px;width:100%;cursor:text;border:0;padding:0;color:inherit;background:transparent;line-height:1.55}
+.footer-terminal .footer-prompt{display:flex;align-items:baseline;gap:1ch;min-height:24px;width:100%;cursor:text;border:0;padding:0;color:inherit;background:transparent;line-height:1.55}
 .footer-terminal .footer-prompt:hover,.footer-terminal[data-focused=true] .shell-prompt-name{color:var(--accent)}
 .shell-prompt-name{white-space:nowrap;flex:0 0 auto}
 .shell-input-line{flex:1 1 0;min-width:1.4ch;position:relative;display:inline-block}
 .footer-terminal .shell-input-line input{display:block;width:100%;min-width:0;max-width:none;height:1.55em;padding:0;margin:0;border:0;border-radius:0;outline:0;background:transparent;color:var(--ink);font:inherit;line-height:1.55;caret-color:transparent;box-shadow:none;appearance:none;-webkit-appearance:none}
 .footer-terminal .shell-input-line input:focus-visible{outline:0}
 .shell-measure{position:absolute;visibility:hidden;pointer-events:none;white-space:pre;width:max-content;font:inherit;letter-spacing:inherit}
-.shell-underline{position:absolute;left:0;top:0;line-height:1.55;color:var(--accent);pointer-events:none;font:inherit}
+.shell-underline{position:absolute;left:0;top:0;line-height:1.55;color:var(--ink);pointer-events:none;font:inherit;text-align:left;white-space:pre}
 .footer-terminal .hidden-shell .shell-response,.footer-terminal .hidden-shell .shell-history-entry{max-height:none;overflow:visible;margin:0 0 .65em;border:0;padding:0;opacity:1;font:inherit}
 .footer-terminal .hidden-shell pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:24em;overflow:auto}
 .footer-terminal .hidden-shell .shell-command{color:var(--accent);margin:0 0 .2em}
@@ -352,7 +352,7 @@ html[data-gravity] .gravity-world{overscroll-behavior:none}
 html[data-gravity] .visit-memory,html[data-gravity] .blame-banner{visibility:hidden;pointer-events:none}
 .gravity-rule{pointer-events:auto;cursor:grab}
 
-.footer-terminal .shell-prompt-name{max-width:55%;overflow:hidden;text-overflow:ellipsis}
+
 
 .model-metrics{font:11px/1.5 var(--mono);color:var(--sub);font-variant-numeric:tabular-nums;margin:4px 0}
 .answer-copy{font:10px/1.5 var(--mono);color:var(--sub);background:transparent;border:0;padding:4px 0}
@@ -412,8 +412,8 @@ html[data-gravity] .gravity-bar{bottom:calc(var(--gravity-footer-height,0px) + v
 .site-footer .gravity-transcript:empty{display:none}
 
 /* The author is distinct from the colored builder agents. */
-.gravity-repair-cursor.build-eric{--builder:var(--ink);z-index:6}
-.gravity-repair-cursor.build-eric b{background:var(--ink);color:var(--paper)}
+.gravity-repair-cursor.build-profile{--builder:var(--ink);z-index:6}
+.gravity-repair-cursor.build-profile b{background:var(--ink);color:var(--paper)}
 
 /* Gravity never changes the document's length or the original footer box. */
 html[data-gravity] .site-footer{width:min(1120px,calc(100% - 72px));height:var(--gravity-footer-space);min-height:var(--gravity-footer-space);max-height:var(--gravity-footer-space);padding:24px 0 40px;gap:14px;align-items:stretch;box-shadow:0 0 0 100vmax var(--paper);clip-path:inset(0 -100vmax 0 -100vmax);overflow:hidden}
@@ -449,7 +449,7 @@ html[data-gravity] .site-footer>.footer-terminal{flex:var(--gravity-terminal-fle
 html[data-gravity] .site-footer{flex-wrap:var(--gravity-footer-wrap,nowrap);align-items:var(--gravity-footer-align,normal);padding:var(--gravity-footer-padding,24px 0 40px);width:var(--gravity-footer-width,min(1120px,calc(100% - 72px)))}
 
 .gravity-piece[data-repair-selected]{outline:1px dashed var(--accent);outline-offset:2px;z-index:3}
-.gravity-piece[data-repair-selected=eric]{outline-color:var(--ink)}
+.gravity-piece[data-repair-selected=profile]{outline-color:var(--ink)}
 .gravity-repair-cursor[data-edge]:not([data-edge=""]){opacity:.8}
 .gravity-repair-cursor[data-edge]:not([data-edge=""]) svg{opacity:.6}
 
@@ -530,7 +530,7 @@ html[data-ball-summon] .persistent-ball :is(.ball-controls,.ball-help){visibilit
 html[data-gravity] .persistent-ball{visibility:hidden;pointer-events:none}
 html[data-gravity] .persistent-ball *{pointer-events:none!important}
 html[data-secret-scene=billiards] #root .persistent-ball{opacity:var(--pool-source,1);transition:none}
-html[data-split-live] #root .persistent-ball,html[data-secret-scene=disassemble] #root .persistent-ball{z-index:999;opacity:1;transition:none;overflow:visible}
+html[data-split-live] #root .persistent-ball,html[data-secret-scene=disassemble] #root .persistent-ball{z-index:999;opacity:var(--split-source,1);transition:none;overflow:visible}
 @media(max-width:800px){
  :root{--persistent-width:min(820px,calc(100vw - 6px));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px)}
  .home .intro{gap:6px;padding-bottom:28px}
@@ -572,7 +572,7 @@ html:not([data-gravity]) .site-footer>.footer-terminal{flex:1 1 100%;width:100%}
 .site-footer .footer-terminal .hidden-shell{display:block}
 .site-footer .shared-prompt-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.65ch;width:100%}
 .site-footer .shared-prompt-row .footer-prompt{flex:1;min-width:0}
-.footer-terminal .shell-prompt-name{flex:0 0 min(18ch,48%);max-width:48%}
+.footer-terminal .shell-prompt-name{flex:0 1 auto;min-width:0;max-width:calc(100% - 3ch);overflow:hidden;text-overflow:ellipsis}
 .footer-terminal .terminal-enter{font:inherit;color:var(--accent);background:transparent;border:0;padding:0;flex:0 0 7ch;min-height:24px;text-align:right}
 .footer-terminal .terminal-enter:disabled{color:var(--sub)}
 @media(pointer:coarse){.footer-terminal .terminal-enter{min-height:44px}}
@@ -685,3 +685,16 @@ html[data-gravity][data-gravity-dock] .site-footer>.footer-details{max-height:ca
 html[data-gravity][data-gravity-dock=compact] .site-footer :is(.gravity-transcript,.footer-links,.footer-details){visibility:hidden}
 html[data-gravity][data-gravity-dock] .site-footer .shared-prompt-row{pointer-events:auto;border-top:1px solid var(--line);background:var(--paper)}
 html[data-gravity][data-gravity-dock] .site-footer .terminal-enter{pointer-events:auto}
+
+/* The empty document reservation is not an interactive or physical obstacle. */
+html[data-gravity] .gravity-footer-spacer{pointer-events:none!important}
+html[data-gravity] .site-footer :is(.gravity-transcript,.footer-links,.footer-details),html[data-gravity] .site-footer :is(.gravity-transcript,.footer-links,.footer-details) *{pointer-events:none!important}
+html[data-gravity][data-gravity-dock=compact] .site-footer :is(.gravity-transcript,.footer-links,.footer-details){display:none!important}
+html[data-gravity] .site-footer :is(.footer-terminal,.hidden-shell){pointer-events:none}
+html[data-gravity] .site-footer .shared-prompt-row,html[data-gravity] .site-footer .shared-prompt-row :is(input,button,label){pointer-events:auto}
+html[data-gravity-suspended][data-secret-scene=billiards] .gravity-world .gravity-piece:not([data-source=ball-canvas]),html[data-gravity-suspended][data-secret-scene=billiards] .gravity-bar{clip-path:inset(0 var(--gravity-pool-cut,0%) 0 0)}
+html[data-gravity-suspended][data-secret-scene=billiards] .gravity-world :is(.gravity-piece[data-source=ball-canvas],.gravity-orbit){visibility:hidden!important;pointer-events:none!important}
+html[data-gravity-suspended][data-secret-scene=billiards] .gravity-world{pointer-events:none}
+html[data-gravity-suspended][data-secret-scene=billiards] .gravity-world *{pointer-events:none!important}
+.build-agent-cursor.build-profile,.gravity-repair-cursor.build-profile{--builder:var(--ink)!important}
+.build-agent-cursor.build-profile b,.gravity-repair-cursor.build-profile b{background:var(--ink);color:var(--paper)}

@@ -1,3 +1,5 @@
+import {sampleBallMaterial,windowGlyph,drawBallWindow} from './ball-material.js';
+import {identity,back,normalized,forwardRotate,inverseRotate,slerp,roll,applyAngular,type Q} from './ball-geometry.js';
 import {useEffect,useRef,useState} from 'react';
 import {discover,loadPose,savePose} from './visitor-memory.js';
 import {armPortrait} from './portrait-memory.js';
@@ -7,34 +9,12 @@ import {scrollRotate,type BallScroll} from './ball-scroll.js';
 import {rememberSurface} from './ascii-snapshot.js';
 import {stepAIOrientation,AI_WINDOW,type AngularVelocity} from './ai-ball-motion.js';
 import {ballBacking,publishBallFrame,type TrailGuard} from './ball-composite.js';
-import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,oracleLines,tapeHead,drainHead,tapePosition,visibleTapeCell,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,tokenFlowOwnsSurface,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
+import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,tapeHead,drainHead,tapePosition,visibleTapeCell,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,tokenFlowOwnsSurface,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
 export type BallStream={glyphs:string[];chunks:number;characters:number};
-type Q=[number,number,number,number];
-const identity:Q=[0,0,0,1];
-const back:Q=[0,1,0,0];
 const clamp=(x:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,x));
-const mul=(a:Q,b:Q):Q=>[
- a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
- a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],
- a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],
- a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
-function rotation(x:number,y:number,z:number,angle:number):Q{const s=Math.sin(angle/2);return [x*s,y*s,z*s,Math.cos(angle/2)];}
-function normalized(q:Q):Q{const n=Math.hypot(...q)||1;return q.map(v=>v/n) as Q;}
-function forwardRotate(q:Q,x:number,y:number,z:number){return mul(mul(q,[x,y,z,0]),[-q[0],-q[1],-q[2],q[3]]);}
-function inverseRotate(q:Q,x:number,y:number,z:number){const v=mul(mul([-q[0],-q[1],-q[2],q[3]],[x,y,z,0]),q);return v;}
-function slerp(a:Q,b:Q,t:number):Q{let d=a.reduce((v,x,i)=>v+x*b[i],0);let target=b;if(d<0){target=b.map(x=>-x) as Q;d=-d;}if(d>.9995)return normalized(a.map((x,i)=>x+(target[i]-x)*t) as Q);const ang=Math.acos(clamp(d,-1,1)),s=Math.sin(ang);return a.map((x,i)=>(Math.sin((1-t)*ang)*x+Math.sin(t*ang)*target[i])/s) as Q;}
-function roll(q:Q,dx:number,dy:number):Q{const length=Math.hypot(dx,dy);return length?normalized(mul(rotation(-dy/length,dx/length,0,length),q)):q;}
-function applyAngular(q:Q,v:[number,number,number]):Q{const a=Math.hypot(...v);return a?normalized(mul(rotation(v[0]/a,v[1]/a,v[2]/a,a),q)):q;}
-function eight(x:number,y:number){
- // Two joined oval strokes, not a screen-space overlay. Coordinates are fixed on the sphere.
- const top=Math.abs(Math.hypot(x/.125,(y+.13)/.144)-1)<.25;
- const bottom=Math.abs(Math.hypot(x/.149,(y-.135)/.16)-1)<.23;
- return top||bottom;
-}
-const blackRamp=' .,:;-=+*#%@';
-export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false,persistent=false,aiContext=false,decorative=false,scrollMotion,orbitGeometry,orbitPose,orbitState,orbitGlyphSize,roll:rollRequest=0,onRolled}:{lang:Lang;state?:BallState;stream?:BallStream;loadProgress?:number;orbital?:boolean;persistent?:boolean;aiContext?:boolean;decorative?:boolean;scrollMotion?:BallScroll;orbitGeometry?:OrbitGeometry;orbitPose?:number[];orbitState?:BallSnapshot;orbitGlyphSize?:number;roll?:number;onRolled?:()=>void}){
+export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false,persistent=false,aiContext=false,decorative=false,scrollMotion,orbitGeometry,orbitPose,orbitState,orbitGlyphSize,orbitSourceRadius,roll:rollRequest=0,onRolled}:{lang:Lang;state?:BallState;stream?:BallStream;loadProgress?:number;orbital?:boolean;persistent?:boolean;aiContext?:boolean;decorative?:boolean;scrollMotion?:BallScroll;orbitGeometry?:OrbitGeometry;orbitPose?:number[];orbitState?:BallSnapshot;orbitGlyphSize?:number;orbitSourceRadius?:number;roll?:number;onRolled?:()=>void}){
  const instrument=stream!==undefined;
  const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled,loadProgress,decorative,aiContext});
  live.current={state,stream,onRolled,loadProgress,decorative,aiContext};
@@ -73,7 +53,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   readTheme();lightShift=lightFrom=lightTo=lightDark();const mo=new MutationObserver(()=>{readTheme();lightFrom=lightShift;lightTo=lightDark();themeAt=performance.now();});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
   const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});io.observe(c);
   function draw(now:number){
-   frame=requestAnimationFrame(draw);if(!orbital&&(persistent||!live.current.stream)&&(document.documentElement.dataset.secretScene||document.documentElement.dataset.gravity||document.documentElement.dataset.splitLive)){last=0;paintKey='';return;}if((!visible&&paintCount>0)||document.hidden){interruptAim();last=0;paintKey='';pose.current.vx=0;pose.current.vy=0;pose.current.vz=0;contact.current.target=0;contact.current.light=0;return;}
+   frame=requestAnimationFrame(draw);if(orbital&&document.documentElement.dataset.gravitySuspended){last=0;return;}if(!orbital&&(persistent||!live.current.stream)&&(document.documentElement.dataset.secretScene||document.documentElement.dataset.gravity||document.documentElement.dataset.splitLive)){last=0;paintKey='';return;}if((!visible&&paintCount>0)||document.hidden){interruptAim();last=0;paintKey='';pose.current.vx=0;pose.current.vy=0;pose.current.vz=0;contact.current.target=0;contact.current.light=0;return;}
    const sceneHandoff=!!document.documentElement.dataset.sceneHandoff&&!orbital&&persistent;
    if(sceneHandoff)scrollApplied=scrollMotion?.distance??scrollApplied;
    const scrollDelta=(scrollMotion?.distance??scrollApplied)-scrollApplied;
@@ -170,7 +150,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);if(!p.active&&Math.abs(p.x)+Math.abs(p.y)<.07){p.x=0;p.y=0;}
    const mx=Math.max(0,w/2-R-3),my=Math.max(0,Math.min(h*.49,h*.51)-R-3);if(Math.abs(rx)>mx){rx=clamp(rx,-mx,mx);rvx*=-.35;}if(Math.abs(ry)>my){ry=clamp(ry,-my,my);rvy*=-.35;}
    const cx=(orbitGeometry?.x??w/2)+(orbitGeometry?0:p.x+rx),cy=(orbitGeometry?.y??h*(persistent?.5:.49))+(orbitGeometry?0:p.y+ry+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055):0));displayCenter.current={x:cx,y:cy};c!.dataset.ballCenterX=String(cx);c!.dataset.ballCenterY=String(cy);
-   const size=isInstrument&&!persistent?clamp(R/16,6.0,12):orbital&&orbitGeometry?(orbitGlyphSize??clamp(R/15,6.0,9.6)):clamp(w/91,6.0,9.6);
+   const size=isInstrument&&!persistent?clamp(R/16,6.0,12):orbital&&orbitGeometry?(orbitGlyphSize&&orbitSourceRadius?clamp(orbitGlyphSize*R/orbitSourceRadius,3,16):clamp(R/15,4,9.6)):clamp(w/91,6.0,9.6);
    ctx.font='600 '+size+'px '+textureFont;const cw=ctx.measureText('M').width,ch=size*1.14;ctx.textAlign='center';ctx.textBaseline='middle';
    if(persistent){c!.dataset.gridSize=String(size);c!.dataset.gridWidth=String(cw);c!.dataset.gridHeight=String(ch);c!.dataset.gridOriginX=String(rect.left+cx);c!.dataset.gridOriginY=String(rect.top+cy);}
    // Ray-cast every terminal character cell onto the visible hemisphere. The white
@@ -195,22 +175,14 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    ctx.fillStyle=ink;
    for(let y=startY;y<endY;y+=ch)for(let x=startX;x<endX;x+=cw){
     const sx=(x-cx)/(R*stretchX),sy=(y-cy)/(R*stretchY),rr=sx*sx+sy*sy;if(rr>=1)continue;
-    const z=Math.sqrt(1-rr),o=inverseRotate(p.q,sx,sy,z),disc=o[2]>.855,number=disc&&eight(o[0],o[1]);
-    const windowFace=o[2]<-.875;
-    const triangle=windowFace&&o[1]>-.27&&o[1]<.30&&Math.abs(o[0])<(.30-o[1])*.76;
-    const rim=windowFace&&o[2]>-.90;
-    const triangleEdge=triangle&&(o[1]<-.23||Math.abs(o[0])>(.30-o[1])*.76-.035);
-    const light=clamp(.38+z*.40-sx*(.24-lightShift*.30)-sy*.30,0,1);
-    const spec=Math.pow(Math.max(0,z*.83-sx*(.38-lightShift*.48)-sy*.39),10);
-    // The contact glint follows the actual point on the curved surface, not a floating particle.
+    const z=Math.sqrt(1-rr),o=inverseRotate(p.q,sx,sy,z);
+    // The contact glint is a light on the curved surface.
     const contactSpec=glow.light*.44*Math.exp(-((sx-glow.px)**2+(sy-glow.py)**2)*5.5);
-    const ripple=0;
-    const density=disc&&!number?clamp(.08+(1-light)*.23,.04,.35):clamp(.88-light*.30-spec*.72-contactSpec+ripple,.12,1);
-    let glyph=blackRamp[Math.min(blackRamp.length-1,Math.round(density*(blackRamp.length-1)))];
-    if(disc&&number)glyph='@';
-    if(windowFace)glyph=rim?'=':isInstrument?' ':triangleEdge?'+':triangle?(hasFortune?' ':':'):'.';
+    const material=sampleBallMaterial(sx,sy,z,o[0],o[1],o[2],lightShift,contactSpec);
+    const {disc,windowFace,rim,triangleEdge}=material;
+    const glyph=windowFace?windowGlyph(material,isInstrument,hasFortune):material.glyph;
     const rimLevel=isInstrument&&loading ? .26+.70*loadRim(-o[0],o[1],model.loadProgress):.60+.28*aimProgress;
-    const alpha=windowFace?(rim ? rimLevel : triangleEdge ? .58+.22*aimProgress : .26):disc&&!number ? .76 :clamp(.66+z*.32,.65,1);
+    const alpha=windowFace?(rim ? rimLevel : triangleEdge ? .58+.22*aimProgress : .26):material.alpha;
     // Keep the projected tape address stable as the sphere rotates. The
     // number disc and window are physical occluders, not deleted tape slots.
     // A token behind either is hidden, then reappears on the ordinary shell.
@@ -220,7 +192,8 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     if(slot>=0)slots.push({x,y,alpha:tapePriority?clamp(.66+z*.32,.65,1):alpha,protected:protectedSurface});
     cells.push({x,y,glyph,alpha,color:windowFace?accent:ink,slot});
    }
-   if(persistent||!isInstrument)rememberSurface(c!,{radius:R,size,cellWidth:cw,font:textureFont,cells:cells.map(({x,y,glyph,alpha,color})=>({x:x-cx,y:y-cy,glyph,alpha,color}))});
+   const windowTexture={text:surfaceText,lang,instrument:isInstrument,reveal,font:textFont};
+   if(persistent||!isInstrument)rememberSurface(c!,{radius:R,size,cellWidth:cw,font:textureFont,instrument:isInstrument,hasFortune,window:windowTexture,ring:orbital?orbitGlyphs.map(g=>({...g})):undefined,cells:cells.map(({x,y,glyph,alpha,color})=>({x:x-cx,y:y-cy,glyph,alpha,color}))});
    f.capacity=slots.length;c!.dataset.tapeCapacity=String(f.capacity);
    if(draining)f.head=drainHead(f.endHead,f.count,f.capacity,drain);
    // Position glyphs by absolute sequence number rather than hashing or re-shuffling.
@@ -258,30 +231,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    // The answer is itself a spherical texture. Each letter sits on the back
    // hemisphere, rotates with the ball, and is foreshortened by its surface tangent.
    // No HTML panel, billboard or background is drawn over the canvas.
-   let painted=0;
-   if(surfaceText){
-    const lines=oracleLines(surfaceText,lang==='zh');
-    const spacing=isInstrument?(lang==='zh' ? .22 : .080):(lang==='zh' ? .137 : .066),leading=.153,font=R*(isInstrument?(lang==='zh' ? .20 : .133):(lang==='zh' ? .125 : .112));
-    ctx.font='700 '+font+'px '+textFont;ctx.fillStyle=accent;
-    for(let row=0;row<lines.length;row++){
-     const chars=Array.from(lines[row]);
-     for(let col=0;col<chars.length;col++){
-      if(chars[col]===' ')continue;
-      const u=(col-(chars.length-1)/2)*spacing,v=(row-(lines.length-1)/2)*leading;
-      const depth=Math.sqrt(1-u*u-v*v);
-      const world=forwardRotate(p.q,-u,v,-depth);
-      if(world[2]<=.08)continue;
-      const right=forwardRotate(p.q,-1,0,u/depth),down=forwardRotate(p.q,0,1,v/depth);
-      const det=right[0]*down[1]-right[1]*down[0];if(det<=.04)continue;
-      const alpha=clamp((reveal-row*.10-col*.014)*1.65,0,1)*clamp(world[2]*2,0,1);
-      if(alpha<.01)continue;
-      ctx.save();ctx.translate(cx+world[0]*R*stretchX,cy+world[1]*R*stretchY);
-      ctx.transform(right[0]*stretchX,right[1]*stretchY,down[0]*stretchX,down[1]*stretchY,0,0);
-      ctx.globalAlpha=alpha;ctx.fillText(chars[col],0,0);ctx.restore();painted++;
-     }
-    }
-    ctx.font='600 '+size+'px '+textureFont;
-   }
+   const painted=drawBallWindow(ctx,windowTexture,p.q,cx,cy,R,accent,stretchX,stretchY);
    c!.dataset.oraclePainted=String(isInstrument?0:painted);
    c!.dataset.statusPainted=String(isInstrument?painted:0);
    c!.dataset.modelWindow=isInstrument?surfaceText:'';

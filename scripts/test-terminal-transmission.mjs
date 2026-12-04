@@ -1,0 +1,45 @@
+import {chromium,webkit} from 'playwright';
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+const base='http://127.0.0.1:4173/portfolio/';
+await mkdir('artifacts/ui',{recursive:true});
+for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
+ const browser=await engine.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:700},isMobile:true,hasTouch:true,timezoneId:'Asia/Taipei',reducedMotion:'no-preference'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.clock.setFixedTime(new Date('2026-05-11T17:00:00+00:00'));
+  await page.goto(base);const footer=page.locator('.site-footer'),input=footer.locator('.hidden-shell input'),notice=footer.locator('.terminal-notice').first();
+  assert.equal(await footer.locator('.terminal-notice').count(),2);
+  assert.equal(await notice.locator('.terminal-sender').innerText(),'eric@local > ');
+  await page.waitForTimeout(350);assert.equal(await notice.getAttribute('data-progress'),'0.0000','offscreen notice waits');
+  await input.scrollIntoViewIfNeeded();await input.fill('draft');
+  await page.waitForFunction(()=>{const n=document.querySelector('.site-footer .terminal-notice');return n&&+n.dataset.progress>.1&&+n.dataset.progress<.8;});
+  const h=await footer.evaluate(e=>e.offsetHeight),doc=await page.evaluate(()=>document.documentElement.scrollHeight);
+  const progress=Number(await notice.getAttribute('data-progress'));
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await page.waitForTimeout(250);
+  const paused=await notice.getAttribute('data-progress');await page.waitForTimeout(400);assert.equal(await notice.getAttribute('data-progress'),paused,'offscreen delivery pauses');
+  await input.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.site-footer .terminal-notice')].every(n=>n.dataset.phase==='sent'));
+  assert.equal(await input.inputValue(),'draft');assert.equal(await footer.evaluate(e=>e.offsetHeight),h);assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),doc);
+  assert.equal(await footer.locator('.caret').count(),1);
+  assert(Number(await notice.getAttribute('data-progress'))>progress);
+  const font=await input.evaluate(e=>getComputedStyle(e).fontSize);assert.equal(await notice.evaluate(e=>getComputedStyle(e).fontSize),font);
+  await page.screenshot({path:'artifacts/ui/terminal-notice-'+name+'.png'});
+  await page.locator('.site-header nav a[href="#/chat"]').click();
+  const chat=page.locator('.ai-terminal');await chat.waitFor();
+  assert.equal(await chat.locator('.terminal-notice[data-phase=sent]').count(),2,'same already delivered messages on AI route');
+  await chat.locator('input').fill('Who is Eric?');await chat.locator('button[type=submit]').click();
+  await chat.locator('.rpg-message.assistant').waitFor();assert.match(await chat.locator('.rpg-message.assistant .terminal-sender').innerText(),/eric@ai/);assert.equal(await chat.locator('.rpg-message.assistant .terminal-source').innerText(),'[record]');
+  assert.equal(await chat.locator('.rpg-message.assistant p').evaluate(e=>getComputedStyle(e).fontSize),await chat.locator('input').evaluate(e=>getComputedStyle(e).fontSize));
+  await page.screenshot({path:'artifacts/ui/terminal-ai-'+name+'.png'});
+  await page.locator('.site-header nav a[href="#/portfolio"]').click();await footer.waitFor();assert.equal(await notice.getAttribute('data-progress'),'1.0000');assert.equal(await input.inputValue(),'draft');
+  await input.fill('gravity zero');await input.press('Enter');await page.locator('.gravity-world').waitFor();const locked=await footer.evaluate(e=>e.offsetHeight);
+  await page.clock.setFixedTime(new Date('2026-11-21T05:00:00Z'));await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));assert.equal(await footer.locator('.terminal-notice').count(),2);assert.equal(await footer.evaluate(e=>e.offsetHeight),locked);
+  await input.fill('gravity reset');await input.press('Enter');await page.locator('.gravity-world').waitFor({state:'detached',timeout:15000});
+  await input.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.site-footer [data-notice^=magritte]')?.dataset.phase==='sent');
+  assert.equal(await footer.locator('.terminal-notice').count(),3);
+  assert.equal(errors.length,0,errors.join('\n'));await page.close();
+  console.log('PASS '+name+': shared terminal messages, visibility pause, stable geometry, draft, AI provenance, gravity deferral');
+ }finally{await browser.close();}
+}

@@ -13,6 +13,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C05 | English identity negation, aligned ENGINEER/NURSE scramble | role-scramble, profile-identity | pure checks + hidden-polish |
 | C06 | Real ray-cast ASCII eight ball, drag, keyboard, inertia, resize, oracle and A/B roll | eight-ball, ball-behavior, ball-state | ball behavior + smoke; shared state across 2D/3D remains bounded |
 | C07 | Global cursor trace, fall under gravity, fade and protection of readable content | cursor-trace, trace-field, trace-motion, trace-protection | unit + gravity zoom; inspect orbit/scene overlap |
+| C22 | Shared authored `eric@local` transmissions, terminal-style `eric@ai` conversation, live model stream vs verified records | terminal-notices, terminal-transmission, hidden-terminal, ChatPanel | pure timing + terminal-transmission browsers; real GPU pending |
 | C08 | Single-line footer shell, one real caret, selection, draft, arrows, Tab, repeated Ctrl+R, IME, clear/exit | hidden-terminal, shell-history | hidden-polish, repair tests |
 | C09 | Read-only VFS: cwd, ls, tree, cat, grep, wc, diff, checksum, suggestions | virtual-shell, shell-paths, terminal-files | pure shell checks |
 | C10 | Earth, Moon, Space/Zero, Australia/AUS/Reverse, fixed viewport/document height and live footer | gravity-world, gravity-mode, gravity-physics | repair, portrait, zoom, gravity tests |
@@ -45,8 +46,8 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | 11 | platform | triple-click brand / `uname`; browser-reported platform vs inferred suffix | hidden-layer/platform-filename; smoke |
 | 12 | build | copyright toggle; real commit/build/resource timing | hidden-layer; smoke |
 | 13 | moon | theme button inspection / `moon`; computed approximate phase | hidden-helpers; unit |
-| 14 | night | 00:00-04:59 local clock | hidden-layer; unit |
-| 15 | calendar | May 12 nurses day, Nov 21 Magritte line | hidden-layer/hidden-helpers; unit |
+| 14 | night | 00:00-04:59 local clock; Eric's authored terminal message | terminal-notices/transmission; unit/browser |
+| 15 | calendar | May 12 nurses day, Nov 21 Magritte message from Eric | terminal-notices/transmission; unit/browser |
 | 16 | tab | switch tabs; temporary title, restore visible route title | hidden-layer; manual/browser |
 | 17 | eof | article end; actual source checksum, copy and `checksum weekly/<slug>.md` | hidden-layer/virtual-shell; unit/smoke |
 | 19 | sudo | `sudo` | easter-eggs; unit |

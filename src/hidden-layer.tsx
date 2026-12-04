@@ -3,7 +3,7 @@ import {discover} from './visitor-memory.js';
 import {BuildText} from './build-text.js';
 import {localizedKnowledge} from './localization.js';
 import {
- moonPhase,moonPath,MOON_NAMES,suggestRoute,fnv1a,isNight,isNursesDay,isMagritteDay as magritteDay,
+ moonPhase,moonPath,MOON_NAMES,suggestRoute,fnv1a,isMagritteDay as magritteDay,
  zoneText,dateNote as dateNoteFor,type Lang,
 } from './hidden-helpers.js';
 import './hidden-layer.css';
@@ -86,12 +86,8 @@ export function NotFound({lang,path}:{lang:Lang;path:string}){
 
 /* 2, 10, 7. Footer details: night line, calendar lines, build info. */
 export function FooterDetails({lang}:{lang:Lang}){
- const [open,setOpen]=useState(false),[info,setInfo]=useState('');const [now,setNow]=useState(()=>new Date());const lines:string[]=[];
+ const [open,setOpen]=useState(false),[info,setInfo]=useState('');const [now,setNow]=useState(()=>new Date());
  useEffect(()=>{const id=window.setInterval(()=>setNow(new Date()),60000);const wake=()=>setNow(new Date());document.addEventListener('visibilitychange',wake);return()=>{clearInterval(id);document.removeEventListener('visibilitychange',wake);};},[]);
- useEffect(()=>{if(isNight(now))discover('night');if(isNursesDay(now)||magritteDay(now))discover('calendar');},[now]);
- if(isNight(now))lines.push(t(lang,'Still up? Night shift, or just curious? Either is fine.','還沒睡？值夜班，還是只是好奇？都好。'));
- if(isNursesDay(now))lines.push(t(lang,'May 12 is International Nurses Day.','5 月 12 日是國際護師節。'));
- if(magritteDay(now))lines.push(t(lang,'November 21. Look twice.','11 月 21 日。再看一次。'));
  const toggle=()=>{
   if(document.documentElement.dataset.gravity){window.addEventListener('portfolio-gravity-restored',toggle,{once:true});window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
   if(!open){discover('build');
@@ -109,7 +105,6 @@ export function FooterDetails({lang}:{lang:Lang}){
   setOpen(o=>!o);
  };
  return <div className="footer-details">
-  {lines.map(l=><p key={l} className="footer-line">{l}</p>)}
   <button type="button" className="build-toggle" aria-expanded={open} onClick={toggle}>© {now.getFullYear()} Eric Tung</button>
   {open&&<pre className="build-info" role="status">{info}</pre>}
  </div>;

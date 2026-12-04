@@ -459,3 +459,30 @@ html[data-gravity] .site-footer{height:var(--gravity-footer-locked,var(--gravity
 .provenance-note:focus-within{outline:1px solid var(--accent);outline-offset:3px}
 [data-provenance]:has(.provenance-note:hover){box-shadow:inset 2px 0 var(--accent)}
 .byte-lattice button[data-changed=true]{outline:1px solid var(--accent);outline-offset:2px}
+
+/* One terminal vocabulary for authored messages, command output and AI. */
+.terminal-surface{--terminal-font-size:12px;font:400 var(--terminal-font-size)/1.55 var(--mono)}
+@media(pointer:coarse){.terminal-surface{--terminal-font-size:16px}}
+.terminal-notices{display:block;margin:0 0 .65em;min-width:0;color:var(--ink);font:inherit;overflow-wrap:anywhere}
+.terminal-notice{white-space:pre-wrap;font:inherit;margin:0 0 .4em}
+.terminal-notice:last-child{margin-bottom:0}
+.terminal-sender{font:inherit;color:var(--accent)}
+.terminal-unsent{opacity:0;pointer-events:none;user-select:none}
+.terminal-source{font:inherit;color:var(--sub);font-size:.85em}
+.ai-session-caption{font:12px/1.55 var(--mono);color:var(--sub)}
+.ai-terminal .rpg-message{padding:.65em 0;border:0}
+.ai-terminal .rpg-message p{font:inherit;white-space:pre-wrap;margin:.18em 0 .25em;overflow-wrap:anywhere}
+.ai-terminal .rpg-speaker{font:inherit;white-space:normal}
+.ai-terminal .rpg-message.user p{color:var(--ink)}
+.ai-terminal .rpg-evidence,.ai-terminal .answer-copy,.ai-terminal .rpg-stamp,.ai-terminal .chat-toolbar-label,.ai-terminal .chat-toolbar button,.ai-terminal .local-ai-intro,.ai-terminal .rpg-init small,.ai-terminal .model-generated-note,.ai-terminal .model-metrics,.ai-terminal .model-session,.ai-terminal .rpg-model-selection,.ai-terminal .local-ai-suggestions button{font:inherit}
+.ai-terminal .chat-toolbar{flex-wrap:wrap;justify-content:flex-start;gap:4px 10px}
+.ai-terminal .rpg-init{border-bottom:1px dashed var(--line)}
+.ai-terminal .terminal-composer{display:flex;align-items:baseline;gap:.6ch}
+.ai-terminal .terminal-composer label{white-space:nowrap;flex-shrink:0;cursor:text}
+.ai-terminal .terminal-composer input{font:inherit;min-width:0;flex:1;border:0;background:transparent;box-shadow:none;padding:0;min-height:2em;outline-offset:2px}
+.ai-terminal .terminal-composer input:focus{outline:0}
+.ai-terminal .terminal-composer:focus-within{border-top-color:var(--accent)}
+.ai-terminal .terminal-composer button{font:inherit;background:transparent;color:var(--accent);border:0;padding:2px 0;flex-shrink:0}
+.ai-terminal .terminal-composer button:disabled{color:var(--sub);opacity:.65}
+@media(max-width:450px){.ai-terminal .terminal-composer{gap:.35ch}.ai-terminal .terminal-composer label{font-size:.82em}}
+@media(prefers-reduced-motion:reduce){.terminal-unsent{opacity:1}}

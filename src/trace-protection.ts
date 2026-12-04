@@ -14,7 +14,7 @@ export function protectedRects(){
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(node){
    if(!node.textContent?.trim())return NodeFilter.FILTER_REJECT;
    const el=node.parentElement;
-   if(!el||el.closest('[hidden],.sr-only,script,style,.build-ink,.build-cursor,.identity-reserve,.role-reserve'))return NodeFilter.FILTER_REJECT;
+   if(!el||el.closest('[hidden],.sr-only,script,style,.build-ink,.build-cursor,.identity-reserve,.role-reserve,.terminal-unsent'))return NodeFilter.FILTER_REJECT;
    return NodeFilter.FILTER_ACCEPT;
   }});
   for(let node=walker.nextNode();node;node=walker.nextNode()){

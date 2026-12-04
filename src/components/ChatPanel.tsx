@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import {TerminalNotices,useTerminalNotices} from '../terminal-transmission.js';
 import { useWebLLM } from '../hooks.js';
 import type { ChatLanguage } from '../chat-engine.js';
 import { resolveProfileQuestion } from '../desk-answers.js';
@@ -13,7 +14,7 @@ interface MessageItem { role: 'user' | 'assistant'; content: string; generated?:
 const COPY = {
   en: {
     desk: 'LOCAL AI', title: 'Ask about Eric',
-    intro: "Verified profile answers work without a model. Load a local model for open-ended questions.",
+    intro: "Profile records are available offline. Load a local model for open-ended questions. eric@ai is an AI interface, not a live conversation with Eric.",
     init: 'START LOCAL AI', loading: 'Loading model', ready: 'MODEL READY', idle: 'NOT LOADED',
     resume: 'VIEW RESUME', model: 'LFM3 1.7B · Browser WebGPU',
     note: 'Answers are grounded in the maintained, verified profile records.',
@@ -25,7 +26,7 @@ const COPY = {
   },
   zh: {
     desk: '本地 AI', title: '關於 Eric',
-    intro: '無需模型即可查詢已確認的履歷內容。載入本地模型後可回答開放式問題。',
+    intro: '無需模型即可查詢已確認的履歷內容。載入本地模型後可回答開放式問題。eric@ai 是 AI 介面，並非 Eric 本人即時回覆。',
     init: '啟動本地 AI', loading: '正在啟動本地模型', ready: '模型就緒', idle: '尚未啟動',
     resume: '查看履歷', model: 'LFM3 1.7B · 瀏覽器 WebGPU',
     note: '回答依據經確認的個人資料紀錄。',
@@ -41,6 +42,7 @@ function AnswerCopy({text,language}:{text:string;language:ChatLanguage}){const [
 export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, language, onStateChange, onStreamDelta, onLoadProgress }: {
   onGenerationStart: () => void; onGenerationEnd: () => void; onAnswer?: (answer:string) => void; language: ChatLanguage; onStateChange?: (state:'idle'|'loading'|'thinking'|'ready'|'error')=>void; onStreamDelta?: (text:string)=>void; onLoadProgress?:(progress:number)=>void;
 }) {
+  const notices=useTerminalNotices();
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [copied, setCopied] = useState(false);
@@ -148,7 +150,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   };
 
   return (
-    <section className="rpg-panel" aria-label={t.desk}>
+    <section className="rpg-panel terminal-surface ai-terminal" aria-label={t.desk}>
       <div className="chat-toolbar">
         <span className="chat-toolbar-label"><span aria-hidden="true">{busy||loading?'[~]':active?'[+]':status==='error'?'[!]':'[ ]'}</span> {loading?(language==='zh'?'載入中':'loading'):busy?(language==='zh'?'生成中':'generating'):status==='error'?(language==='zh'?'模型錯誤':'model error'):active?(language==='zh'?'本地模型就緒':'local model ready'):(language==='zh'?'公開資料查詢':'profile records')}</span>
         {busy&&<button type="button" onClick={()=>{stopped.current=true;stop();}}>{language==='zh'?'停止生成':'stop generation'}</button>}{loading&&<button type="button" onClick={()=>{try{sessionStorage.removeItem('portfolio-model-loading');}catch{}void unload();}}>{language==='zh'?'取消載入':'cancel loading'}</button>}
@@ -156,6 +158,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
         <button type="button" aria-expanded={settingsOpen} aria-controls="chat-settings" onClick={()=>{setSettingsOpen(v=>!v);if(!settingsOpen){followLatest.current=false;requestAnimationFrame(()=>{if(scrollRef.current)scrollRef.current.scrollTop=0;});}}}>{settingsOpen?'[-]':'[+]'} {language==='zh'?'模型':'model'}</button>
       </div>
       <div className="chat-scroll" ref={scrollRef} onScroll={e=>{const el=e.currentTarget;const near=el.scrollHeight-el.scrollTop-el.clientHeight<90;followLatest.current=near;setShowLatest(messages.length>0&&!near);}} aria-label={language==='zh'?'對話與模型設定':'Conversation and model settings'} tabIndex={0}>
+      <TerminalNotices entries={notices} lang={language}/>
       <div id="chat-settings" hidden={!settingsOpen}>
       <p className="local-ai-intro">{t.intro}</p>
       {!active && (
@@ -198,7 +201,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       {messages.length>0&&<div className="rpg-conversation" role="log" aria-live="polite" aria-busy={busy}>
         {messages.map((item, index) => (
           <div className={`rpg-message ${item.role}`} key={index}>
-            <span className="rpg-speaker">{item.role === 'user' ? (language==='zh'?'$ 你':'$ you') : item.shell?'› shell':item.failed?(language==='zh'?'› 提示':'› notice'):item.generated?'› AI':(language==='zh'?'› 公開資料':'› record')}</span>
+            <span className="rpg-speaker terminal-sender">{item.role==='user'?'visitor@local':item.shell?'eric@local':'eric@ai'} &gt; </span>{item.role==='assistant'&&<span className="terminal-source">{item.shell?'[shell]':item.failed?'[notice]':item.generated?'[local model]':'[record]'}</span>}
             <p>{item.content}{busy&&index===messages.length-1&&item.role==='assistant'&&<span className="stream-caret" aria-hidden="true">_</span>}</p>{item.role==='assistant'&&item.content&&!busy&&<AnswerCopy text={item.content} language={language}/>}
             {item.related && <a className="rpg-evidence" href={item.related.href} target={item.related.href.startsWith('#/')?undefined:'_blank'} rel="noopener noreferrer">{item.shell?'':item.generated?(language==='en'?'PROFILE REFERENCE · ':'個人資料參考 · '):(language==='en'?'SOURCE · ':'資料來源 · ')}{item.related.label} ↗</a>}
           </div>
@@ -210,9 +213,10 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       </div>
       {showLatest&&<button type="button" className="chat-latest" onClick={jumpLatest}>{language==='zh'?'↓ 最新回答':'↓ latest answer'}</button>}
       {inputError&&<p role="alert" className="muted chat-error">{inputError}</p>}
-      <form className="rpg-input" onSubmit={(e) => { e.preventDefault(); void handleSend(); }}>
-        <input autoComplete="off" enterKeyHint="send" value={input} onChange={e=>{recall.current.index=-1;setInput(e.target.value);}} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}} onKeyDown={e=>{if(composing.current||e.nativeEvent.isComposing||e.keyCode===229)return;if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.currentTarget.selectionStart===e.currentTarget.selectionEnd){const node=e.currentTarget;if(recall.current.index!==-1||node.selectionStart===node.value.length){if(recallInput(e.key==='ArrowUp'?-1:1,node))e.preventDefault();}}}} placeholder={t.placeholder} aria-label={t.placeholder} disabled={busy||loading} />
-        <button type="submit" disabled={!input.trim() || busy || loading}>{t.send}</button>
+      <form className="rpg-input terminal-composer" onSubmit={(e) => { e.preventDefault(); void handleSend(); }}>
+        <label htmlFor="ai-terminal-input" className="terminal-sender">visitor@local &gt;</label>
+        <input id="ai-terminal-input" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send" value={input} onChange={e=>{recall.current.index=-1;setInput(e.target.value);}} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;}} onKeyDown={e=>{if(composing.current||e.nativeEvent.isComposing||e.keyCode===229)return;if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.currentTarget.selectionStart===e.currentTarget.selectionEnd){const node=e.currentTarget;if(recall.current.index!==-1||node.selectionStart===node.value.length){if(recallInput(e.key==='ArrowUp'?-1:1,node))e.preventDefault();}}}} placeholder={t.placeholder} aria-label={t.placeholder} disabled={busy||loading} />
+        <button type="submit" disabled={!input.trim() || busy || loading}>[{t.send.toLowerCase()}]</button>
       </form>
     </section>
   );

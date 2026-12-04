@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
+import {TerminalNotices,useTerminalNotices} from './terminal-transmission.js';
 import {loadHistory,storeHistory,reverseHistory} from './shell-history.js';
 import {completeShell} from './virtual-shell.js';
 import {discover} from './visitor-memory.js';
@@ -37,8 +38,9 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
    else requestAnimationFrame(()=>field.current?.scrollIntoView({block:'nearest',behavior:'instant'}));
  };
  executeRef.current=execute;
+ const notices=useTerminalNotices();
  const visibleEntries=frozen??transcript;
- return <section className="footer-terminal" data-has-output={Boolean(visibleEntries.length||output&&!frozen)} data-focused={focused} data-repairing={repairing}>
+ return <section className="footer-terminal terminal-surface" data-has-output={Boolean(notices.length||visibleEntries.length||output&&!frozen)} data-focused={focused} data-repairing={repairing}>
   <form ref={form} className="hidden-shell" onSubmit={e=>{
    e.preventDefault();if(composing.current||e.nativeEvent instanceof KeyboardEvent&&e.nativeEvent.isComposing)return;if(!input.trim())return;
    const cmd=input.trim();if(commands.current[commands.current.length-1]!==cmd){commands.current=[...commands.current.slice(-99),cmd];storeHistory(commands.current);}reverse.current=null;historyIndex.current=commands.current.length;draft.current='';replaceInput('');setOutput(null);
@@ -53,7 +55,7 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
    if(e.key.toLowerCase()==='l'&&e.ctrlKey&&!e.metaKey){e.preventDefault();setTranscript([]);setOutput(null);if(frozen)status(zh?'已清除輸出':'Output cleared');}
    if(e.key.toLowerCase()==='c'&&e.ctrlKey&&!e.metaKey&&selection.start===selection.end){e.preventDefault();setTranscript(v=>[...v.slice(-24),{command:input+'^C',result:null,cwd}]);replaceInput('');setOutput(null);}
   }}>
-   <div ref={transcriptRef} className="gravity-transcript">{visibleEntries.map((entry,i)=><section key={i} className={i===visibleEntries.length-1&&(!output||frozen)?'shell-response':'shell-history-entry'}><pre className="shell-command">{'eric@local:'+entry.cwd+'$ '+entry.command}</pre>{entry.result?.text&&<pre>{entry.result.text}</pre>}{entry.result?.href&&<a href={entry.result.href}>{entry.result.label} ↗</a>}</section>)}
+   <div ref={transcriptRef} className="gravity-transcript"><TerminalNotices entries={notices} lang={lang}/>{visibleEntries.map((entry,i)=><section key={i} className={i===visibleEntries.length-1&&(!output||frozen)?'shell-response':'shell-history-entry'}><pre className="shell-command">{'eric@local:'+entry.cwd+'$ '+entry.command}</pre>{entry.result?.text&&<pre>{entry.result.text}</pre>}{entry.result?.href&&<a href={entry.result.href}>{entry.result.label} ↗</a>}</section>)}
    {output&&!frozen&&<section className="shell-response" role="status"><pre>{output.text}</pre>{output.href&&<a href={output.href}>{output.label} ↗</a>}</section>}
    </div><label className="footer-prompt" onClick={focus}>
     <span className="shell-prompt-name" aria-hidden="true">{'eric@local:'+cwd+'$'}</span>

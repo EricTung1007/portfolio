@@ -7,6 +7,10 @@ import assert from 'node:assert/strict';
 const dir=mkdtempSync(join(tmpdir(),'hidden-worlds-test-'));
 try{
  const build=async entry=>{const target=join(dir,entry.split('/').pop().replace(/\.ts$/,'.mjs'));execFileSync('./node_modules/.bin/esbuild',[entry,'--bundle','--platform=node','--format=esm','--outfile='+target],{stdio:'inherit'});return import(pathToFileURL(target).href);};
+ const {noticesAt,visibleGlyphs,NOTICE_SENDER}=await build('src/terminal-notices.ts');
+ assert.equal(NOTICE_SENDER,'eric@local');
+ const night=noticesAt(new Date(2026,4,12,1));assert.equal(night.length,2);assert.equal(night[0].id,'night:2026-05-12');assert.equal(noticesAt(new Date(2026,4,12,5)).length,1);assert.equal(noticesAt(new Date(2026,10,21,14))[0].id,'magritte:2026-11-21');
+ assert.equal(visibleGlyphs('還沒睡？',0).shown,'');assert.equal(visibleGlyphs('還沒睡？',1).shown,'還沒睡？');assert.equal(visibleGlyphs('Still up?',.5).shown+visibleGlyphs('Still up?',.5).remaining,'Still up?');
  const {reverseHistory}=await build('src/shell-history.ts');assert.deepEqual(reverseHistory(['ls','cat a','cat b'],'cat'),{index:2,value:'cat b'});assert.deepEqual(reverseHistory(['ls','cat a','cat b'],'cat',2),{index:1,value:'cat a'});assert.equal(reverseHistory(['ls'],'cat'),null);
  const {ballSnapshot,rotateScreen,writeBallState,readBallState}=await build('src/ball-state.ts');
  const snapshot=ballSnapshot([0,0,0,2],[1,2,3],4);assert.deepEqual(snapshot.q,[0,0,0,1]);const rotated=rotateScreen(snapshot,Math.PI/2,5);assert.ok(Math.abs(rotated.q[2]-Math.SQRT1_2)<1e-8);assert.equal(rotated.answer,4);assert.equal(rotated.spin[2],5);writeBallState(rotated);assert.deepEqual(readBallState(),rotated);

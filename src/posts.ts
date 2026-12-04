@@ -9,6 +9,8 @@ export interface Post {
   category: string;
   body: string;
   excerpt: string;
+  /** Reading time, computed at build time from the full body. */
+  minutes: number;
   language: PublicationLanguage;
   translated: boolean;
   stamp: 'FIELD NOTES' | 'EXPERIMENTAL' | 'VERIFIED' | 'REVISED';
@@ -16,60 +18,29 @@ export interface Post {
 }
 
 interface SourcePost extends Omit<Post, 'translated'> {
+  path: string;
   draft: boolean;
 }
 
-const enFiles = import.meta.glob('/content/posts/*.md', {
-  query: '?raw', import: 'default', eager: true,
-}) as Record<string, string>;
+import postIndex from 'virtual:post-index';
+import {parseFrontmatter,type PostIndexEntry} from './post-parse.js';
 
-const zhFiles = import.meta.glob('/content/posts/zh/*.md', {
-  query: '?raw', import: 'default', eager: true,
-}) as Record<string, string>;
+// Bodies live in their own chunk. Loading starts as soon as this module runs,
+// so it is normally finished before any visitor can open an article.
+const bodies = new Map<string, string>();
+let loaded = false;
+export const postsReady: Promise<void> = import('./post-bodies.js').then(m => {
+  for (const files of [m.en, m.zh]) for (const [path, md] of Object.entries(files)) bodies.set(path, parseFrontmatter(md).body);
+  loaded = true;
+});
+postsReady.catch(() => { /* routes still open; the article body stays empty */ });
+export const postsLoaded = () => loaded;
+/** Views that render or search full article text. Hidden `.` pages do not. */
+export const viewNeedsPosts = (view: string) => view === 'weekly' || (view.startsWith('post:') && !view.startsWith('post:.'));
 
-function plainValue(text: string): string {
-  const trimmed = text.trim();
-  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-    (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
-    return trimmed.slice(1, -1).replace(/\\'/g, "'").replace(/\\"/g, '"');
-  }
-  return trimmed;
-}
-
-function parseFrontmatter(source: string): { meta: Record<string, string | string[]>; body: string } {
-  const normalized = source.replace(/\r\n?/g, '\n');
-  const match = normalized.match(/^---\n([\s\S]*?)\n---(?:\n|$)([\s\S]*)$/);
-  if (!match) return { meta: {}, body: normalized.trim() };
-  const meta: Record<string, string | string[]> = {};
-  let listField: string | null = null;
-  for (const line of match[1].split('\n')) {
-    const keyValue = line.match(/^([\w-]+):(?:\s*(.*))?$/);
-    if (keyValue) {
-      const [, key, raw = ''] = keyValue;
-      const value = raw.trim();
-      if (!value) { meta[key] = []; listField = key; continue; }
-      if (value.startsWith('[') && value.endsWith(']')) {
-        meta[key] = value.slice(1, -1).split(',').map(plainValue).filter(Boolean);
-      } else meta[key] = plainValue(value);
-      listField = null;
-    } else if (listField && /^\s+-\s+/.test(line)) {
-      const items = meta[listField];
-      if (Array.isArray(items)) items.push(plainValue(line.replace(/^\s+-\s+/, '')));
-    }
-  }
-  return { meta, body: match[2].trim() };
-}
-
-function excerptOf(body: string): string {
-  const first = body.split(/\n\s*\n/).map(s => s.trim()).find(s => s && !s.startsWith('#') && !s.startsWith('!['));
-  return first ? first.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_`#]/g, '').slice(0, 190) : '';
-}
-
-function readFiles(files: Record<string, string>, language: PublicationLanguage): Map<string, SourcePost> {
+function readFiles(files: PostIndexEntry[], language: PublicationLanguage): Map<string, SourcePost> {
   const entries = new Map<string, SourcePost>();
-  for (const [path, md] of Object.entries(files)) {
-    const slug = path.split('/').pop()!.replace(/\.md$/i, '');
-    const { meta, body } = parseFrontmatter(md);
+  for (const { path, slug, meta, excerpt, minutes } of files) {
     const date = String(meta.date ?? '');
     // Schedule works without a server: only release once the daily build reaches publish_on.
     const publishOn = String(meta.publish_on ?? '').trim();
@@ -82,7 +53,7 @@ function readFiles(files: Record<string, string>, language: PublicationLanguage)
     entries.set(slug, {
       slug, language, title: String(meta.title ?? slug),
       date, tags: Array.isArray(meta.tags) ? meta.tags : [],
-      category: String(meta.category ?? 'Journal'), body, excerpt: excerptOf(body),
+      category: String(meta.category ?? 'Journal'), path, body: '', excerpt, minutes,
       stamp: (['FIELD NOTES','EXPERIMENTAL','VERIFIED','REVISED'].includes(stamp) ? stamp : 'FIELD NOTES') as Post['stamp'], sources,
       draft: false,
     });
@@ -90,8 +61,8 @@ function readFiles(files: Record<string, string>, language: PublicationLanguage)
   return entries;
 }
 
-const english = readFiles(enFiles, 'en');
-const chinese = readFiles(zhFiles, 'zh');
+const english = readFiles(postIndex.en, 'en');
+const chinese = readFiles(postIndex.zh, 'zh');
 const timeline = [...english.values()].sort((a, b) => b.date.localeCompare(a.date));
 const categories:Record<string,string>={'Technology':'技術','Product Engineering':'產品工程','Journal':'日誌'};
 
@@ -101,7 +72,8 @@ export function getPosts(language: PublicationLanguage = 'en'): Post[] {
     const selected = zh ?? en;
     // The English article defines the stable publication section and date.
     // Translations only replace reader-facing text, not taxonomy.
-    return { ...selected, category: language==='zh'?(categories[en.category]??en.category):en.category, date: en.date, tags: en.tags, stamp: en.stamp, sources: en.sources, translated: Boolean(zh) };
+    const { path, draft, ...rest } = selected;
+    return { ...rest, body: bodies.get(path) ?? '', category: language==='zh'?(categories[en.category]??en.category):en.category, date: en.date, tags: en.tags, stamp: en.stamp, sources: en.sources, translated: Boolean(zh) };
   });
 }
 

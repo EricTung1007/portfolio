@@ -5,6 +5,7 @@ import {useTerminalCaret} from './terminal-caret.js';
 import {TerminalNotices,useTerminalNotices} from './terminal-transmission.js';
 import {loadHistory,storeHistory,reverseHistory} from './shell-history.js';
 import {completeShell} from './virtual-shell.js';
+import {postsReady,postsLoaded} from './posts.js';
 import {discover} from './visitor-memory.js';
 import {shellCommand,applyShellEffect,type ShellResult} from './easter-eggs.js';
 
@@ -30,6 +31,9 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
  const clear=()=>{setInput('');setSelection({start:0,end:0});setOutput(null);setTranscript([]);historyIndex.current=commands.current.length;draft.current='';};
  const status=(message:string)=>window.dispatchEvent(new CustomEvent('portfolio-gravity-output',{detail:message}));
  const execute=(cmd:string)=>{
+   // Article files arrive in their own chunk at boot. A file-reading command typed
+   // before it lands runs the moment it does, instead of printing an empty file.
+   if(!postsLoaded()&&/\b(cat|grep|head|tail|less|more|wc|find)\b|weekly|\.md\b/.test(cmd+' '+cwdRef.current)){postsReady.catch(()=>{}).then(()=>execute(cmd));return;}
    const active=Boolean(document.documentElement.dataset.gravity),dir=cwdRef.current;
    const result=shellCommand(cmd,lang,false,performance.now(),new Date(),dir);
    if(result?.cwd){cwdRef.current=result.cwd;setCwd(result.cwd);}

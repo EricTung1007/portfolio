@@ -48,7 +48,11 @@ export function daysAgo(date:string,now:Date){
  return Number.isFinite(then)?Math.max(0,Math.floor((today-then)/86400000)):0;
 }
 export function dateNote(date:string,body:string,lang:Lang,now=new Date()){
- const d=daysAgo(date,now),m=readMinutes(body);
+ return dateNoteMinutes(date,readMinutes(body),lang,now);
+}
+/** Same note from a precomputed reading time, so lists need no article body. */
+export function dateNoteMinutes(date:string,m:number,lang:Lang,now=new Date()){
+ const d=daysAgo(date,now);
  return lang==='zh'?(d===0?'今天':d+' 天前')+' · 閱讀約 '+m+' 分鐘':(d===0?'today':d===1?'1 day ago':d+' days ago')+' · '+m+' min read';
 }
 

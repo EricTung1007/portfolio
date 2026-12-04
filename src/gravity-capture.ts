@@ -3,7 +3,7 @@
  */
 export type TextPiece={text:string;rect:DOMRect};
 export function captureLines(el:HTMLElement):TextPiece[]{
- const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode(node){const parent=node.parentElement;if(!parent||parent.closest('.build-ink,.build-cursor,.sr-only,[hidden]'))return NodeFilter.FILTER_REJECT;return node.textContent?.trim()?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;}});
+ const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode(node){const parent=node.parentElement;if(!parent||parent.closest('.build-ink,.build-cursor,.identity-reserve,.identity-caret,.sr-only,[hidden]'))return NodeFilter.FILTER_REJECT;return node.textContent?.trim()?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;}});
  const lines:{text:string;left:number;right:number;top:number;bottom:number}[]=[];
  const range=document.createRange();let node:Node|null;
  while((node=walker.nextNode())){

@@ -9,7 +9,7 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
  const [flash,setFlash]=useState(false),[seen,setSeen]=useState(()=>portraitEncounter()==='seen'),[chinese,setChinese]=useState(false),[typing,setTyping]=useState(false),[name,setName]=useState(EN);
  const rewrite=useRef(0),busy=useRef(false),current=useRef(EN);
  useEffect(()=>{
-  let frame=0,visibleSince=0,flashAt=0,ready=false,disposed=false;
+  let frame=0,poll=0,visibleSince=0,flashAt=0,ready=false,disposed=false;
   const img=alternate.current;if(img)void img.decode().then(()=>{ready=true;wake();}).catch(()=>{});
   const isVisible=()=>{const el=portrait.current;if(!el||document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)return false;const r=el.getBoundingClientRect(),top=document.querySelector('.site-header')?.getBoundingClientRect().bottom??0;
    if(r.width<=0||r.height<=0||r.top<top||r.bottom>innerHeight||r.left<0||r.right>innerWidth)return false;
@@ -22,13 +22,13 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
    if(ready&&isVisible()){
     if(!visibleSince)visibleSince=now;
     if(now-visibleSince>=PORTRAIT_DWELL){visibleSince=0;if(consumePortrait()){flashAt=now;setFlash(true);setSeen(true);discover('portrait');frame=requestAnimationFrame(tick);}return;}
-   }else visibleSince=0;
+   }else{visibleSince=0;poll=window.setTimeout(()=>{poll=0;wake();},180);return;}
    frame=requestAnimationFrame(tick);
   }
-  function wake(){if(disposed)return;setSeen(portraitEncounter()==='seen');if(!frame&&(portraitEncounter()==='armed'||flashAt))frame=requestAnimationFrame(tick);}
+  function wake(){if(disposed)return;clearTimeout(poll);poll=0;setSeen(portraitEncounter()==='seen');if(!frame&&(portraitEncounter()==='armed'||flashAt))frame=requestAnimationFrame(tick);}
   const memoryClear=()=>{setSeen(false);setFlash(false);flashAt=0;visibleSince=0;};
   window.addEventListener('portfolio-portrait-encounter',wake);window.addEventListener('portfolio-memory-cleared',memoryClear);document.addEventListener('visibilitychange',wake);wake();
-  return()=>{disposed=true;cancelAnimationFrame(frame);window.removeEventListener('portfolio-portrait-encounter',wake);window.removeEventListener('portfolio-memory-cleared',memoryClear);document.removeEventListener('visibilitychange',wake);};
+  return()=>{disposed=true;clearTimeout(poll);cancelAnimationFrame(frame);window.removeEventListener('portfolio-portrait-encounter',wake);window.removeEventListener('portfolio-memory-cleared',memoryClear);document.removeEventListener('visibilitychange',wake);};
  },[]);
  useEffect(()=>()=>clearTimeout(rewrite.current),[]);
  const changeName=()=>{

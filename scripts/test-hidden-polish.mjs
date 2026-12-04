@@ -71,6 +71,22 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.goto(base+'#/writing/.answer');await page.locator('.byte-lattice').waitFor();const bit=page.getByRole('button',{name:'Bit 0',exact:true});await bit.focus();await bit.press('1');assert.match(await page.locator('.byte-result').innerText(),/DEC 043/);await bit.press('0');assert.match(await page.locator('.byte-result').innerText(),/DEC 042/);
   await page.goto(base+'#/portfolio');await page.locator('.portrait').waitFor();
   await page.emulateMedia({reducedMotion:'reduce'});await run('morse');await page.locator('.morse-readout').waitFor();assert.match(await page.locator('.morse-readout').innerText(),/HELLO/);await page.getByRole('button',{name:'Stop signal'}).tap();await page.locator('.morse-readout').waitFor({state:'detached'});
+  // A separate fresh visitor: entering the game alone must not arm the portrait.
+  const poolVisitor=await browser.newPage({viewport:{width:390,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  try{
+   await poolVisitor.goto(base);await poolVisitor.locator('.portrait').waitFor();
+   const command=poolVisitor.locator('.hidden-shell input'),table=poolVisitor.locator('.pool-table');
+   await command.fill('billiards');await command.press('Enter');await table.waitFor();
+   await poolVisitor.waitForFunction(()=>document.querySelector('.pool-table')?.dataset.ready==='true');
+   assert.equal(await poolVisitor.evaluate(()=>sessionStorage.getItem('eric_portrait_encounter_v1')),null);
+   await poolVisitor.locator('.pool-shoot').tap();await poolVisitor.waitForFunction(()=>Number(document.querySelector('.pool-table')?.dataset.shots)===1);
+   assert.equal(await poolVisitor.evaluate(()=>sessionStorage.getItem('eric_portrait_encounter_v1')),'armed');
+   await poolVisitor.locator('.scene-bar button').tap();await table.waitFor({state:'detached'});
+   await poolVisitor.locator('.portrait-wrap').scrollIntoViewIfNeeded();
+   await poolVisitor.waitForFunction(()=>sessionStorage.getItem('eric_portrait_encounter_v1')==='seen');
+   await poolVisitor.waitForFunction(()=>document.querySelector('.portrait-wrap')?.dataset.afterimage==='false');
+   assert.equal(await poolVisitor.locator('.identity-name').getAttribute('aria-label'),'Eric Tung');
+  }finally{await poolVisitor.close();}
   assert.equal(errors.length,0,errors.join('\n'));console.log('PASS '+name+': aligned portrait, single-line terminal, portrait billiards, whole-page gravity, restoration, shell paths, spoilers, SBAR, saved billiards, binary keys and Morse');
  }finally{await browser.close();}
 }

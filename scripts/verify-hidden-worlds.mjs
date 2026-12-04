@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const dir=mkdtempSync(join(tmpdir(),'hidden-worlds-test-'));
 try{
  const build=async entry=>{const target=join(dir,entry.split('/').pop().replace(/\.ts$/,'.mjs'));execFileSync('./node_modules/.bin/esbuild',[entry,'--bundle','--platform=node','--format=esm','--outfile='+target],{stdio:'inherit'});return import(pathToFileURL(target).href);};
- const {rack,shoot,step,settle,place,canPlace,remaining,computerShot,computerPlacement,W,H,R}=await build('src/billiards-engine.ts');
+ const {rack,shoot,step,settle,place,canPlace,remaining,computerShot,computerPlacement,serializeMatch,deserializeMatch,firstContact,W,H,R}=await build('src/billiards-engine.ts');
  const {tableLayout,toScreen,toTable,aimAt}=await build('src/billiards-camera.ts');
  for(const [w,h,vertical] of [[1440,760,false],[374,600,true],[304,420,true],[600,270,false],[768,900,true]]){
   const c=tableLayout(w,h);assert.equal(c.vertical,vertical);
@@ -24,7 +24,7 @@ try{
  const shortCue=toScreen(short,220,250),shortRack=toScreen(short,680,250);assert.ok(shortCue.y>shortRack.y);
  let m=rack();assert.equal(m.balls.length,16);assert.equal(new Set(m.balls.map(b=>b.id)).size,16);
  for(const a of m.balls)for(const b of m.balls)if(a!==b)assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=2*R-.01);
- assert.ok(computerShot(m));assert.equal(shoot(m,0,.85),true);assert.equal(shoot(m,0,.85),false);
+ assert.ok(computerShot(m));assert.ok(firstContact(m,0).target);assert.equal(firstContact(m,Math.PI).target,null);assert.equal(deserializeMatch(serializeMatch(m)).balls.length,16);assert.equal(deserializeMatch('{broken'),null);assert.equal(shoot(m,0,.85),true);assert.equal(shoot(m,0,.85),false);
  for(let i=0;i<240*30&&m.phase==='moving';i++)step(m,1/240);
  assert.notEqual(m.phase,'moving');assert.ok(m.balls.every(b=>Number.isFinite(b.x)&&Number.isFinite(b.y)&&Number.isFinite(b.vx)));
  assert.ok(m.balls.filter(b=>!b.down).every(b=>b.x>=-R&&b.x<=W+R&&b.y>=-R&&b.y<=H+R));

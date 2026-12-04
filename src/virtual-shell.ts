@@ -49,7 +49,7 @@ export function virtualCommand(input:string,lang:Lang,cwd='~'):ShellResult|null{
 
  if(q==='cat CV.pdf')return {text:'CV.pdf',href:(import.meta.env?.BASE_URL??'./')+(lang==='zh'?'CV_zh_TW.pdf':'CV.pdf'),label:'CV.pdf'};
  const parts=pipeline(q);if(!parts)return q.includes('|')?err('syntax error'):null;
- if(parts.length===1&&!/^(cat (projects|experience|research|weekly|profile\.(en|zh)|[~.]/)|diff |ls |grep )/.test(q))return null;
+ if(parts.length===1&&!(parsed?.[0]==='cat'&&candidate&&readFile(candidate,lang)!==null)&&!/^(diff |ls |grep )/.test(q))return null;
  let data='';
  for(let i=0;i<parts.length;i++){
   const args=words(parts[i]);if(!args?.length)return err('syntax error');const [cmd,...a]=args;

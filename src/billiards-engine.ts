@@ -1,9 +1,9 @@
 // Deterministic, fixed-step two-player eight-ball. Coordinates are table units.
 export const W=1000,H=500,R=12,POCKET=27;
 export const pockets=[[0,0],[W/2,0],[W,0],[0,H],[W/2,H],[W,H]] as const;
-export type Ball={id:number;x:number;y:number;vx:number;vy:number;down:boolean};
+export type Ball={id:number;x:number;y:number;vx:number;vy:number;down:boolean;roll?:number};
 export type Group='solid'|'stripe';
-export type Match={balls:Ball[];player:0|1;groups:[Group|null,Group|null];phase:'aim'|'moving'|'place'|'end';breaking:boolean;first:number|null;rail:Set<number>;sunk:{id:number;pocket:number}[];called:number;winner:0|1|null;message:string;shots:number};
+export type Match={balls:Ball[];player:0|1;groups:[Group|null,Group|null];phase:'aim'|'moving'|'place'|'end';breaking:boolean;first:number|null;rail:Set<number>;sunk:{id:number;pocket:number}[];called:number;winner:0|1|null;message:string;shots:number;foul?:'scratch'|'no-contact'|'wrong-ball'|'break'|'no-rail'};
 const group=(id:number):Group=>id<8?'solid':'stripe';
 const other=(p:0|1):0|1=>p===0?1:0;
 export function rack():Match{
@@ -17,7 +17,7 @@ export function remaining(m:Match,p=m.player){const g=m.groups[p];return m.balls
 export function shoot(m:Match,angle:number,power:number){
  if(m.phase!=='aim'||!Number.isFinite(angle)||!Number.isFinite(power)||power<.035||(!m.breaking&&remaining(m)===0&&m.called<0))return false;
  const c=m.balls[0];const speed=Math.min(1,power)*1500;
- c.vx=Math.cos(angle)*speed;c.vy=Math.sin(angle)*speed;m.phase='moving';m.first=null;m.sunk=[];m.rail.clear();m.shots++;m.message='rolling';return true;
+ c.vx=Math.cos(angle)*speed;c.vy=Math.sin(angle)*speed;m.phase='moving';m.first=null;m.sunk=[];m.rail.clear();m.shots++;m.foul=undefined;m.message='rolling';return true;
 }
 export function canPlace(m:Match,x:number,y:number){return m.phase==='place'&&x>=R&&x<=W-R&&y>=R&&y<=H-R&&pockets.every(p=>Math.hypot(x-p[0],y-p[1])>POCKET+R)&&m.balls.every(b=>b.id===0||b.down||Math.hypot(b.x-x,b.y-y)>2*R+.5);}
 export function place(m:Match,x:number,y:number){if(!canPlace(m,x,y))return false;Object.assign(m.balls[0],{x,y,vx:0,vy:0,down:false});m.phase='aim';m.message='aim';return true;}
@@ -26,6 +26,7 @@ export function settle(m:Match){
  const prior=m.balls.filter(b=>b.id!==0&&b.id!==8&&(!g||group(b.id)===g)&&(!b.down||m.sunk.some(s=>s.id===b.id))).length;
  const firstOK=m.first!==null&&(m.breaking?m.first!==8:g?(prior===0?m.first===8:m.first!==8&&group(m.first)===g):m.first!==8);
  const foul=scratch||!firstOK||(m.breaking?!m.sunk.some(s=>s.id!==0)&&m.rail.size<4:!m.sunk.some(s=>s.id!==0)&&m.rail.size===0);
+ m.foul=foul?(scratch?'scratch':m.first===null?'no-contact':!firstOK?'wrong-ball':m.breaking?'break':'no-rail'):undefined;
  if(eight&&!m.breaking){m.winner=!foul&&g!==null&&prior===0&&eight.pocket===m.called?p:q;m.phase='end';m.message=m.winner===p?'win':'early-eight';return;}
  if(eight&&m.breaking){const b=m.balls.find(b=>b.id===8)!;let x=680;while(m.balls.some(o=>o.id!==8&&!o.down&&Math.hypot(o.x-x,o.y-H/2)<2*R+.5)&&x<W-R)x+=2*R+.5;Object.assign(b,{x:Math.min(W-R,x),y:H/2,down:false,vx:0,vy:0});}
  const object=m.sunk.filter(s=>s.id!==0&&s.id!==8);
@@ -38,7 +39,7 @@ export function step(m:Match,dt:number){
  if(m.phase!=='moving')return;
  const live=m.balls.filter(b=>!b.down);
  for(const b of live){
-  b.x+=b.vx*dt;b.y+=b.vy*dt;
+  b.x+=b.vx*dt;b.y+=b.vy*dt;b.roll=((b.roll??0)+Math.hypot(b.vx,b.vy)*dt/R)%(Math.PI*2);
   const pocket=pockets.findIndex(p=>Math.hypot(b.x-p[0],b.y-p[1])<POCKET);
   if(pocket>=0){b.down=true;b.vx=b.vy=0;m.sunk.push({id:b.id,pocket});continue;}
   if(b.x<R||b.x>W-R){b.x=Math.max(R,Math.min(W-R,b.x));b.vx*=-.82;if(m.first!==null&&b.id!==0)m.rail.add(b.id);else if(m.first!==null&&!m.breaking)m.rail.add(0);}
@@ -89,4 +90,20 @@ export function computerShot(m:Match){
  const choices=legal.map(b=>({b,d:Math.hypot(b.x-c.x,b.y-c.y),clear:m.balls.every(o=>o.down||o.id===0||o.id===b.id||distanceToSegment(o.x,o.y,c.x,c.y,b.x,b.y)>2*R)})).sort((a,b)=>Number(b.clear)-Number(a.clear)||a.d-b.d);
  const b=choices[0]?.b;if(!b)return null;
  return {angle:Math.atan2(b.y-c.y,b.x-c.x),power:.55,called:b.id===8?pockets.map((p,i)=>({i,d:Math.hypot(b.x-p[0],b.y-p[1])})).sort((a,b)=>a.d-b.d)[0].i:-1};
+}
+
+// Save only well-formed matches; a corrupt or obsolete browser cache is ignored.
+export function serializeMatch(m:Match){return JSON.stringify({...m,rail:[...m.rail]});}
+export function deserializeMatch(raw:string|null):Match|null{
+ if(!raw)return null;
+ try{const m=JSON.parse(raw) as Match&{rail:number[]};if(!Array.isArray(m.balls)||m.balls.length!==16||m.balls[0]?.id!==0||new Set(m.balls.map(b=>b.id)).size!==16||m.balls.some(b=>!Number.isInteger(b.id)||b.id<0||b.id>15||typeof b.down!=='boolean'||![b.x,b.y,b.vx,b.vy,b.roll??0].every(Number.isFinite)||b.x<-R||b.x>W+R||b.y<-R||b.y>H+R)||![0,1].includes(m.player)||!['aim','moving','place','end'].includes(m.phase)||!Array.isArray(m.groups)||m.groups.length!==2||m.groups.some(g=>g!==null&&g!=='solid'&&g!=='stripe')||!Array.isArray(m.rail)||!Array.isArray(m.sunk)||!Number.isInteger(m.shots)||m.shots<0||!Number.isInteger(m.called)||m.called<-1||m.called>5||typeof m.breaking!=='boolean')return null;
+ return {...m,rail:new Set(m.rail)};}catch{return null;}
+}
+export function firstContact(m:Match,angle:number){
+ const c=m.balls[0],dx=Math.cos(angle),dy=Math.sin(angle);
+ const wall=Math.min(dx>0?(W-R-c.x)/dx:dx<0?(R-c.x)/dx:Infinity,dy>0?(H-R-c.y)/dy:dy<0?(R-c.y)/dy:Infinity);
+ let d=wall,target:Ball|undefined;
+ for(const b of m.balls){if(b.id===0||b.down)continue;const bx=b.x-c.x,by=b.y-c.y,along=bx*dx+by*dy,side2=bx*bx+by*by-along*along;if(along<=0||side2>=4*R*R)continue;const t=along-Math.sqrt(Math.max(0,4*R*R-side2));if(t>=0&&t<d){d=t;target=b;}}
+ const x=c.x+d*dx,y=c.y+d*dy;
+ return {x,y,d,target:target?{x:target.x,y:target.y,dx:(target.x-x)/(2*R),dy:(target.y-y)/(2*R)}:null};
 }

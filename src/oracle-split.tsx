@@ -12,8 +12,9 @@ const adjacent=(a:number,b:number)=>edges.some(e=>e[0]===Math.min(a,b)&&e[1]===M
 for(let i=0;i<12;i++)for(let j=i+1;j<12;j++)for(let k=j+1;k<12;k++)if(adjacent(i,j)&&adjacent(j,k)&&adjacent(i,k))faces.push([i,j,k]);
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 const smooth=(x:number)=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
-export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElement|null;onClose:()=>void}){
+export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElement|null;onClose:(href?:string)=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),angle=useRef({x:-.25,y:.4}),target=useRef(1),amount=useRef(0),closed=useRef(false),callback=useRef(onClose);callback.current=onClose;
+ const destination=useRef<string|undefined>(undefined);
  const alignFace=useRef<{x:number;y:number}|null>(null);
  const hitFaces=useRef<{index:number;points:Vec[];depth:number}[]>([]);
  const drag=useRef<{x:number;y:number;startX:number;startY:number;id:number}|null>(null),[slider,setSlider]=useState(1),[face,setFace]=useState(0),[closing,setClosing]=useState(false);
@@ -72,7 +73,7 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    if(open>.6){const windowX=cx+spread+R*.45,windowY=cy-R*.23,rr=R*.28;for(let i=0;i<32;i++){const a=i*Math.PI/16;glyph(i%2?'·':'+',windowX+Math.cos(a)*rr,windowY+Math.sin(a)*rr,accent,open);}for(let j=0;j<=8;j++){const a=j/8;glyph(':',windowX-rr*.58*(1-a),windowY+rr*.42-rr*1.08*a,accent,open);glyph(':',windowX+rr*.58*(1-a),windowY+rr*.42-rr*1.08*a,accent,open);glyph('-',windowX-rr*.58+rr*1.16*a,windowY+rr*.42,accent,open);}glyph('01 / SHELL',cx-spread,cy-R-24,accent,open,Math.max(9,font*.85));glyph('02 / WINDOW',cx+spread,cy-R-24,accent,open,Math.max(9,font*.85));glyph('03 / D20',cx,cy+R*1.43,accent,open,Math.max(9,font*.85));}
    ctx.globalAlpha=1;c.dataset.splitAmount=String(p);c.dataset.renderer=surface?'ascii-glyphs':'raster-fallback';
    document.documentElement.style.setProperty('--split-home',String(1-Math.min(1,p*5)));document.documentElement.style.setProperty('--split-source','0');
-   if(closed.current&&amount.current===0){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>callback.current());}
+   if(closed.current&&amount.current===0){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>callback.current(destination.current));}
   }
   frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);document.documentElement.style.removeProperty('--split-home');document.documentElement.style.removeProperty('--split-source');};
  },[source]);
@@ -85,6 +86,6 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
     onPointerUp={e=>{const d=drag.current;drag.current=null;if(!d||d.id!==e.pointerId||Math.hypot(e.clientX-d.startX,e.clientY-d.startY)>7)return;const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;for(const f of [...hitFaces.current].reverse()){if(f.depth<=0)continue;const [a,b,c]=f.points,area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(area)<.1)continue;const u=((x-a[0])*(c[1]-a[1])-(y-a[1])*(c[0]-a[0]))/area,v=((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))/area;if(u>=0&&v>=0&&u+v<=1){select(f.index);break;}}}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
     onKeyDown={e=>{if(closed.current)return;if(e.key.startsWith('Arrow')){e.preventDefault();alignFace.current=null;if(e.key==='ArrowLeft')angle.current.y-=.16;if(e.key==='ArrowRight')angle.current.y+=.16;if(e.key==='ArrowUp')angle.current.x-=.16;if(e.key==='ArrowDown')angle.current.x+=.16;}}}/>
   <div className="scene-controls"><label>{t('separation','分離程度')} <input disabled={closing} type="range" min=".05" max="1" step=".01" value={slider} onChange={e=>{if(closed.current)return;const v=Number(e.target.value);setSlider(v);target.current=v;}}/></label><button disabled={closing} onClick={()=>select(face-1)}>[&lt;]</button><span aria-live="polite">{String(face+1).padStart(2,'0')}/20 · {ORACLE_ANSWERS[face][zh?1:0]}</span><button disabled={closing} onClick={()=>select(face+1)}>[&gt;]</button></div>
-  <p className="scene-note">{t('Twenty faces. One answer is not inside the die.','二十個面。有一個答案不在骰子裡。')} {face===19&&slider<.25?<a href="#/writing/.answer" onClick={close}>0x2A ↗</a>:null}</p>
+  <p className="scene-note">{t('Twenty faces. One answer is not inside the die.','二十個面。有一個答案不在骰子裡。')} {face===19&&slider<.25?<a href="#/writing/.answer" onClick={e=>{e.preventDefault();destination.current=e.currentTarget.hash;close();}}>0x2A ↗</a>:null}</p>
  </div>;
 }

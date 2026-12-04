@@ -30,6 +30,7 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
    if(result?.cwd){cwdRef.current=result.cwd;setCwd(result.cwd);}
    if(result?.action==='exit'){clear();cwdRef.current='~';setCwd('~');field.current?.blur();return;}
    const gravityAction=['gravity','moon','zero','reverse','gravity-reset'].includes(result?.action??'');
+   if(active&&['sbar','instrument','blame'].includes(result?.action??'')){queue.current.push(cmd);window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
    if(applyShellEffect(result?.action)){if(gravityAction&&matchMedia('(pointer: coarse)').matches)field.current?.blur();return;}
    if(result?.action==='clear')setTranscript([]);else setTranscript(v=>[...v.slice(-99),{command:cmd,result,cwd:dir}]);
    if(active){status(result?.text??'');if(result?.href)window.dispatchEvent(new Event('portfolio-gravity-restore'));}

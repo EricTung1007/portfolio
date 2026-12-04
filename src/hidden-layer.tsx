@@ -175,6 +175,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
    const out=document.createElement('div');out.className='ball-readout';out.setAttribute('aria-hidden','true');document.body.appendChild(out);
    let frame=0,prev:number[]|null=null,prevAt=0,omega=0;
    const tick=(now:number)=>{
+    if(!canvas.isConnected||document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene||canvas.closest('[hidden]')){stopProbe();return;}
     const q=(canvas.dataset.q||'0,0,0,1').split(',').map(Number),theta=2*Math.acos(Math.min(1,Math.abs(q[3])))*180/Math.PI;
     if(prev&&now>prevAt){const dot=Math.min(1,Math.abs(q.reduce((s,v,i)=>s+v*prev![i],0)));const w=2*Math.acos(dot)/((now-prevAt)/1000);omega=omega*.6+w*.4;prev=q;prevAt=now;}else if(!prev){prev=q;prevAt=now;}
     const r=canvas.getBoundingClientRect();out.style.left=Math.max(8,r.left+8)+'px';out.style.top=Math.max(8,r.bottom-48)+'px';

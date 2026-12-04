@@ -23,7 +23,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  const virtual=virtualCommand(input,lang,cwd);if(virtual)return virtual;
  const names:Record<string,string>={'cat .plan':'plan','cat .sig':'signature','cat .gravity':'gravity','cat .morse':'morse','morse':'morse','sudo':'sudo','uname':'platform'};if(names[q])discover(names[q]);
  switch(q){
- case 'help':case 'man portfolio':return {text:'whoami  pwd  cd  ls  tree  uptime  date  fortune\nls -a  cat <file>  grep  wc -l  diff  clear  exit\nls .eggs  cat .eggs/ID  [spoilers gated]\ncat experience | grep AI | wc -l'};
+ case 'help':case 'man portfolio':return {text:'whoami  pwd  cd  ls  tree  uptime  date  fortune\nls -a  cat <file>  grep  wc -l  diff  checksum  clear  exit\nls .eggs  cat .eggs/ID  [spoilers gated]\ncat experience | grep AI | wc -l'};
  case 'whoami':return {text:knowledge.profile.name+'\n'+knowledge.profile.tagline};
  case 'pwd':return {text:'~/work'};
  case 'ls':return {text:'projects/  experience/  research/  weekly/  CV.pdf'};

@@ -4,6 +4,11 @@ on:
     paths:
       - 'src/billiards*'
       - 'src/ascii-snapshot.ts'
+      - 'src/ball-state.ts'
+      - 'src/shell-history.ts'
+      - 'src/secret-worlds.tsx'
+      - 'src/virtual-shell.ts'
+      - 'src/trace-protection.ts'
       - 'src/orbit-transition.ts'
       - 'src/oracle-split.tsx'
       - 'src/gravity*'

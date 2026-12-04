@@ -22,7 +22,7 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
    const state=portraitEncounter();
    if(state==='idle'){visibleSince=0;return;}
    if(ready&&isVisible()){
-    awaySince=0;
+    if(awaySince&&now-awaySince>=PORTRAIT_RETURN_GAP)returnReady=true;awaySince=0;
     if(state==='armed'||returnReady){
      if(!visibleSince){visibleSince=now;dwell=PORTRAIT_DWELL+Math.random()*240-100;}
      if(now-visibleSince>=dwell&&now-lastFlash>=PORTRAIT_COOLDOWN){
@@ -30,13 +30,16 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
      }
     }
    }else{visibleSince=0;if(!awaySince)awaySince=now;if(now-awaySince>=PORTRAIT_RETURN_GAP)returnReady=true;}
+   if(portrait.current)portrait.current.dataset.returnReady=String(returnReady);
    // Only poll while the portrait is eligible. Nothing flashes while simply staring at it.
    if(visibleSince)frame=requestAnimationFrame(tick);else poll=window.setTimeout(()=>{poll=0;wake();},140);
   }
   function wake(){if(disposed)return;clearTimeout(poll);poll=0;if(!frame&&(portraitEncounter()!=='idle'||flashAt))frame=requestAnimationFrame(tick);}
+  const onViewport=()=>{if(portraitEncounter()!=='idle'&&!isVisible()&&!awaySince)awaySince=performance.now();wake();};
+  window.addEventListener('scroll',onViewport,{passive:true});window.addEventListener('resize',onViewport,{passive:true});
   const memoryClear=()=>{rememberedChinese=false;busy.current=false;clearTimeout(rewrite.current);current.current=EN;setName(EN);setChinese(false);setTyping(false);setFlash(false);flashAt=0;visibleSince=0;returnReady=false;awaySince=0;lastFlash=-Infinity;};
   window.addEventListener('portfolio-portrait-encounter',wake);window.addEventListener('portfolio-memory-cleared',memoryClear);document.addEventListener('visibilitychange',wake);wake();
-  return()=>{disposed=true;clearTimeout(poll);cancelAnimationFrame(frame);window.removeEventListener('portfolio-portrait-encounter',wake);window.removeEventListener('portfolio-memory-cleared',memoryClear);document.removeEventListener('visibilitychange',wake);};
+  return()=>{disposed=true;clearTimeout(poll);cancelAnimationFrame(frame);window.removeEventListener('scroll',onViewport);window.removeEventListener('resize',onViewport);window.removeEventListener('portfolio-portrait-encounter',wake);window.removeEventListener('portfolio-memory-cleared',memoryClear);document.removeEventListener('visibilitychange',wake);};
  },[]);
  useEffect(()=>{const settle=()=>{if(busy.current&&(document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)){clearTimeout(rewrite.current);busy.current=false;current.current=rememberedChinese?ZH:EN;setName(current.current);setChinese(rememberedChinese);setTyping(false);}};document.addEventListener('visibilitychange',settle);const observer=new MutationObserver(settle);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});return()=>{clearTimeout(rewrite.current);observer.disconnect();document.removeEventListener('visibilitychange',settle);};},[]);
  const changeName=()=>{

@@ -10,12 +10,13 @@ const stars=[
 ];
 const edges=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,2],[5,6],[6,0]];
 export function Dream({lang}:{lang:'en'|'zh'}){
- const [selected,setSelected]=useState<number|null>(null);
+ const [selected,setSelected]=useState<number|null>(null),[visited,setVisited]=useState<number[]>([]),[traced,setTraced]=useState<string[]>([]);const last=useRef<number|null>(null);
+ const visit=(next:number)=>{setSelected(next);setVisited(v=>v.includes(next)?v:[...v,next]);const prev=last.current;if(prev!==null&&prev!==next){const link=edges.find(([a,b])=>a===prev&&b===next||a===next&&b===prev);if(link){const key=link.join(':');setTraced(v=>v.includes(key)?v:[...v,key]);}}last.current=next;};
  const active=selected===null?null:stars[selected];
  return <main className="shell writing reading dream-page"><a className="prompt" href="#/weekly">&lt;- cd weekly</a><h1>.dream</h1>
  <div className="dream-field" onPointerLeave={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}}>
- <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{edges.map(([a,b])=><line key={a+':'+b} x1={stars[a].x} y1={stars[a].y} x2={stars[b].x} y2={stars[b].y} className={selected===a||selected===b?'lit':''}/>)}</svg>
- {stars.map((s,i)=><a key={s.name} href={s.href} style={{left:s.x+'%',top:s.y+'%'}} className={'dream-star'+(selected===i?' lit':'')} aria-label={lang==='zh'?s.zh:s.name} onPointerEnter={e=>{if(e.pointerType==='mouse')setSelected(i);}} onFocus={()=>{if(!matchMedia('(pointer:coarse)').matches)setSelected(i);}} onBlur={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}} onClick={e=>{if(matchMedia('(pointer:coarse)').matches&&selected!==i){e.preventDefault();setSelected(i);}}}>{s.g}</a>)}
+ <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{edges.map(([a,b])=><line key={a+':'+b} x1={stars[a].x} y1={stars[a].y} x2={stars[b].x} y2={stars[b].y} className={selected===a||selected===b?'lit':traced.includes(a+':'+b)?'traced':''}/>)}</svg>
+ {stars.map((s,i)=><a key={s.name} href={s.href} style={{left:s.x+'%',top:s.y+'%'}} className={'dream-star'+(selected===i?' lit':visited.includes(i)?' visited':'')} aria-label={lang==='zh'?s.zh:s.name} onPointerEnter={e=>{if(e.pointerType==='mouse')visit(i);}} onFocus={()=>{if(!matchMedia('(pointer:coarse)').matches)visit(i);}} onBlur={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}} onClick={e=>{if(matchMedia('(pointer:coarse)').matches&&selected!==i){e.preventDefault();visit(i);}}}>{s.g}</a>)}
  <span className="dream-coordinate">{active?(lang==='zh'?active.zh:active.name)+(matchMedia('(pointer:coarse)').matches?' · '+(lang==='zh'?'再點一次開啟':'tap again to open'):''):' . . . '}</span></div>
  </main>;
 }
@@ -41,13 +42,27 @@ export function HistoryArchive({lang}:{lang:'en'|'zh'}){
  </main>;
 }
 export function MorseSignal(){
- const timer=useRef(0),[signal,setSignal]=useState<{text:string;index:number}|null>(null);
- const clear=()=>{clearTimeout(timer.current);setSignal(null);delete document.documentElement.dataset.morse;};
+ type Unit={on:boolean;duration:number;index:number};
+ type Run={text:string;units:Unit[];index:number;remaining:number;deadline:number};
+ const timer=useRef(0),run=useRef<Run|null>(null),[signal,setSignal]=useState<{text:string;index:number}|null>(null);
+ const clear=()=>{clearTimeout(timer.current);run.current=null;setSignal(null);delete document.documentElement.dataset.morse;};
  useEffect(()=>{
-  const play=()=>{clear();const code='.... . .-.. .-.. ---',units:{on:boolean;duration:number;index:number}[]=[];
-   for(let i=0;i<code.length;i++){const c=code[i];if(c===' '){units.push({on:false,duration:2,index:i});continue;}units.push({on:true,duration:c==='.'?1:3,index:i},{on:false,duration:1,index:i});}
-   if(matchMedia('(prefers-reduced-motion: reduce)').matches){setSignal({text:code,index:code.length});timer.current=window.setTimeout(clear,6000);return;}
-   let i=0;const next=()=>{if(i>=units.length){delete document.documentElement.dataset.morse;setSignal({text:code,index:code.length});timer.current=window.setTimeout(clear,4000);return;}const u=units[i++];document.documentElement.dataset.morse=u.on?'on':'off';setSignal({text:code,index:u.index});timer.current=window.setTimeout(next,u.duration*200);};next();};
-  window.addEventListener('portfolio-morse',play);const key=(e:KeyboardEvent)=>{if(e.key==='Escape')clear();};window.addEventListener('keydown',key);return()=>{clearTimeout(timer.current);delete document.documentElement.dataset.morse;window.removeEventListener('portfolio-morse',play);window.removeEventListener('keydown',key);};
- },[]);return signal?<aside className="morse-readout" aria-label="Morse signal"><span>{signal.text.slice(0,signal.index)}</span><strong>{signal.text[signal.index]??' / HELLO'}</strong><span className="muted">{signal.text.slice(signal.index+1)}</span><button onClick={clear} aria-label="Stop signal">[x]</button></aside>:null;
+  const schedule=()=>{
+   const r=run.current;if(!r||document.hidden)return;
+   clearTimeout(timer.current);const unit=r.units[r.index];
+   if(!unit){clear();return;}
+   if(unit.index>=r.text.length)delete document.documentElement.dataset.morse;else document.documentElement.dataset.morse=unit.on?'on':'off';
+   setSignal({text:r.text,index:unit.index});r.deadline=performance.now()+r.remaining;
+   timer.current=window.setTimeout(()=>{if(run.current!==r)return;r.index++;r.remaining=r.units[r.index]?.duration??0;schedule();},r.remaining);
+  };
+  const play=()=>{clear();const code='.... . .-.. .-.. ---',units:Unit[]=[];
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)units.push({on:false,duration:6000,index:code.length});
+   else{for(let i=0;i<code.length;i++){const c=code[i];if(c===' '){units.push({on:false,duration:400,index:i});continue;}units.push({on:true,duration:c==='.'?200:600,index:i},{on:false,duration:200,index:i});}units.push({on:false,duration:4000,index:code.length});}
+   run.current={text:code,units,index:0,remaining:units[0].duration,deadline:performance.now()+units[0].duration};schedule();
+  };
+  const visibility=()=>{const r=run.current;if(!r)return;if(document.hidden){clearTimeout(timer.current);r.remaining=Math.max(0,r.deadline-performance.now());delete document.documentElement.dataset.morse;}else schedule();};
+  window.addEventListener('portfolio-morse',play);document.addEventListener('visibilitychange',visibility);const key=(e:KeyboardEvent)=>{if(e.key==='Escape')clear();};window.addEventListener('keydown',key);
+  return()=>{clearTimeout(timer.current);run.current=null;delete document.documentElement.dataset.morse;window.removeEventListener('portfolio-morse',play);window.removeEventListener('keydown',key);document.removeEventListener('visibilitychange',visibility);};
+ },[]);
+ return signal?<aside className="morse-readout" aria-label="Morse signal"><span>{signal.text.slice(0,signal.index)}</span><strong>{signal.text[signal.index]??' / HELLO'}</strong><span className="muted">{signal.text.slice(signal.index+1)}</span><button onClick={clear} aria-label="Stop signal">[x]</button></aside>:null;
 }

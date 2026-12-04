@@ -104,7 +104,7 @@ export default function App(){
  },[]);
  useEffect(()=>{
   const previous=history.scrollRestoration;history.scrollRestoration='manual';
-  const go=()=>{const from=routeRef.current,to=getView();if(from===to)return;if(from==='weekly')weeklyScroll.current=scrollY;restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:0;routeRef.current=to;setView(to);};
+  const go=()=>{const from=routeRef.current,to=getView();if(from===to)return;if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));if(from==='weekly')weeklyScroll.current=scrollY;restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:0;routeRef.current=to;setView(to);};
   window.addEventListener('hashchange',go);return()=>{window.removeEventListener('hashchange',go);history.scrollRestoration=previous;};
  },[]);
  useLayoutEffect(()=>{window.scrollTo({top:restoreScroll.current,behavior:'instant'});restoreScroll.current=0;},[view]);

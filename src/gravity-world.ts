@@ -5,13 +5,14 @@ import {createElement} from 'react';
 import {EightBall} from './eight-ball.js';
 import {acceleration,gravityLabel,gravityModes,approachGravity,type GravityMode} from './gravity-mode.js';
 export type {GravityMode} from './gravity-mode.js';
+import {canUseTilt,requestTiltPermission,type TiltPermission} from './gravity-sensor.js';
 export type GravitySession={dispose:()=>void;setMode:(mode:GravityMode)=>void};
 const selector='h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,table,img,canvas,button,input,select,textarea,a,label,time,hr,.record-number,.record-meta,.record-stack>span,.provenance-note>span,.prompt,.current-role,.chat-toolbar-label,.rpg-speaker,.search-count,.byte-result,.section-heading>span,.footer-prompt,.shell-response,.shell-history-entry,.ball-controls>span';
 const props=['font','font-family','font-size','font-weight','font-style','line-height','letter-spacing','color','background-color','border','border-radius','padding','text-decoration','text-align','white-space','overflow-wrap','word-break','object-fit','box-shadow'];
 type Piece=Body&{el:HTMLElement;x0:number;y0:number};
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const ease=(q:number)=>1-Math.pow(1-q,3);
-export function startGravity(mode:GravityMode,reset:()=>void):GravitySession{
+export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promise<TiltPermission>):GravitySession{
  const root=document.documentElement,w=innerWidth,h=innerHeight,scroll0=scrollY;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,zh=root.lang.startsWith('zh');
  const layer=document.createElement('div');layer.className='gravity-world';layer.setAttribute('aria-hidden','true');
@@ -88,7 +89,7 @@ export function startGravity(mode:GravityMode,reset:()=>void):GravitySession{
  for(const m of gravityModes){const option=document.createElement('option');option.value=m;option.textContent=modeNames[m];select.append(option);}select.value=mode;
  label.textContent='g = '+gravityLabel[mode];label.title=zh?'拖曳物件可施力；場景不可手動捲動。':'Throw pieces; the scene cannot be manually scrolled.';
  btn.type='button';btn.textContent=zh?'[ 還原 ]':'[ reset ]';btn.setAttribute('aria-label',zh?'還原頁面':'Reset page');
- const canTilt=typeof DeviceOrientationEvent!=='undefined'&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0);
+ const canTilt=canUseTilt();
  tiltBtn.type='button';tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';tiltBtn.setAttribute('aria-pressed','false');tiltBtn.setAttribute('aria-label',zh?'用手機傾斜控制重力':'Control gravity by tilting the phone');
  acts.className='gravity-acts';acts.append(select);if(canTilt)acts.append(tiltBtn);acts.append(btn);bar.append(label,acts);
  if(reduced)bar.style.animation='none';
@@ -106,7 +107,7 @@ export function startGravity(mode:GravityMode,reset:()=>void):GravitySession{
   if(orbitHolder){orbitHolder.dataset.active=String(show);orbitHolder.inert=!show;}};
  showOrbit(mode==='zero');
  let g=acceleration[mode],frame=0,last=0,acc=0,elapsed=0,leaving=false,disposed=false,gy=g,gx=0,tiltOn=false,onTilt:((e:DeviceOrientationEvent)=>void)|null=null,tiltTimeout=0;
- let tiltX=0,tiltY=1;
+ let tiltX=0,tiltY=1,permissionRequest=0;
  window.addEventListener('scroll',lockScroll,{passive:true});
  let camera=clamp(scroll0,0,maxCamera),targetCamera=camera,follow=!!g;
  let tracked=pieces.filter(p=>p.y>=scroll0&&p.y+p.h<=scroll0+h).sort((a,b)=>Math.abs(a.y-scroll0-h*.45)-Math.abs(b.y-scroll0-h*.45))[0];const rendered=new WeakMap<Piece,string>();
@@ -156,8 +157,9 @@ export function startGravity(mode:GravityMode,reset:()=>void):GravitySession{
   };frame=requestAnimationFrame(step);
  };
  btn.addEventListener('click',leave);
- const tiltStop=()=>{clearTimeout(tiltTimeout);if(onTilt)removeEventListener('deviceorientation',onTilt);onTilt=null;tiltOn=false;tiltX=0;tiltY=1;tiltBtn.setAttribute('aria-pressed','false');tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';};
+ const tiltStop=()=>{permissionRequest++;clearTimeout(tiltTimeout);tiltBtn.disabled=false;tiltBtn.dataset.state='off';if(onTilt)removeEventListener('deviceorientation',onTilt);onTilt=null;tiltOn=false;tiltX=0;tiltY=1;tiltBtn.setAttribute('aria-pressed','false');tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';};
  const tiltStart=()=>{
+  if(tiltOn||disposed||leaving)return;
   let got=false,sr=0,sd=1;
   onTilt=(e:DeviceOrientationEvent)=>{
    if(e.beta==null||e.gamma==null)return;got=true;
@@ -166,15 +168,21 @@ export function startGravity(mode:GravityMode,reset:()=>void):GravitySession{
    const [r,u]=a===90?[-y,x]:a===180?[-x,-y]:a===270?[y,-x]:[x,y];
    sr+=(r-sr)*.25;sd+=(-u-sd)*.25;tiltX=sr;tiltY=sd;
   };
-  addEventListener('deviceorientation',onTilt);tiltOn=true;tiltBtn.setAttribute('aria-pressed','true');tiltBtn.textContent=zh?'[ 傾斜 ✓ ]':'[ tilt ✓ ]';
-  tiltTimeout=window.setTimeout(()=>{if(tiltOn&&!got){tiltStop();tiltBtn.textContent=zh?'[ 無感測器 ]':'[ no sensor ]';}},1500);
+  addEventListener('deviceorientation',onTilt);tiltOn=true;tiltBtn.dataset.state='on';tiltBtn.setAttribute('aria-pressed','true');tiltBtn.textContent=zh?'[ 傾斜 ✓ ]':'[ tilt ✓ ]';
+  tiltTimeout=window.setTimeout(()=>{if(tiltOn&&!got){tiltStop();tiltBtn.dataset.state='no-sensor';tiltBtn.textContent=zh?'[ 無感測器 ]':'[ no sensor ]';}},1500);
  };
- tiltBtn.addEventListener('click',async()=>{
-  if(tiltOn){tiltStop();return;}
-  const D=DeviceOrientationEvent as unknown as {requestPermission?:()=>Promise<string>};
-  try{if(D.requestPermission&&await D.requestPermission()!=='granted'){tiltBtn.textContent=zh?'[ 已拒絕 ]':'[ denied ]';return;}}catch{tiltBtn.textContent=zh?'[ 已拒絕 ]':'[ denied ]';return;}
-  if(!leaving&&!disposed)tiltStart();
- });
+ const enableTilt=(permission:Promise<TiltPermission>)=>{
+  const id=++permissionRequest;tiltBtn.disabled=true;tiltBtn.dataset.state='asking';tiltBtn.textContent=zh?'[ 授權中 ]':'[ asking ]';
+  tiltBtn.title=zh?'允許動態與方向感測器，傾斜手機即可改變重力方向。':'Allow motion access to bend gravity by tilting your device.';
+  void permission.then(result=>{
+   if(disposed||leaving||id!==permissionRequest)return;
+   tiltBtn.disabled=false;
+   if(result==='granted'){tiltStart();return;}
+   tiltBtn.dataset.state=result;tiltBtn.textContent=result==='denied'?(zh?'[ 已拒絕 ]':'[ denied ]'):result==='retry'?(zh?'[ 啟用傾斜 ]':'[ enable tilt ]'):(zh?'[ 無感測器 ]':'[ no sensor ]');
+  });
+ };
+ tiltBtn.addEventListener('click',()=>{if(tiltOn){tiltStop();return;}enableTilt(requestTiltPermission(true));});
+ if(canTilt&&initialTilt)enableTilt(initialTilt);
  const setMode=(next:GravityMode)=>{if(leaving||disposed||next===mode||!gravityModes.includes(next))return;mode=next;g=acceleration[next];root.dataset.gravity=mode;select.value=mode;label.textContent='g = '+gravityLabel[mode];elapsed=0;targetCamera=camera;follow=mode!=='zero';tracked=pieces.filter(p=>p.y+p.h>=camera&&p.y<=camera+h).sort((a,b)=>Math.abs(a.y-camera-h*.45)-Math.abs(b.y-camera-h*.45))[0]??tracked;sim.wake();showOrbit(mode==='zero');if(reduced){gy=g;gx=0;targetCamera=g>0?maxCamera:g<0?0:camera;camera=targetCamera;}draw();};
  select.addEventListener('change',()=>setMode(select.value as GravityMode));
  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();return;}if(!(e.target instanceof HTMLElement&&e.target.closest('.gravity-bar,.gravity-orbit'))&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)){e.preventDefault();}};

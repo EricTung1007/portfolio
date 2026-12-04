@@ -347,3 +347,9 @@ html,body{overflow-x:clip}
 html[data-gravity] .gravity-piece{transform-origin:center;backface-visibility:hidden}
 html[data-gravity] .gravity-world{overscroll-behavior:none}
 @media(pointer:coarse){.gravity-bar button{min-height:44px}}
+
+.gravity-text-line{font-variant-numeric:tabular-nums;box-decoration-break:clone}
+html[data-gravity] .visit-memory,html[data-gravity] .blame-banner{visibility:hidden;pointer-events:none}
+.gravity-rule{pointer-events:auto;cursor:grab}
+html[data-secret-scene] .cursor-trace{display:none}
+.footer-terminal .shell-prompt-name{max-width:55%;overflow:hidden;text-overflow:ellipsis}

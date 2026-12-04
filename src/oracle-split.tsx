@@ -13,7 +13,8 @@ const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 const smooth=(x:number)=>{x=clamp(x);return x*x*x*(x*(x*6-15)+10);};
 export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElement|null;onClose:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),angle=useRef({x:-.25,y:.4}),target=useRef(1),amount=useRef(0),closed=useRef(false),callback=useRef(onClose);callback.current=onClose;
- const drag=useRef<{x:number;y:number}|null>(null),[slider,setSlider]=useState(1),[face,setFace]=useState(0),[closing,setClosing]=useState(false);
+ const hitFaces=useRef<{index:number;points:Vec[];depth:number}[]>([]);
+ const drag=useRef<{x:number;y:number;startX:number;startY:number;id:number}|null>(null),[slider,setSlider]=useState(1),[face,setFace]=useState(0),[closing,setClosing]=useState(false);
  const zh=lang==='zh',t=(en:string,cn:string)=>zh?cn:en,faceRef=useRef(face);faceRef.current=face;
  const close=()=>{closed.current=true;target.current=0;setClosing(true);};
  useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};window.addEventListener('keydown',h,true);return()=>window.removeEventListener('keydown',h,true);},[]);
@@ -54,6 +55,9 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
     return [cx+xx*scale,cy+yy*scale,v[1]*Math.sin(a)+zz*Math.cos(a)] as Vec;
    };
    const projected=verts.map(rot);
+   hitFaces.current=faces.map((f,index)=>{const points=f.map(i=>projected[i]);return {index,points,depth:points.reduce((n,v)=>n+v[2],0)/3};}).sort((a,b)=>a.depth-b.depth);
+   // Selected face is rendered as a real surface, occluded by nearer faces.
+   for(const f of hitFaces.current){if(f.depth<=0)continue;const [a,b,c]=f.points;const minX=Math.min(a[0],b[0],c[0]),maxX=Math.max(a[0],b[0],c[0]),minY=Math.min(a[1],b[1],c[1]),maxY=Math.max(a[1],b[1],c[1]);const area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(area)<.1)continue;for(let y=minY;y<=maxY;y+=ch)for(let x=minX;x<=maxX;x+=cw){const u=((x-a[0])*(c[1]-a[1])-(y-a[1])*(c[0]-a[0]))/area,v=((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))/area;if(u>=0&&v>=0&&u+v<=1)glyph(f.index===faceRef.current?'+':'.',x,y,f.index===faceRef.current?accent:line,open*.75);}}
    const selected=faces[faceRef.current];
    for(const [a,b] of edges){const v=projected[a],u=projected[b],dist=Math.hypot(u[0]-v[0],u[1]-v[1]);const front=(u[2]+v[2])/2>0,marked=selected.includes(a)&&selected.includes(b);
     for(let i=0;i<=dist;i+=Math.max(4,cw)){const f=dist?i/dist:0;glyph(marked?'#':front?'+':'.',v[0]+(u[0]-v[0])*f,v[1]+(u[1]-v[1])*f,marked?accent:ink,open*(front||marked?1:.24));}}
@@ -69,11 +73,11 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
  return <div className="secret-scene" role="dialog" aria-modal="true" aria-label={t('Oracle exploded view','八號球拆解')} data-closing={closing}>
   <header className="scene-bar"><span>~ $ disassemble 8ball</span><button autoFocus onClick={close}>[esc] {t('return','返回')}</button></header>
   <canvas className="split-canvas" ref={canvas} tabIndex={0} aria-label={t('Rotate the twenty-sided die by dragging or arrow keys','拖曳或使用方向鍵旋轉二十面體')}
-    onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}}
-    onPointerMove={e=>{if(!drag.current)return;angle.current.y+=(e.clientX-drag.current.x)*.015;angle.current.x+=(e.clientY-drag.current.y)*.015;drag.current={x:e.clientX,y:e.clientY};}}
-    onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
+    onPointerDown={e=>{if(!e.isPrimary||e.button!==0)return;drag.current={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId);}}
+    onPointerMove={e=>{if(!drag.current||drag.current.id!==e.pointerId)return;angle.current.y+=(e.clientX-drag.current.x)*.015;angle.current.x+=(e.clientY-drag.current.y)*.015;drag.current={...drag.current,x:e.clientX,y:e.clientY};}}
+    onPointerUp={e=>{const d=drag.current;drag.current=null;if(!d||d.id!==e.pointerId||Math.hypot(e.clientX-d.startX,e.clientY-d.startY)>7)return;const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;for(const f of [...hitFaces.current].reverse()){if(f.depth<=0)continue;const [a,b,c]=f.points,area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(area)<.1)continue;const u=((x-a[0])*(c[1]-a[1])-(y-a[1])*(c[0]-a[0]))/area,v=((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))/area;if(u>=0&&v>=0&&u+v<=1){setFace(f.index);break;}}}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
     onKeyDown={e=>{if(e.key.startsWith('Arrow')){e.preventDefault();if(e.key==='ArrowLeft')angle.current.y-=.16;if(e.key==='ArrowRight')angle.current.y+=.16;if(e.key==='ArrowUp')angle.current.x-=.16;if(e.key==='ArrowDown')angle.current.x+=.16;}}}/>
   <div className="scene-controls"><label>{t('separation','分離程度')} <input type="range" min=".05" max="1" step=".01" value={slider} onChange={e=>{const v=Number(e.target.value);setSlider(v);target.current=v;}}/></label><button onClick={()=>select(face-1)}>[&lt;]</button><span aria-live="polite">{String(face+1).padStart(2,'0')}/20 · {ORACLE_ANSWERS[face][zh?1:0]}</span><button onClick={()=>select(face+1)}>[&gt;]</button></div>
-  <p className="scene-note">{t('Twenty faces. One answer is not inside the die.','二十個面。有一個答案不在骰子裡。')} <a href="#/writing/.answer" onClick={close}>0x2A ↗</a></p>
+  <p className="scene-note">{t('Twenty faces. One answer is not inside the die.','二十個面。有一個答案不在骰子裡。')} {face===19&&slider<.25?<a href="#/writing/.answer" onClick={close}>0x2A ↗</a>:null}</p>
  </div>;
 }

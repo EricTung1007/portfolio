@@ -16,7 +16,7 @@ npm run build
 npm run preview
 ```
 
-Vite prints the local development URL. The output is `dist/` and uses relative asset URLs. `npm run build:archive` additionally builds historical Git revisions and requires access to their Git objects and dependencies. The normal build generates public-profile provenance and an archive manifest; missing historical builds are represented honestly, not replaced with fabricated screenshots. The CI browser job builds the historical pages. Do not manually edit `src/resume.generated.ts`: `scripts/sync-resume.mjs` extracts `public/CV.pdf`.
+Vite prints the local development URL. The output is `dist/` and uses relative asset URLs. `npm run build:archive` additionally builds historical Git revisions and requires access to their Git objects and dependencies. The normal build generates public-profile provenance and an archive manifest; missing historical builds are represented honestly, not replaced with fabricated screenshots. The CI build job builds the historical pages once and shares its artifact with the browser jobs. Do not manually edit `src/resume.generated.ts`: `scripts/sync-resume.mjs` extracts `public/CV.pdf`.
 
 ## User-facing application
 
@@ -45,6 +45,10 @@ The footer is a small read-only virtual shell, not a real OS shell. Try `help`, 
 
 The site does not have an application backend. Model weights are downloaded only with opt-in; browser/runtime capabilities vary. Visitor memory, billiards state and preferences use local browser storage. Shell command recall is tab-session storage. No new tracking or external permission is needed for the portfolio; motion sensing is explicitly consented to by the browser. Historical iframes and external links have their own boundaries.
 
+## CI/CD
+
+Two workflows: `.github/workflows/ci.yml` checks PRs (and manual runs), and `.github/workflows/deploy.yml` publishes main to GitHub Pages. Documentation-only PRs run CI planning checks but skip the site build. Article-only PRs build and run browser smoke; other changes run the complete suite. The single CI build includes all historical snapshots and shares `dist/` with both browser jobs; those install only Playwright and browser dependencies. The `Required checks` job verifies that every expected job passed. Superseded runs of the same PR are cancelled. Deployment regenerates both CVs, audits their facts, builds independently on Node 22, and publishes on main pushes or manual runs. Daily scheduled runs compare the live publication stamp with the current commit and eligible `publish_on` dates; an unavailable stamp triggers deployment rather than skipping. For branch protection require the CI job `Required checks` (remove obsolete workflow requirements after migration).
+
 ## Verification
 
 `npm run build` type-checks, bundles, executes pure hidden-world checks and generates provenance. To run the browser suites exactly as CI does:
@@ -68,7 +72,7 @@ node scripts/test-hidden-polish.mjs
 node scripts/test-gravity-zoom.mjs
 ```
 
-Use `npm run build:archive` before the full smoke test if historical builds are not available. For exact workflow steps see `.github/workflows/`. Screenshots are saved to `artifacts/ui/`. Browser emulation is not a physical iPhone sensor or GPU test. See [HANDOFF.md](HANDOFF.md) for verification evidence and remaining risks.
+Use `PORTFOLIO_ARCHIVE_REQUIRED=1 npm run build:archive` before the full smoke test if historical builds are not available. Run `node --test scripts/test-ci-planning.mjs` for the scope and scheduled-release checks. For exact workflow steps see `.github/workflows/`. Screenshots are saved to `artifacts/ui/`. Browser emulation is not a physical iPhone sensor or GPU test. See [HANDOFF.md](HANDOFF.md) for verification evidence and remaining risks.
 
 ## Contribute
 

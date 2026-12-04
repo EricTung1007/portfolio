@@ -20,20 +20,27 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      deploy: ${{ steps.release.outputs.deploy }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '22'
           cache: npm
-      - name: Install PDF and CJK font support
+      - name: Check scheduled publication
+        id: release
+        run: node scripts/scheduled-release.mjs check
+      - if: steps.release.outputs.deploy == 'true'
+        name: Install PDF and CJK font support
         timeout-minutes: 8
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
           sudo apt-get update -qq -o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20
           sudo apt-get install -y -qq --no-install-recommends poppler-utils libreoffice-writer fonts-lato fonts-noto-cjk python3-docx
-      - name: Generate English and Traditional Chinese CVs
+      - if: steps.release.outputs.deploy == 'true'
+        name: Generate English and Traditional Chinese CVs
         run: |
           /usr/bin/python3 scripts/build-cv.py
           test -s public/CV.pdf
@@ -45,20 +52,31 @@ jobs:
               echo "::warning file=$pdf::Resume has $pages pages after LibreOffice conversion; generated PDF kept intact."
             fi
           done
-      - name: Verify generated CV facts against profile
+      - if: steps.release.outputs.deploy == 'true'
+        name: Verify generated CV facts against profile
         run: node scripts/audit-public-cv.mjs
-      - run: npm ci
-      - name: Build portfolio
+      - if: steps.release.outputs.deploy == 'true'
+        run: npm ci
+      - if: steps.release.outputs.deploy == 'true'
+        name: Build portfolio
         env:
+          PORTFOLIO_ARCHIVE: '1'
           VITE_GISCUS_CATEGORY_ID: ${{ vars.GISCUS_CATEGORY_ID }}
           VITE_GISCUS_CATEGORY: ${{ vars.GISCUS_CATEGORY }}
         run: npm run build
-      - uses: actions/upload-pages-artifact@v3
+      - if: steps.release.outputs.deploy == 'true'
+        name: Stamp published commit and UTC release date
+        env:
+          PUBLICATION_BUILD_DATE: ${{ steps.release.outputs.date }}
+        run: node scripts/scheduled-release.mjs stamp
+      - if: steps.release.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
     needs: build
+    if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

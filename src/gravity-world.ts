@@ -22,7 +22,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  const selected=Array.from(document.querySelectorAll<HTMLElement>('main '+selector.split(',').join(',main ')+',.site-header nav a,.preferences button,.site-footer '+selector.split(',').join(',.site-footer ')+',.visit-memory>span,.visit-memory>a,.visit-memory>button,.blame-banner>span,.blame-banner>button'));
  const candidates=selected.filter(el=>{
   if(el.closest('[hidden],.sr-only,.build-ink,.build-cursor')||el===brand||el.classList.contains('portrait-wrap'))return false;
-  if(el.matches('.portrait')&&el.parentElement?.querySelector('.portrait-son[data-visible=true]'))return false;
+  if(el.matches('.portrait')){const alternate=el.parentElement?.querySelector<HTMLImageElement>('.portrait-son');if(alternate&&getComputedStyle(alternate).visibility==='visible'&&getComputedStyle(alternate).display!=='none'&&Number(getComputedStyle(alternate).opacity)>0)return false;}
   const r=el.getBoundingClientRect(),s=getComputedStyle(el);
   return r.width>2&&r.height>2&&s.visibility==='visible'&&s.display!=='none'&&Number(s.opacity)>0;
  });
@@ -42,7 +42,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    const width=Math.max(3,Math.min(w-2,rect.width)),height=Math.max(3,rect.height),left=clamp(rect.left,1,Math.max(1,w-width-1)),top=rect.top+scroll0;
    const i=pieces.length;
    Object.assign(el.style,{width:width+'px',height:height+'px',margin:'0',boxSizing:'border-box',overflow:'hidden',position:'absolute',left:'0',top:'0',pointerEvents:'auto',transformOrigin:'50% 50%'});
-   el.dataset.originalY=top.toFixed(1);el.dataset.offscreen=String(rect.bottom<=0||rect.top>=h);
+   el.dataset.originalY=top.toFixed(1);el.dataset.originalWidth=String(rect.width);el.dataset.originalHeight=String(rect.height);el.dataset.offscreen=String(rect.bottom<=0||rect.top>=h);
    const p:Piece={el,x:left,y:top,w:width,h:height,vx:Math.sin(i*2.4)*24,vy:mode==='zero'?Math.cos(i*1.7)*22:0,angle:0,omega:Math.sin(i*1.618)*.28,circle,x0:left,y0:top};layer.append(el);pieces.push(p);
   };
   if(!control){
@@ -65,7 +65,16 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    c.width=Math.max(1,Math.round(crop?crop.w*sx:original.width));c.height=Math.max(1,Math.round(crop?crop.h*sy:original.height));
    const ctx=c.getContext('2d');if(crop)ctx?.drawImage(original,crop.x*sx,crop.y*sy,crop.w*sx,crop.h*sy,0,0,c.width,c.height);else ctx?.drawImage(original,0,0);
    c.style.cssText='width:100%;height:100%;display:block';el.append(c);
-  }else if(isImage){const image=original.cloneNode(false) as HTMLImageElement;image.removeAttribute('id');image.style.cssText='width:100%;height:100%;object-fit:'+computed.objectFit+';object-position:'+computed.objectPosition+';display:block';el.style.padding='0';el.append(image);}
+   }else if(isImage){
+   // Keep the source image's exact content box and paint properties. The
+   // physical wrapper must not add a second border or responsive image rules.
+   const image=document.createElement('img');
+   image.src=original.currentSrc||original.src;image.alt='';image.draggable=false;image.decoding='sync';
+   for(const key of ['background-color','background-image','border-top','border-right','border-bottom','border-left','border-radius','padding','object-fit','object-position','image-rendering','filter','box-shadow','opacity'])image.style.setProperty(key,computed.getPropertyValue(key));
+   Object.assign(image.style,{position:'static',display:'block',width:'100%',height:'100%',minWidth:'0',minHeight:'0',maxWidth:'none',maxHeight:'none',boxSizing:'border-box',margin:'0',transform:'none',flex:'none'});
+   Object.assign(el.style,{border:'0',borderRadius:'0',padding:'0',background:'transparent',boxShadow:'none'});
+   el.append(image);
+  }
   else if(original instanceof HTMLInputElement||original instanceof HTMLTextAreaElement)el.textContent=original.value||original.placeholder;
   else if(original instanceof HTMLSelectElement)el.textContent=original.selectedOptions[0]?.textContent??'';
   else if(original.matches('.footer-prompt'))el.textContent='eric@local:~$ _';

@@ -21,12 +21,12 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
  const clear=()=>{setInput('');setSelection({start:0,end:0});setOutput(null);setTranscript([]);historyIndex.current=commands.current.length;draft.current='';};
  return <section className="footer-terminal" data-has-output={Boolean(transcript.length||output)} data-focused={focused}>
   <form ref={form} className="hidden-shell" onSubmit={e=>{
-   e.preventDefault();if(!input.trim())return;
+   e.preventDefault();if(e.nativeEvent instanceof KeyboardEvent&&e.nativeEvent.isComposing)return;if(!input.trim())return;
    const cmd=input.trim();commands.current.push(cmd);historyIndex.current=commands.current.length;draft.current='';
    const result=shellCommand(input,lang,false,performance.now(),new Date(),cwd);if(result?.cwd)setCwd(result.cwd);replaceInput('');setOutput(null);
    if(result?.action==='exit'){clear();setCwd('~');field.current?.blur();return;}
    const gravityAction=['gravity','moon','zero','reverse','gravity-reset'].includes(result?.action??'');
-   if(applyShellEffect(result?.action)){if(gravityAction){setTranscript(v=>[...v.slice(-24),{command:cmd,result,cwd}]);field.current?.blur();requestAnimationFrame(()=>{const pane=transcriptRef.current;if(pane)pane.scrollTop=pane.scrollHeight;});}return;}
+   if(applyShellEffect(result?.action)){if(gravityAction&&matchMedia('(pointer: coarse)').matches)field.current?.blur();return;}
    if(result?.action==='clear')setTranscript([]);else setTranscript(v=>[...v.slice(-24),{command:cmd,result,cwd}]);
    // Keep the next prompt visible after long output without moving the document on every keystroke.
    requestAnimationFrame(()=>{if(document.documentElement.dataset.gravity){const pane=transcriptRef.current;if(pane)pane.scrollTop=pane.scrollHeight;}else field.current?.scrollIntoView({block:'nearest',behavior:'instant'});});
@@ -44,7 +44,7 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
    </div><label className="footer-prompt" onClick={focus}>
     <span className="shell-prompt-name" aria-hidden="true">{'eric@local:'+cwd+'$'}</span>
     <span className="shell-input-line">
-     <input ref={field} aria-label={zh?'本地終端機指令':'Local shell command'} value={input} onChange={e=>{setInput(e.target.value);setOutput(null);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);discover('shell');syncSelection();}} onBlur={()=>setFocused(false)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go"/>
+     <input ref={field} aria-label={zh?'本地終端機指令':'Local shell command'} value={input} onChange={e=>{if(historyIndex.current!==commands.current.length){historyIndex.current=commands.current.length;draft.current=e.target.value;}setInput(e.target.value);setOutput(null);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);discover('shell');syncSelection();}} onBlur={()=>setFocused(false)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="go"/>
      <span className="shell-measure" ref={mirror} aria-hidden="true"/>
      <span ref={caret} className="caret shell-underline" aria-hidden="true" hidden={focused&&selection.start!==selection.end}>_</span>
     </span>

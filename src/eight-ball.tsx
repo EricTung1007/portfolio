@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {discover,loadPose,savePose} from './visitor-memory.js';
 import {armPortrait} from './portrait-memory.js';
+import type {OrbitGeometry} from './orbit-transition.js';
 import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,oracleLines,tapeHead,drainHead,tapePosition,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
@@ -28,13 +29,13 @@ function eight(x:number,y:number){
  return top||bottom;
 }
 const blackRamp=' .,:;-=+*#%@';
-export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false,roll:rollRequest=0,onRolled}:{lang:Lang;state?:BallState;stream?:BallStream;loadProgress?:number;orbital?:boolean;roll?:number;onRolled?:()=>void}){
+export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false,orbitGeometry,orbitPose,roll:rollRequest=0,onRolled}:{lang:Lang;state?:BallState;stream?:BallStream;loadProgress?:number;orbital?:boolean;orbitGeometry?:OrbitGeometry;orbitPose?:number[];roll?:number;onRolled?:()=>void}){
  const instrument=stream!==undefined;
  const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled,loadProgress});
  live.current={state,stream,onRolled,loadProgress};
  const displayCenter=useRef<{x:number;y:number}|null>(null);
  const contact=useRef({x:0,y:0,target:0,light:0,px:0,py:0,pressure:.5});
- const initialPose=useRef<Q|null>(null);if(!initialPose.current){const saved=!instrument&&!orbital?loadPose():null;initialPose.current=saved?normalized(saved as Q):instrument?back:identity;}
+ const initialPose=useRef<Q|null>(null);if(!initialPose.current){const saved=orbital?orbitPose??loadPose():!instrument?loadPose():null;initialPose.current=saved?normalized(saved as Q):instrument?back:identity;}
  const pose=useRef({q:initialPose.current as Q,dx:0,dy:0,x:0,y:0,vx:0,vy:0,vz:0,r:140,active:false,id:-1,lastX:0,lastY:0,lastT:0,rollStart:0,rollFrom:identity as Q,rollSettling:false,reset:false,turnBack:instrument});
  const [dragging,setDragging]=useState(false),[paused,setPaused]=useState(false);
  const stop=useRef(false);stop.current=paused;
@@ -93,7 +94,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const p=pose.current,active=live.current.state==='thinking',loading=live.current.state==='loading',still=stop.current||reduced.matches;
    if(!still)time+=dt;
    const isInstrument=live.current.stream!==undefined;
-   p.r=orbital?Math.min(w*.265,h*.265):Math.min(w*(isInstrument ? .45 : .345),h*(isInstrument ? .465 : .44));const R=p.r;
+   p.r=orbital?(orbitGeometry?.radius??Math.min(w*.265,h*.265)):Math.min(w*(isInstrument ? .45 : .345),h*(isInstrument ? .465 : .44));const R=p.r;
    c!.dataset.ballDiameter=String(Math.round(2*R));
    if(p.reset){const target=p.turnBack?back:identity;p.q=still?target:slerp(p.q,target,Math.min(1,dt*12));if(Math.abs(p.q[p.turnBack?1:3])>.9999){p.q=target;p.reset=false;}}
    if(p.rollStart){
@@ -138,7 +139,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const targetX=p.active?clamp(p.dx*.055,-13,13):0,targetY=p.active?clamp(p.dy*.055,-13,13):0;
    p.x+=(targetX-p.x)*Math.min(1,dt*14);p.y+=(targetY-p.y)*Math.min(1,dt*14);if(!p.active&&Math.abs(p.x)+Math.abs(p.y)<.07){p.x=0;p.y=0;}
    const mx=Math.max(0,w/2-R-3),my=Math.max(0,Math.min(h*.49,h*.51)-R-3);if(Math.abs(rx)>mx){rx=clamp(rx,-mx,mx);rvx*=-.35;}if(Math.abs(ry)>my){ry=clamp(ry,-my,my);rvy*=-.35;}
-   const cx=w/2+p.x+rx,cy=h*.49+p.y+ry+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055):0);displayCenter.current={x:cx,y:cy};c!.dataset.ballCenterX=String(cx);c!.dataset.ballCenterY=String(cy);
+   const cx=(orbitGeometry?.x??w/2)+p.x+rx,cy=(orbitGeometry?.y??h*.49)+p.y+ry+(orbital&&!still?Math.sin(time*.85)*Math.min(7,R*.055)*(orbitGeometry?.ring??1):0);displayCenter.current={x:cx,y:cy};c!.dataset.ballCenterX=String(cx);c!.dataset.ballCenterY=String(cy);
    const size=isInstrument?clamp(R/16,6.0,12):clamp(w/91,6.0,9.6);
    ctx.font='600 '+size+'px '+textureFont;const cw=ctx.measureText('M').width,ch=size*1.14;ctx.textAlign='center';ctx.textBaseline='middle';
    // Ray-cast every terminal character cell onto the visible hemisphere. The white

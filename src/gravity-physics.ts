@@ -8,6 +8,9 @@ export class GravitySimulation{
  private rigid=new Map<Body,RigidBody>();
  private grab:Constraint|null=null;
  private grabbed:RigidBody|null=null;
+ private detached=new Set<Body>();
+ detach(p:Body){const b=this.rigid.get(p);if(!b||this.detached.has(p))return;this.release();Matter.Composite.remove(this.engine.world,b);this.detached.add(p);}
+ attach(p:Body){const b=this.rigid.get(p);if(!b||!this.detached.delete(p))return;Matter.Body.setPosition(b,{x:p.x+p.w/2,y:p.y+p.h/2});Matter.Body.setAngle(b,p.angle??0);Matter.Body.setVelocity(b,{x:p.vx/60,y:p.vy/60});Matter.Body.setAngularVelocity(b,(p.omega??0)/60);Matter.Sleeping.set(b,false);Matter.Composite.add(this.engine.world,b);}
  wake(){for(const body of this.rigid.values())Matter.Sleeping.set(body,false);}
  constructor(readonly bodies:Body[],readonly width:number,readonly height:number,readonly ceiling=0){
   const options={isStatic:true,friction:.72,frictionStatic:.9,restitution:.12};
@@ -33,12 +36,12 @@ export class GravitySimulation{
   g.scale=.001;g.x=gx/1000;g.y=gy/1000;
   if(changed)for(const body of this.rigid.values())Matter.Sleeping.set(body,false);
   Matter.Engine.update(this.engine,clamp(dt,0,1/60)*1000);
-  for(const [p,b] of this.rigid){
+  for(const [p,b] of this.rigid){if(this.detached.has(p))continue;
    p.x=b.position.x-p.w/2;p.y=b.position.y-p.h/2;p.vx=b.velocity.x*60;p.vy=b.velocity.y*60;p.angle=b.angle;p.omega=b.angularVelocity*60;
   }
  }
  hold(p:Body,x:number,y:number){
-  this.release();const b=this.rigid.get(p);if(!b)return;
+  this.release();const b=this.rigid.get(p);if(!b||this.detached.has(p))return;
   Matter.Sleeping.set(b,false);this.grabbed=b;
   this.grab=Matter.Constraint.create({pointA:{x,y},bodyB:b,pointB:{x:x-b.position.x,y:y-b.position.y},length:0,stiffness:.25,damping:.18});
   Matter.Composite.add(this.engine.world,this.grab);

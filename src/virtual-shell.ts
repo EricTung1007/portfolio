@@ -10,7 +10,7 @@ export const registerWeeklyRows=(fn:(lang:Lang)=>string)=>{weeklyRows=fn;};
 export const registerWeeklyFiles=(fn:(lang:Lang)=>WeeklyFile[])=>{weeklyFiles=fn;};
 const root=['projects/','experience/','research/','weekly/','CV.pdf','profile.en','profile.zh','.eggs/','.answer','.plan','.sig','.gravity','.dream','.morse','.history','.visit'];
 const aggregate=['projects','experience','research','weekly','profile.en','profile.zh'];
-export const shellWords=['help','whoami','pwd','cd ','ls','ls -a','ls .eggs','cat ','cat .eggs/','tree','grep ','wc -l','diff profile.en profile.zh','find . -name \'.*\'','git blame','git diff --since-last-visit','cat .visit','billiards','disassemble','time travel','clear','exit','sbar','instrument','moon','forget','gravity enabled','gravity moon','gravity zero','gravity reverse','gravity reset','gravity off',...aggregate.map(f=>'cat '+f)];
+export const shellWords=['help','whoami','pwd','cd ','ls','ls -a','ls .eggs','cat ','cat .eggs/','tree','grep ','wc -l','diff profile.en profile.zh','find . -name \'.*\'','git blame','git diff --since-last-visit','cat .visit','billiards','disassemble','time travel','clear','exit','sbar','instrument','moon','forget','gravity enabled','gravity moon','gravity zero','gravity space','gravity reverse','gravity australia','gravity aus','gravity reset','gravity off',...aggregate.map(f=>'cat '+f)];
 const slug=(s:string)=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function records(lang:Lang){
  const k=localizedKnowledge(lang),canonical=localizedKnowledge('en'),out=new Map<string,string>();

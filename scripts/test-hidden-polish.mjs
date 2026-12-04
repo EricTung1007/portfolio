@@ -35,7 +35,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
   assert.equal(await son.isVisible(),true,'double tap selects the covered portrait');assert.equal(await wrap.getAttribute('data-covered'),'true');assert.equal(await wrap.getAttribute('aria-pressed'),'true');
   await page.waitForTimeout(500);assert.equal(await son.isVisible(),true,'explicit selection outlasts the transient flash');assert.equal(await wrap.getAttribute('data-afterimage'),'false');
-  const coveredBox=await son.boundingBox();for(const key of ['x','y','width','height'])assert(Math.abs(coveredBox[key]-original[key])<1,'covered portrait retains geometry '+key);
+  const coveredBox=await son.boundingBox(),normalBox=await avatar.boundingBox();for(const key of ['x','y','width','height'])assert(Math.abs(coveredBox[key]-normalBox[key])<1,'covered portrait stays aligned '+key);for(const key of ['width','height'])assert(Math.abs(coveredBox[key]-original[key])<1,'covered portrait retains size '+key);
   assert.equal(await identity.locator('.identity-caret').count(),0);
   await wrap.tap();await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');
   assert.equal(await son.isVisible(),false,'second double tap restores original portrait');assert.equal(await wrap.getAttribute('aria-pressed'),'false');

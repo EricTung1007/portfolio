@@ -1,6 +1,6 @@
 # Handoff: eric.exe
 
-Updated 2026-12-04. Active work: [PR #59](https://github.com/EricTung1007/portfolio/pull/59), branch `feat/terminal-transmissions`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
+Updated 2026-12-04. Active work: [PR #60](https://github.com/EricTung1007/portfolio/pull/60), branch `fix/portrait-identity-phrase`. PR #59 is merged. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
 ## Terminal conversation update (2026-12-04)
 

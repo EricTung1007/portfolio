@@ -3,6 +3,7 @@ import {armPortrait} from './portrait-memory.js';
 import {W,H,R,POCKET,pockets,rack,shoot,step,place,canPlace,remaining,computerShot,computerPlacement,serializeMatch,deserializeMatch,firstContact,type Match} from './billiards-engine.js';
 import {tableLayout,projected,toScreen,toTable,aimAt,type Camera} from './billiards-camera.js';
 import {zoomFocus,type Focus} from './billiards-transition.js';
+import {readSurface,drawSurface,type AsciiSurface} from './ascii-snapshot.js';
 type Lang='en'|'zh';
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const ease=(x:number)=>1-Math.pow(1-clamp(x,0,1),4);
@@ -24,7 +25,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
  const save=()=>{writeGame(match.current);try{localStorage.setItem(saveKey+':aim',JSON.stringify(aim.current));}catch{}};
  useEffect(()=>{window.addEventListener('pagehide',save);return()=>{window.removeEventListener('pagehide',save);clearTimeout(holdTimer.current);save();};},[]);
  const closeRef=useRef(false),callback=useRef(onClose);callback.current=onClose;
- const sourceImage=useRef<{canvas:HTMLCanvasElement;rect:DOMRect;focus:Focus}|null>(null);
+ const sourceImage=useRef<{canvas:HTMLCanvasElement;rect:DOMRect;focus:Focus;surface?:AsciiSurface}|null>(null);
  const transitionCanvas=useRef<HTMLCanvasElement>(null),sceneRef=useRef<HTMLDivElement>(null);
  const frameGeometry=useRef<Camera>({scale:1,x:0,y:0,vertical:false});
  const update=()=>setVersion(v=>v+1);const m=match.current;
@@ -38,15 +39,15 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    const copy=document.createElement('canvas'),sx=source.width/Math.max(1,rect.width),sy=source.height/Math.max(1,rect.height);
    copy.width=Math.ceil(radius*2*sx);copy.height=Math.ceil(radius*2*sy);
    copy.getContext('2d')?.drawImage(source,(x-radius)*sx,(y-radius)*sy,2*radius*sx,2*radius*sy,0,0,copy.width,copy.height);
-   sourceImage.current={canvas:copy,rect,focus:{x,y,radius}};
+   sourceImage.current={canvas:copy,rect,focus:{x,y,radius},surface:readSurface(source)};
   }
-  let raf=0,last=0,acc=0,started=0,out=0,outStart=1,lastProgress=0,prev='',savedAt=0,paintKey='',light=0;const drops=new Map<number,{x:number;y:number;at:number;pocket:number}>();const knownDown=new Set(match.current.balls.filter(b=>b.down).map(b=>b.id));const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let raf=0,last=0,acc=0,clock=0,out=-1,outStart=1,lastProgress=0,prev='',savedAt=0,paintKey='',light=0;const drops=new Map<number,{x:number;y:number;at:number;pocket:number}>();const knownDown=new Set(match.current.balls.filter(b=>b.down).map(b=>b.id));const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function draw(now:number){
-   raf=requestAnimationFrame(draw);if(!c||!overlay||!scene||!gameCtx||!transitionCtx)return;if(document.hidden){last=now;return;}
-   if(!started)started=now;if(closeRef.current&&!out){out=now;outStart=lastProgress;pendingShot.current=null;save();}
-   const dur=reduced.matches?1:1500,elapsed=out?outStart*(1-clamp((now-out)/Math.max(1,dur*outStart),0,1)):clamp((now-started)/dur,0,1);lastProgress=elapsed;
-   if(out&&elapsed===0){cancelAnimationFrame(raf);callback.current();return;}
-   const transitioning=elapsed<1||!!out,target=transitioning?overlay:c,ctx=transitioning?transitionCtx:gameCtx;
+   raf=requestAnimationFrame(draw);if(!c||!overlay||!scene||!gameCtx||!transitionCtx)return;if(document.hidden){last=0;return;}
+   clock+=last?Math.min(50,now-last):0;
+   if(closeRef.current&&out<0){out=clock;outStart=lastProgress;pendingShot.current=null;save();}
+   const dur=reduced.matches?1:2200,exiting=out>=0,elapsed=exiting?outStart*(1-clamp((clock-out)/Math.max(1,dur*outStart),0,1)):clamp(clock/dur,0,1);lastProgress=elapsed;
+   const transitioning=elapsed<1||exiting,target=transitioning?overlay:c,ctx=transitioning?transitionCtx:gameCtx;
    const r=target.getBoundingClientRect(),poolRect=c.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
    if(target.width!==Math.round(r.width*dpr)||target.height!==Math.round(r.height*dpr)){target.width=Math.round(r.width*dpr);target.height=Math.round(r.height*dpr);}
    const w=r.width,h=r.height,style=getComputedStyle(document.documentElement),ink=style.getPropertyValue('--ink').trim(),paper=style.getPropertyValue('--paper').trim(),accent=style.getPropertyValue('--accent').trim(),line=style.getPropertyValue('--line').trim();
@@ -63,26 +64,26 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    frameGeometry.current={scale,x,y,vertical:layout.vertical};
    overlay.dataset.active=String(transitioning);scene.dataset.transitioning=String(transitioning);scene.style.setProperty('--pool-ui',String(shotCamera.ui));
    document.documentElement.style.setProperty('--pool-home',String(1-shotCamera.backdrop));
-   overlay.dataset.progress=elapsed.toFixed(4);overlay.dataset.focusX=(focus.x+r.left).toFixed(2);overlay.dataset.focusY=(focus.y+r.top).toFixed(2);overlay.dataset.focusRadius=focus.radius.toFixed(2);
+   overlay.dataset.progress=elapsed.toFixed(4);overlay.dataset.renderer=original?.surface?'ascii-glyphs':'raster-fallback';overlay.dataset.focusX=(focus.x+r.left).toFixed(2);overlay.dataset.focusY=(focus.y+r.top).toFixed(2);overlay.dataset.focusRadius=focus.radius.toFixed(2);
    overlay.dataset.homeX=(home.x+r.left).toFixed(2);overlay.dataset.homeY=(home.y+r.top).toFixed(2);overlay.dataset.homeRadius=home.radius.toFixed(2);
    overlay.dataset.tableX=(table.x+r.left).toFixed(2);overlay.dataset.tableY=(table.y+r.top).toFixed(2);overlay.dataset.tableRadius=table.radius.toFixed(2);
-   const interactive=elapsed===1&&!out;
+   const interactive=elapsed===1&&!exiting;
    if(readyRef.current!==interactive){readyRef.current=interactive;setReady(interactive);}
    c.dataset.orientation=layout.vertical?'portrait':'landscape';c.dataset.tableScale=scale.toFixed(4);c.dataset.tableX=x.toFixed(3);c.dataset.tableY=y.toFixed(3);c.dataset.ballDiameter=(2*R*scale).toFixed(2);c.dataset.ready=String(interactive);
    const matchNow=match.current;
    if(rackFrom.current&&now-rackFrom.current.at>=(reduced.matches?0:560)){rackFrom.current=null;setRacking(false);}
-   const shot=pendingShot.current;if(shot&&!out&&now-shot.at>=(reduced.matches?0:180)){pendingShot.current=null;setStroking(false);if(shoot(matchNow,shot.angle,shot.power)&&(!cpu.current||matchNow.player===0))armPortrait();}
+   const shot=pendingShot.current;if(shot&&!exiting&&now-shot.at>=(reduced.matches?0:180)){pendingShot.current=null;setStroking(false);if(shoot(matchNow,shot.angle,shot.power)&&(!cpu.current||matchNow.player===0))armPortrait();}
    if(now-savedAt>1000&&matchNow.shots){savedAt=now;save();}
    c.dataset.phase=matchNow.phase;c.dataset.shots=String(matchNow.shots);c.dataset.aimAngle=String(aim.current.angle);c.dataset.cue=matchNow.balls[0].x+','+matchNow.balls[0].y;
-   if(cpu.current&&!pendingShot.current&&!rackFrom.current&&matchNow.player===1&&elapsed===1&&!out&&!document.hidden&&(matchNow.phase==='aim'||matchNow.phase==='place')){
+   if(cpu.current&&!pendingShot.current&&!rackFrom.current&&matchNow.player===1&&elapsed===1&&!exiting&&!document.hidden&&(matchNow.phase==='aim'||matchNow.phase==='place')){
     if(!cpuAt.current)cpuAt.current=now;
     if(matchNow.phase==='place'&&now-cpuAt.current>650){const pos=computerPlacement(matchNow);if(pos)place(matchNow,pos.x,pos.y);cpuAt.current=now;}else if(matchNow.phase==='aim'){const plan=computerShot(matchNow);if(plan){const delta=Math.atan2(Math.sin(plan.angle-aim.current.angle),Math.cos(plan.angle-aim.current.angle));aim.current.angle+=delta*.15;aim.current.power+=(plan.power-aim.current.power)*.13;if(now-cpuAt.current>850){matchNow.called=plan.called;aim.current.angle=plan.angle;aim.current.power=plan.power;setPower(plan.power);startShot(plan.angle,plan.power);cpuAt.current=now;}}}
    }else cpuAt.current=0;
-   if(!document.hidden&&elapsed===1&&!out){acc+=Math.min(.05,last?(now-last)/1000:0);while(acc>=1/240){step(matchNow,1/240);acc-=1/240;}}else acc=0;last=now;
+   if(!document.hidden&&elapsed===1&&!exiting){acc+=Math.min(.05,last?(now-last)/1000:0);while(acc>=1/240){step(matchNow,1/240);acc-=1/240;}}else acc=0;last=now;
    for(const b of matchNow.balls){if(b.down&&!knownDown.has(b.id)){const sunk=matchNow.sunk.find(v=>v.id===b.id);if(sunk)drops.set(b.id,{x:b.x,y:b.y,at:now,pocket:sunk.pocket});knownDown.add(b.id);}else if(!b.down){knownDown.delete(b.id);drops.delete(b.id);}}
    const sig=matchNow.phase+matchNow.player+matchNow.message+matchNow.balls.filter(b=>b.down).map(b=>b.id).join(',');if(sig!==prev){prev=sig;setVersion(v=>v+1);}
    const targetLight=document.documentElement.dataset.theme==='dark'?1:0;light=reduced.matches?targetLight:light+(targetLight-light)*.12;if(Math.abs(light-targetLight)<.005)light=targetLight;
-   if(reduced.matches||out)drops.clear();
+   if(reduced.matches||exiting)drops.clear();
    const renderKey=[w,h,dpr,transitioning,elapsed,ink,paper,accent,light,sig,aim.current.angle,aim.current.power,aim.current.x,aim.current.y,matchNow.called,drag.current?.touch].join('|');const animate=elapsed!==1||matchNow.phase==='moving'||!!pendingShot.current||!!rackFrom.current||drops.size>0||cpu.current&&matchNow.player===1&&matchNow.phase!=='end';if(!animate&&renderKey===paintKey)return;paintKey=renderKey;
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle=paper;ctx.globalAlpha=shotCamera.backdrop;if(transitioning)ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
    const font=Math.max(7,Math.min(16,scale*8)),cw=font*.61,ch=font*1.06;
@@ -100,19 +101,19 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    }
    const ball=(id:number,bx:number,by:number,opacity:number,shrink=1,roll=0)=>{
     const rad=R*scale*shrink,pt=screen(bx,by),px=pt.x,py=pt.y;if(px+rad<0||py+rad<0||px-rad>w||py-rad>h)return;
-    const f=Math.max(4,Math.min(rad*.45,18)),dx=f*.61,dy=f;
+    const f=Math.max(4,transitioning?rad*.20:Math.min(rad*.45,18)),dx=f*.61,dy=f;
     if(rad>=10)for(let yy=-rad;yy<=rad;yy+=dy)for(let xx=-rad;xx<=rad;xx+=dx){const q=(xx*xx+yy*yy)/(rad*rad);if(q>1)continue;const z=Math.sqrt(1-q),shade=clamp(.5+z*.4-xx/rad*(.2-light*.3)-yy/rad*.25,0,1);const stripe=id>8&&Math.abs(yy*Math.cos(roll)+xx*Math.sin(roll))>rad*.48;const ramp=id===0||stripe?' .:-=':'.:-=+*#@';glyph(ramp[Math.min(ramp.length-1,Math.floor((1-shade*.62)*ramp.length))],px+xx,py+yy,id===8?ink:accent,opacity,f);}
     if(rad<10){
      // A compact ASCII token stays readable at phone scale without enlarging collision geometry.
      const fg=id===0||id===8?ink:accent,number=id===0?'o':String(id),size=Math.max(5,Math.min(12,rad*(id>9?1.38:1.75)));
      if(rad>3){glyph(id===8?'#':id>8?'=':id===0?' ':'-',px,py-rad*.85,fg,opacity*.9,Math.max(4,rad*.72));glyph(id===8?'#':id>8?'=':id===0?' ':'-',px,py+rad*.85,fg,opacity*.9,Math.max(4,rad*.72));}
      glyph(number,px,py,fg,opacity,size);
-    }else glyph(id===0?'o':id.toString(),px,py,id===0?ink:accent,opacity,Math.max(8,Math.min(rad*1.25,22)));
+    }else glyph(id===0?'o':id.toString(),px,py,id===0?ink:accent,opacity,Math.max(8,transitioning?rad*.72:Math.min(rad*1.25,22)));
    };
    for(const b of matchNow.balls){const re=rackFrom.current,from=re?.balls.find(v=>v.id===b.id),f=re?ease((now-re.at)/560):1;if(!b.down||(transitioning&&b.id===8)){const opacity=b.id===8&&transitioning?(original?1-shotCamera.heroAlpha:1):reveal;if(opacity>0)ball(b.id,from?mix(from.x,b.x,f):b.x,from?mix(from.y,b.y,f):b.y,opacity,1,b.roll??0);}}
-   if(!reduced.matches&&!out)for(const [id,d] of drops){const f=clamp((now-d.at)/240,0,1),[px,py]=pockets[d.pocket];if(f===1){drops.delete(id);continue;}ball(id,mix(d.x,px,f),mix(d.y,py,f),1-f,1-f*.85);}
-   if(transitioning&&original&&shotCamera.heroAlpha>0){ctx.globalAlpha=shotCamera.heroAlpha;ctx.imageSmoothingEnabled=false;const d=2*focus.radius;ctx.drawImage(original.canvas,focus.x-focus.radius,focus.y-focus.radius,d,d);ctx.imageSmoothingEnabled=true;}
-   if(elapsed===1&&!out){
+   if(!reduced.matches&&!exiting)for(const [id,d] of drops){const f=clamp((now-d.at)/240,0,1),[px,py]=pockets[d.pocket];if(f===1){drops.delete(id);continue;}ball(id,mix(d.x,px,f),mix(d.y,py,f),1-f,1-f*.85);}
+   if(transitioning&&original&&shotCamera.heroAlpha>0){if(original.surface)drawSurface(ctx,original.surface,focus.x,focus.y,focus.radius,shotCamera.heroAlpha,w,h);else{ctx.globalAlpha=shotCamera.heroAlpha;ctx.imageSmoothingEnabled=false;const d=2*focus.radius;ctx.drawImage(original.canvas,focus.x-focus.radius,focus.y-focus.radius,d,d);ctx.imageSmoothingEnabled=true;}}
+   if(elapsed===1&&!exiting){
     const cball=matchNow.balls[0],a=aim.current;
     if(matchNow.phase==='aim'){
      const dx=Math.cos(a.angle),dy=Math.sin(a.angle),hit=firstContact(matchNow,a.angle),end=hit.d;
@@ -126,8 +127,10 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
     if(drag.current?.touch&&matchNow.phase==='aim'&&w>230&&h>220){const pt=screen(a.x,a.y),lens=76,half=17,lx=pt.x<w/2?w-lens-8:8,ly=clamp(pt.y-lens-16,8,h-lens-8),sx=clamp(pt.x-half,0,w-2*half),sy=clamp(pt.y-half,0,h-2*half);ctx.globalAlpha=1;ctx.drawImage(c,sx*dpr,sy*dpr,2*half*dpr,2*half*dpr,lx,ly,lens,lens);for(let i=0;i<lens;i+=6){glyph('-',lx+i,ly,ink,.9,8);glyph('-',lx+i,ly+lens,ink,.9,8);glyph('|',lx,ly+i,ink,.9,8);glyph('|',lx+lens,ly+i,ink,.9,8);}glyph('2x',lx+lens/2,ly+8,accent,1,8);}
    }
    ctx.globalAlpha=1;
+   document.documentElement.style.setProperty('--pool-source','0');
+   if(exiting&&elapsed===0){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>callback.current());}
   }
-  raf=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(raf);document.documentElement.style.removeProperty('--pool-home');};
+  raf=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(raf);document.documentElement.style.removeProperty('--pool-home');document.documentElement.style.removeProperty('--pool-source');};
  },[source]);
  const coords=(e:{clientX:number;clientY:number})=>{const r=canvas.current!.getBoundingClientRect(),g=frameGeometry.current;return toTable(g,e.clientX-r.left,e.clientY-r.top);};
  const point=(x:number,y:number)=>{const m=match.current;const wasValid=canPlace(m,aim.current.x,aim.current.y);aim.current.x=x;aim.current.y=y;if(m.phase==='place'&&wasValid!==canPlace(m,x,y))update();if(m.phase==='aim'){const c=m.balls[0];aim.current.angle=aimAt(c.x,c.y,x,y,aim.current.angle,frameGeometry.current.scale);}};

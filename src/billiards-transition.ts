@@ -9,9 +9,9 @@ const between=(a:Focus,b:Focus,t:number):Focus=>({
  // Logarithmic scaling keeps the apparent camera speed consistent.
  radius:a.radius*Math.pow(b.radius/Math.max(.001,a.radius),t)
 });
-export const FOCUS_POINT=.43;
+export const FOCUS_POINT=.48;
 export function zoomFocus(progress:number,source:Focus,table:Focus,width:number,height:number){
- const p=clamp(progress),peak={x:width/2,y:height/2,radius:Math.max(Math.hypot(width,height)*.56,source.radius*1.45,table.radius)};
+ const p=clamp(progress),peak={x:width/2,y:height/2,radius:Math.max(Math.hypot(width,height)*.58,source.radius*1.45,table.radius)};
  const into=p<=FOCUS_POINT;
  const phase=into?smooth(p/FOCUS_POINT):smooth((p-FOCUS_POINT)/(1-FOCUS_POINT));
  const focus=into?between(source,peak,phase):between(peak,table,phase);

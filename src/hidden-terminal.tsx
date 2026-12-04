@@ -28,6 +28,7 @@ export function FooterPrompt({lang}:{lang:'en'|'zh'}){
    const gravityAction=['gravity','moon','zero','reverse','gravity-reset'].includes(result?.action??'');
    if(applyShellEffect(result?.action)){if(gravityAction&&matchMedia('(pointer: coarse)').matches)field.current?.blur();return;}
    if(result?.action==='clear')setTranscript([]);else setTranscript(v=>[...v.slice(-24),{command:cmd,result,cwd}]);
+   if(document.documentElement.dataset.gravity&&result?.text)window.dispatchEvent(new CustomEvent('portfolio-gravity-output',{detail:result.text}));
    // Keep the next prompt visible after long output without moving the document on every keystroke.
    requestAnimationFrame(()=>{if(document.documentElement.dataset.gravity){const pane=transcriptRef.current;if(pane)pane.scrollTop=pane.scrollHeight;}else field.current?.scrollIntoView({block:'nearest',behavior:'instant'});});
   }} onKeyDown={e=>{

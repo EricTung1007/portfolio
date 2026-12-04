@@ -103,7 +103,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  const select=document.createElement('select');select.className='gravity-mode';select.setAttribute('aria-label',zh?'重力模式':'Gravity mode');
  const modeNames={earth:zh?'地球':'Earth',moon:zh?'月球':'Moon',zero:zh?'零重力':'Zero',reverse:zh?'澳洲 / AUS':'Australia / AUS'};
  for(const m of gravityModes){const option=document.createElement('option');option.value=m;option.textContent=modeNames[m];select.append(option);}select.value=mode;
- label.textContent='g = '+gravityLabel[mode];label.title=zh?'拖曳物件可施力；場景不可手動捲動。':'Throw pieces; the scene cannot be manually scrolled.';
+ label.textContent=(mode==='reverse'?'AUS · ':'')+'g = '+gravityLabel[mode];label.title=zh?'拖曳物件可施力；場景不可手動捲動。':'Throw pieces; the scene cannot be manually scrolled.';
  btn.type='button';btn.textContent=zh?'[ 還原 ]':'[ reset ]';btn.setAttribute('aria-label',zh?'還原頁面':'Reset page');
  const canTilt=canUseTilt();
  tiltBtn.type='button';tiltBtn.textContent=zh?'[ 傾斜 ]':'[ tilt ]';tiltBtn.setAttribute('aria-pressed','false');tiltBtn.setAttribute('aria-label',zh?'用手機傾斜控制重力':'Control gravity by tilting the phone');
@@ -127,7 +127,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  const rendered=new WeakMap<Piece,string>();
  let drag:{p:Piece|null;id:number;x:number;y:number;t:number;vx:number;vy:number}|null=null;
  const ball=pieces.find(p=>p.el.dataset.source==='ball-canvas'),sourceBall=document.querySelector<HTMLCanvasElement>('main .ball-canvas');
- let orbitRoot:ReturnType<typeof createRoot>|null=null,orbitHolder:HTMLDivElement|null=null,orbitMotion:OrbitTransition|null=null,orbitActive=false,orbitTarget=false;
+ let orbitRoot:ReturnType<typeof createRoot>|null=null,orbitHolder:HTMLDivElement|null=null,orbitMotion:OrbitTransition|null=null,orbitActive=false,orbitTarget=false,orbitPose=sourceBall?.dataset.q?.split(',').map(Number);
  const geometry:OrbitGeometry={x:ball?ball.x+ball.w/2:w/2,y:ball?ball.y-camera+ball.h/2:h/2,radius:ball?ball.w/2:Math.min(w,h)*.22,ring:0};
  const showOrbit=(show:boolean)=>{
   if(!ball||show===orbitTarget&&orbitActive===show)return;
@@ -136,8 +136,8 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   if(show&&!orbitActive){
    Object.assign(geometry,{x:ball.x+ball.w/2,y:ball.y-camera+ball.h/2,radius:ball.w/2,ring:0});
    sim.detach(ball);orbitActive=true;ball.el.dataset.orbitHeld='true';
-   orbitHolder=document.createElement('div');orbitHolder.className='gravity-orbit gravity-orbit-continuous';orbitHolder.dataset.active='true';layer.append(orbitHolder);
-   orbitRoot=createRoot(orbitHolder);const q=sourceBall?.dataset.q?.split(',').map(Number);
+   orbitHolder=document.createElement('div');orbitHolder.className='gravity-orbit gravity-orbit-continuous';orbitHolder.dataset.active='true';orbitHolder.dataset.painted='false';layer.append(orbitHolder);
+   orbitRoot=createRoot(orbitHolder);const q=orbitPose;
    orbitRoot.render(createElement(EightBall,{lang:zh?'zh':'en',orbital:true,orbitGeometry:geometry,orbitPose:q?.length===4&&q.every(Number.isFinite)?q:undefined}));
   }
   if(!orbitActive)return;
@@ -150,9 +150,9 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   // The rigid body and rendered ball share the same continuous position.
   ball.x=geometry.x-ball.w/2;ball.y=camera+geometry.y-ball.h/2;ball.angle=0;ball.vx=ball.vy=ball.omega=0;
   const c=orbitHolder?.querySelector<HTMLCanvasElement>('canvas');
-  if(orbitHolder){orbitHolder.dataset.ring=geometry.ring.toFixed(3);orbitHolder.dataset.x=geometry.x.toFixed(2);orbitHolder.dataset.y=geometry.y.toFixed(2);orbitHolder.dataset.radius=geometry.radius.toFixed(2);orbitHolder.dataset.phase=orbitMotion?(orbitTarget?'enter':'leave'):'settled';orbitHolder.dataset.painted=String(!!c?.dataset.ballDiameter);}
+  if(orbitHolder){orbitHolder.dataset.ring=geometry.ring.toFixed(3);orbitHolder.dataset.x=geometry.x.toFixed(2);orbitHolder.dataset.y=geometry.y.toFixed(2);orbitHolder.dataset.radius=geometry.radius.toFixed(2);orbitHolder.style.clipPath='circle('+Math.max(1,geometry.radius*(1+.78*geometry.ring)+12)+'px at '+geometry.x+'px '+geometry.y+'px)';orbitHolder.dataset.phase=orbitMotion?(orbitTarget?'enter':'leave'):'settled';orbitHolder.dataset.painted=String(!!c?.dataset.ballDiameter);}
   if(!orbitTarget&&!orbitMotion){
-   if(c){const image=ball.el.querySelector('canvas'),r=c.getBoundingClientRect(),sx=c.width/Math.max(1,r.width),sy=c.height/Math.max(1,r.height);if(image){const cx=Number(c.dataset.ballCenterX)||geometry.x,cy=Number(c.dataset.ballCenterY)||geometry.y,rad=Number(c.dataset.ballDiameter)/2||geometry.radius;const ctx=image.getContext('2d');ctx?.clearRect(0,0,image.width,image.height);ctx?.drawImage(c,(cx-rad)*sx,(cy-rad)*sy,2*rad*sx,2*rad*sy,0,0,image.width,image.height);}}
+   if(c){orbitPose=c.dataset.q?.split(',').map(Number);const image=ball.el.querySelector('canvas'),r=c.getBoundingClientRect(),sx=c.width/Math.max(1,r.width),sy=c.height/Math.max(1,r.height);if(image){const cx=Number(c.dataset.ballCenterX)||geometry.x,cy=Number(c.dataset.ballCenterY)||geometry.y,rad=Number(c.dataset.ballDiameter)/2||geometry.radius;const ctx=image.getContext('2d');ctx?.clearRect(0,0,image.width,image.height);ctx?.drawImage(c,(cx-rad)*sx,(cy-rad)*sy,2*rad*sx,2*rad*sy,0,0,image.width,image.height);}}
    orbitRoot?.unmount();orbitHolder?.remove();orbitRoot=null;orbitHolder=null;orbitActive=false;delete ball.el.dataset.orbitHeld;sim.attach(ball);
   }
  };
@@ -190,6 +190,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   drag.x=e.clientX;drag.y=e.clientY;drag.t=now;
  };
  const up=(e:PointerEvent)=>{if(!drag||e.pointerId!==drag.id)return;const fling=performance.now()-drag.t<110&&e.type==='pointerup';sim.release(fling?drag.vx:undefined,fling?drag.vy:undefined);drag=null;};
+ const output=(e:Event)=>{if(leaving)return;const message=(e as CustomEvent<string>).detail;if(message){label.textContent=message.replace(/\s+/g,' ');label.title=message;}};window.addEventListener('portfolio-gravity-output',output);
  const wheel=(e:WheelEvent)=>{if(e.cancelable)e.preventDefault();};
  const touchScroll=(e:TouchEvent)=>{if(e.cancelable&&!(e.target instanceof Element&&e.target.closest('select,input,textarea')))e.preventDefault();};
  const leave=()=>{
@@ -239,10 +240,10 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  };
  tiltBtn.addEventListener('click',()=>{if(tiltOn){tiltStop();return;}enableTilt(requestTiltPermission(true));});
  if(canTilt&&initialTilt)enableTilt(initialTilt);
- const setMode=(next:GravityMode)=>{if(leaving||disposed||next===mode||!gravityModes.includes(next))return;mode=next;g=acceleration[next];root.dataset.gravity=mode;select.value=mode;label.textContent='g = '+gravityLabel[mode];sim.wake();showOrbit(mode==='zero');if(reduced){gy=g;gx=0;}draw();};
+ const setMode=(next:GravityMode)=>{if(leaving||disposed||next===mode||!gravityModes.includes(next))return;mode=next;g=acceleration[next];root.dataset.gravity=mode;select.value=mode;label.textContent=(mode==='reverse'?'AUS · ':'')+'g = '+gravityLabel[mode];sim.wake();showOrbit(mode==='zero');if(reduced){gy=g;gx=0;}draw();};
  select.addEventListener('change',()=>setMode(select.value as GravityMode));
  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();leave();return;}if(!(e.target instanceof HTMLElement&&e.target.closest('.gravity-bar,.gravity-orbit,.site-footer'))&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)){e.preventDefault();}};
  layer.addEventListener('pointerdown',down);layer.addEventListener('pointermove',move);layer.addEventListener('pointerup',up);layer.addEventListener('pointercancel',up);layer.addEventListener('lostpointercapture',up);window.addEventListener('wheel',wheel,{passive:false,capture:true});window.addEventListener('touchmove',touchScroll,{passive:false,capture:true});
  window.addEventListener('keydown',key,true);const resize=()=>{if(innerWidth!==w||!matchMedia('(pointer:coarse)').matches)reset();else dockLayout();};window.addEventListener('resize',resize);window.addEventListener('hashchange',reset);
- return {setMode,restore:leave,dispose:()=>{disposed=true;dockObserver.disconnect();window.visualViewport?.removeEventListener('resize',dockLayout);window.visualViewport?.removeEventListener('scroll',dockLayout);root.style.removeProperty('--gravity-footer-space');root.style.removeProperty('--gravity-transcript-height');delete root.dataset.gravityHadOutput;root.style.scrollbarGutter=oldGutter;root.style.removeProperty('--gravity-footer-height');root.style.removeProperty('--gravity-keyboard');tiltStop();cancelAnimationFrame(frame);sim.dispose();orbitRoot?.unmount();layer.remove();bar.remove();document.body.style.overflow=oldOverflow;root.style.overflow=oldRootOverflow;root.style.overscrollBehavior=oldOverscroll;window.removeEventListener('scroll',lockScroll);window.removeEventListener('wheel',wheel,true);window.removeEventListener('touchmove',touchScroll,true);delete root.dataset.gravity;requestAnimationFrame(()=>{window.scrollTo({top:scroll0,behavior:'instant'});if(priorFocus?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&priorFocus.matches('input,textarea')))priorFocus.focus({preventScroll:true});});delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',resize);window.removeEventListener('hashchange',reset);}};
+ return {setMode,restore:leave,dispose:()=>{disposed=true;dockObserver.disconnect();window.visualViewport?.removeEventListener('resize',dockLayout);window.visualViewport?.removeEventListener('scroll',dockLayout);root.style.removeProperty('--gravity-footer-space');root.style.removeProperty('--gravity-transcript-height');delete root.dataset.gravityHadOutput;root.style.scrollbarGutter=oldGutter;root.style.removeProperty('--gravity-footer-height');root.style.removeProperty('--gravity-keyboard');tiltStop();cancelAnimationFrame(frame);sim.dispose();orbitRoot?.unmount();layer.remove();bar.remove();document.body.style.overflow=oldOverflow;root.style.overflow=oldRootOverflow;root.style.overscrollBehavior=oldOverscroll;window.removeEventListener('scroll',lockScroll);window.removeEventListener('portfolio-gravity-output',output);window.removeEventListener('wheel',wheel,true);window.removeEventListener('touchmove',touchScroll,true);delete root.dataset.gravity;requestAnimationFrame(()=>{window.scrollTo({top:scroll0,behavior:'instant'});if(priorFocus?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&priorFocus.matches('input,textarea')))priorFocus.focus({preventScroll:true});});delete root.dataset.gravityHeader;delete root.dataset.gravityLeave;window.removeEventListener('keydown',key,true);window.removeEventListener('resize',resize);window.removeEventListener('hashchange',reset);}};
 }

@@ -11,7 +11,7 @@ try{
  await page.addInitScript(()=>{window.__buildObserved=false;new MutationObserver(()=>{if(document.querySelector('.build-text[data-build-phase=typing] .build-typed')?.textContent?.length)window.__buildObserved=true;}).observe(document,{subtree:true,childList:true,attributes:true,characterData:true});});
  await page.goto(base);await page.locator('.portrait').waitFor();
  await page.waitForFunction(()=>window.__buildObserved);
- await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
+ await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');assert.equal(await page.locator('.identity-ink').innerText(),'Che-Hao,Tung');
  await page.evaluate(async()=>{await document.fonts.load('600 16px "Geist Mono"');await document.fonts.load('400 16px Geist');});
  assert(await page.evaluate(()=>Array.from(document.fonts).filter(f=>/Geist/.test(f.family)).every(f=>f.status==='loaded')&&Array.from(document.fonts).some(f=>f.family.includes('Geist Mono'))),'self-hosted typefaces loaded');
  assert.match(await page.locator('.name-block h1').evaluate(el=>getComputedStyle(el).fontFamily),/Geist Mono/);
@@ -151,7 +151,7 @@ try{
  assert.equal(await mobile.locator('.build-cursor').count(),0);assert.equal(await mobile.locator('.cursor-trace').getAttribute('data-cells'),'0');
  await mobile.evaluate(()=>document.fonts.ready);assert(await mobile.locator('.name-block').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'mobile name fits');
  await mobile.screenshot({path:'artifacts/ui/mobile-home.png',fullPage:true});
- const narrow=await browser.newPage({viewport:{width:320,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'});await narrow.goto(base);await narrow.locator('.portrait').waitFor();await narrow.evaluate(()=>document.fonts.ready);assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'320px layout fits');await narrow.getByRole('button',{name:'Switch language'}).click();assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'320px Chinese layout fits');await narrow.close();
+ const narrow=await browser.newPage({viewport:{width:320,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'});await narrow.goto(base);await narrow.locator('.portrait').waitFor();await narrow.evaluate(()=>document.fonts.ready);assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'320px layout fits');assert(await narrow.locator('.identity-ink').evaluate(el=>el.getBoundingClientRect().right<=el.closest('.name-block').getBoundingClientRect().right+1),'320px full English name fits next to portrait');await narrow.getByRole('button',{name:'Switch language'}).click();assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'320px Chinese layout fits');await narrow.close();
  await mobile.goto(base+'#/chat');await mobile.locator('.ai-page').waitFor();
  await mobile.waitForFunction(()=>document.activeElement===document.querySelector('.site-footer .hidden-shell input'));await mobile.getByRole('button',{name:'[+] load model',exact:true}).click();await mobile.locator('#desk-model-tier').waitFor();assert.equal(await mobile.locator('#desk-model-tier').inputValue(),'mobile');
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));

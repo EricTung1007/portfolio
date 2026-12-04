@@ -4,9 +4,9 @@ import {portraitEncounter,consumePortrait,PORTRAIT_DWELL,PORTRAIT_FLASH,PORTRAIT
 import {SON_SRC} from './hidden-layer.js';
 import {scrambleRolePhrase,rolePhrase,ROLE_TRANSITION_MS,type Profession} from './role-scramble.js';
 type Lang='en'|'zh';
-const EN='Eric Tung',ZH='董哲豪';let rememberedChinese=false;
+const EN='Che-Hao,Tung',ZH='董哲豪';let rememberedChinese=false;
 export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
- const portrait=useRef<HTMLButtonElement>(null),alternate=useRef<HTMLImageElement>(null),lastTouch=useRef(-Infinity),tap=useRef<{x:number;y:number;at:number}|null>(null),down=useRef<{x:number;y:number}|null>(null);
+ const portrait=useRef<HTMLButtonElement>(null),alternate=useRef<HTMLImageElement>(null);
  const [flash,setFlash]=useState(false),[covered,setCovered]=useState(rememberedChinese),[chinese,setChinese]=useState(rememberedChinese),[typing,setTyping]=useState(false),[name,setName]=useState(rememberedChinese?ZH:EN);
  const rewrite=useRef(0),busy=useRef(false),current=useRef(rememberedChinese?ZH:EN);
  useEffect(()=>{
@@ -57,12 +57,8 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
   rewrite.current=window.setTimeout(erase,140);
  };
  const role=lang==='zh'?'軟體工程師 / 護理師':'Software engineer / Registered nurse';
- return <div className="name-block"><button ref={portrait} type="button" className="portrait-wrap" aria-label={lang==='zh'?'Eric 肖像；按 Enter 切換肖像及姓名':'Portrait of Eric; press Enter to switch portrait and name'} aria-pressed={covered} data-covered={covered?'true':'false'} data-afterimage={flash&&!covered?'true':'false'}
- onDoubleClick={()=>{if(performance.now()-lastTouch.current>650)changeName();}}
- onPointerDown={e=>{if(e.pointerType==='touch'&&e.isPrimary)down.current={x:e.clientX,y:e.clientY};}}
- onPointerCancel={()=>{down.current=null;tap.current=null;}}
- onPointerUp={e=>{if(e.pointerType!=='touch'||!e.isPrimary)return;const start=down.current;down.current=null;if(!start||Math.hypot(e.clientX-start.x,e.clientY-start.y)>12){tap.current=null;return;}const now=performance.now(),prev=tap.current;if(prev&&now-prev.at<380&&Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<24){tap.current=null;lastTouch.current=now;changeName();}else tap.current={x:e.clientX,y:e.clientY,at:now};}}
- onKeyDown={e=>{if(!e.repeat&&(e.key==='Enter'||e.key===' ')){e.preventDefault();changeName();}}}>
+ return <div className="name-block"><button ref={portrait} type="button" className="portrait-wrap" aria-label={lang==='zh'?'Eric 肖像；點擊或按 Enter 切換肖像及姓名':'Portrait of Eric; click or press Enter to switch portrait and name'} aria-pressed={covered} data-covered={covered?'true':'false'} data-afterimage={flash&&!covered?'true':'false'}
+ onClick={changeName}>
   <img src={base+'portrait.webp'} alt="Che-Hao (Eric) Tung" className="portrait" decoding="async" fetchPriority="high" draggable={false}/>
   <img ref={alternate} className="portrait-son" src={SON_SRC} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={covered||flash?'true':'false'}/>
  </button><div className="profile-name"><h1 className="identity-name" aria-label={chinese?ZH:EN} data-rewriting={typing?'true':'false'}><span className="identity-reserve" aria-hidden="true">{EN}</span><span className="identity-ink" aria-hidden="true">{name}{typing&&<span className="caret identity-caret">_</span>}</span></h1><p className="role">{chinese?<AmbiguousRole/>:role}</p></div></div>;

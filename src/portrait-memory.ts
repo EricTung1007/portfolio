@@ -8,6 +8,6 @@ function setEncounter(v:Encounter){encounter=v;try{sessionStorage.setItem(key,v)
 export function armPortrait(){if(encounter!=='armed')setEncounter('armed');}
 export function consumePortrait(){if(encounter!=='armed')return false;setEncounter('seen');return true;}
 export function resetPortraitEncounter(){setEncounter('idle');}
-export const PORTRAIT_DWELL=720, PORTRAIT_FLASH=180;
+export const PORTRAIT_DWELL=720, PORTRAIT_FLASH=60;
 export const PORTRAIT_RETURN_GAP=650;
 export const PORTRAIT_COOLDOWN=1800;

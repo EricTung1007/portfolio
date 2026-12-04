@@ -10,8 +10,7 @@
 .portrait-wrap:hover:not(:disabled){background:none}
 .portrait-wrap:focus-visible{outline-offset:3px}
 .portrait-wrap .portrait,.portrait-wrap .portrait-son{object-fit:contain;object-position:50% 50%;background:#d9d9d9;border:1px solid var(--line);display:block;image-rendering:auto}
-.portrait-son{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;animation:son-reveal .18s ease-out both}
-@keyframes son-reveal{from{opacity:0}to{opacity:1}}
+.portrait-son{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
 /* Footer details */
 .site-footer{flex-wrap:wrap}

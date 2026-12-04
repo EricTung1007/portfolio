@@ -70,7 +70,7 @@ function AmbiguousRole(){
   const node=root.current;if(!node)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let visible=false,timer=0,step=0,role:Profession='ENGINEER';
-  const holds=[2000,1750,2300,1900];
+  const holds=[1650,1450,1900,1550];
   const stop=()=>{clearTimeout(timer);timer=0;};
   const hold=()=>{timer=window.setTimeout(transition,holds[step++%holds.length]);};
   function transition(){

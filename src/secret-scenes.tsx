@@ -29,7 +29,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
     }frame.current=requestAnimationFrame(locate);
    };frame.current=requestAnimationFrame(locate);
   };
-  window.addEventListener('portfolio-scene',activate);return()=>{window.removeEventListener('portfolio-scene',activate);cancelAnimationFrame(frame.current);};
+  const cancelPending=(e:KeyboardEvent)=>{if(e.key==='Escape'&&pending.current){cancelAnimationFrame(frame.current);pending.current=null;priorFocus.current?.blur();}};window.addEventListener('keydown',cancelPending,true);window.addEventListener('portfolio-scene',activate);return()=>{window.removeEventListener('portfolio-scene',activate);window.removeEventListener('keydown',cancelPending,true);cancelAnimationFrame(frame.current);};
  },[]);
  useEffect(()=>{
   if(!scene)return;const root=document.getElementById('root');const old=document.body.style.overflow;document.body.style.overflow='hidden';document.documentElement.dataset.secretScene=scene;root?.setAttribute('inert','');
@@ -37,7 +37,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
   window.addEventListener('keydown',block);
   return()=>{document.body.style.overflow=old;delete document.documentElement.dataset.secretScene;root?.removeAttribute('inert');window.removeEventListener('keydown',block);};
  },[scene]);
- const close=()=>{setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{const f=priorFocus.current;if(f?.isConnected&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.home .ball-canvas')?.focus({preventScroll:true});});};
+ const close=()=>{setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{const f=priorFocus.current;if(f?.isConnected&&f.getClientRects().length&&f.getBoundingClientRect().top>=0&&f.getBoundingClientRect().bottom<=innerHeight&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.home .ball-canvas')?.focus({preventScroll:true});});};
  if(!scene)return null;
  return createPortal(scene==='billiards'?<Billiards lang={lang} source={source} onClose={close}/>:<OracleSplit lang={lang} source={source} onClose={close}/>,document.body);
 }
@@ -51,7 +51,7 @@ export function VisitMemory({lang,view}:{lang:Lang;view:string}){
  if(!open||!prior||prior.route==='home'&&prior.scroll<80&&!url)return null;
  return <aside className="visit-memory" aria-label={zh?'前次造訪':'Previous visit'}><span>{zh?'前次工作階段':'previous session'} · {new Date(prior.at).toLocaleDateString(zh?'zh-TW':'en-GB')}</span><button onClick={restore}>[{zh?'返回':'restore'}]</button>{url&&<a href={url} target="_blank" rel="noopener noreferrer">git diff ↗</a>}<button onClick={()=>{if(confirm(zh?'清除本機造訪、閱讀及彩蛋記錄？':'Clear local visit, reading and discovery history?')){clearVisitMemory();setOpen(false);}}}>{zh?'清除記憶':'forget'}</button><button aria-label={zh?'關閉':'Dismiss'} onClick={()=>setOpen(false)}>[x]</button></aside>;
 }
-type Provenance={first?:{sha:string;date:string};last?:{sha:string;date:string};line?:number};
+type Provenance={first?:{sha:string;date:string};last?:{sha:string;date:string};line?:number;changes?:{field:string;before:unknown;after:unknown}[]};
 type Manifest={complete:boolean;records:Record<string,Provenance>};
 export function ProfileBlame({lang,view}:{lang:Lang;view:string}){
  const [enabled,setEnabled]=useState(false),[data,setData]=useState<Manifest|null>(null),[failed,setFailed]=useState(false);const route=useRef(view);route.current=view;
@@ -59,7 +59,7 @@ export function ProfileBlame({lang,view}:{lang:Lang;view:string}){
  useEffect(()=>{if(!enabled||data)return;setFailed(false);const c=new AbortController();fetch(import.meta.env.BASE_URL+'profile-provenance.json',{signal:c.signal}).then(r=>{if(!r.ok)throw Error('not available');return r.json();}).then((v:Manifest)=>setData(v)).catch(e=>{if(e.name!=='AbortError')setFailed(true);});return()=>c.abort();},[enabled,data]);
  useEffect(()=>{if(!enabled||view!=='home')return;const nodes=Array.from(document.querySelectorAll<HTMLElement>('[data-provenance]'));if(nodes.length&&data)discover('blame');const labels:HTMLElement[]=[];for(const el of nodes){const key=el.dataset.provenance??'',r=data?.records[key];const wrap=document.createElement('div');wrap.className='provenance-note';const first=document.createElement('span');first.textContent=r?.first?(data?.complete?'first ':'first known ')+r.first.date+' · '+r.first.sha.slice(0,7):lang==='zh'?'來源：公開履歷 JSON':'source: public profile JSON';wrap.append(first);
  if(r?.last){const last=document.createElement('a');last.textContent='last '+r.last.date+' · '+r.last.sha.slice(0,7)+' ↗';last.href='https://github.com/EricTung1007/portfolio/commit/'+r.last.sha;last.target='_blank';last.rel='noopener noreferrer';wrap.append(last);if(r.first&&r.first.sha!==r.last.sha){const diff=document.createElement('a');diff.textContent='diff ↗';diff.href='https://github.com/EricTung1007/portfolio/compare/'+r.first.sha+'...'+r.last.sha;diff.target='_blank';diff.rel='noopener noreferrer';wrap.append(diff);}}
- const src=document.createElement('a');src.textContent='git blame ↗';src.href='https://github.com/EricTung1007/portfolio/blame/'+__BUILD_COMMIT__+'/src/data/knowledge.json'+(r?.line?'#L'+r.line:'');src.target='_blank';src.rel='noopener noreferrer';wrap.append(src);el.append(wrap);labels.push(wrap);}
+ const src=document.createElement('a');src.textContent='git blame ↗';src.href='https://github.com/EricTung1007/portfolio/blame/'+__BUILD_COMMIT__+'/src/data/knowledge.json'+(r?.line?'#L'+r.line:'');src.target='_blank';src.rel='noopener noreferrer';wrap.append(src);if(r?.changes?.length){const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent=lang==='zh'?'此項紀錄的最近變更':'last changes to this record';details.append(summary);for(const change of r.changes){const pre=document.createElement('pre');pre.textContent=change.field+'\n- '+JSON.stringify(change.before,null,2)+'\n+ '+JSON.stringify(change.after,null,2);details.append(pre);}wrap.append(details);}el.append(wrap);labels.push(wrap);}
  return()=>labels.forEach(el=>el.remove());
  },[enabled,view,data,lang]);
  if(!enabled||view!=='home')return null;

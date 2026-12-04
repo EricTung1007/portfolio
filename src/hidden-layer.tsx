@@ -61,10 +61,10 @@ export function PrintSheet({lang}:{lang:Lang}){
 
 /* 11. End of an article: a checksum of its source text. */
 export function ArticleEnd({body,lang}:{body:string;lang:Lang}){
- const end=useRef<HTMLParagraphElement>(null);useEffect(()=>{if(!end.current)return;const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){discover('eof');observer.disconnect();}},{threshold:.8});observer.observe(end.current);return()=>observer.disconnect();},[]);
+ const [copied,setCopied]=useState(false);const end=useRef<HTMLParagraphElement>(null);useEffect(()=>{if(!end.current)return;const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){discover('eof');observer.disconnect();}},{threshold:.8});observer.observe(end.current);return()=>observer.disconnect();},[]);
  return <p ref={end} className="article-end" title={t(lang,'FNV-1a of this article’s source text','本文原始文字的 FNV-1a 校驗碼')}>
   <span aria-hidden="true">∎ EOF · fnv1a {fnv1a(body)} · {body.split('\n').length} {t(lang,'lines','行')}</span>
-  <span className="sr-only">{t(lang,'End of article.','文章結束。')}</span>
+  <span className="sr-only">{t(lang,'End of article.','文章結束。')}</span><button className="checksum-copy" type="button" onClick={async()=>{try{await navigator.clipboard.writeText(fnv1a(body));setCopied(true);}catch{setCopied(false);}}}>{copied?t(lang,'[copied]','[已複製]'):t(lang,'[copy checksum]','[複製校驗碼]')}</button>
  </p>;
 }
 

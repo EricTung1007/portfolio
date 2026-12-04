@@ -63,3 +63,7 @@
  .moon-glyph{transition:none}
  .preferences button:hover .moon-glyph{transform:none}
 }
+
+.checksum-copy{font:inherit;margin-left:8px;background:transparent;border:0;color:var(--accent)}
+.provenance-note details{flex-basis:100%;max-width:100%}.provenance-note pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media print{.visit-memory,.blame-banner,.secret-scene,.morse-readout{display:none!important}.print-sheet{width:100%;max-width:190mm}.print-row{break-inside:avoid} @page{size:A4;margin:12mm}}

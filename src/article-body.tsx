@@ -11,8 +11,11 @@ export const ArticleBody=memo(function ArticleBody({body,lang}:{body:string;lang
    const label=button.textContent;let timer=0,disposed=false;
    const copy=async()=>{try{await navigator.clipboard.writeText(code.textContent??'');if(disposed)return;button.textContent='[+]';button.dataset.copyState='success';button.setAttribute('aria-label',zh?'已複製程式碼':'Code copied');}catch{if(disposed)return;button.textContent='[!]';button.dataset.copyState='error';button.setAttribute('aria-label',zh?'複製失敗':'Copy failed');}clearTimeout(timer);timer=window.setTimeout(()=>{button.textContent=label;button.removeAttribute('data-copy-state');button.setAttribute('aria-label',zh?'複製程式碼':'Copy code');},1800);};
    // Keep the button outside the scrolling code surface; it stays under the pointer.
-   const shell=document.createElement('div');shell.className='code-shell';pre.before(shell);shell.append(pre,button);button.addEventListener('click',copy);
-   cleanups.push(()=>{disposed=true;clearTimeout(timer);button.removeEventListener('click',copy);shell.before(pre);shell.remove();});
+   const shell=document.createElement('div');shell.className='code-shell';pre.before(shell);shell.append(pre,button);
+   const count=(code.textContent??'').split('\n').length,info=document.createElement('span');info.className='code-info';info.textContent=(Array.from(code.classList).find(c=>c.startsWith('language-'))?.slice(9)||'text')+' · '+count+' '+(zh?'行':'lines');shell.prepend(info);
+   const numbers=document.createElement('div');numbers.className='code-lines';numbers.setAttribute('aria-hidden','true');numbers.textContent=Array.from({length:count},(_,i)=>i+1).join('\n');pre.prepend(numbers);
+   let expand:HTMLButtonElement|null=null;if(count>24){shell.dataset.collapsed='true';expand=document.createElement('button');expand.type='button';expand.className='code-expand';expand.textContent=zh?'展開程式碼':'expand code';expand.setAttribute('aria-expanded','false');expand.onclick=()=>{const collapsed=shell.dataset.collapsed==='true';shell.dataset.collapsed=String(!collapsed);expand!.setAttribute('aria-expanded',String(collapsed));expand!.textContent=collapsed?(zh?'收合程式碼':'collapse code'):(zh?'展開程式碼':'expand code');};shell.append(expand);}button.addEventListener('click',copy);
+   cleanups.push(()=>{disposed=true;clearTimeout(timer);button.removeEventListener('click',copy);numbers.remove();shell.before(pre);shell.remove();});
   }
   for(const wrap of node.querySelectorAll<HTMLElement>('.post-table-wrap')){
    const shell=wrap.parentElement;if(!shell)continue;

@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 type Agent='profile'|'eng'|'care'|'research';
-const completed=new Set<string>();
+const completed=new Set<string>();let suppressUntil=0;
+export function suppressBuildAnimation(){suppressUntil=performance.now()+1500;}
 const split=(text:string)=>typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text),s=>s.segment):Array.from(text);
 type Props={text:string;agent?:Agent;delay?:number;duration?:number;lang:'en'|'zh';replay?:number};
 /** Real text is always in the layout and accessible. Only the visual text is typed. */
@@ -29,7 +30,7 @@ export function BuildText({text,agent,delay=0,duration=680,lang,replay=0}:Props)
   };
   const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();start();}},{threshold:.12});
   const languageChanged=previousLanguage.current!==lang;previousLanguage.current=lang;
-  if(completed.has(key)||pref.matches||languageChanged||replay>0){settle();}else{observer.observe(node);}
+  if(completed.has(key)||pref.matches||languageChanged||replay>0||performance.now()<suppressUntil){settle();}else{observer.observe(node);}
   window.addEventListener('pointerdown',interrupt,{passive:true,capture:true});
   window.addEventListener('keydown',interrupt,{capture:true});
   pref.addEventListener('change',changed);

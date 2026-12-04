@@ -19,12 +19,13 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
    // On touch devices, close the terminal keyboard before measuring the game viewport.
    if(priorFocus.current?.matches('input,textarea,[contenteditable]'))priorFocus.current.blur();
    if(route.current!=='home')location.hash='#/portfolio';
-   let start=performance.now(),scrollStarted=false;
+   let start=performance.now(),scrollStarted=false,stable=0,lastRect='';
    const locate=(now:number)=>{
     const ball=document.querySelector<HTMLCanvasElement>('.home .hero-object .ball-canvas');
     if(!ball||route.current!=='home'){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else pending.current=null;return;}
-    if(!scrollStarted){scrollStarted=true;start=now;const b=ball.getBoundingClientRect();if(b.top<0||b.bottom>innerHeight){ball.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}}
-    const r=ball.getBoundingClientRect();if((r.top>=0&&r.bottom<=innerHeight)||now-start>800||matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if(!scrollStarted){scrollStarted=true;start=now;const b=ball.getBoundingClientRect(),cy=b.top+(Number(ball.dataset.ballCenterY)||b.height*.49),radius=Number(ball.dataset.ballDiameter)/2||b.height*.4;if(cy-radius<0||cy+radius>innerHeight){window.scrollTo({top:scrollY+cy-innerHeight/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}}
+    const r=ball.getBoundingClientRect(),cy=r.top+(Number(ball.dataset.ballCenterY)||r.height*.49),radius=Number(ball.dataset.ballDiameter)/2||r.height*.4,key=[r.left,r.top,r.width,r.height,window.visualViewport?.height].map(n=>Math.round(Number(n)||0)).join(',');if(key===lastRect)stable++;else stable=0;lastRect=key;
+    if((cy-radius>=0&&cy+radius<=innerHeight&&stable>=3&&ball.width>0&&Number(ball.dataset.ballDiameter)>0)||now-start>1100||matchMedia('(prefers-reduced-motion: reduce)').matches){
      running.current=true;pending.current=null;setSource(ball);setScene(mode);discover(mode);return;
     }frame.current=requestAnimationFrame(locate);
    };frame.current=requestAnimationFrame(locate);

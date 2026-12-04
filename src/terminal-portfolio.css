@@ -258,7 +258,7 @@ html[data-gravity]:not([data-gravity-header]) .site-header nav,html[data-gravity
 html[data-gravity]:not([data-gravity-header]) .site-header{background:transparent;border-color:transparent;pointer-events:none}
 html[data-gravity]:not([data-gravity-header]) .site-header::after{display:none}
 html[data-gravity]:not([data-gravity-header]) .brand{pointer-events:auto;position:relative;z-index:1}
-html[data-gravity] .cursor-trace{display:none}
+
 .site-header{transition:background-color .35s ease,border-color .35s ease}
 html[data-gravity][data-gravity-leave] .site-header{background:var(--paper);border-color:var(--line)}
 html[data-gravity=zero][data-gravity-leave] main .ball-stage{visibility:visible;animation:gravity-fade .5s ease both}
@@ -351,7 +351,7 @@ html[data-gravity] .gravity-world{overscroll-behavior:none}
 .gravity-text-line{font-variant-numeric:tabular-nums;box-decoration-break:clone}
 html[data-gravity] .visit-memory,html[data-gravity] .blame-banner{visibility:hidden;pointer-events:none}
 .gravity-rule{pointer-events:auto;cursor:grab}
-html[data-secret-scene] .cursor-trace{display:none}
+
 .footer-terminal .shell-prompt-name{max-width:55%;overflow:hidden;text-overflow:ellipsis}
 
 .model-metrics{font:11px/1.5 var(--mono);color:var(--sub);font-variant-numeric:tabular-nums;margin:4px 0}
@@ -365,3 +365,26 @@ html[data-secret-scene] .cursor-trace{display:none}
 .code-shell pre .code-lines{flex:none;text-align:right;color:var(--sub);opacity:.65;user-select:none;pointer-events:none;border-right:1px solid var(--line);padding-right:8px;font:inherit;white-space:pre}
 .code-shell[data-collapsed=true] pre{max-height:24em;overflow:auto}
 .code-expand{display:block;width:100%;border:0;border-top:1px solid var(--line);padding:6px;color:var(--accent);background:transparent;font:11px/1.4 var(--mono)}
+
+html[data-gravity],html[data-gravity] body{overscroll-behavior:none}
+.gravity-bar{gap:6px}
+.gravity-acts{gap:5px;align-items:center}
+.gravity-mode{max-width:100px;min-height:28px;padding:0 5px;background:var(--paper);color:var(--accent);border:1px solid var(--control);font:inherit}
+.gravity-orbit{animation:none;transition:opacity .45s ease;opacity:0;visibility:hidden}
+.gravity-orbit[data-active=true]{opacity:1;visibility:visible}
+.gravity-orbit[data-active=false],.gravity-orbit[data-active=false] *{pointer-events:none!important}
+html[data-gravity=zero] .gravity-piece[data-source=ball-canvas]{opacity:0;pointer-events:none}
+.gravity-piece[data-source=ball-canvas]{transition:opacity .45s ease}
+@media(pointer:coarse){.gravity-mode{min-height:44px}}
+@media(max-width:350px){.gravity-bar{padding-left:5px;padding-right:5px}.gravity-acts{gap:3px}.gravity-bar button{padding:0 4px}.gravity-mode{max-width:75px}}
+@media(prefers-reduced-motion:reduce){.gravity-orbit,.gravity-piece[data-source=ball-canvas]{transition:none}}
+
+.gravity-orbit[data-active=false]{transition:opacity .45s ease,visibility 0s .45s}
+.gravity-orbit[data-active=true]{transition:opacity .45s ease,visibility 0s}
+@media(prefers-reduced-motion:reduce){.gravity-orbit[data-active]{transition:none}}
+
+/* Trace stays behind every readable surface, including the physical pieces.
+   Secret scenes use their own canvas protection mask, never intercept input. */
+html[data-gravity] .cursor-trace{display:block;z-index:8}
+html[data-secret-scene] .cursor-trace{display:block;z-index:999}
+@media(prefers-reduced-motion:reduce){.cursor-trace{display:none!important}}

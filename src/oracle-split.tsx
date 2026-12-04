@@ -34,7 +34,7 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    const style=getComputedStyle(document.documentElement),ink=style.getPropertyValue('--ink').trim(),paper=style.getPropertyValue('--paper').trim(),accent=style.getPropertyValue('--accent').trim(),line=style.getPropertyValue('--line').trim();
    const targetLight=document.documentElement.dataset.theme==='dark'?1:0;light=reduced.matches?targetLight:light+(targetLight-light)*(1-Math.exp(-dt*10));if(Math.abs(light-targetLight)<.003)light=targetLight;
    const key=[w,h,dpr,ink,paper,accent,p,angle.current.x,angle.current.y,faceRef.current,light].join('|');if(key===paintKey)return;paintKey=key;
-   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle=paper;ctx.globalAlpha=closed.current?p:Math.min(1,amount.current*5);ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
+   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle=paper;ctx.globalAlpha=closed.current?p:Math.min(1,amount.current*5);if(closed.current||amount.current<.99)ctx.fillRect(0,0,w,h);ctx.globalAlpha=1;
    const radius=Math.min(w*.175,h*.32,135),cx=(sr?sr.left+sr.width/2-r.left:w/2)*(1-p)+w/2*p,cy=(sr?sr.top+sr.height*.49-r.top:h/2)*(1-p)+h*.48*p;
    const R=(sr?(Number(source?.dataset.ballDiameter)/2||Math.min(sr.width*.345,sr.height*.44)):radius)*(1-p)+radius*p,spread=Math.min(w*.31,R*2.05)*p,font=Math.max(7,Math.min(14,R/12)),cw=font*.61,ch=font;
    function glyph(g:string,x:number,y:number,col=ink,a=1,size=font){ctx!.font='600 '+size+'px "Geist Mono",monospace';ctx!.textAlign='center';ctx!.textBaseline='middle';ctx!.fillStyle=col;ctx!.globalAlpha=a;ctx!.fillText(g,x,y);}

@@ -8,6 +8,7 @@ export class GravitySimulation{
  private rigid=new Map<Body,RigidBody>();
  private grab:Constraint|null=null;
  private grabbed:RigidBody|null=null;
+ wake(){for(const body of this.rigid.values())Matter.Sleeping.set(body,false);}
  constructor(readonly bodies:Body[],readonly width:number,readonly height:number,readonly ceiling=0){
   const options={isStatic:true,friction:.72,frictionStatic:.9,restitution:.12};
   const thickness=128;

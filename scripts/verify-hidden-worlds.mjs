@@ -41,5 +41,25 @@ try{
  assert.equal(shellCommand('cd .eggs','en').cwd,'~/.eggs');assert.match(shellCommand('ls','en',false,0,new Date(),'~/.eggs').text,/\[locked\]/);assert.match(shellCommand('cat 21','en',false,0,new Date(),'~/.eggs').text,/SPOILER WARNING/);assert.equal(shellCommand('sbar','en').action,'sbar');
  const projectFiles=shellCommand('ls projects','en').text.split('\n');assert.ok(projectFiles.length>=1&&projectFiles[0].endsWith('.json'));assert.match(shellCommand('cat projects/'+projectFiles[0],'en').text,/"title"/);assert.match(shellCommand('cat '+projectFiles[0],'en',false,0,new Date(),'~/projects').text,/"title"/);assert.equal(shellCommand('wc -l projects','en').text,String(projectFiles.length));assert.match(shellCommand('cat ../.sig','en',false,0,new Date(),'~/projects').text,/FNV-1a/);assert.match(shellCommand('moon','en').text,/%/);
  const {renderMarkdown}=await build('src/markdown.ts');const md=renderMarkdown('~~~'.replace(/~/g,'`')+'ts\nconst x = "<script>";\n'+'~~~'.replace(/~/g,'`')+'\n\n| A | B |\n| --- | --- |\n| x | y |');assert.match(md,/class="language-ts"/);assert.match(md,/&lt;script&gt;/);assert.match(md,/<th scope="col">A<\/th>/);assert.doesNotMatch(md,/<script>/);
+ const {zoomFocus,FOCUS_POINT}=await build('src/billiards-transition.ts');
+ for(const [w,h] of [[390,600],[1440,1000],[844,390]]){
+  const home={x:w*.7,y:h*.25,radius:70},table={x:w*.4,y:h*.6,radius:5};
+  const first=zoomFocus(0,home,table,w,h),peak=zoomFocus(FOCUS_POINT,home,table,w,h),last=zoomFocus(1,home,table,w,h);
+  assert.deepEqual(first.focus,home);assert.ok(Math.abs(last.focus.radius-table.radius)<1e-7);assert.ok(Math.abs(last.focus.x-table.x)<1e-7);assert.ok(Math.abs(last.focus.y-table.y)<1e-7);
+  assert.equal(peak.focus.x,w/2);assert.equal(peak.focus.y,h/2);assert.ok(peak.focus.radius>home.radius*1.4);
+  assert.ok(zoomFocus(.2,home,table,w,h).focus.radius>home.radius);assert.ok(zoomFocus(.8,home,table,w,h).focus.radius>table.radius);
+  assert.equal(first.tableReveal,0);assert.equal(last.tableReveal,1);assert.equal(first.heroAlpha,1);assert.equal(last.heroAlpha,0);
+ }
+ const {approachGravity,acceleration}=await build('src/gravity-mode.ts');
+ let g=0;g=approachGravity(g,acceleration.moon,1/120);assert.ok(g>0&&g<260);
+ for(let i=0;i<240;i++)g=approachGravity(g,260,1/120);assert.equal(g,260);
+ g=approachGravity(g,-1500,1/120);assert.ok(g<260&&g>-1500);
+ for(let i=0;i<240;i++)g=approachGravity(g,-1500,1/120);assert.equal(g,-1500);
+ assert.equal(approachGravity(-1500,0,1/120,true),0);
+ const {moveTrace}=await build('src/trace-motion.ts');
+ const glyph={x:30,y:40,vx:0,vy:0};moveTrace(glyph,.05,0,1500,200,500,0);assert.ok(glyph.y>40&&glyph.vy>0);const oldV=glyph.vy;moveTrace(glyph,.05,0,0,200,500,0);assert.equal(glyph.vy,oldV);moveTrace(glyph,.05,0,-1500,200,500,0);assert.equal(glyph.vy,0);
+ const edge={x:20,y:499,vx:0,vy:200};moveTrace(edge,.05,0,1500,200,500,0);assert.equal(edge.y,500);assert.ok(edge.vy<0);
+ console.log('PASS trail gravity direction and momentum');
+ console.log('PASS reversible zoom focus, full-screen peak and continuous gravity acceleration');
  console.log('PASS billiards rules, bounded physics, spoiler gating, local memory and virtual shell');
 }finally{rmSync(dir,{recursive:true,force:true});}

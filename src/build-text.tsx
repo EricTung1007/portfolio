@@ -16,11 +16,11 @@ export function BuildText({text,agent,delay=0,duration=680,lang,replay=0}:Props)
  useEffect(()=>{
   const node=root.current;if(!node)return;
   const pref=matchMedia('(prefers-reduced-motion: reduce)');
-  let frame=0,started=false,finished=false,visible=false,elapsed=0,last=0,shown=-1;
+  let frame=0,started=false,finished=false,elapsed=0,last=0,shown=-1;
   const visibleNow=()=>{const r=node.getBoundingClientRect(),header=document.querySelector('.site-header')?.getBoundingClientRect().bottom??0;
    return !document.hidden&&!document.documentElement.dataset.gravity&&!document.documentElement.dataset.secretScene&&r.bottom>Math.max(0,header)&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;};
   const settle=()=>{if(finished)return;finished=true;cancelAnimationFrame(frame);frame=0;observer.disconnect();completed.add(key);setCount(chars.length);setRunning(false);};
-  const interrupt=()=>settle();
+  const interrupt=(event:Event)=>{if(!started||!visibleNow())return;if(event instanceof PointerEvent&&event.pointerType==='touch')return;if(event instanceof KeyboardEvent&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key))return;settle();};
   const changed=()=>{if(pref.matches)settle();};
   const pause=()=>{cancelAnimationFrame(frame);frame=0;last=0;setRunning(false);};
   const tick=(now:number)=>{
@@ -30,16 +30,17 @@ export function BuildText({text,agent,delay=0,duration=680,lang,replay=0}:Props)
    if(elapsed>=delay){setRunning(true);const progress=Math.min(1,(elapsed-delay)/duration)*total;let n=0;while(n<thresholds.length&&thresholds[n]<=progress)n++;if(n!==shown){shown=n;setCount(n);}if(n>=chars.length){settle();return;}}
    frame=requestAnimationFrame(tick);
   };
-  const sync=()=>{if(finished)return;const next=visibleNow();if(!next){visible=false;pause();return;}visible=true;if(!started){if(completed.has(key)||pref.matches){settle();return;}started=true;setCount(0);}if(!frame){last=0;frame=requestAnimationFrame(tick);}};
+  const sync=()=>{if(finished)return;const next=visibleNow();if(!next){pause();return;}if(!started){if(completed.has(key)||pref.matches){settle();return;}started=true;setCount(0);}if(!frame){last=0;frame=requestAnimationFrame(tick);}};
   const observer=new IntersectionObserver(()=>sync(),{threshold:[0,.12,1]});
+  const sceneObserver=new MutationObserver(()=>sync());sceneObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});
   const languageChanged=previousLanguage.current!==lang;previousLanguage.current=lang;
   if(completed.has(key)||pref.matches||languageChanged||replay>0||performance.now()<suppressUntil){settle();}else{observer.observe(node);}
-  const viewport=()=>{if(started||visible)sync();};
+  const viewport=()=>sync();
   window.addEventListener('scroll',viewport,{passive:true,capture:true});window.addEventListener('resize',viewport,{passive:true});document.addEventListener('visibilitychange',viewport);
   window.addEventListener('pointerdown',interrupt,{passive:true,capture:true});
   window.addEventListener('keydown',interrupt,{capture:true});
   pref.addEventListener('change',changed);
-  return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('scroll',viewport,true);window.removeEventListener('resize',viewport);document.removeEventListener('visibilitychange',viewport);window.removeEventListener('pointerdown',interrupt,true);window.removeEventListener('keydown',interrupt,true);pref.removeEventListener('change',changed);};
+  return()=>{cancelAnimationFrame(frame);observer.disconnect();sceneObserver.disconnect();window.removeEventListener('scroll',viewport,true);window.removeEventListener('resize',viewport);document.removeEventListener('visibilitychange',viewport);window.removeEventListener('pointerdown',interrupt,true);window.removeEventListener('keydown',interrupt,true);pref.removeEventListener('change',changed);};
  },[key,delay,duration]);
  const complete=count>=chars.length;
  useLayoutEffect(()=>{

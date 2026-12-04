@@ -62,18 +62,18 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
 
 /** Only the profession changes. Keep the sentence and its width stable. */
 function AmbiguousRole(){
- const [phase,setPhase]=useState<'engineer'|'nurse'>('engineer'),[active,setActive]=useState(false);
+ const [phase,setPhase]=useState<'engineer'|'nurse'>('engineer'),[reducedMotion,setReducedMotion]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
  const root=useRef<HTMLSpanElement>(null);
  useEffect(()=>{
   const node=root.current;if(!node)return;const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let visible=false,timer=0,step=0;
   // Uneven, restrained substitutions evoke a terminal unable to settle on a label.
   const durations=[1650,240,1100,280,1900,410,1250];
-  const stop=()=>{clearTimeout(timer);setActive(false);};
-  const start=()=>{stop();if(!visible||document.hidden||reduced.matches)return;setActive(true);const next=()=>{setPhase(p=>p==='engineer'?'nurse':'engineer');timer=window.setTimeout(next,durations[++step%durations.length]);};timer=window.setTimeout(next,durations[step%durations.length]);};
+  const stop=()=>clearTimeout(timer);
+  const start=()=>{stop();setReducedMotion(reduced.matches);if(!visible||document.hidden||reduced.matches)return;const next=()=>{setPhase(p=>p==='engineer'?'nurse':'engineer');timer=window.setTimeout(next,durations[++step%durations.length]);};timer=window.setTimeout(next,durations[step%durations.length]);};
   const observer=new IntersectionObserver(entries=>{visible=entries.some(e=>e.isIntersecting);start();},{threshold:.5});observer.observe(node);
   reduced.addEventListener('change',start);document.addEventListener('visibilitychange',start);
   return()=>{clearTimeout(timer);observer.disconnect();reduced.removeEventListener('change',start);document.removeEventListener('visibilitychange',start);};
  },[]);
- return <span ref={root} className="ambiguous-role" aria-label="Ceci n’est ni un ingénieur ni un infirmier"><span aria-hidden="true">Ceci n’est pas {active?<span className="role-word"><span className="role-reserve">un ingénieur</span><span className="role-ink">{phase==='engineer'?'un ingénieur':'un infirmier'}</span></span>:<span className="role-static">un ingénieur / un infirmier</span>}</span></span>;
+ return <span ref={root} className="ambiguous-role" aria-label="Ceci n’est ni un ingénieur ni un infirmier"><span aria-hidden="true">Ceci n’est pas {!reducedMotion?<span className="role-word"><span className="role-reserve" aria-hidden="true">un ingénieur</span><span className="role-ink">{phase==='engineer'?'un ingénieur':'un infirmier'}</span></span>:<span className="role-static">un ingénieur / un infirmier</span>}</span></span>;
 }

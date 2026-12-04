@@ -8,6 +8,20 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
  try{
   const page=await browser.newPage({viewport:{width:390,height:600},isMobile:true,hasTouch:true,deviceScaleFactor:3,reducedMotion:'no-preference'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const scrollPage=await browser.newPage({viewport:{width:1000,height:580},reducedMotion:'no-preference'});
+  try{
+   await scrollPage.goto(base);await scrollPage.locator('.portrait').waitFor();
+   const target=scrollPage.locator('#projects .record h3 .build-text').first();
+   await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-180,behavior:'instant'}));
+   await scrollPage.waitForFunction(()=>{const e=document.querySelector('#projects .record h3 .build-text');return e?.dataset.buildPhase==='typing'&&!!e.querySelector('.build-typed')?.textContent;});
+   const aligned=await target.evaluate(el=>{const marker=el.querySelector('.build-cursor'),typed=el.querySelector('.build-typed'),range=document.createRange();range.selectNodeContents(typed);const rs=range.getClientRects(),last=rs[rs.length-1],r=el.getBoundingClientRect();return Math.abs(parseFloat(marker.style.left)-(last.right-r.left))<2&&Math.abs(parseFloat(marker.style.top)-(last.top-r.top))<2;});assert(aligned,'builder cursor at real text insertion point');
+   await scrollPage.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+   await scrollPage.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='waiting');
+   const partial=await target.locator('.build-typed').textContent();assert(partial&&partial.length>0);await scrollPage.waitForTimeout(750);assert.equal(await target.locator('.build-typed').textContent(),partial,'offscreen typing pauses');assert.equal(await target.locator('.build-cursor').count(),0);
+   await target.evaluate(el=>window.scrollTo({top:scrollY+el.getBoundingClientRect().top-180,behavior:'instant'}));
+   await scrollPage.waitForFunction(()=>document.querySelector('#projects .record h3 .build-text')?.dataset.buildPhase==='done');
+   assert.equal(await target.locator('.build-cursor').count(),0,'completed builder cursor disappears');
+  }finally{await scrollPage.close();}
   await page.goto(base);await page.locator('.portrait').waitFor();
   const avatar=page.locator('.portrait'),wrap=page.locator('.portrait-wrap');
   await avatar.evaluate(img=>img.decode());const original=await avatar.boundingBox();const src=await avatar.getAttribute('src');

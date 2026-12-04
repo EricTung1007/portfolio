@@ -24,7 +24,7 @@ try{
  assert(await canvas.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v!==0)));
  assert.equal(await page.locator('.agent-workspace,.merge-slot,.decision-controls').count(),0,'retired interaction removed');
  assert(await page.locator('.portrait').evaluate(el=>el.clientWidth>=110),'larger portrait');
- assert.equal(await page.locator('.name-block .caret').evaluate(el=>getComputedStyle(el).animationName),'terminal-caret');
+ assert.equal(await page.locator('.name-block .caret').count(),0,'no idle identity caret');
  assert(await page.locator('.hero-links a').first().isVisible(),'real action available during build');
  await page.mouse.move(32,300);await page.mouse.move(200,340,{steps:12});
  await page.waitForFunction(()=>Number(document.querySelector('.cursor-trace')?.dataset.cells)>10&&Number(document.querySelector('.cursor-trace')?.dataset.rings)>0);

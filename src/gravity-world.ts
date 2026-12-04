@@ -117,7 +117,7 @@ export function startGravity(mode:GravityMode,reset:()=>void):GravitySession{
    const shown=screenY+p.h/2+extent>=-12&&screenY+p.h/2-extent<=h+12;
    const transform=shown?'translate3d('+p.x.toFixed(2)+'px,'+screenY.toFixed(2)+'px,0) rotate('+angle.toFixed(5)+'rad)':'hidden';if(shown)visible++;if(rendered.get(p)!==transform){rendered.set(p,transform);p.el.style.visibility=shown?'visible':'hidden';if(shown)p.el.style.transform=transform;p.el.dataset.angle=angle.toFixed(4);}if(Math.abs(Math.sin(angle))>.045)rotated++;
   }
-  layer.dataset.rotated=String(rotated);layer.dataset.visiblePieces=String(visible);layer.dataset.camera=camera.toFixed(1);layer.dataset.gravityY=gy.toFixed(2);layer.dataset.gravityX=gx.toFixed(2);layer.dataset.mode=mode;
+  layer.dataset.rotated=String(rotated);layer.dataset.visiblePieces=String(visible);layer.dataset.camera=camera.toFixed(1);layer.dataset.gravityY=gy.toFixed(2);layer.dataset.gravityX=gx.toFixed(2);layer.dataset.mode=mode;layer.dataset.floor=String(floor);layer.dataset.ceiling=String(ceiling);
  };
  if(reduced&&g){camera=targetCamera=g>0?maxCamera:0;const steps=Math.min(1200,Math.ceil((Math.sqrt(2*worldH/Math.abs(g))+2.5)*120));for(let i=0;i<steps;i++)sim.step(1/120,g);}
  draw();

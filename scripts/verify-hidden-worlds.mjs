@@ -56,6 +56,10 @@ try{
  g=approachGravity(g,-1500,1/120);assert.ok(g<260&&g>-1500);
  for(let i=0;i<240;i++)g=approachGravity(g,-1500,1/120);assert.equal(g,-1500);
  assert.equal(approachGravity(-1500,0,1/120,true),0);
+ const {moveTrace}=await build('src/trace-motion.ts');
+ const glyph={x:30,y:40,vx:0,vy:0};moveTrace(glyph,.05,0,1500,200,500,0);assert.ok(glyph.y>40&&glyph.vy>0);const oldV=glyph.vy;moveTrace(glyph,.05,0,0,200,500,0);assert.equal(glyph.vy,oldV);moveTrace(glyph,.05,0,-1500,200,500,0);assert.equal(glyph.vy,0);
+ const edge={x:20,y:499,vx:0,vy:200};moveTrace(edge,.05,0,1500,200,500,0);assert.equal(edge.y,500);assert.ok(edge.vy<0);
+ console.log('PASS trail gravity direction and momentum');
  console.log('PASS reversible zoom focus, full-screen peak and continuous gravity acceleration');
  console.log('PASS billiards rules, bounded physics, spoiler gating, local memory and virtual shell');
 }finally{rmSync(dir,{recursive:true,force:true});}

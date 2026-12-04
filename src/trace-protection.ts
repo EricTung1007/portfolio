@@ -28,6 +28,7 @@ export function protectedRects(includeBall=true,returning=false){
   if((x||y)&&el instanceof HTMLElement){const b=el.getBoundingClientRect(),left=b.left+el.clientLeft,top=b.top+el.clientTop;
    const l=x?Math.max(box.left,left):box.left,t=y?Math.max(box.top,top):box.top,r=x?Math.min(box.right,left+el.clientWidth):box.right,d=y?Math.min(box.bottom,top+el.clientHeight):box.bottom;
    box=new DOMRect(l,t,Math.max(0,r-l),Math.max(0,d-t));}
+  if(el instanceof HTMLElement&&el.dataset.routeCut){const [right,bottom]=el.dataset.routeCut.split(',').map(Number),r=el.getBoundingClientRect();const l=Math.max(box.left,r.left),t=Math.max(box.top,r.top),z=Math.min(box.right,r.right-right),d=Math.min(box.bottom,r.bottom-bottom);box=new DOMRect(l,t,Math.max(0,z-l),Math.max(0,d-t));}
   clipCache.set(el,box);return box;
  };
  const clipped=(r:DOMRect,el:Element)=>{const b=clipping(el),l=Math.max(r.left,b.left),t=Math.max(r.top,b.top),right=Math.min(r.right,b.right),bottom=Math.min(r.bottom,b.bottom);return new DOMRect(l,t,Math.max(0,right-l),Math.max(0,bottom-t));};

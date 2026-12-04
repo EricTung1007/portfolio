@@ -17,6 +17,7 @@ import type {GravityMode,GravitySession} from './gravity-world.js';
 import {requestTiltPermission} from './gravity-sensor.js';
 import type {BallStream} from './eight-ball.js';
 import {PersistentBall} from './persistent-ball.js';
+import {assembleRoute} from './route-assembly.js';
 import {GLYPH_LIMIT} from './ball-behavior.js';
 import {HiddenLayer,FooterDetails,MoonGlyph,moonTitle,PrintSheet,ArticleEnd,NotFound,zoneNote,dateNote} from './hidden-layer.js';
 import './terminal-portfolio.css';
@@ -89,6 +90,7 @@ export default function App(){
  const [aiDraft,setAIDraft]=useState(''),[aiHost,setAIHost]=useState<HTMLDivElement|null>(null),[aiMessages,setAIMessages]=useState<TerminalMessage[]>([]);
  const terminalBridge=useRef<TerminalAIBridge|null>(null),footerRef=useRef<HTMLElement>(null);
  const promptFrom=useRef<DOMRect|null>(null),promptAnimation=useRef<Animation|null>(null);
+ const routeCancel=useRef<(()=>void)|null>(null),routeTicket=useRef(0),routeReveal=useRef(false);
  const [aiState,setAIState]=useState<AIState>('idle'),[aiProgress,setAIProgress]=useState(0),[aiStream,setAIStream]=useState<BallStream>({glyphs:[],chunks:0,characters:0});
  const beginAI=useCallback(()=>setAIStream({glyphs:[],chunks:0,characters:0}),[]);
  const streamAI=useCallback((text:string)=>setAIStream(old=>{const added=Array.from(text).filter(c=>!/\s/u.test(c));return {chunks:old.chunks+1,characters:old.characters+added.length,glyphs:[...old.glyphs,...added].slice(-GLYPH_LIMIT)};}),[]);
@@ -111,11 +113,34 @@ export default function App(){
  },[]);
  useEffect(()=>{
   const previous=history.scrollRestoration;history.scrollRestoration='manual';
-  const go=()=>{const from=routeRef.current,to=getView();if(from===to)return;if((from==='chat'||to==='chat')&&!document.documentElement.dataset.gravity){promptFrom.current=footerRef.current?.querySelector('.shared-prompt-row')?.getBoundingClientRect()??null;promptAnimation.current?.cancel();promptAnimation.current=null;const row=footerRef.current?.querySelector<HTMLElement>('.shared-prompt-row');if(row)delete row.dataset.transitioning;}if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));if(from==='weekly')weeklyScroll.current=scrollY;if(from==='home')homeScroll.current=scrollY;restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;routeRef.current=to;setView(to);};
-  window.addEventListener('hashchange',go);return()=>{window.removeEventListener('hashchange',go);history.scrollRestoration=previous;};
+  const root=document.documentElement,main=()=>document.querySelector<HTMLElement>('main:not([hidden] main)');
+  const go=()=>{
+   const from=routeRef.current,to=getView(),ticket=++routeTicket.current;
+   routeCancel.current?.();routeCancel.current=null;
+   const el=main(),animate=!!el&&!root.dataset.gravity&&!root.dataset.secretScene&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+   if(from===to)return;
+   if(to==='chat')void import('./components/ChatPanel.js').catch(()=>{});
+   const commit=()=>{
+    if(ticket!==routeTicket.current||getView()!==to)return;
+    routeReveal.current=animate;
+    if((from==='chat'||to==='chat')&&!root.dataset.gravity){
+     promptFrom.current=footerRef.current?.querySelector('.shared-prompt-row')?.getBoundingClientRect()??null;promptAnimation.current?.cancel();promptAnimation.current=null;
+     const row=footerRef.current?.querySelector<HTMLElement>('.shared-prompt-row');if(row)delete row.dataset.transitioning;
+    }
+    if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));
+    if(from==='weekly')weeklyScroll.current=scrollY;if(from==='home')homeScroll.current=scrollY;
+    restoreScroll.current=to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;
+    routeRef.current=to;setView(to);
+   };
+   if(!animate||!el){commit();return;}
+   routeCancel.current=assembleRoute(el,'out',commit);
+  };
+  window.addEventListener('hashchange',go);return()=>{window.removeEventListener('hashchange',go);routeTicket.current++;routeCancel.current?.();history.scrollRestoration=previous;};
  },[]);
  useLayoutEffect(()=>{
   window.scrollTo({top:restoreScroll.current,behavior:'instant'});restoreScroll.current=0;
+  routeCancel.current?.();routeCancel.current=null;
+  if(routeReveal.current){routeReveal.current=false;const nextMain=document.querySelector<HTMLElement>('main:not([hidden] main)');if(nextMain)routeCancel.current=assembleRoute(nextMain,'in',()=>{routeCancel.current=null;});}
   const previous=promptFrom.current;promptFrom.current=null;
   const row=footerRef.current?.querySelector<HTMLElement>('.shared-prompt-row');
   if(!previous||!row||matchMedia('(prefers-reduced-motion: reduce)').matches)return;

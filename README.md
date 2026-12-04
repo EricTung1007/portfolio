@@ -77,3 +77,5 @@ Use `PORTFOLIO_ARCHIVE_REQUIRED=1 npm run build:archive` before the full smoke t
 ## Contribute
 
 Read the active design principles in `HANDOFF.md`, preserve ordinary portfolio navigation, and treat transitions as continuity of real objects and states. Prefer small changes with tests over a new framework. Preserve the ASCII character surface, the single real terminal caret, and the original document geometry. Update `FEATURES.md` and `HANDOFF.md` when you change a feature. Old design specs and unmounted experiments are historical references, not the current requirements.
+
+Ordinary route changes retract and assemble real terminal blocks in layout order, without page opacity fades or duplicate snapshots. The shared ball and terminal input stay mounted.

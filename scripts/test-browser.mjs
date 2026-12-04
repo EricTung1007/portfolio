@@ -73,8 +73,9 @@ try{
  await right.click();
  await page.getByRole('button',{name:'Rotate left',exact:true}).first().click();
  await page.waitForFunction(()=>document.querySelector('.ball-canvas')?.dataset.frontPhase==='aligned');
+ await page.evaluate(()=>{window.routeFrames=[];window.routeBall=document.querySelector('.persistent-ball canvas');window.routeInput=document.querySelector('.hidden-shell input');window.addEventListener('portfolio-route-frame',()=>{const d=document.documentElement.dataset.routeTransition,cut=document.querySelector('[data-route-cut]');if(d&&cut)window.routeFrames.push({d,clip:cut.style.clipPath,opacity:Number(getComputedStyle(cut).opacity)});});});
  await page.getByRole('link',{name:'local AI',exact:true}).click();
- await page.locator('.ai-page').waitFor();
+ await page.locator('.ai-page').waitFor();await page.waitForFunction(()=>!document.documentElement.dataset.routeTransition);assert(await page.evaluate(()=>window.routeFrames.some(f=>f.d==='out')&&window.routeFrames.some(f=>f.d==='in')&&window.routeFrames.every(f=>f.opacity===1)&&window.routeBall===document.querySelector('.persistent-ball canvas')&&window.routeInput===document.querySelector('.hidden-shell input')),'route blocks assemble with no opacity fade and retain shared objects');
  await page.waitForFunction(()=>document.activeElement===document.querySelector('.site-footer .hidden-shell input'));assert(await page.locator('.ai-guide').isVisible());assert(await page.locator('.local-ai-suggestions button').first().isVisible());
  assert.equal(await page.locator('.ai-heading .muted,.ai-heading .prompt').count(),0);
  await page.getByRole('button',{name:'[ball]',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.persistent-ball')?.dataset.background==='false');

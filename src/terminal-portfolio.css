@@ -651,3 +651,8 @@ html:not([data-gravity]) .site-footer[data-session=ai]:has(.shared-prompt-row[da
 .ai-terminal .chat-toolbar{position:relative;z-index:1;flex-shrink:0}
 .site-footer[data-session=ai] .footer-terminal[data-focused=true] .shared-prompt-row{box-shadow:0 -1px 0 var(--accent)}
 @media(max-width:600px){.ai-terminal .ai-guide{padding-top:8px}.ai-terminal .local-ai-suggestions{gap:5px}.ai-terminal .local-ai-suggestions button{min-height:32px}.ai-terminal .ai-guide-model button{min-height:32px}}
+
+/* Route assembly replaces the old independent information fade. Text is
+   exposed at its actual coordinates; its clipping geometry protects the ball. */
+.home .intro-copy,.ai-chat .chat-scroll>.ai-heading,.ai-chat .chat-scroll>.terminal-notices{animation:none}
+@media print{[data-route-cut]{clip-path:none!important}}

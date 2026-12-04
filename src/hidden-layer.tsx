@@ -95,12 +95,12 @@ export function FooterDetails({lang}:{lang:Lang}){
   if(!open){discover('build');
    const nav=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
    const res=performance.getEntriesByType('resource') as PerformanceResourceTiming[];
-   const bytes=res.reduce((s,r)=>s+(r.transferSize||r.encodedBodySize||0),0)+(nav?.transferSize||nav?.encodedBodySize||0);
+   const bytes=res.reduce((s,r)=>s+r.transferSize,0)+(nav?.transferSize??0),decoded=res.reduce((s,r)=>s+r.decodedBodySize,0)+(nav?.decodedBodySize??0);
    const m=moonPhase(now);
    setInfo([
     'commit  '+__BUILD_COMMIT__,
     'built   '+__BUILD_TIME__,
-    'page    '+(res.length+1)+' '+t(lang,'requests','個請求')+' · '+(bytes/1024).toFixed(0)+' kB'+(nav?' · '+Math.round(nav.loadEventEnd||nav.domContentLoadedEventEnd)+' ms':''),
+    'page    '+(res.length+1)+' '+t(lang,'requests','個請求')+' · '+(bytes/1024).toFixed(0)+' kB transfer · '+(decoded/1024).toFixed(0)+' kB decoded'+(nav?' · '+Math.round(nav.loadEventEnd||nav.domContentLoadedEventEnd)+' ms':''),
     'moon    '+Math.round(m.illumination*100)+'% '+MOON_NAMES[lang][m.index],
    ].join('\n'));
   }
@@ -176,14 +176,14 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
     const q=(canvas.dataset.q||'0,0,0,1').split(',').map(Number),theta=2*Math.acos(Math.min(1,Math.abs(q[3])))*180/Math.PI;
     if(prev&&now>prevAt){const dot=Math.min(1,Math.abs(q.reduce((s,v,i)=>s+v*prev![i],0)));const w=2*Math.acos(dot)/((now-prevAt)/1000);omega=omega*.6+w*.4;prev=q;prevAt=now;}else if(!prev){prev=q;prevAt=now;}
     const r=canvas.getBoundingClientRect();out.style.left=Math.max(8,r.left+8)+'px';out.style.top=Math.max(8,r.bottom-48)+'px';
-    out.textContent='θ '+theta.toFixed(1)+'°  ω '+(omega<.005?0:omega).toFixed(3)+' rad/s\nglow '+(canvas.dataset.contactGlow||'0')+'  frames '+(canvas.dataset.paintCount||'0');
+    out.textContent='θ '+theta.toFixed(1)+'°  ω '+(omega<.005?0:omega).toFixed(3)+' rad/s\nq '+q.map(v=>v.toFixed(3)).join(' ')+'\nspin '+Number(canvas.dataset.spinSpeed??0).toFixed(3)+' · axial '+Number(canvas.dataset.axialSpin??0).toFixed(3)+'\nglow '+(canvas.dataset.contactGlow||'0')+'  frames '+(canvas.dataset.paintCount||'0');
     frame=requestAnimationFrame(tick);
    };
    frame=requestAnimationFrame(tick);
    probe={stop:()=>{cancelAnimationFrame(frame);out.remove();}};
   };
   const keydown=(e:KeyboardEvent)=>{
-   if(e.isComposing||e.metaKey||e.ctrlKey||e.altKey||typing(e.target)||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)return;
+   if(document.querySelector('.hl-dialog')||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||typing(e.target)||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)return;
    const now=performance.now(),k=e.key;
    if(k==='d'&&hoverBall&&!e.repeat&&!probe){startProbe(hoverBall);return;}
    if(e.repeat)return;
@@ -200,7 +200,10 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
     scrollTo({top:scrollY+target.getBoundingClientRect().top-88,behavior:reduced()?'auto':'smooth'});
    }
   };
-  const keyup=(e:KeyboardEvent)=>{if(e.key==='d')stopProbe();};
+  const openSbar=()=>{discover('handover');setSbar(true);};
+  const openInstrument=()=>{const c=document.querySelector<HTMLCanvasElement>('main:not([hidden]) .ball-canvas');if(probe){stopProbe();return;}if(c&&c.getClientRects().length){c.scrollIntoView({block:'center',behavior:'instant'});startProbe(c);}};
+  addEventListener('portfolio-sbar',openSbar);addEventListener('portfolio-instrument',openInstrument);
+  const keyup=(e:KeyboardEvent)=>{if(e.key==='d'||e.key==='Escape')stopProbe();};
   const over=(e:Event)=>{const c=(e.target as Element|null)?.closest?.('canvas.ball-canvas');if(c)hoverBall=c as HTMLCanvasElement;};
   const out=(e:Event)=>{const c=(e.target as Element|null)?.closest?.('canvas.ball-canvas');if(c&&c===hoverBall){hoverBall=null;stopProbe();}};
   const click=(e:MouseEvent)=>{
@@ -212,7 +215,7 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
   document.addEventListener('pointerover',over);document.addEventListener('pointerout',out);
   document.addEventListener('focusin',over);document.addEventListener('focusout',out);document.addEventListener('click',click);
   return()=>{
-   stopProbe();removeEventListener('keydown',keydown);removeEventListener('keyup',keyup);removeEventListener('blur',stopProbe);
+   stopProbe();removeEventListener('portfolio-sbar',openSbar);removeEventListener('portfolio-instrument',openInstrument);removeEventListener('keydown',keydown);removeEventListener('keyup',keyup);removeEventListener('blur',stopProbe);
    document.removeEventListener('pointerover',over);document.removeEventListener('pointerout',out);
    document.removeEventListener('focusin',over);document.removeEventListener('focusout',out);document.removeEventListener('click',click);
   };

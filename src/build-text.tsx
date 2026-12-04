@@ -8,7 +8,7 @@ export function BuildText({text,agent,delay=0,duration=680,lang,replay=0}:Props)
  const root=useRef<HTMLSpanElement>(null),typed=useRef<HTMLSpanElement>(null),cursor=useRef<HTMLSpanElement>(null);
  const key=lang+':'+text+(replay?'#'+replay:'');
  const chars=split(text),previousLanguage=useRef(lang);
- const weights=chars.map(c=>/[.!?。！？；;:：]/u.test(c)?2.25:/\s/u.test(c)?1.3:1);
+ const weights=chars.map((c,i)=>/[.!?。！？；;:：]/u.test(c)?(agent==='care'?3:agent==='research'?2.7:2.05):/\s/u.test(c)?(agent==='eng'?1.65:1.25):agent==='eng'&&/[\/._0-9]/.test(c)?.7:agent==='research'&&i%9===0?1.35:1);
  let total=0;const thresholds=weights.map(w=>(total+=w));
  const [count,setCount]=useState(chars.length);
  const [running,setRunning]=useState(false);
@@ -29,7 +29,7 @@ export function BuildText({text,agent,delay=0,duration=680,lang,replay=0}:Props)
   };
   const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();start();}},{threshold:.12});
   const languageChanged=previousLanguage.current!==lang;previousLanguage.current=lang;
-  if(completed.has(key)||pref.matches||languageChanged){settle();}else{observer.observe(node);}
+  if(completed.has(key)||pref.matches||languageChanged||replay>0){settle();}else{observer.observe(node);}
   window.addEventListener('pointerdown',interrupt,{passive:true,capture:true});
   window.addEventListener('keydown',interrupt,{capture:true});
   pref.addEventListener('change',changed);

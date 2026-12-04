@@ -54,7 +54,7 @@ for(const [name,engine,viewport,touch] of [
   assert.notEqual(await page.locator('body').evaluate(el=>el.style.overflow),'hidden');
   await run('billiards');
   const overlay=page.locator('.pool-transition'),table=page.locator('.pool-table');await overlay.waitFor();
-  await page.waitForFunction(()=>{const p=+document.querySelector('.pool-transition').dataset.progress;return p>=.39&&p<=.54;});
+  await page.waitForFunction(()=>{const p=+document.querySelector('.pool-transition').dataset.progress;return p>=.43&&p<=.56;});
   await page.screenshot({path:'artifacts/ui/zoom-in-'+name+'.png'});
   await page.waitForFunction(()=>document.querySelector('.pool-table')?.dataset.ready==='true');
   assert.equal(await overlay.getAttribute('data-renderer'),'ascii-glyphs','zoom redraws ASCII glyphs, not a bitmap');
@@ -68,7 +68,7 @@ for(const [name,engine,viewport,touch] of [
   assert.equal(await table.getAttribute('data-orientation'),touch?'portrait':'landscape');
   await page.locator('.pool-shoot').click();await page.waitForFunction(()=>+document.querySelector('.pool-table').dataset.shots===1);
   await page.locator('.scene-bar button').click();
-  await page.waitForFunction(()=>{const p=+document.querySelector('.pool-transition').dataset.progress;return p>=.39&&p<=.54;});
+  await page.waitForFunction(()=>{const p=+document.querySelector('.pool-transition').dataset.progress;return p>=.43&&p<=.56;});
   await page.screenshot({path:'artifacts/ui/zoom-out-'+name+'.png'});
   await table.waitFor({state:'detached'});
   const returned=await page.evaluate(()=>window.zoomFrames.filter(f=>f.closing));

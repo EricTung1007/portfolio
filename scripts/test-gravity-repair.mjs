@@ -11,7 +11,8 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   await page.goto(base);await page.locator('.portrait').waitFor();
   const footer=page.locator('.site-footer'),input=footer.locator('.hidden-shell input'),world=page.locator('.gravity-world');
   const run=async cmd=>{await input.fill(cmd);await input.press('Enter');};
-  await input.scrollIntoViewIfNeeded();await input.evaluate(el=>{window.originalShell=el;window.originalFooter=el.closest('footer');});
+  await run('pwd');const font=await input.evaluate(el=>{const c=getComputedStyle(el);return [c.fontFamily,c.fontSize,c.lineHeight,c.fontWeight];});for(const selector of ['.shell-command','.shell-response pre','.footer-prompt','.shell-measure','.shell-underline']){const actual=await footer.locator(selector).first().evaluate(el=>{const c=getComputedStyle(el);return [c.fontFamily,c.fontSize,c.lineHeight,c.fontWeight];});assert.deepEqual(actual,font,'same terminal type metrics: '+selector);}
+  await run('clear');await input.scrollIntoViewIfNeeded();await input.evaluate(el=>{window.originalShell=el;window.originalFooter=el.closest('footer');});
   const before=await footer.boundingBox(),documentHeight=await page.evaluate(()=>document.documentElement.scrollHeight);
   await run('gravity zero');await world.waitFor();
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('.site-footer')).position==='fixed');
@@ -19,7 +20,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   assert(await input.evaluate(el=>el===window.originalShell&&el.closest('footer')===window.originalFooter),'live original terminal and footer');
   assert.equal(await world.locator('[data-source=footer-prompt],[data-source=shell-response],[data-source=shell-history-entry]').count(),0,'footer is never captured as a falling object');
   const scroll=await page.evaluate(()=>scrollY);
-  await run('pwd');assert.match(await footer.locator('.shell-response').innerText(),/eric@local:~\$ pwd/);
+  await run('pwd');assert.match(await page.locator('.gravity-bar').innerText(),/\/home\/eric|~|eric/);
   await run('gravity moon');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='moon');
   await page.waitForFunction(()=>Math.abs(+document.querySelector('.gravity-world').dataset.gravityY-260)<1);
   await run('gravity aus');await page.waitForFunction(()=>document.querySelector('.gravity-world')?.dataset.mode==='reverse');

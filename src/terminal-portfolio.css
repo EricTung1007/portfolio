@@ -437,3 +437,13 @@ html[data-gravity] .gravity-bar>span:first-child{min-width:0}
 html[data-gravity] .gravity-mode{max-width:105px}
 html[data-gravity] .gravity-piece[data-orbit-held=true]:has(~.gravity-orbit[data-painted=false]){pointer-events:none}
 @media(max-width:420px){html[data-gravity] .gravity-bar{gap:4px;padding:0 5px;max-width:calc(100% - 65px)}html[data-gravity] .gravity-bar .gravity-acts{gap:3px}html[data-gravity] .gravity-mode{max-width:78px}}
+
+/* One terminal type scale, including history, selection mirror and the caret. */
+.footer-terminal{font:400 12px/1.55 var(--mono)}
+.footer-terminal .hidden-shell :is(.footer-prompt,.shell-prompt-name,.shell-input-line,.shell-input-line input,.shell-measure,.shell-underline,.shell-response,.shell-history-entry,pre,a){font:inherit;letter-spacing:inherit}
+@media(pointer:coarse){.footer-terminal{font-size:16px}}
+html[data-gravity] .site-footer{margin-inline:auto}
+html[data-gravity] .site-footer .gravity-transcript pre{overflow:hidden}
+html[data-gravity] .gravity-bar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-gravity] .site-footer>.footer-terminal{flex:var(--gravity-terminal-flex,1 1 27ch);width:var(--gravity-terminal-width,auto)}
+html[data-gravity] .site-footer{flex-wrap:var(--gravity-footer-wrap,nowrap);align-items:var(--gravity-footer-align,normal);padding:var(--gravity-footer-padding,24px 0 40px);width:var(--gravity-footer-width,min(1120px,calc(100% - 72px)))}

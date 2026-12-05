@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type CSSProperties, type MutableRefObject, type Dispatch, type SetStateAction } from 'react';
 import {nextTerminalSequence,type TerminalMessage} from '../terminal-history.js';
 import type {TerminalAIBridge} from '../hidden-terminal.js';
 import { useWebLLM } from '../hooks.js';
@@ -12,26 +12,26 @@ import { inspectBrowserCapability, chooseBrowserModel, type BrowserCapability, t
 
 const COPY = {
   en: {
-    desk: 'LOCAL AI', title: 'Ask about Eric',
-    intro: "Profile records are available offline. Load a local model for open-ended questions. eric@ai is an AI interface, not a live conversation with Eric.",
+    desk: 'LOCAL AI', title: 'Interview Eric',
+    intro: "Interview mode: you ask, and a local model answers as Eric from his verified profile records. It is a simulation, not Eric's own words and not a live conversation. Questions covered by the records work offline; load a local model for open-ended ones.",
     init: 'START LOCAL AI', loading: 'Loading model', ready: 'MODEL READY', idle: 'NOT LOADED',
     resume: 'VIEW RESUME', model: 'LFM3 1.7B · Browser WebGPU',
     note: 'Answers are grounded in the maintained, verified profile records.',
-    placeholder: 'Ask about Eric...', send: 'SEND', retry: 'TRY AGAIN',
-    topics: ['Background', 'Engineering', 'Research', 'Contact'],
-    branches: [['Who is Eric?', 'What is his education?', 'What is his experience?'],['What AI projects has Eric built?', 'What can he build?', 'What skills does he have?'],['What has he published?', 'What is Minerva’s Den?', 'What is RAG?'],['How can I contact Eric?', 'Where is Eric’s CV?', 'Where is his GitHub?']],
+    placeholder: 'Ask your interview question...', send: 'SEND', retry: 'TRY AGAIN',
+    topics: ['Intro', 'Technical', 'Research', 'Closing'],
+    branches: [['Tell me about yourself.', 'What is your education?', 'Walk me through your experience.'],['What AI projects have you built?', 'What are your strongest skills?', 'Why did you move from nursing into software?'],['Have you published research?', 'What is Minerva’s Den?', 'What is RAG?'],['Why should we hire you?', 'How can I reach you?', 'Where can I find your CV?']],
     unknown: 'No published evidence is available for that detail.',
     copy: 'COPY ANSWER', copied: 'COPIED TO CLIPBOARD',
   },
   zh: {
-    desk: '本地 AI', title: '關於 Eric',
-    intro: '無需模型即可查詢已確認的履歷內容。載入本地模型後可回答開放式問題。eric@ai 是 AI 介面，並非 Eric 本人即時回覆。',
+    desk: '本地 AI', title: '面試 Eric',
+    intro: '面試模式：你提問，本地模型依 Eric 已確認的履歷資料，以 Eric 的口吻代為回答。這是模擬，不是 Eric 本人的原話，也不是即時對話。履歷已涵蓋的問題無需模型；開放式問題請載入本地模型。',
     init: '啟動本地 AI', loading: '正在啟動本地模型', ready: '模型就緒', idle: '尚未啟動',
     resume: '查看履歷', model: 'LFM3 1.7B · 瀏覽器 WebGPU',
     note: '回答依據經確認的個人資料紀錄。',
-    placeholder: '詢問關於 Eric 的問題…', send: '送出', retry: '重試',
-    topics: ['個人背景', '工程專案', '研究成果', '聯絡方式'],
-    branches: [['Eric 是誰？', 'Eric 的學歷？', 'Eric 有哪些工作經歷？'],['Eric 做過哪些 AI 專案？', 'Eric 能開發什麼？', 'Eric 有哪些技術能力？'],['Eric 發表過哪些論文？', '什麼是 Minerva’s Den？', '什麼是 RAG？'],['如何聯絡 Eric？', 'Eric 的履歷在哪裡？', 'Eric 的 GitHub？']],
+    placeholder: '輸入你的面試問題…', send: '送出', retry: '重試',
+    topics: ['自我介紹', '技術', '研究', '結尾'],
+    branches: [['請簡單介紹你自己。', '你的學歷是什麼？', '請說明你的工作經歷。'],['你做過哪些 AI 專案？', '你最強的技術能力是什麼？', '你為什麼從護理轉向軟體？'],['你發表過哪些論文？', '什麼是 Minerva’s Den？', '什麼是 RAG？'],['我們為什麼該錄用你？', '如何聯絡你？', '你的履歷在哪裡？']],
     unknown: '公開資料中沒有這項資訊。',
     copy: '複製回答', copied: '已複製至剪貼簿',
   },
@@ -59,10 +59,12 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   const followLatest=useRef(true);
   const [showLatest,setShowLatest]=useState(false);
   const [settingsOpen,setSettingsOpen]=useState(false);
+  const [topic,setTopicState]=useState(0),[swapped,setSwapped]=useState(false);
+  const setTopic=(next:number)=>{setSwapped(true);setTopicState(next);};
+  const topicRefs=useRef<(HTMLButtonElement|null)[]>([]),topicsRef=useRef<HTMLDivElement>(null);
+  const moveTopic=(e:KeyboardEvent,i:number)=>{const n=t.topics.length,next=e.key==='ArrowRight'||e.key==='ArrowDown'?(i+1)%n:e.key==='ArrowLeft'||e.key==='ArrowUp'?(i+n-1)%n:e.key==='Home'?0:e.key==='End'?n-1:-1;if(next<0)return;e.preventDefault();setTopic(next);topicRefs.current[next]?.focus();};
   const settingsRef=useRef<HTMLDivElement>(null),slotRef=useRef<HTMLDivElement>(null),guideRef=useRef<HTMLElement>(null);
-  const reveal=(node:HTMLElement|null)=>{const pane=scrollRef.current;if(!pane||!node)return;followLatest.current=false;pane.scrollTop+=node.getBoundingClientRect().top-pane.getBoundingClientRect().top;};
-  const showSettings=()=>{setSettingsOpen(true);requestAnimationFrame(()=>reveal(settingsRef.current));};
-  const toggleSettings=()=>{if(settingsOpen){setSettingsOpen(false);reveal(guideRef.current);}else showSettings();};
+  const toggleSettings=()=>setSettingsOpen(open=>!open);
   const jumpLatest=()=>{const el=scrollRef.current;if(el)el.scrollTop=el.scrollHeight;followLatest.current=true;setShowLatest(false);};
   useEffect(() => { onStateChange?.(status === 'generating' ? 'thinking' : status === 'downloading' ? 'loading' : status === 'ready' ? 'ready' : status === 'error' ? 'error' : 'idle'); }, [status,onStateChange]);
   useEffect(()=>{onLoadProgress?.(status==='downloading'?Math.max(0,Math.min(1,progress/100)):0);},[status,progress,onLoadProgress]);
@@ -117,7 +119,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     const verified=resolveProfileQuestion(q,language);
     if (verified || !active) {
       setInput('');clearCopy();setSettingsOpen(false);
-      const response=verified?.content??(language==='zh'?'這個問題需要本地模型。請使用上方的「載入模型」，或直接查閱履歷與作品。':'This question needs a local model. Use [load model] above, or browse the CV and projects.');
+      const response=verified?.content??(language==='zh'?'這個問題需要本地模型。請使用上方的「載入模型」，或直接查閱履歷與作品。':'This question needs a local model. Use “load model” above, or browse the CV and projects.');
       onAnswer?.(response);
       setMessages(items=>[...items,{sequence:userSequence,role:'user' as const,content:q},{sequence:answerSequence,role:'assistant' as const,content:response,failed:!verified,related:verified?sourceLink(verified,language):null}].slice(-MAX_HISTORY_MESSAGES));
       return;
@@ -152,19 +154,45 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
   };
 
   useLayoutEffect(()=>{
+    const row=topicsRef.current;if(!row)return;
+    const place=()=>{const tab=topicRefs.current[topic];if(tab){row.style.setProperty('--mark-x',tab.offsetLeft+'px');row.style.setProperty('--mark-w',tab.offsetWidth+'px');row.dataset.placed='1';}};
+    place();const watch=new ResizeObserver(place);watch.observe(row);void document.fonts?.ready.then(place);
+    return()=>watch.disconnect();
+  },[topic,language]);
+  useLayoutEffect(()=>{
     terminalBridge.current={send:handleSend,recall:recallInput,resetRecall:()=>{recall.current.index=-1;}};
     return()=>{terminalBridge.current=null;};
   });
   return (
     <section className="rpg-panel terminal-surface ai-terminal" aria-label={t.desk}>
       <div className="chat-scroll" ref={scrollRef} onScroll={e=>{const el=e.currentTarget;const near=el.scrollHeight-el.scrollTop-el.clientHeight<90;followLatest.current=near;setShowLatest(messages.length>0&&!near);}} aria-label={language==='zh'?'對話與模型設定':'Conversation and model settings'} tabIndex={0}>
-      <section className="ai-guide" ref={guideRef} aria-labelledby="ai-guide-title">
-        <header className="ai-heading"><h1 id="ai-guide-title">{language==='zh'?'詢問關於 Eric 的問題':'Ask about Eric'}</h1><p className="ai-session-caption">{language==='zh'?'本地個人資料介面':'local profile interface'}</p></header>
-        <p>{language==='zh'?'在下方終端機輸入問題，按 Enter 即可查詢公開履歷，無需下載模型。':'Type a question in the terminal below and press Enter. Profile answers need no model download.'}</p>
-        <div className="local-ai-suggestions" aria-label={language==='zh'?'範例問題':'Example questions'}>{t.branches.map(group=>group[0]).map(q=><button type="button" key={q} disabled={busy||loading} onClick={()=>void handleSend(q)}>{q} →</button>)}</div>
-        <p className="ai-guide-model">{language==='zh'?'想自由提問？':'For open-ended questions:'} <button type="button" onClick={showSettings}>{active?(language==='zh'?'模型設定':'model settings'):(language==='zh'?'載入本地模型':'load local model')}</button> <span>{language==='zh'?'模型在此裝置執行；回覆並非本人即時訊息。':'Runs on this device; replies are not live messages from Eric.'}</span></p>
+      <section className="ai-guide oracle" ref={guideRef} aria-labelledby="ai-guide-title" data-topic={topic}>
+        <p className="oracle-prompt" aria-hidden="true">~ $ interview eric --round {['intro','technical','research','closing'][topic]}</p>
+        <h1 id="ai-guide-title">{language==='zh'?'面試 Eric':'Interview Eric'}</h1>
+        <p className="oracle-lede">{language==='zh'?'你提問，本地模型依 Eric 的已確認資料代為回答。這是模擬，不是 Eric 本人。':'You ask. A local model answers as Eric, from his verified records. A simulation, not Eric.'}</p>
+        <div className="oracle-topics" ref={topicsRef} role="tablist" aria-label={language==='zh'?'面試回合':'Interview rounds'}>
+          {t.topics.map((name,i)=><button type="button" role="tab" key={name} id={`oracle-tab-${i}`} aria-selected={topic===i} aria-controls="oracle-questions" tabIndex={topic===i?0:-1} data-agent={['profile','eng','research','care'][i]} ref={node=>{topicRefs.current[i]=node;}} onClick={()=>setTopic(i)} onKeyDown={e=>moveTopic(e,i)}>{name}</button>)}
+          <span className="oracle-mark" aria-hidden="true"/>
+        </div>
+        <div className={swapped?'oracle-questions swap':'oracle-questions'} id="oracle-questions" role="tabpanel" aria-labelledby={`oracle-tab-${topic}`} key={topic}>
+          {t.branches[topic].map((q,i)=><button type="button" key={q} style={{'--i':i} as CSSProperties} disabled={busy||loading} onClick={()=>void handleSend(q)}><span className="prompt-glyph" aria-hidden="true">›</span><span>{q}</span></button>)}
+        </div>
       </section>
-      <div id="chat-settings" ref={settingsRef} hidden={!settingsOpen}>
+      <div ref={slotRef} className="ball-slot" aria-hidden="true"/>
+      {metrics&&metrics.first!==null&&<p className="model-metrics">{language==='zh'?'首字':'first text'} {((metrics.first-metrics.start)/1000).toFixed(2)}s · {metrics.chars} {language==='zh'?'字元':'chars'}{metrics.end!==null&&metrics.end>metrics.first?' · '+(metrics.chars/((metrics.end-metrics.first)/1000)).toFixed(1)+' chars/s':''}</p>}
+      <div ref={onTranscriptHost} className="local-transcript-host"/>
+      {lastQuestion.current&&!busy&&!loading&&messages[messages.length-1]?.failed&&<button type="button" onClick={()=>{setInput(lastQuestion.current);}}>{language==='zh'?'編輯前次問題':'edit last question'}</button>}
+      {latestAnswer && !busy && <div className="rpg-stamp-row"><button type="button" className={`rpg-stamp ${copied ? 'impressed' : ''}`} onClick={()=>void copyAnswer()} aria-label={t.copy}>{copied?(language==='zh'?'[+] 已複製':'[+] COPIED'):copyError?(language==='zh'?'[!] 複製失敗':'[!] COPY FAILED'):t.copy}</button><span className="sr-only" role="status">{copied?t.copied:copyError?(language==='zh'?'複製失敗，請手動選取文字。':'Clipboard unavailable. Select the text manually.'):''}</span></div>}
+      </div>
+      <div className="chat-toolbar oracle-status">
+        <span className="chat-toolbar-label" role="status" data-state={loading?'loading':busy?'busy':status==='error'?'error':active?'ready':'idle'}><span className="oracle-dot" aria-hidden="true"/>{loading?(language==='zh'?'載入中':'loading'):busy?(language==='zh'?'生成中':'generating'):status==='error'?(language==='zh'?'模型錯誤':'model error'):active?(language==='zh'?'本地模型就緒':'local model ready'):(language==='zh'?'公開資料查詢':'profile records')}</span>
+        <span className="oracle-actions">
+        {busy&&<button type="button" onClick={()=>{stopped.current=true;stop();}}>{language==='zh'?'停止生成':'stop'}</button>}{loading&&<button type="button" onClick={()=>{try{sessionStorage.removeItem('portfolio-model-loading');}catch{}void unload();}}>{language==='zh'?'取消載入':'cancel'}</button>}
+        {messages.length>0&&<button type="button" disabled={busy||loading} onClick={()=>{setMessages([]);recall.current={index:-1,draft:''};clearCopy();followLatest.current=true;setShowLatest(false);}}>{language==='zh'?'清除對話':'clear'}</button>}
+        <button type="button" aria-expanded={settingsOpen} aria-controls="chat-settings" onClick={toggleSettings}>{active?(language==='zh'?'模型設定':'model'):(language==='zh'?'載入模型':'load model')}</button>
+        </span>
+      </div>
+      <div id="chat-settings" ref={settingsRef} data-open={settingsOpen}><div className="oracle-settings-body">
       <p className="local-ai-intro">{t.intro}</p>
       {!active && (
         <div className="rpg-init">
@@ -201,21 +229,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
       )}
       {active&&<div className="model-session"><span>{language==='zh'?'本地模型 · 4K 滑動上下文':'Local model · 4K rolling context'}</span><button type="button" onClick={()=>{setSettingsOpen(true);void unload();}} disabled={busy}>{language==='zh'?'釋放模型':'unload'}</button></div>}
       {active&&<small className="model-generated-note">{language==='zh'?'公開資料直接查詢；開放式回答由本地模型生成，請核對來源。':'Direct facts use profile records; open-ended answers are generated locally. Check the sources.'}</small>}
-      </div>
-      <div ref={slotRef} className="ball-slot" aria-hidden="true"/>
-      {metrics&&metrics.first!==null&&<p className="model-metrics">{language==='zh'?'首字':'first text'} {((metrics.first-metrics.start)/1000).toFixed(2)}s · {metrics.chars} {language==='zh'?'字元':'chars'}{metrics.end!==null&&metrics.end>metrics.first?' · '+(metrics.chars/((metrics.end-metrics.first)/1000)).toFixed(1)+' chars/s':''}</p>}
-      <div ref={onTranscriptHost} className="local-transcript-host"/>
-      {lastQuestion.current&&!busy&&!loading&&messages[messages.length-1]?.failed&&<button type="button" onClick={()=>{setInput(lastQuestion.current);}}>{language==='zh'?'編輯前次問題':'edit last question'}</button>}
-      {latestAnswer && !busy && <div className="rpg-stamp-row"><button type="button" className={`rpg-stamp ${copied ? 'impressed' : ''}`} onClick={()=>void copyAnswer()} aria-label={t.copy}>{copied?(language==='zh'?'[+] 已複製':'[+] COPIED'):copyError?(language==='zh'?'[!] 複製失敗':'[!] COPY FAILED'):t.copy}</button><span className="sr-only" role="status">{copied?t.copied:copyError?(language==='zh'?'複製失敗，請手動選取文字。':'Clipboard unavailable. Select the text manually.'):''}</span></div>}
-      </div>
-      <div className="chat-toolbar">
-        <button type="button" onClick={()=>reveal(guideRef.current)}>{language==='zh'?'[說明]':'[help]'}</button>
-        <button type="button" onClick={()=>reveal(slotRef.current)}>{language==='zh'?'[球體]':'[ball]'}</button>
-        <span className="chat-toolbar-label"><span aria-hidden="true">{busy||loading?'[~]':active?'[+]':status==='error'?'[!]':'[ ]'}</span> {loading?(language==='zh'?'載入中':'loading'):busy?(language==='zh'?'生成中':'generating'):status==='error'?(language==='zh'?'模型錯誤':'model error'):active?(language==='zh'?'本地模型就緒':'local model ready'):(language==='zh'?'公開資料查詢':'profile records')}</span>
-        {busy&&<button type="button" onClick={()=>{stopped.current=true;stop();}}>{language==='zh'?'停止生成':'stop generation'}</button>}{loading&&<button type="button" onClick={()=>{try{sessionStorage.removeItem('portfolio-model-loading');}catch{}void unload();}}>{language==='zh'?'取消載入':'cancel loading'}</button>}
-        {messages.length>0&&<button type="button" disabled={busy||loading} onClick={()=>{setMessages([]);recall.current={index:-1,draft:''};clearCopy();followLatest.current=true;setShowLatest(false);}}>{language==='zh'?'清除對話':'clear chat'}</button>}
-        <button type="button" aria-expanded={settingsOpen} aria-controls="chat-settings" onClick={toggleSettings}>{settingsOpen?'[-]':'[+]'} {active?(language==='zh'?'模型設定':'model settings'):(language==='zh'?'載入模型':'load model')}</button>
-      </div>
+      </div></div>
       {showLatest&&<button type="button" className="chat-latest" onClick={jumpLatest}>{language==='zh'?'↓ 最新回答':'↓ latest answer'}</button>}
       {inputError&&<p role="alert" className="muted chat-error">{inputError}</p>}
     </section>

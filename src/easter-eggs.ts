@@ -6,7 +6,7 @@ import {moonPhase,MOON_NAMES} from './hidden-helpers.js';
 import {deviceFilename} from './platform-filename.js';
 import {ORACLE_ANSWERS,shellReading} from './ball-behavior.js';
 type Lang='en'|'zh';
-export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument';cwd?:string;href?:string;label?:string};
+export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument'|'reboot';cwd?:string;href?:string;label?:string};
 export function publicChecksum(){
  // FNV-1a of the actual public record JSON, a checksum rather than a security claim.
  let h=2166136261;for(const byte of new TextEncoder().encode(JSON.stringify(knowledge))){h=Math.imul(h^byte,16777619);}
@@ -19,7 +19,6 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  const t=(en:string,cn:string)=>zh?cn:en;
  // The AI's factual questions are not a shell. Only exact, distinctive commands
  // or an explicit shell prompt are intercepted there.
- if(chat&&!explicit&&!['ls -a','man portfolio','cat .answer','cat .plan','cat .sig','fortune','uptime','pwd','tree','42','0x2a','gravity enabled','gravity on','gravity moon','gravity zero','cat .gravity','uname','cat .history','cat .dream','time travel','reverse gravity','gravity reverse','gravity australia','gravity aus','gravity space','gravity reset','gravity off','cat .morse','morse','sudo','billiards','billiards --8ball','pool','disassemble','disassemble 8ball','git blame','git diff --since-last-visit','ls .eggs','sbar','instrument','moon','forget','forget --confirm'].includes(q))return null;
  const virtual=virtualCommand(input,lang,cwd);if(virtual)return virtual;
  const names:Record<string,string>={'cat .plan':'plan','cat .sig':'signature','cat .gravity':'gravity','cat .morse':'morse','morse':'morse','sudo':'sudo','uname':'platform'};if(names[q])discover(names[q]);
  switch(q){
@@ -47,6 +46,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  case 'moon':{const m=moonPhase(now);discover('moon');return {text:MOON_NAMES[lang][m.index]+' · '+Math.round(m.illumination*100)+'%'};}
  case 'date':return {text:now.toLocaleString(zh?'zh-TW':'en-GB',{dateStyle:'medium',timeStyle:'medium'})};
  case 'uptime':{const seconds=Math.max(0,Math.floor(elapsed/1000));return {text:t('page session','本頁工作階段')+' '+Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m '+seconds%60+'s'};}
+ case 'reboot':return {text:t('rebooting · the firmware check runs again','重新開機 · 重新執行韌體自檢'),action:'reboot'};
  case 'clear':return {text:'',action:'clear'};
  case 'exit':return {text:'',action:'exit'};
  default:return chat&&!explicit?null:{text:t('command not found · try man portfolio','找不到指令 · 試試 man portfolio')};
@@ -54,6 +54,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
 }
 
 export function applyShellEffect(action:ShellResult['action']){
+ if(action==='reboot'){setTimeout(()=>window.dispatchEvent(new Event('portfolio-reboot')),450);return false;}
  if(action==='gravity-reset'){window.dispatchEvent(new Event('portfolio-gravity-restore'));return true;}
  if(action==='sbar'||action==='instrument'){window.dispatchEvent(new CustomEvent('portfolio-'+action));return true;}
  if(action==='billiards'||action==='disassemble'||action==='blame'){window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:action}));return true;}

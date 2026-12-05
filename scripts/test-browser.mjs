@@ -77,19 +77,19 @@ try{
  await page.evaluate(()=>{window.routeFrames=[];window.routeBall=document.querySelector('.persistent-ball canvas');window.routeInput=document.querySelector('.hidden-shell input');window.addEventListener('portfolio-route-frame',()=>{const d=document.documentElement.dataset.routeTransition,cut=document.querySelector('[data-route-carry]');if(d&&cut)window.routeFrames.push({d,offset:cut.dataset.routeCarry,opacity:Number(getComputedStyle(cut).opacity)});});});
  await page.getByRole('link',{name:'local AI',exact:true}).click();
  await page.locator('.ai-page').waitFor();await page.waitForFunction(()=>!document.documentElement.dataset.routeTransition);assert(await page.evaluate(()=>window.routeFrames.some(f=>f.d==='out')&&window.routeFrames.some(f=>f.d==='in')&&window.routeFrames.every(f=>f.opacity===1)&&window.routeBall===document.querySelector('.persistent-ball canvas')&&window.routeInput===document.querySelector('.hidden-shell input')),'route workers carry real blocks without opacity fades and retain shared objects');
- await page.waitForFunction(()=>document.activeElement===document.querySelector('.site-footer .hidden-shell input'));assert(await page.locator('.ai-guide').isVisible());assert(await page.locator('.local-ai-suggestions button').first().isVisible());
+ await page.waitForFunction(()=>document.activeElement===document.querySelector('.site-footer .hidden-shell input'));assert(await page.locator('.ai-guide').isVisible());assert(await page.locator('.oracle-questions button').first().isVisible());
  assert.equal(await page.locator('.ai-heading .muted,.ai-heading .prompt').count(),0);
- await page.getByRole('button',{name:'[ball]',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.persistent-ball')?.dataset.background==='false');
+ await page.evaluate(()=>{const c=document.querySelector('.chat-scroll'),s=document.querySelector('.ball-slot');c.scrollTop+=s.getBoundingClientRect().top-c.getBoundingClientRect().top;});await page.waitForFunction(()=>document.querySelector('.persistent-ball')?.dataset.background==='false');
  await page.waitForFunction(()=>document.querySelector('.persistent-ball[data-context=ai] .ball-canvas')?.dataset.modelWindow==='OFFLINE');await page.getByRole('button',{name:'Show model status'}).click();await page.waitForFunction(()=>Number(document.querySelector('.persistent-ball[data-context=ai] .ball-canvas')?.dataset.statusPainted)>0);
  const aiBall=page.locator('.persistent-ball[data-context=ai] .ball-canvas');
  assert.equal(await aiBall.getAttribute('data-oracle-painted'),'0');
- await page.getByRole('button',{name:'[+] load model',exact:true}).click();await page.locator('#desk-model-tier').waitFor();assert.match(await page.locator('#desk-model-tier option:checked').innerText(),/LFM3 1.7B/);await page.waitForFunction(()=>{const el=document.querySelector('#desk-model-tier');if(!el)return false;const r=el.getBoundingClientRect(),p=el.closest('.chat-scroll').getBoundingClientRect();return r.top>=p.top-1&&r.bottom<=p.bottom+1&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;});
+ await page.getByRole('button',{name:'load model',exact:true}).click();await page.locator('#desk-model-tier').waitFor();assert.match(await page.locator('#desk-model-tier option:checked').innerText(),/LFM3 1.7B/);await page.waitForFunction(()=>{const el=document.querySelector('#desk-model-tier');if(!el)return false;const r=el.getBoundingClientRect(),p=el.closest('.ai-terminal').getBoundingClientRect();return r.top>=p.top-1&&r.bottom<=p.bottom+1&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)===el;});
  await page.getByRole('button',{name:'Switch language'}).click();
  await page.locator('.rpg-input input').fill('Eric 是誰？');
  await page.locator('.rpg-input button').click();
  const answer=page.locator('.rpg-message.assistant p').first();await answer.waitFor();
  assert.match(await answer.innerText(),/國立臺灣大學護理背景/);
- assert(await page.locator('#chat-settings').isHidden(),'a direct answer clears the model setup from the reading area');
+ await page.locator('#chat-settings').waitFor({state:'hidden',timeout:2000});
  assert(!/<think>|RELEVANT VER/i.test(await answer.innerText()));
  await page.locator('.rpg-input input').fill('他現在在哪裡工作？');await page.locator('.rpg-input button').click();
  assert.match(await page.locator('.rpg-message.assistant p').last().innerText(),/華厚/);
@@ -114,7 +114,7 @@ try{
  assert.match(await page.locator('#research').innerText(),/護理學士/);
  assert.equal(await page.locator('html').getAttribute('lang'),'zh-Hant');
  await page.getByRole('link',{name:'本地 AI',exact:true}).click();
- await page.locator('.ai-page').waitFor();
+ await page.locator('.ai-page').waitFor();await page.waitForFunction(()=>!document.documentElement.dataset.routeTransition);
  assert.match(await answer.innerText(),/國立臺灣大學護理背景/,'chat survives page navigation');
  await page.getByRole('link',{name:'週刊',exact:true}).click();
  await page.locator('.writing').waitFor();
@@ -155,7 +155,7 @@ try{
  await mobile.screenshot({path:'artifacts/ui/mobile-home.png',fullPage:true});
  const narrow=await browser.newPage({viewport:{width:320,height:700},isMobile:true,hasTouch:true,reducedMotion:'reduce'});await narrow.goto(base);await narrow.locator('.portrait').waitFor();await narrow.evaluate(()=>document.fonts.ready);assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'320px layout fits');assert(await narrow.locator('.identity-ink').evaluate(el=>el.getBoundingClientRect().right<=el.closest('.name-block').getBoundingClientRect().right+1),'320px full English name fits next to portrait');await narrow.getByRole('button',{name:'Switch language'}).click();assert(await narrow.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'320px Chinese layout fits');await narrow.close();
  await mobile.goto(base+'#/chat');await mobile.locator('.ai-page').waitFor();
- await mobile.waitForFunction(()=>document.activeElement===document.querySelector('.site-footer .hidden-shell input'));await mobile.getByRole('button',{name:'[+] load model',exact:true}).click();await mobile.locator('#desk-model-tier').waitFor();assert.equal(await mobile.locator('#desk-model-tier').inputValue(),'mobile');
+ await mobile.waitForFunction(()=>document.activeElement===document.querySelector('.site-footer .hidden-shell input'));await mobile.getByRole('button',{name:'load model',exact:true}).click();await mobile.locator('#desk-model-tier').waitFor();assert.equal(await mobile.locator('#desk-model-tier').inputValue(),'mobile');
  assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  for(let i=0;i<8;i++){await mobile.locator('.rpg-input input').fill('Who is Eric?');await mobile.locator('.rpg-input button').click();}
  assert(await visible(mobile.locator('.persistent-ball[data-context=ai] .ball-canvas')),'mobile ball visible');

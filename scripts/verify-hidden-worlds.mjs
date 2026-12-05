@@ -45,9 +45,10 @@ try{
  const {planRepair,repairAgents}=await build('src/gravity-repair.ts');
  const bodies=repairAgents.flatMap((agent,i)=>Array.from({length:7},(_,j)=>({agent,x:20+j*12,y:300+i*40,w:20,h:10,x0:100+i*60,y0:50+j*20,angle:1.2})));
  const initial=bodies.map(p=>({...p})),repair=planRepair(bodies,0,500,800);assert.equal(repairAgents.length,4);
- const core=[{agent:'profile',priority:2,x:10,y:30,w:12,h:12,x0:70,y0:90},{agent:'profile',priority:0,x:20,y:40,w:15,h:10,x0:80,y0:100},{agent:'profile',priority:1,x:30,y:50,w:20,h:30,x0:90,y0:110}];const authorRepair=planRepair(core,0,500,800);authorRepair.step(820);assert.equal(core[1].x,core[1].x0);assert.equal(core[0].x,10);assert.equal(core[2].x,30);assert.equal(authorRepair.step(authorRepair.total).restored,3);
- const seek=repair.step(100);assert.equal(seek.cursors.every(c=>c.phase==='seek'),true);assert.deepEqual(bodies,initial);
- const dragging=repair.step(400);assert.equal(dragging.cursors.every(c=>c.phase==='drag'),true);assert.ok(bodies.some((p,i)=>p.x!==initial[i].x));
+ const core=[{agent:'profile',priority:2,x:10,y:30,w:12,h:12,x0:70,y0:90},{agent:'profile',priority:0,x:20,y:40,w:15,h:10,x0:80,y0:100},{agent:'profile',priority:1,x:30,y:50,w:20,h:30,x0:90,y0:110}];const authorRepair=planRepair(core,0,500,800);const homeAt=()=>{return [0,1,2].map(j=>{for(let t=0;t<=authorRepair.total;t+=5){authorRepair.step(t);if(core[j].x===core[j].x0)return t;}return Infinity;});};
+ const order=homeAt();assert.ok(order[1]<=order[2]&&order[2]<=order[0],'core pieces start in priority order: '+order);assert.equal(authorRepair.step(authorRepair.total).restored,3);assert.ok(authorRepair.total<=2200,'repair stays quick: '+authorRepair.total);
+ const seek=repair.step(60);assert.equal(seek.cursors.every(c=>c.phase==='seek'),true);assert.deepEqual(bodies,initial);
+ const dragging=repair.step(250);assert.equal(dragging.cursors.every(c=>c.phase==='drag'),true);assert.ok(bodies.some((p,i)=>p.x!==initial[i].x));
  assert.ok(repair.step(900).restored>0);
  assert.equal(repair.step(repair.total).restored,bodies.length);assert.ok(bodies.every(p=>p.x===p.x0&&p.y===p.y0&&p.angle===0));
  const {rack,shoot,step,settle,place,canPlace,remaining,computerShot,computerPlacement,serializeMatch,deserializeMatch,firstContact,W,H,R}=await build('src/billiards-engine.ts');

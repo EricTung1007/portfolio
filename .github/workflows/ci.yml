@@ -100,6 +100,9 @@ jobs:
           ./node_modules/.bin/esbuild src/hidden-helpers.ts --bundle --platform=node --format=esm --outfile=/tmp/hidden-helpers.mjs
           node scripts/test-hidden-helpers.mjs
       - if: steps.scope.outputs.scope != 'docs'
+        name: Test build-time post index
+        run: node scripts/test-post-index.mjs
+      - if: steps.scope.outputs.scope != 'docs'
         name: Build once, including historical revisions
         env:
           PORTFOLIO_ARCHIVE: '1'

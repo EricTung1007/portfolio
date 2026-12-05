@@ -191,10 +191,11 @@ jobs:
           free -m; nproc
           for i in 1 2; do
             node scripts/diag-variants.mjs base "" 2>&1 | grep -a VARIANT
-            node scripts/diag-variants.mjs no-ball ".persistent-ball{display:none!important}" 2>&1 | grep -a VARIANT
-            node scripts/diag-variants.mjs no-agents ".build-agent-cursor{display:none!important}" 2>&1 | grep -a VARIANT
-            node scripts/diag-variants.mjs no-clip "*{clip-path:none!important}" 2>&1 | grep -a VARIANT
-            node scripts/diag-variants.mjs no-effects "*{filter:none!important;backdrop-filter:none!important;mix-blend-mode:normal!important;will-change:auto!important;mask:none!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-filter "*{filter:none!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-backdrop "*{backdrop-filter:none!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-willchange "*{will-change:auto!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-mask "*{mask:none!important;-webkit-mask:none!important;mask-image:none!important;-webkit-mask-image:none!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-blend "*{mix-blend-mode:normal!important;isolation:auto!important}" 2>&1 | grep -a VARIANT
           done
           true
       - uses: actions/upload-artifact@v4

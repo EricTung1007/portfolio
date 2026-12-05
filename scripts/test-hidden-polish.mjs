@@ -67,7 +67,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await prompt.tap();assert.equal(await input.evaluate(el=>document.activeElement===el),true);assert.equal(await page.locator('.footer-terminal .caret').count(),1);
   assert.equal(await input.evaluate(el=>getComputedStyle(el).caretColor),'rgba(0, 0, 0, 0)');
   const active=await prompt.boundingBox();assert(Math.abs(initial.height-active.height)<1,'focus does not expand terminal');
-  await input.fill('ls -a');await input.press('Enter');assert.match(await page.locator('.shell-response').innerText(),/\.eggs/);
+  await input.fill('ls -a');await input.press('Enter');await page.locator('.shell-response').waitFor({state:'visible'});assert.match(await page.locator('.shell-response').innerText(),/\.eggs/);
   assert.equal(await page.locator('.footer-terminal .caret').count(),1);await input.press('ArrowUp');assert.equal(await input.inputValue(),'ls -a');
   await input.fill('clear');await input.press('Enter');await page.locator('.shell-response').waitFor({state:'detached'});assert.equal(await page.locator('.shell-response').count(),0);
   const run=async cmd=>{await input.fill(cmd);await input.press('Enter');};

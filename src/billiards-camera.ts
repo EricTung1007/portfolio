@@ -4,9 +4,9 @@ export function tableLayout(width:number,height:number,portrait?:boolean):Camera
  // Preserve the table's 2:1 physical aspect ratio. Rotate the camera, never the match.
  const vertical=portrait??(height>width*1.12);
  const tw=vertical?H:W,th=vertical?W:H;
- const padding=Math.max(14,Math.min(28,Math.min(width,height)*.045));
+ const padding=Math.max(6,Math.min(24,Math.min(width,height)*.032));
  // Include all six pocket rims and the rail diamonds in the visible rectangle.
- const scale=Math.max(.01,Math.min((width-padding*2)/(tw+2*POCKET),(height-padding*2)/(th+2*POCKET)));
+ const scale=Math.max(.01,Math.min((width-padding*2)/(tw+2*POCKET*1.12),(height-padding*2)/(th+2*POCKET*1.12)));
  return {scale,x:(width-tw*scale)/2,y:(height-th*scale)/2,vertical};
 }
 export function projected(x:number,y:number,vertical:boolean){return vertical?{x:y,y:W-x}:{x,y};}

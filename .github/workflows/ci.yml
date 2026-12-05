@@ -100,6 +100,11 @@ jobs:
           ./node_modules/.bin/esbuild src/hidden-helpers.ts --bundle --platform=node --format=esm --outfile=/tmp/hidden-helpers.mjs
           node scripts/test-hidden-helpers.mjs
       - if: steps.scope.outputs.scope != 'docs'
+        name: Test billiards pocket geometry and eight-ball rules
+        run: |
+          ./node_modules/.bin/esbuild src/billiards-engine.ts --bundle --platform=node --format=esm --outfile=/tmp/billiards-engine.mjs
+          node scripts/test-billiards-engine.mjs
+      - if: steps.scope.outputs.scope != 'docs'
         name: Test build-time post index
         run: node scripts/test-post-index.mjs
       - if: steps.scope.outputs.scope != 'docs'

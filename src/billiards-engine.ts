@@ -1,6 +1,37 @@
 // Deterministic, fixed-step two-player eight-ball. Coordinates are table units.
 export const W=1000,H=500,R=12,POCKET=27;
 export const pockets=[[0,0],[W/2,0],[W,0],[0,H],[W/2,H],[W,H]] as const;
+// Shared rail openings, swept pocket capture and aim prediction.
+export function railOpen(axis:'x'|'y',coordinate:number){
+ return axis==='x'?Math.min(Math.abs(coordinate),Math.abs(H-coordinate))<=POCKET:
+ Math.min(Math.abs(coordinate),Math.abs(W/2-coordinate),Math.abs(W-coordinate))<=POCKET;
+}
+function pocketRay(x:number,y:number,dx:number,dy:number,limit:number){
+ let d=limit,index=-1;
+ for(let i=0;i<pockets.length;i++){
+  const [px,py]=pockets[i],ax=px-x,ay=py-y;
+  if(ax*ax+ay*ay<=POCKET*POCKET){d=0;index=i;continue;}
+  if(dx===0&&dy===0)continue;
+  const along=ax*dx+ay*dy,side=ax*ax+ay*ay-along*along;
+  if(side>POCKET*POCKET)continue;
+  const half=Math.sqrt(Math.max(0,POCKET*POCKET-side));
+  if(along+half<0)continue;
+  const hit=Math.max(0,along-half);
+  if(hit<=d){d=hit;index=i;}
+ }
+ return {d,index};
+}
+function railRay(x:number,y:number,dx:number,dy:number,limit:number){
+ let d=limit,hitX=false,hitY=false;
+ const consider=(axis:'x'|'y',distance:number,coordinate:number)=>{
+  if(distance<0||distance>d+1e-7||railOpen(axis,coordinate))return;
+  if(distance<d-1e-7){d=distance;hitX=hitY=false;}
+  if(axis==='x')hitX=true;else hitY=true;
+ };
+ if(dx!==0){const t=Math.max(0,((dx<0?R:W-R)-x)/dx);consider('x',t,y+t*dy);}
+ if(dy!==0){const t=Math.max(0,((dy<0?R:H-R)-y)/dy);consider('y',t,x+t*dx);}
+ return {d,hitX,hitY};
+}
 export type Ball={id:number;x:number;y:number;vx:number;vy:number;down:boolean;roll?:number};
 export type Group='solid'|'stripe';
 export type Match={balls:Ball[];player:0|1;groups:[Group|null,Group|null];phase:'aim'|'moving'|'place'|'end';breaking:boolean;first:number|null;rail:Set<number>;sunk:{id:number;pocket:number}[];called:number;winner:0|1|null;message:string;shots:number;foul?:'scratch'|'no-contact'|'wrong-ball'|'break'|'no-rail'};
@@ -36,14 +67,27 @@ export function settle(m:Match){
  if(foul){m.balls[0].down=true;m.phase='place';m.message='foul';}else{m.phase='aim';m.message=keep?'continue':'turn';}
 }
 export function step(m:Match,dt:number){
+ if(!Number.isFinite(dt)||dt<=0)return;
+ let left=Math.min(dt,.25);
+ while(left>1e-8&&m.phase==='moving'){const part=Math.min(left,1/240);stepSmall(m,part);left-=part;}
+}
+function stepSmall(m:Match,dt:number){
  if(m.phase!=='moving')return;
  const live=m.balls.filter(b=>!b.down);
  for(const b of live){
-  b.x+=b.vx*dt;b.y+=b.vy*dt;b.roll=((b.roll??0)+Math.hypot(b.vx,b.vy)*dt/R)%(Math.PI*2);
-  const pocket=pockets.findIndex(p=>Math.hypot(b.x-p[0],b.y-p[1])<POCKET);
-  if(pocket>=0){b.down=true;b.vx=b.vy=0;m.sunk.push({id:b.id,pocket});continue;}
-  if(b.x<R||b.x>W-R){b.x=Math.max(R,Math.min(W-R,b.x));b.vx*=-.82;if(m.first!==null&&b.id!==0)m.rail.add(b.id);else if(m.first!==null&&!m.breaking)m.rail.add(0);}
-  if(b.y<R||b.y>H-R){b.y=Math.max(R,Math.min(H-R,b.y));b.vy*=-.82;if(m.first!==null&&b.id!==0)m.rail.add(b.id);else if(m.first!==null&&!m.breaking)m.rail.add(0);}
+  let rail=false;
+  if((b.x<R||b.x>W-R)&&!railOpen('x',b.y)){b.x=Math.max(R,Math.min(W-R,b.x));if(b.x===R&&b.vx<0||b.x===W-R&&b.vx>0)b.vx*=-.82;rail=true;}
+  if((b.y<R||b.y>H-R)&&!railOpen('y',b.x)){b.y=Math.max(R,Math.min(H-R,b.y));if(b.y===R&&b.vy<0||b.y===H-R&&b.vy>0)b.vy*=-.82;rail=true;}
+  const speed=Math.hypot(b.vx,b.vy),ux=speed?b.vx/speed:0,uy=speed?b.vy/speed:0,travel=speed*dt;
+  const cushion=railRay(b.x,b.y,ux,uy,travel),pot=pocketRay(b.x,b.y,ux,uy,cushion.d);
+  if(pot.index>=0){b.x+=ux*pot.d;b.y+=uy*pot.d;b.down=true;b.vx=b.vy=0;m.sunk.push({id:b.id,pocket:pot.index});continue;}
+  b.x+=ux*cushion.d;b.y+=uy*cushion.d;b.roll=((b.roll??0)+cushion.d/R)%(Math.PI*2);
+  if(cushion.hitX){b.x=Math.max(R,Math.min(W-R,b.x));b.vx*=-.82;rail=true;}
+  if(cushion.hitY){b.y=Math.max(R,Math.min(H-R,b.y));b.vy*=-.82;rail=true;}
+  // Repair grazing misses at an open jaw without allowing a ball to escape.
+  if(b.x<0||b.x>W){b.x=Math.max(0,Math.min(W,b.x));b.vx*=-.82;rail=true;}
+  if(b.y<0||b.y>H){b.y=Math.max(0,Math.min(H,b.y));b.vy*=-.82;rail=true;}
+  if(rail&&m.first!==null&&(b.id!==0||!m.breaking))m.rail.add(b.id);
   const v=Math.hypot(b.vx,b.vy),f=Math.max(0,v-105*dt)/Math.max(v,.001);b.vx*=f;b.vy*=f;
  }
  for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
@@ -101,9 +145,9 @@ export function deserializeMatch(raw:string|null):Match|null{
 }
 export function firstContact(m:Match,angle:number){
  const c=m.balls[0],dx=Math.cos(angle),dy=Math.sin(angle);
- const wall=Math.min(dx>0?(W-R-c.x)/dx:dx<0?(R-c.x)/dx:Infinity,dy>0?(H-R-c.y)/dy:dy<0?(R-c.y)/dy:Infinity);
- let d=wall,target:Ball|undefined;
+ const wall=railRay(c.x,c.y,dx,dy,W+H),pot=pocketRay(c.x,c.y,dx,dy,wall.d);
+ let d=pot.d,target:Ball|undefined;
  for(const b of m.balls){if(b.id===0||b.down)continue;const bx=b.x-c.x,by=b.y-c.y,along=bx*dx+by*dy,side2=bx*bx+by*by-along*along;if(along<=0||side2>=4*R*R)continue;const t=along-Math.sqrt(Math.max(0,4*R*R-side2));if(t>=0&&t<d){d=t;target=b;}}
  const x=c.x+d*dx,y=c.y+d*dy;
- return {x,y,d,target:target?{x:target.x,y:target.y,dx:(target.x-x)/(2*R),dy:(target.y-y)/(2*R)}:null};
+ return {x,y,d,pocket:!target&&pot.index>=0?pot.index:-1,target:target?{x:target.x,y:target.y,dx:(target.x-x)/(2*R),dy:(target.y-y)/(2*R)}:null};
 }

@@ -5,7 +5,7 @@ import {canvasBallState} from './ball-state.js';
 import {prepareBallReturn,unmaskedBall} from './ball-composite.js';
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react';
 import {armPortrait} from './portrait-memory.js';
-import {W,H,R,POCKET,pockets,rack,shoot,step,place,canPlace,remaining,computerShot,computerPlacement,serializeMatch,deserializeMatch,firstContact,type Match} from './billiards-engine.js';
+import {W,H,R,POCKET,pockets,railOpen,rack,shoot,step,place,canPlace,remaining,computerShot,computerPlacement,serializeMatch,deserializeMatch,firstContact,type Match} from './billiards-engine.js';
 import {tableLayout,projected,toScreen,toTable,aimAt,type Camera} from './billiards-camera.js';
 import {poolPoseProgress,poolTransitionPose,zoomFocus,type Focus} from './billiards-transition.js';
 import {readSurface,drawSurface,drawTransitionSphere,drawOrbitRibbon,type AsciiSurface} from './ascii-snapshot.js';
@@ -63,6 +63,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    
    const vw=window.visualViewport?.width??innerWidth,vh=window.visualViewport?.height??innerHeight;
    const portrait=matchMedia('(orientation: portrait)').matches||vh>vw;
+   if(poolRect.width<=0||poolRect.height<=0||w<=0||h<=0){last=now;return;}
    const layout=tableLayout(poolRect.width,poolRect.height,portrait),eight=match.current.balls.find(b=>b.id===8)!,anchor=projected(eight.x,eight.y,layout.vertical);
    if(frameGeometry.current.vertical!==layout.vertical)drag.current=null;
    const original=sourceImage.current,sr=source?.getBoundingClientRect()??original?.rect;
@@ -82,7 +83,7 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    if(rackFrom.current&&now-rackFrom.current.at>=(reduced.matches?0:560)){rackFrom.current=null;setRacking(false);}
    const shot=pendingShot.current;if(shot&&!exiting&&now-shot.at>=(reduced.matches?0:180)){pendingShot.current=null;setStroking(false);if(shoot(matchNow,shot.angle,shot.power)&&(!cpu.current||matchNow.player===0))armPortrait();}
    if(now-savedAt>1000&&matchNow.shots){savedAt=now;save();}
-   c.dataset.phase=matchNow.phase;c.dataset.shots=String(matchNow.shots);c.dataset.aimAngle=String(aim.current.angle);c.dataset.cue=matchNow.balls[0].x+','+matchNow.balls[0].y;
+   c.dataset.phase=matchNow.phase;c.dataset.shots=String(matchNow.shots);c.dataset.eight=eight.x+','+eight.y;c.dataset.eightDown=String(eight.down);c.dataset.called=String(matchNow.called);c.dataset.aimAngle=String(aim.current.angle);c.dataset.cue=matchNow.balls[0].x+','+matchNow.balls[0].y;
    if(cpu.current&&!pendingShot.current&&!rackFrom.current&&matchNow.player===1&&elapsed===1&&!exiting&&!document.hidden&&(matchNow.phase==='aim'||matchNow.phase==='place')){
     if(!cpuAt.current)cpuAt.current=now;
     if(matchNow.phase==='place'&&now-cpuAt.current>650){const pos=computerPlacement(matchNow);if(pos)place(matchNow,pos.x,pos.y);cpuAt.current=now;}else if(matchNow.phase==='aim'){const plan=computerShot(matchNow);if(plan){const delta=Math.atan2(Math.sin(plan.angle-aim.current.angle),Math.cos(plan.angle-aim.current.angle));aim.current.angle+=delta*.15;aim.current.power+=(plan.power-aim.current.power)*.13;if(now-cpuAt.current>850){matchNow.called=plan.called;aim.current.angle=plan.angle;aim.current.power=plan.power;setPower(plan.power);startShot(plan.angle,plan.power);cpuAt.current=now;}}}
@@ -110,17 +111,23 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    overlay.dataset.targetOpacity=String(destinationOpacity);overlay.dataset.poseRenderer=projectedSphere&&returnMix>0?'spherical':'table';overlay.dataset.returnSpin=String(spinT);overlay.dataset.returnQ=returnQ.join(',');overlay.dataset.returnOpacity=String(returnOpacity);
    if(reveal>0){
     // At high zoom only draw the visible rail/pocket glyphs, never scale a bitmap of the whole table.
-    for(let u=0;u<=W;u+=Math.max(2,(layout.vertical?ch:cw)/scale)){mark(layout.vertical?'|':'=',u,-R,ink,reveal*.7);mark(layout.vertical?'|':'=',u,H+R,ink,reveal*.7);}
-    for(let v=0;v<=H;v+=Math.max(2,(layout.vertical?cw:ch)/scale)){mark(layout.vertical?'=':'|',-R,v,ink,reveal*.7);mark(layout.vertical?'=':'|',W+R,v,ink,reveal*.7);}
+    for(let u=0;u<=W;u+=Math.max(2,(layout.vertical?ch:cw)/scale)){if(railOpen('y',u))continue;mark(layout.vertical?'|':'=',u,-R,ink,reveal*.7);mark(layout.vertical?'|':'=',u,H+R,ink,reveal*.7);}
+    for(let v=0;v<=H;v+=Math.max(2,(layout.vertical?cw:ch)/scale)){if(railOpen('x',v))continue;mark(layout.vertical?'=':'|',-R,v,ink,reveal*.7);mark(layout.vertical?'=':'|',W+R,v,ink,reveal*.7);}
     for(const [px,py] of pockets){const rr=POCKET*scale,pt=screen(px,py);if(pt.x+rr<0||pt.x-rr>w||pt.y+rr<0||pt.y-rr>h)continue;for(let a=0;a<Math.PI*2;a+=.5)glyph('.',pt.x+Math.cos(a)*rr*1.12,pt.y+Math.sin(a)*rr*1.12,ink,reveal*.65,Math.max(5,font*.75));for(let dy=-rr;dy<=rr;dy+=ch)for(let dx=-rr;dx<=rr;dx+=cw)if(Math.hypot(dx,dy)<rr)glyph(Math.hypot(dx,dy)<rr*.65?'#':':',pt.x+dx,pt.y+dy,accent,reveal);}
     for(let u=1;u<8;u++){mark('+',u*W/8,-25,accent,reveal*.8);mark('+',u*W/8,H+25,accent,reveal*.8);}
     for(let v=1;v<4;v++){mark('+',-25,v*H/4,accent,reveal*.8);mark('+',W+25,v*H/4,accent,reveal*.8);}
    }
    const ball=(id:number,bx:number,by:number,opacity:number,shrink=1,roll=0)=>{
     const rad=R*scale*shrink,pt=screen(bx,by),px=pt.x,py=pt.y;if(px+rad<0||py+rad<0||px-rad>w||py-rad>h)return;
-    if(id===8&&rad>=10&&original?.surface){drawTransitionSphere(ctx,original.surface,identity,px,py,rad,opacity,ink,accent,light,w,h);return;}
+    if(id===8&&transitioning&&rad>=20&&original?.surface){drawTransitionSphere(ctx,original.surface,identity,px,py,rad,opacity,ink,accent,light,w,h);return;}
     const f=Math.max(4,transitioning?rad*.20:Math.min(rad*.45,18)),dx=f*.61,dy=f;
     if(rad>=10)for(let yy=-rad;yy<=rad;yy+=dy)for(let xx=-rad;xx<=rad;xx+=dx){const q=(xx*xx+yy*yy)/(rad*rad);if(q>1)continue;const z=Math.sqrt(1-q),shade=clamp(.5+z*.4-xx/rad*(.2-light*.3)-yy/rad*.25,0,1);const stripe=id>8&&Math.abs(yy*Math.cos(roll)+xx*Math.sin(roll))>rad*.48;const ramp=id===0||stripe?' .:-=':'.:-=+*#@';glyph(ramp[Math.min(ramp.length-1,Math.floor((1-shade*.62)*ramp.length))],px+xx,py+yy,id===8?ink:accent,opacity,f);}
+    if(id===8){
+     // A compact upright face remains readable below the sphere sampling limit.
+     if(rad<10){glyph('#',px,py-rad*.80,ink,opacity,Math.max(3,rad*.64));glyph('#',px,py+rad*.80,ink,opacity,Math.max(3,rad*.64));}
+     ctx.save();ctx.globalAlpha=opacity;ctx.fillStyle=paper;ctx.beginPath();ctx.arc(px,py,rad*.73,0,Math.PI*2);ctx.fill();ctx.restore();
+     glyph('8',px,py,ink,opacity,Math.max(6,Math.min(22,rad*1.58)));return;
+    }
     if(rad<10){
      // A compact ASCII token stays readable at phone scale without enlarging collision geometry.
      const fg=id===0||id===8?ink:accent,number=id===0?'o':String(id),size=Math.max(6,Math.min(13,rad*(id>9?1.45:1.95)));
@@ -152,7 +159,10 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
      for(let d=offset;d<offset+180;d+=10)mark(stick,cball.x-dx*d,cball.y-dy*d,ink,.9);
     }
     if(matchNow.phase==='place')ball(0,a.x,a.y,canPlace(matchNow,a.x,a.y)?.75:.28);
-    if(matchNow.called>=0){const [px,py]=pockets[matchNow.called];mark('[+]',px,py,accent,1,Math.max(10,font));}
+    if(!matchNow.breaking&&remaining(matchNow)===0&&matchNow.phase==='aim')for(let i=0;i<pockets.length;i++){
+     const [px,py]=pockets[i],pt=screen(px,py),size=Math.max(8,Math.min(15,POCKET*scale*.95));ctx.save();ctx.globalAlpha=1;ctx.fillStyle=paper;ctx.beginPath();ctx.arc(pt.x,pt.y,Math.max(size*.65,POCKET*scale*.50),0,Math.PI*2);ctx.fill();ctx.restore();
+     glyph(i===matchNow.called?'['+(i+1)+']':String(i+1),pt.x,pt.y,i===matchNow.called?ink:accent,1,size);
+    }
     if(drag.current?.touch&&matchNow.phase==='aim'&&w>230&&h>220){const pt=screen(a.x,a.y),lens=76,half=17,lx=pt.x<w/2?w-lens-8:8,ly=clamp(pt.y-lens-16,8,h-lens-8),sx=clamp(pt.x-half,0,w-2*half),sy=clamp(pt.y-half,0,h-2*half);ctx.globalAlpha=1;ctx.drawImage(c,sx*dpr,sy*dpr,2*half*dpr,2*half*dpr,lx,ly,lens,lens);for(let i=0;i<lens;i+=6){glyph('-',lx+i,ly,ink,.9,8);glyph('-',lx+i,ly+lens,ink,.9,8);glyph('|',lx,ly+i,ink,.9,8);glyph('|',lx+lens,ly+i,ink,.9,8);}glyph('2x',lx+lens/2,ly+8,accent,1,8);}
    }
    ctx.globalAlpha=1;
@@ -172,7 +182,8 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
  const nudge=(dir:number)=>{if(!closeRef.current&&readyRef.current&&!pendingShot.current&&!rackFrom.current&&match.current.phase==='aim'&&!(cpu.current&&match.current.player===1)){aim.current.angle+=dir*Math.PI/360;update();}};
  const stopNudge=()=>clearTimeout(holdTimer.current);
  const repeatNudge=(e:ReactPointerEvent<HTMLButtonElement>,dir:number)=>{e.currentTarget.setPointerCapture(e.pointerId);const run=()=>{nudge(dir);holdTimer.current=window.setTimeout(run,55);};holdTimer.current=window.setTimeout(run,350);};
- const canShoot=canAim&&(m.breaking||remaining(m)>0||m.called>=0);
+ const needsCall=!m.breaking&&remaining(m)===0&&m.phase==='aim'&&!(solo&&m.player===1);
+ const canShoot=canAim&&(!needsCall||m.called>=0);
  const validPlacement=canPlace(m,aim.current.x,aim.current.y);
  const tray=(p:0|1)=>m.groups[p]?m.balls.filter(b=>b.down&&b.id!==0&&b.id!==8&&(b.id<8)===(m.groups[p]==='solid')).map(b=>b.id.toString()).join(','):'';
  const fouls={scratch:t('cue ball pocketed','母球入袋'),'no-contact':t('no object ball contacted','未碰到目標球'),'wrong-ball':t('wrong ball first','先碰到錯誤球組'),break:t('illegal break','開球不合法'),'no-rail':t('no ball reached a cushion','未進球或碰觸球邊')};
@@ -189,8 +200,8 @@ export function Billiards({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElem
    onPointerUp={e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;drag.current=null;const p=coords(e);if(d.touch){point(p.x,p.y);update();return;}if(Math.hypot(p.x-d.x,p.y-d.y)>8)fire();}}
    onPointerCancel={e=>{if(drag.current?.id===e.pointerId)drag.current=null;}} onLostPointerCapture={e=>{if(drag.current?.id===e.pointerId)drag.current=null;}}
    onKeyDown={e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter'].includes(e.key))e.preventDefault();if(!readyRef.current||closeRef.current||solo&&m.player===1)return;const a=aim.current;if(m.phase==='place'){const v=frameGeometry.current.vertical;if(e.key==='ArrowLeft'){if(v)a.y-=10;else a.x-=10;}if(e.key==='ArrowRight'){if(v)a.y+=10;else a.x+=10;}if(e.key==='ArrowUp'){if(v)a.x+=10;else a.y-=10;}if(e.key==='ArrowDown'){if(v)a.x-=10;else a.y+=10;}a.x=clamp(a.x,R,W-R);a.y=clamp(a.y,R,H-R);if(e.key==='Enter')place(m,a.x,a.y);update();return;}if(m.phase!=='aim')return;if(e.key==='ArrowLeft')a.angle-=.025;if(e.key==='ArrowRight')a.angle+=.025;if(e.key==='ArrowUp')adjust(a.power+.025);if(e.key==='ArrowDown')adjust(a.power-.025);if(e.key===' ')fire();}}/>
-  <div className="scene-controls pool-controls"><label className="pool-opponent">{t('opponent','對手')} <select disabled={!ready} value={solo?'cpu':'local'} onChange={e=>{setSolo(e.target.value==='cpu');try{localStorage.setItem(saveKey+':mode',e.target.value);}catch{}reset();}}><option value="cpu">CPU</option><option value="local">{t('local P2','本機雙人')}</option></select></label><label className="pool-power">{t('power','力道')} <input aria-label={t('Shot power','擊球力道')} disabled={!canAim} type="range" min=".04" max="1" step=".01" value={power} onChange={e=>adjust(Number(e.target.value))}/> {Math.round(power*100)}%</label><div className="pool-fine-aim" aria-label={t('Fine aim','微調瞄準')}><button type="button" aria-label={t('Aim counterclockwise','逆時針微調')} disabled={!canAim} onPointerDown={e=>repeatNudge(e,-1)} onPointerUp={stopNudge} onPointerCancel={stopNudge} onLostPointerCapture={stopNudge} onClick={()=>nudge(-1)}>[-]</button><span>{t('aim','瞄準')} · 0.5°</span><button type="button" aria-label={t('Aim clockwise','順時針微調')} disabled={!canAim} onPointerDown={e=>repeatNudge(e,1)} onPointerUp={stopNudge} onPointerCancel={stopNudge} onLostPointerCapture={stopNudge} onClick={()=>nudge(1)}>[+]</button></div><button className="pool-shoot" disabled={m.phase==='place'?(!ready||closing||solo&&m.player===1||!validPlacement):!canShoot} onClick={()=>{if(match.current.phase==='place'){if(place(match.current,aim.current.x,aim.current.y))update();}else fire();}}>[{m.phase==='place'?t('place cue','放置母球'):t('shoot','擊球')}]</button><button className="pool-rack" disabled={!ready} onClick={reset}>[{t('rack again','重新排球')}]</button>
-  {!m.breaking&&remaining(m)===0&&m.phase==='aim'&&!(solo&&m.player===1)&&<label className="pool-pocket">{t('call pocket','指定球袋')} <select value={m.called} onChange={e=>choose(Number(e.target.value))}><option value={-1}>--</option>{pockets.map((_,i)=><option key={i} value={i}>{i+1}</option>)}</select></label>}</div>
+  <div className="scene-controls pool-controls"><label className="pool-opponent">{t('opponent','對手')} <select disabled={!ready} value={solo?'cpu':'local'} onChange={e=>{setSolo(e.target.value==='cpu');try{localStorage.setItem(saveKey+':mode',e.target.value);}catch{}reset();}}><option value="cpu">CPU</option><option value="local">{t('local P2','本機雙人')}</option></select></label><label className="pool-power">{t('power','力道')} <input aria-label={t('Shot power','擊球力道')} disabled={!canAim} type="range" min=".04" max="1" step=".01" value={power} onChange={e=>adjust(Number(e.target.value))}/> {Math.round(power*100)}%</label><div className="pool-fine-aim" aria-label={t('Fine aim','微調瞄準')}><button type="button" aria-label={t('Aim counterclockwise','逆時針微調')} disabled={!canAim} onPointerDown={e=>repeatNudge(e,-1)} onPointerUp={stopNudge} onPointerCancel={stopNudge} onLostPointerCapture={stopNudge} onClick={()=>nudge(-1)}>[-]</button><span>{t('aim','瞄準')} · 0.5°</span><button type="button" aria-label={t('Aim clockwise','順時針微調')} disabled={!canAim} onPointerDown={e=>repeatNudge(e,1)} onPointerUp={stopNudge} onPointerCancel={stopNudge} onLostPointerCapture={stopNudge} onClick={()=>nudge(1)}>[+]</button></div><button className="pool-shoot" disabled={m.phase==='place'?(!ready||closing||solo&&m.player===1||!validPlacement):!canShoot} onClick={()=>{if(match.current.phase==='place'){if(place(match.current,aim.current.x,aim.current.y))update();}else fire();}}>[{m.phase==='place'?t('place cue','放置母球'):needsCall&&m.called<0?t('call pocket','指定球袋'):t('shoot','擊球')}]</button><button className="pool-rack" disabled={!ready} onClick={reset}>[{t('rack again','重新排球')}]</button>
+  {needsCall&&<label className="pool-pocket">{t('call pocket','指定球袋')} <select value={m.called} onChange={e=>choose(Number(e.target.value))}><option value={-1}>--</option>{pockets.map((_,i)=><option key={i} value={i}>{i+1}</option>)}</select></label>}</div>
   <p className="scene-note pool-desktop-note">{t('Solo vs CPU or local two-player · aim, drag back and release or use shoot. Open table after break; legal pot retains turn; fouls give ball in hand; call the eight pocket.','單人對電腦或本機雙人輪流 · 瞄準、拉動後放開，或按擊球。開球後為開放球局；合法進球續打；犯規自由球；八號球須指定球袋。')}</p>
   <p className="scene-note pool-touch-note">{m.phase==='place'?(validPlacement?t('Confirm the cue ball position.','確認母球位置。'):t('Choose a clear position for the cue ball.','選擇沒有障礙物的母球位置。')):t('Tap or drag to aim. Set power, then shoot.','觸碰或拖曳瞄準，調整力道後擊球。')}</p>
  </div>;

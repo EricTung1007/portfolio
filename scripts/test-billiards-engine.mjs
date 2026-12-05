@@ -24,3 +24,13 @@ assert(railOpen('y',W/2+POCKET));assert(!railOpen('y',W/2+POCKET+1));assert(rail
 const bounce=rack();bounce.balls.forEach(b=>{if(b.id!==0)b.down=true;});Object.assign(bounce.balls[0],{x:W/2+70,y:20});assert(shoot(bounce,-Math.PI/2,1));step(bounce,1/30);assert(bounce.balls[0].vy>0,'closed cushion rebounds');assert(!bounce.balls[0].down);
 assert.equal(deserializeMatch(serializeMatch(wrong.m)).winner,1);
 console.log('PASS 54 legal eight-ball pots, call rules, rail openings, aim prediction, collision and save state');
+
+// Regression: the old full-width rail reflected these balls at y=R, even
+// though their centers passed inside the visible pocket at the table edge.
+for(const side of [0,H])for(const offset of [-26,26]){
+ const m=rack(),b=m.balls.find(b=>b.id===8);m.breaking=false;m.groups=['solid','stripe'];m.called=side===0?1:4;m.phase='moving';m.first=8;
+ m.balls.forEach(o=>{if(o.id!==0&&o.id!==8)o.down=true;o.vx=o.vy=0;});
+ Object.assign(b,{x:W/2+offset,y:side===0?60:H-60,vx:0,vy:side===0?-450:450});
+ finish(m);assert.equal(m.sunk.find(s=>s.id===8)?.pocket,m.winner===0?side===0?1:4:-1,'grazing pocket mouth stays open');assert.equal(m.winner,0);
+}
+console.log('PASS four grazing-mouth regressions');

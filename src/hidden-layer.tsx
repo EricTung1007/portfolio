@@ -4,7 +4,7 @@ import {BuildText} from './build-text.js';
 import {localizedKnowledge} from './localization.js';
 import {
  moonPhase,moonPath,MOON_NAMES,suggestRoute,fnv1a,isMagritteDay as magritteDay,
- zoneText,dateNote as dateNoteFor,type Lang,
+ zoneText,dateNote as dateNoteFor,dateNoteMinutes,type Lang,
 } from './hidden-helpers.js';
 import './hidden-layer.css';
 
@@ -16,6 +16,7 @@ const base=import.meta.env.BASE_URL;
 export const isMagritteDay=()=>magritteDay(new Date());
 export const zoneNote=(lang:Lang)=>zoneText(-new Date().getTimezoneOffset(),lang);
 export const dateNote=(date:string,body:string,lang:Lang)=>dateNoteFor(date,body,lang);
+export const minutesNote=(date:string,minutes:number,lang:Lang)=>dateNoteMinutes(date,minutes,lang);
 export const SON_SRC=base+'portrait-son.webp';
 export const sonAlt=(lang:Lang)=>t(lang,
  'Eric’s drawing of himself in a graduation gown, an eight ball covering his face, after Magritte’s The Son of Man',

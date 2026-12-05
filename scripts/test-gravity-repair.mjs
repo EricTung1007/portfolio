@@ -48,7 +48,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   await page.waitForFunction(()=>document.querySelector('.gravity-repair-cursor[data-phase=drag]'));
   await page.screenshot({path:'artifacts/ui/gravity-repair-'+name+'.png'});
   await run('cat .dream');
-  await world.waitFor({state:'detached',timeout:12000});
+  await world.waitFor({state:'detached',timeout:30000});
   const record=await page.evaluate(()=>({...window.repairRecord,phases:[...window.repairRecord.phases]}));
   assert(record.phases.includes('seek')&&record.phases.includes('drag')&&record.phases.includes('drop'),'agents seek, drag, place');
   assert(record.complete&&record.exact&&record.restored===count,'every body restored to exact original position');

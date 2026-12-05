@@ -1,5 +1,6 @@
 import {WebWorkerMLCEngineHandler} from '@mlc-ai/web-llm';
 const handler=new WebWorkerMLCEngineHandler();
+self.postMessage({type:'portfolio-worker-loaded'});
 self.onmessage=async event=>{
  if(event.data?.type==='portfolio-probe'){
   let webgpu=false;

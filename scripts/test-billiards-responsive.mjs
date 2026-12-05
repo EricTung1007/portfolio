@@ -23,6 +23,8 @@ async function fits(page,canvas,vertical,minDiameter){
  const box=await page.locator('.pool-shoot').boundingBox(),viewport=page.viewportSize();
  assert.ok(box&&box.height>=43&&box.y>=0&&box.y+box.height<=viewport.height+1,'shoot button fully visible');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow');
+ const locked=await page.locator('.billiards-scene').evaluate(el=>{const controls=el.querySelector('.pool-controls');return {scene:el.scrollHeight<=el.clientHeight+1,controls:controls.scrollHeight<=controls.clientHeight+1,root:getComputedStyle(document.documentElement).overflowY,scroll:scrollY};});assert(locked.scene&&locked.controls,'no internal scene or sidebar scrolling '+JSON.stringify(locked));assert.equal(locked.root,'hidden');
+ await page.mouse.wheel(0,500);assert.equal(await page.evaluate(()=>scrollY),locked.scroll,'wheel cannot move the underlying page');
  return g;
 }
 try{
@@ -59,5 +61,29 @@ try{
  const canvas=await open(desktop);const g=await geometry(canvas);assert.equal(g.vertical,false);assert.equal(await desktop.locator('.pool-fine-aim').isVisible(),false);
  const target=screen(g,680,250);await desktop.mouse.move(target.x,target.y);await desktop.mouse.down();await desktop.mouse.move(target.x-80,target.y,{steps:5});await desktop.mouse.up();
  await desktop.waitForFunction(()=>Number(document.querySelector('.pool-table')?.dataset.shots)===1);await desktop.keyboard.press('Escape');await canvas.waitFor({state:'detached'});
- console.log('PASS touch portrait (320/390/430), landscape resize, explicit fire, precision aim, and original desktop drag-to-shoot');
+ // Test the actual painted glyph and play a legal final-ball shot.
+ for(const [width,height] of [[320,568],[667,320],[1024,768],[1440,900]]){
+  const mobile=width<700,page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce',deviceScaleFactor:mobile?2:1});
+  await page.addInitScript(()=>{
+   const balls=Array.from({length:16},(_,id)=>({id,x:id===0?500:id===8?500:700,y:id===0?280:id===8?180:250,vx:0,vy:0,down:id!==0&&id!==8}));
+   localStorage.setItem('eric_pool_v1',JSON.stringify({balls,player:0,groups:['solid','stripe'],phase:'aim',breaking:false,first:null,rail:[],sunk:[],called:-1,winner:null,message:'aim',shots:0}));
+   localStorage.setItem('eric_pool_v1:mode','local');
+   const original=CanvasRenderingContext2D.prototype.fillText;
+   CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...rest){if(this.canvas.classList.contains('pool-table')&&text==='8')this.canvas.dataset.testEightPaint=[x,y].join(',');return original.call(this,text,x,y,...rest);};
+  });
+  const canvas=await open(page),g=await fits(page,canvas,height>width,6);
+  const eight=screen(g,500,180),paint=(await canvas.getAttribute('data-test-eight-paint')).split(',').map(Number);
+  assert(Math.hypot(paint[0]+g.left-eight.x,paint[1]+g.top-eight.y)<1,'actual eight glyph at correct physical center');
+  assert(await page.locator('.pool-shoot').isDisabled(),'call a pocket before firing');
+  await page.locator('.pool-pocket select').selectOption('1');assert(await page.locator('.pool-shoot').isEnabled());
+  const target=screen(g,500,180);
+  if(mobile)await page.touchscreen.tap(target.x,target.y);else await page.mouse.move(target.x,target.y);
+  await page.waitForFunction(()=>Math.abs(Number(document.querySelector('.pool-table')?.dataset.aimAngle)+Math.PI/2)<.035);
+  await page.getByRole('slider',{name:'Shot power'}).fill('0.65');
+  await page.screenshot({path:'artifacts/ui/billiards-final-'+width+'x'+height+'.png'});
+  await page.locator('.pool-shoot').click();await page.waitForFunction(()=>document.querySelector('.pool-table')?.dataset.phase==='end',{},{timeout:30000});
+  assert.equal(await canvas.getAttribute('data-eight-down'),'true');assert.match(await page.locator('.pool-score').innerText(),/P1 wins/);
+  await page.keyboard.press('Escape');await canvas.waitFor({state:'detached'});assert.notEqual(await page.evaluate(()=>getComputedStyle(document.documentElement).overflowY),'hidden','page scroll restored');await page.close();
+ }
+ console.log('PASS touch portrait, landscape resize, no scroll, painted eight, called pocket and complete endgame shot');
 }finally{await browser.close();}

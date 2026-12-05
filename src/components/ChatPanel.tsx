@@ -6,7 +6,8 @@ import type { ChatLanguage } from '../chat-engine.js';
 import { resolveProfileQuestion } from '../desk-answers.js';
 import {shellCommand,applyShellEffect} from '../easter-eggs.js';
 import {bytes,QUESTION_BYTES,MAX_HISTORY_MESSAGES,referenceFor} from '../chat-context.js';
-import { LFM3_MODEL_ID, getPlatformFlavor, recommendedTier, isMobilePlatform } from '../browser-capability.js';
+import { lfm3Cached } from '../model-cache.js';
+import { getPlatformFlavor, recommendedTier, isMobilePlatform } from '../browser-capability.js';
 function sourceLink(source:{href:string;label:string},language:ChatLanguage){return source.href==='CV.pdf'?{label:language==='zh'?'中文履歷':'CV.pdf',href:import.meta.env.BASE_URL+(language==='zh'?'CV_zh_TW.pdf':'CV.pdf')}:source;}
 import { inspectBrowserCapability, chooseBrowserModel, type BrowserCapability, type BrowserModelTier } from '../browser-capability.js';
 
@@ -80,7 +81,7 @@ export function ChatPanel({ onGenerationStart, onGenerationEnd, onAnswer, langua
     void inspectBrowserCapability().then(async cap=>{
       if(!mounted)return;setCapability(cap);
       if(cap.gpuAvailable){
-        try{const runtime=await import('../chat-engine.js');if(!mounted)return;if(!mobile)runtime.warmRuntime();const found=await runtime.modelCached(LFM3_MODEL_ID);if(mounted)setCached(found);}
+        try{const found=await lfm3Cached();if(mounted)setCached(found);}
         catch{if(mounted)setCached(false);}
       }
     });

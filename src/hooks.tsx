@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import type { ChatLanguage } from './chat-engine.js';
 import type {HistoryMessage} from './chat-context.js';
+import {isMobilePlatform} from './browser-capability.js';
+import {warmWorker} from './llm-worker-client.js';
 
 export function useReducedMotion(): boolean {
   if (typeof window === 'undefined') return false;
@@ -25,6 +27,7 @@ export function useWebLLM() {
     setErrMsg(null);
 
     try {
+      if(!isMobilePlatform())warmWorker();
       await engineRef.current?.dispose();
       const engine = new (await import('./chat-engine.js')).ChatEngine(modelId);
       if(!mounted.current||operation.current!==id){await engine.dispose();return;}

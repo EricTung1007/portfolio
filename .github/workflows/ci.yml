@@ -189,9 +189,16 @@ jobs:
           for n in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null
           free -m; nproc
-          for i in 1 2; do
-            DEBUG=pw:browser node scripts/diag-matrix.mjs > /tmp/matrix-$i.log 2>&1 && echo "diag run $i passed" || echo "diag run $i FAILED"
-            grep -aE "DIAG|did exit|rror" /tmp/matrix-$i.log | tail -40 | cut -c1-300
+          A="LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MESA_LOADER_DRIVER_OVERRIDE=llvmpipe"
+          B="$A WEBKIT_DISABLE_COMPOSITING_MODE=1"
+          for cfg in A B; do
+            for i in 1 2 3; do
+              if [ $cfg = A ]; then E="$A"; else E="$B"; fi
+              S=$(date +%s)
+              if env $E node scripts/diag-matrix.mjs > /tmp/matrix-$cfg$i.log 2>&1; then R=passed; else R=FAILED; fi
+              echo "RESULT cfg=$cfg run=$i $R after $(( $(date +%s) - S ))s"
+              grep -aE "DIAG.*(CRASH|start)" /tmp/matrix-$cfg$i.log | tail -2 | cut -c1-200
+            done
           done
           true
       - uses: actions/upload-artifact@v4

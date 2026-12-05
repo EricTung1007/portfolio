@@ -5,7 +5,7 @@ assert.equal(shellCommand('cat .answer','zh').href,'#/writing/.answer');
 assert.match(shellCommand('uptime','en',false,42000).text,/42s/);
 assert.match(publicChecksum(),/^[0-9a-f]{8}$/);
 assert.equal(shellCommand('What does Eric do?','en',true),null);
-assert.equal(shellCommand('whoami','en',true),null);
+assert.match(shellCommand('whoami','en',true).text,/Eric Tung/);// commands work on the AI page since the docked terminal
 assert.match(shellCommand('$ whoami','en',true).text,/Eric Tung/);
 assert.equal(shellCommand('rm -rf /','en',true),null);
 assert.match(shellCommand('rm -rf /','en').text,/command not found/);

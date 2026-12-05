@@ -95,7 +95,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.waitForTimeout(3500);await page.screenshot({path:'artifacts/ui/gravity-pile-'+name+'.png'});
   await page.getByRole('button',{name:'Reset page',exact:true}).tap();await world.waitFor({state:'detached'});
   assert.equal(await page.locator('html').getAttribute('data-gravity'),null);
-  await page.goto(base+'#/writing/.answer');await page.locator('.byte-lattice').waitFor();const bit=page.getByRole('button',{name:'Bit 0',exact:true});await bit.focus();await bit.press('1');assert.match(await page.locator('.byte-result').innerText(),/DEC 043/);await bit.press('0');assert.match(await page.locator('.byte-result').innerText(),/DEC 042/);
+  await page.goto(base+'#/writing/.answer');await page.locator('.byte-lattice').waitFor();await page.waitForFunction(()=>!document.documentElement.dataset.routeTransition);const bit=page.getByRole('button',{name:'Bit 0',exact:true});await bit.focus();await bit.press('1');assert.match(await page.locator('.byte-result').innerText(),/DEC 043/);await bit.press('0');assert.match(await page.locator('.byte-result').innerText(),/DEC 042/);
   await page.goto(base+'#/portfolio');await page.locator('.portrait').waitFor();
   await page.emulateMedia({reducedMotion:'reduce'});await run('morse');await page.locator('.morse-readout').waitFor();assert.match(await page.locator('.morse-readout').innerText(),/HELLO/);await page.getByRole('button',{name:'Stop signal'}).tap();await page.locator('.morse-readout').waitFor({state:'detached'});
   // A separate fresh visitor: entering the game alone must not arm the portrait.

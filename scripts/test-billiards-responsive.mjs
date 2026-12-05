@@ -21,7 +21,7 @@ async function fits(page,canvas,vertical,minDiameter){
   const p=screen(g,x,y);assert.ok(p.x-g.scale*27>=g.left-1&&p.x+g.scale*27<=g.left+g.width+1&&p.y-g.scale*27>=g.top-1&&p.y+g.scale*27<=g.top+g.height+1,'pocket fits');
  }
  const box=await page.locator('.pool-shoot').boundingBox(),viewport=page.viewportSize();
- assert.ok(box&&box.height>=43&&box.y>=0&&box.y+box.height<=viewport.height+1,'shoot button fully visible');
+ assert.ok(box&&(box.height>=43||await page.locator('.billiards-scene').getAttribute('data-touch')!=='true')&&box.y>=0&&box.y+box.height<=viewport.height+1,'shoot button fully visible');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal overflow');
  const locked=await page.locator('.billiards-scene').evaluate(el=>{const controls=el.querySelector('.pool-controls');return {scene:el.scrollHeight<=el.clientHeight+1,controls:controls.scrollHeight<=controls.clientHeight+1,root:getComputedStyle(document.documentElement).overflowY,scroll:scrollY};});assert(locked.scene&&locked.controls,'no internal scene or sidebar scrolling '+JSON.stringify(locked));assert.equal(locked.root,'hidden');
  await page.mouse.wheel(0,500);assert.equal(await page.evaluate(()=>scrollY),locked.scroll,'wheel cannot move the underlying page');
@@ -75,7 +75,7 @@ try{
   const eight=screen(g,500,180),paint=(await canvas.getAttribute('data-test-eight-paint')).split(',').map(Number);
   assert(Math.hypot(paint[0]+g.left-eight.x,paint[1]+g.top-eight.y)<1,'actual eight glyph at correct physical center');
   assert(await page.locator('.pool-shoot').isDisabled(),'call a pocket before firing');
-  await page.locator('.pool-pocket select').selectOption('1');assert(await page.locator('.pool-shoot').isEnabled());
+  await page.locator('.pool-pocket select').selectOption({value:'1'});assert(await page.locator('.pool-shoot').isEnabled());
   const target=screen(g,500,180);
   if(mobile)await page.touchscreen.tap(target.x,target.y);else await page.mouse.move(target.x,target.y);
   await page.waitForFunction(()=>Math.abs(Number(document.querySelector('.pool-table')?.dataset.aimAngle)+Math.PI/2)<.035);

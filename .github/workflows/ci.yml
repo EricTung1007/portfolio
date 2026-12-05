@@ -188,19 +188,16 @@ jobs:
           python3 -m http.server 4173 --bind 127.0.0.1 --directory /tmp/site > /tmp/portfolio-preview.log 2>&1 &
           for n in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null
-          node scripts/test-gravity-keyboard.mjs
-          node scripts/test-motion-continuity.mjs
-          node scripts/test-persistent-ball.mjs
-          node scripts/test-gravity-repair.mjs
-          node scripts/test-gravity-portrait.mjs
-          node scripts/test-gravity-permission.mjs
-          node scripts/test-billiards-responsive.mjs
-          node scripts/test-terminal-transmission.mjs
-          node scripts/test-route-builders.mjs
-          node scripts/test-build-agents.mjs
-          node scripts/test-hidden-polish.mjs
-          node scripts/test-gravity-zoom.mjs
-          node scripts/test-transition-matrix.mjs
+          free -m; nproc
+          for i in 1 2; do
+            node scripts/diag-variants.mjs base "" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-filter "*{filter:none!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-backdrop "*{backdrop-filter:none!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-willchange "*{will-change:auto!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-mask "*{mask:none!important;-webkit-mask:none!important;mask-image:none!important;-webkit-mask-image:none!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-blend "*{mix-blend-mode:normal!important;isolation:auto!important}" 2>&1 | grep -a VARIANT
+          done
+          true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

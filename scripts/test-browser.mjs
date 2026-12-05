@@ -94,7 +94,7 @@ try{
  await page.locator('.rpg-input input').fill('他現在在哪裡工作？');await page.locator('.rpg-input button').click();
  assert.match(await page.locator('.rpg-message.assistant p').last().innerText(),/華厚/);
  assert(await page.getByRole('button',{name:'清除對話',exact:true}).isVisible());
- await page.locator('.rpg-input input').fill('cat .sig');await page.locator('.rpg-input button').click();assert.match(await page.locator('.rpg-message.assistant').last().innerText(),/FNV-1a/);await page.locator('.rpg-input input').fill('他現在在哪裡工作？');await page.locator('.rpg-input button').click();
+ await page.locator('.rpg-input input').fill('cat .sig');await page.locator('.rpg-input button').click();assert.match(await page.locator('.shell-response').last().innerText(),/FNV-1a/);await page.locator('.rpg-input input').fill('他現在在哪裡工作？');await page.locator('.rpg-input button').click();
  const composer=page.locator('.rpg-input input');await composer.fill('draft');await composer.press('End');await composer.press('ArrowUp');assert.equal(await composer.inputValue(),'他現在在哪裡工作？');await composer.press('ArrowDown');assert.equal(await composer.inputValue(),'draft');
  for(let i=0;i<12;i++){await page.locator('.rpg-input input').fill('Eric 是誰？');await page.locator('.rpg-input button').click();}
  const log=page.locator('.chat-scroll');
@@ -122,7 +122,7 @@ try{
  await page.waitForFunction(()=>!document.documentElement.dataset.routeTransition);const search=page.getByRole('searchbox',{name:'搜尋文章'});await search.fill('no_result_zz_452');assert.equal(await page.locator('.post-row').count(),0);assert(await page.locator('.search-empty').isVisible());await search.press('Escape');assert(await page.locator('.post-row').count()>0);
  await search.fill('0x2a');assert.equal(await page.locator('.hidden-result').count(),1);await search.press('Escape');assert.equal(await page.locator('.hidden-result').count(),0);await search.fill('AI');assert(await page.locator('.post-row mark').count()>0);await search.fill('[');assert(await page.locator('.writing').isVisible());await search.press('Escape');
  await search.blur();await page.keyboard.press('/');assert(await search.evaluate(el=>document.activeElement===el));await search.press('ArrowDown');assert(await page.locator('.post-row').first().evaluate(el=>document.activeElement===el));await page.keyboard.press('ArrowUp');assert(await search.evaluate(el=>document.activeElement===el));
- const article=page.locator('.post-row').nth(8);await article.scrollIntoViewIfNeeded();const saved=await page.evaluate(()=>scrollY);await article.click();await page.locator('.article-body').waitFor();assert(await page.locator('.site-header.reading-header').count());
+ const article=page.locator('.post-row').nth(8);await article.scrollIntoViewIfNeeded();await article.hover();const saved=await page.evaluate(()=>scrollY);await article.click();await page.locator('.article-body').waitFor();assert(await page.locator('.site-header.reading-header').count());
  await page.getByRole('link',{name:/cd 週刊/}).click();await page.locator('.search-line').waitFor();assert(Math.abs(await page.evaluate(()=>scrollY)-saved)<20,'weekly list restores reader position');
  await page.locator('.post-row').first().click();await page.locator('.article-body').waitFor();
  await page.screenshot({path:'artifacts/ui/article.png',fullPage:true});

@@ -189,16 +189,12 @@ jobs:
           for n in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null
           free -m; nproc
-          for i in 1 2 3; do
-            S=$(date +%s)
-            if DEBUG=pw:browser,pw:protocol node scripts/diag-matrix.mjs > /tmp/matrix-$i.log 2>&1; then R=passed; else R=FAILED; fi
-            echo "RESULT run=$i $R after $(( $(date +%s) - S ))s"
-            if [ $R = FAILED ]; then
-              echo "--- browser stderr and last events"
-              grep -a "\[err\]" /tmp/matrix-$i.log | grep -av "MESA: error: ZINK" | sort | uniq -c | sort -rn | head -12 | cut -c1-260
-              echo "--- tail"
-              tail -25 /tmp/matrix-$i.log | cut -c1-260
-            fi
+          for i in 1 2; do
+            node scripts/diag-variants.mjs base "" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-ball ".persistent-ball{display:none!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-agents ".build-agent-cursor{display:none!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-clip "*{clip-path:none!important}" 2>&1 | grep -a VARIANT
+            node scripts/diag-variants.mjs no-effects "*{filter:none!important;backdrop-filter:none!important;mix-blend-mode:normal!important;will-change:auto!important;mask:none!important}" 2>&1 | grep -a VARIANT
           done
           true
       - uses: actions/upload-artifact@v4

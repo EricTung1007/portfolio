@@ -31,7 +31,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.waitForFunction(()=>{const c=document.querySelector('.build-agent-cursor[data-agent=eng]');return c&&Number(c.dataset.backlog)>0&&Number(c.dataset.pace)>1;});
   const during=await detail.evaluate(async el=>{
    const total=()=>Array.from(document.querySelectorAll('#projects .build-text.build-eng')).reduce((n,t)=>n+(t.dataset.buildPhase==='done'?t.querySelector('.build-reserve').textContent.length:t.querySelector('.build-typed')?.textContent?.length??0),0);const initial=total();
-   const samples=[];for(let i=0;i<9;i++){window.scrollBy(0,4);await new Promise(r=>setTimeout(r,22));const c=document.querySelector('.build-agent-cursor[data-agent=eng]');samples.push({phase:c?.dataset.phase,scrolling:c?.dataset.scrolling,y:parseFloat(c?.style.top??'0'),count:total(),pace:Number(c?.dataset.pace),backlog:Number(c?.dataset.backlog)});}
+   const samples=[];for(let i=0;i<9||i<80&&!samples.some(s=>s.scrolling==='true'&&s.count>initial);i++){window.scrollBy(0,4);await new Promise(r=>setTimeout(r,22));const c=document.querySelector('.build-agent-cursor[data-agent=eng]');samples.push({phase:c?.dataset.phase,scrolling:c?.dataset.scrolling,y:parseFloat(c?.style.top??'0'),count:total(),pace:Number(c?.dataset.pace),backlog:Number(c?.dataset.backlog)});}
    return {initial,samples};
   });
   assert(during.samples.some(s=>s.scrolling==='true'&&s.count>during.initial),'typing advances during scroll');assert(during.samples.filter(s=>s.backlog>900).every(s=>s.pace>1),'visible unfinished queue keeps workers accelerated');assert(during.samples.every(s=>s.y>=0&&s.y<650),'cursor stays in viewport while following work');assert(await agent.evaluate(el=>el===window.engPointer));

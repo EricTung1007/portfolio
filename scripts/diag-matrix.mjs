@@ -14,7 +14,7 @@ for(const [name,engine,viewport,touch] of [['phone',webkit,{width:390,height:740
   await page.evaluate(()=>{window.matrixBall=document.querySelector('.persistent-ball canvas');window.matrixPrompt=document.querySelector('.hidden-shell input');});
   const shared=()=>page.evaluate(()=>window.matrixBall===document.querySelector('.persistent-ball canvas')&&window.matrixPrompt===document.querySelector('.hidden-shell input')&&document.querySelectorAll('.persistent-ball canvas').length===1&&!document.querySelector('[data-route-cut]'));
   const counts={route:0,gravity:0,scene:0,handoff:0,interrupt:0};
-  for(const from of routes)for(const to of routes){if(from===to)continue;await go(...from);await go(...to);assert(await shared(),'route '+from[1]+' → '+to[1]);counts.route++;if(counts.route%6===0)L('route '+counts.route+' mem '+JSON.stringify(await page.evaluate(()=>({n:document.getElementsByTagName('*').length,c:document.querySelectorAll('canvas').length}))));}
+  for(const from of routes)for(const to of routes){if(from===to)continue;L('start '+(counts.route+1)+' '+from[1]+' -> '+to[1]);await go(...from);L('  at from');await go(...to);assert(await shared(),'route '+from[1]+' → '+to[1]);counts.route++;if(counts.route%100===0)L('route '+counts.route+' mem '+JSON.stringify(await page.evaluate(()=>({n:document.getElementsByTagName('*').length,c:document.querySelectorAll('canvas').length}))));}
   // Cancel the outgoing assembly by returning to its actual current route.
   await go('#/portfolio','home');await page.evaluate(()=>{location.hash='#/chat';});
   await page.waitForFunction(()=>document.documentElement.dataset.routeTransition==='out');

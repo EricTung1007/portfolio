@@ -69,7 +69,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const active=await prompt.boundingBox();assert(Math.abs(initial.height-active.height)<1,'focus does not expand terminal');
   await input.fill('ls -a');await input.press('Enter');await page.locator('.shell-response').waitFor({state:'visible'});assert.match(await page.locator('.shell-response').innerText(),/\.eggs/);
   assert.equal(await page.locator('.footer-terminal .caret').count(),1);await input.press('ArrowUp');assert.equal(await input.inputValue(),'ls -a');
-  await input.fill('clear');await input.press('Enter');await page.locator('.shell-response').waitFor({state:'detached'});assert.equal(await page.locator('.shell-response').count(),0);
+  await input.fill('clear');await input.press('Enter');await page.locator('.shell-response').waitFor({state:'detached',timeout:8000}).catch(async e=>{console.error('clear did not detach:',JSON.stringify(await page.evaluate(()=>({value:document.querySelector('.hidden-shell input')?.value,panel:document.querySelector('.footer-terminal')?.dataset.panel,sections:[...document.querySelectorAll('.footer-terminal section')].map(el=>el.className+': '+el.textContent.slice(0,60)),gravity:document.documentElement.dataset.gravity??null,cwd:document.querySelector('.shell-prompt-name')?.textContent}))));throw e;});assert.equal(await page.locator('.shell-response').count(),0);
   const run=async cmd=>{await input.fill(cmd);await input.press('Enter');};
   await run('cd projects');assert.match(await page.locator('.shell-prompt-name').innerText(),/~\/projects/);
   await run('ls');const project=(await page.locator('.shell-response pre').last().innerText()).split('\n')[0];assert.match(project,/\.json$/);

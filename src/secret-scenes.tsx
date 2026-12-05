@@ -9,7 +9,7 @@ function loadScenes(){
  return sceneLoad;
 }
 if(typeof window!=='undefined'){const idle=()=>{loadScenes().catch(()=>{});};const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number};if(document.readyState==='complete')(w.requestIdleCallback?w.requestIdleCallback(idle,{timeout:1500}):setTimeout(idle,200));else addEventListener('load',()=>w.requestIdleCallback?w.requestIdleCallback(idle,{timeout:1500}):setTimeout(idle,200),{once:true});}
-import {discover,lastVisit,saveVisit,compareVisit,clearVisitMemory} from './visitor-memory.js';
+import {discover,saveVisit} from './visitor-memory.js';
 import './secret-scenes.css';
 type Lang='en'|'zh';type Scene='billiards'|'disassemble';
 export function SecretScenes({lang,view}:{lang:Lang;view:string}){
@@ -70,15 +70,12 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
  const {Billiards,OracleSplit}=sceneModules;
  return createPortal(scene==='billiards'?<Billiards lang={lang} source={source} onClose={close}/>:<OracleSplit lang={lang} source={source} onClose={close}/>,document.body);
 }
-export function VisitMemory({lang,view}:{lang:Lang;view:string}){
- const [prior]=useState(lastVisit),[open,setOpen]=useState(()=>!!lastVisit()),route=useRef(view);route.current=view;
- useEffect(()=>{const clear=()=>setOpen(false);window.addEventListener('portfolio-memory-cleared',clear);return()=>window.removeEventListener('portfolio-memory-cleared',clear);},[]);
- const zh=lang==='zh',url=compareVisit(__BUILD_COMMIT__);
+export function VisitMemory({view}:{lang:Lang;view:string}){
+ const route=useRef(view);route.current=view;
  useEffect(()=>{let timer=0;const save=()=>saveVisit(route.current,scrollY,__BUILD_COMMIT__);const scroll=()=>{clearTimeout(timer);timer=window.setTimeout(save,300);};const visibility=()=>{if(document.hidden)save();};window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',visibility);save();return()=>{clearTimeout(timer);window.removeEventListener('scroll',scroll);window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',visibility);};},[]);
  useEffect(()=>{const id=requestAnimationFrame(()=>saveVisit(view,scrollY,__BUILD_COMMIT__));if(view.startsWith('post:.'))discover(view.slice(6)==='answer'?'answer':view.slice(6));if(view.startsWith('missing:'))discover('not-found');return()=>cancelAnimationFrame(id);},[view]);
- const restore=()=>{if(!prior)return;let hash=prior.route==='home'?'#/portfolio':prior.route==='chat'?'#/chat':prior.route==='weekly'?'#/weekly':prior.route.startsWith('post:')?'#/writing/'+encodeURIComponent(prior.route.slice(5)):'#/portfolio';window.dispatchEvent(new CustomEvent('portfolio-route-restore',{detail:{hash,scroll:prior.scroll}}));setOpen(false);discover('return');};
- if(!open||!prior||prior.route==='home'&&prior.scroll<80&&!url)return null;
- return <aside className="visit-memory" aria-label={zh?'前次造訪':'Previous visit'}><span>{zh?'前次工作階段':'previous session'} · {new Date(prior.at).toLocaleDateString(zh?'zh-TW':'en-GB')}</span><button onClick={restore}>[{zh?'返回':'restore'}]</button>{url&&<a href={url} target="_blank" rel="noopener noreferrer">git diff ↗</a>}<button onClick={()=>{if(confirm(zh?'清除本機造訪、閱讀及彩蛋記錄？':'Clear local visit, reading and discovery history?')){clearVisitMemory();setOpen(false);}}}>{zh?'清除記憶':'forget'}</button><button aria-label={zh?'關閉':'Dismiss'} onClick={()=>setOpen(false)}>[x]</button></aside>;
+ // Visits are still recorded (boot self-check, git diff --since-last-visit); the banner that offered to restore them is gone.
+ return null;
 }
 type Provenance={first?:{sha:string;date:string};last?:{sha:string;date:string};line?:number;changes?:{field:string;before:unknown;after:unknown}[]};
 type Manifest={complete:boolean;records:Record<string,Provenance>};

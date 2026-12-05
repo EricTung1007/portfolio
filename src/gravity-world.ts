@@ -155,7 +155,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   if(show&&!orbitActive){if(drag?.p===ball){sim.release();drag=null;}
    Object.assign(geometry,{x:ball.x+ball.w/2,y:ball.y-camera+ball.h/2,radius:ball.w/2,ring:0});
    orbitState=rotateScreen(orbitState,ball.angle??0,ball.omega??0);sim.detach(ball);orbitActive=true;orbitPainted=false;awaitingOrbitPaint=true;ball.el.dataset.orbitHeld='true';
-   orbitHolder=document.createElement('div');orbitHolder.className='gravity-orbit gravity-orbit-continuous';orbitHolder.dataset.active='true';orbitHolder.dataset.painted='false';layer.append(orbitHolder);
+   orbitHolder=document.createElement('div');orbitHolder.className='gravity-orbit gravity-orbit-continuous';orbitHolder.dataset.active='true';orbitHolder.dataset.painted='false';const holder=orbitHolder;holder.style.opacity=getComputedStyle(ball.el).opacity;requestAnimationFrame(()=>{holder.style.opacity='';});layer.append(orbitHolder);
    orbitRoot=createRoot(orbitHolder);
    orbitRoot.render(createElement(EightBall,{lang:zh?'zh':'en',orbital:true,orbitGeometry:geometry,orbitState,orbitGlyphSize:Number(sourceBall?.dataset.gridSize)||undefined,orbitSourceRadius:ball.w/2}));
   }
@@ -167,7 +167,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
  const updateOrbit=(now:number)=>{
   if(!orbitActive||!ball)return;
   const paintedCanvas=orbitHolder?.querySelector<HTMLCanvasElement>('canvas');
-  if(awaitingOrbitPaint){if(!paintedCanvas?.dataset.ballDiameter)return;awaitingOrbitPaint=false;orbitPainted=true;if(orbitMotion)orbitMotion.start=now;}
+  if(awaitingOrbitPaint){if(!paintedCanvas?.dataset.ballDiameter)return;awaitingOrbitPaint=false;orbitPainted=true;ball.el.dataset.orbitCovered='true';if(orbitMotion)orbitMotion.start=now;}
   if(orbitTarget&&!leaving){const target=targetOrbit(),prior=requestedOrbit;if(!prior||Math.abs(target.x-prior.x)+Math.abs(target.y-prior.y)+Math.abs(target.radius-prior.radius)>3){requestedOrbit=target;orbitMotion={from:{...geometry},to:target,start:now,duration:reduced?1:420};}}
   if(orbitMotion){Object.assign(geometry,orbitFrame(orbitMotion,now));if(now>=orbitMotion.start+orbitMotion.duration)orbitMotion=null;}
   // The rigid body and rendered ball share the same continuous position.
@@ -179,7 +179,7 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
    // animation frame. The ring must be gone before it becomes a rigid body.
    if(c&&(Math.abs(Number(c.dataset.ballDiameter)/2-geometry.radius)>1||Number(c.dataset.ringTyped)>0))return;
    if(c){orbitState=canvasBallState(c);ball.omega=orbitState.spin[2];const image=ball.el.querySelector('canvas'),r=c.getBoundingClientRect(),sx=c.width/Math.max(1,r.width),sy=c.height/Math.max(1,r.height);if(image){const cx=Number(c.dataset.ballCenterX)||geometry.x,cy=Number(c.dataset.ballCenterY)||geometry.y,rad=Number(c.dataset.ballDiameter)/2||geometry.radius;const ctx=image.getContext('2d');ctx?.clearRect(0,0,image.width,image.height);ctx?.drawImage(c,(cx-rad)*sx,(cy-rad)*sy,2*rad*sx,2*rad*sy,0,0,image.width,image.height);}}
-   orbitRoot?.unmount();orbitHolder?.remove();orbitRoot=null;orbitHolder=null;orbitActive=false;orbitPainted=false;requestedOrbit=null;delete ball.el.dataset.orbitHeld;sim.attach(ball);
+   orbitRoot?.unmount();orbitHolder?.remove();orbitRoot=null;orbitHolder=null;orbitActive=false;orbitPainted=false;requestedOrbit=null;delete ball.el.dataset.orbitHeld;delete ball.el.dataset.orbitCovered;sim.attach(ball);
   }
  };
  showOrbit(mode==='zero');
@@ -226,6 +226,8 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   const beginRepair=()=>{if(ball){/* Repair already animates the rigid body's screen angle to zero. Do not bake that discarded angle into the restored texture. */orbitState.spin=[0,0,0];restoredPose=true;}layer.classList.add('out');
   const cam0=camera,t0=performance.now(),plan=planRepair(pieces,camera,Math.max(120,h-dockHeight),w);
   const labelFor=(agent:RepairAgent)=>agentLabel(agent,zh?'zh':'en');
+  const arrow=()=>{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 16 20');svg.setAttribute('width','13');svg.setAttribute('height','16');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M1 1 1 15 5 11.5 8.5 18 11 16.5 7.5 10.5 14 10Z');path.setAttribute('fill','currentColor');path.setAttribute('stroke','var(--paper)');path.setAttribute('stroke-width','1');svg.append(path);return svg;};
+  const handNodes=new Map<string,HTMLElement>();
   const cursors=new Map(repairAgents.map(agent=>{
    const cursor=document.createElement('span');cursor.className='gravity-repair-cursor build-cursor build-'+agent;cursor.dataset.agent=agent;cursor.setAttribute('aria-hidden','true');
    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 16 20');svg.setAttribute('width','13');svg.setAttribute('height','16');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d','M1 1 1 15 5 11.5 8.5 18 11 16.5 7.5 10.5 14 10Z');path.setAttribute('fill','currentColor');path.setAttribute('stroke','var(--paper)');path.setAttribute('stroke-width','1');svg.append(path);
@@ -235,11 +237,13 @@ export function startGravity(mode:GravityMode,reset:()=>void,initialTilt?:Promis
   const step=(now:number)=>{
    if(disposed)return;const time=Math.min(plan.total,now-t0),q=time/plan.total;
    camera=cam0+(scroll0-cam0)*ease(q);const state=plan.step(time);draw();
-   const selected=new Set(state.cursors.flatMap(c=>c.members??[]));for(const p of pieces){if(selected.has(p))p.el.dataset.repairSelected=p.agent;else delete p.el.dataset.repairSelected;}
+   const selected=new Set([...state.cursors,...state.hands].flatMap(c=>c.members??[]));for(const p of pieces){if(selected.has(p))p.el.dataset.repairSelected=p.agent;else delete p.el.dataset.repairSelected;}
    layer.dataset.restored=String(state.restored);label.textContent=(zh?'重組 ':'repair ')+state.restored+'/'+pieces.length;
    for(const data of state.cursors){const item=cursors.get(data.agent)!;const x=data.point.x,y=data.point.y-camera,edge=y<barH?'up':y>innerHeight-dockHeight?'down':'';
-    item.cursor.dataset.phase=data.phase;item.cursor.dataset.edge=edge;item.cursor.style.transform='translate3d('+x+'px,'+y+'px,0)';item.cursor.style.visibility=data.phase==='done'?'hidden':'visible';item.caption.textContent=labelFor(data.agent)+(edge?(edge==='up'?' ↑':' ↓'):'')+(data.count>1?' ×'+data.count:'');
+    item.cursor.dataset.phase=data.phase;item.cursor.dataset.edge=edge;item.cursor.style.transform='translate3d('+x+'px,'+y+'px,0)';item.cursor.style.visibility=data.phase==='done'?'hidden':'visible';item.caption.textContent=labelFor(data.agent)+(edge?(edge==='up'?' ↑':' ↓'):'')+(data.hands>1?' ×'+data.hands:'');
     item.cursor.title=data.phase+' · '+(data.members?.[0]?.el.dataset.source??'');}
+   for(const data of state.hands){const key=data.agent+data.hand;let hand=handNodes.get(key);if(!hand){const node=document.createElement('span');node.className='gravity-repair-hand build-cursor build-'+data.agent;node.setAttribute('aria-hidden','true');node.append(arrow());layer.append(node);hand=node;handNodes.set(key,hand);}
+    const y=data.point.y-camera;hand.dataset.phase=data.phase;hand.style.transform='translate3d('+data.point.x+'px,'+y+'px,0)';hand.style.visibility=data.phase==='done'?'hidden':'visible';}
    if(state.done){if(restoredPose){restoreBallState(orbitState);
     if(root.dataset.sceneHandoff&&ball&&sourceBall){const image=ball.el.querySelector('canvas'),rect=sourceBall.getBoundingClientRect(),cx=Number(sourceBall.dataset.ballCenterX),cy=Number(sourceBall.dataset.ballCenterY),diameter=Number(sourceBall.dataset.ballDiameter),sx=sourceBall.width/Math.max(1,rect.width),sy=sourceBall.height/Math.max(1,rect.height);const ctx=sourceBall.getContext('2d');if(image&&ctx&&diameter>0&&Number.isFinite(cx+cy)){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,sourceBall.width,sourceBall.height);ctx.drawImage(image,(cx-diameter/2)*sx,(cy-diameter/2)*sy,diameter*sx,diameter*sy);ctx.restore();sourceBall.dataset.q=orbitState.q.join(',');}}
    }layer.dataset.repair='complete';layer.dataset.repairExact=String(pieces.every(p=>p.x===p.x0&&p.y===p.y0&&p.angle===0));dock.restore(()=>{frame=requestAnimationFrame(()=>reset());});}else frame=requestAnimationFrame(step);

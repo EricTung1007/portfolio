@@ -20,6 +20,7 @@ import type {GravityMode,GravitySession} from './gravity-world.js';
 import {requestTiltPermission} from './gravity-sensor.js';
 import type {BallStream} from './eight-ball.js';
 import {PersistentBall} from './persistent-ball.js';
+import {BootScreen,shouldBoot} from './boot-screen.js';
 import {assembleRoute} from './route-assembly.js';
 import {GLYPH_LIMIT} from './ball-behavior.js';
 import {HiddenLayer,FooterDetails,MoonGlyph,moonTitle,PrintSheet,ArticleEnd,NotFound,zoneNote,minutesNote} from './hidden-layer.js';
@@ -103,6 +104,23 @@ export default function App(){
  const routeRef=useRef(view),weeklyScroll=useRef(0),homeScroll=useRef(0),restoreScroll=useRef(0);
  const reading=view.startsWith('post:');
  const headerRef=useRef<HTMLElement>(null);
+ const [booting,setBooting]=useState(()=>shouldBoot(getView()==='home')),[bootShown,setBootShown]=useState(booting),[bootRun,setBootRun]=useState(0),bootLead=useRef(0);
+ useEffect(()=>{
+  // reboot: the page fades out under the boot screen, then the sequence runs again in place (no reload, no blank flash).
+  const reboot=()=>{
+   const root=document.documentElement;
+   if(root.dataset.boot||root.dataset.ballSummon)return;
+   // A physical scene owns the page: let it finish through its own exit, then boot.
+   const after=(event:string,close:string)=>{window.addEventListener(event,()=>setTimeout(reboot,0),{once:true});window.dispatchEvent(new Event(close));};
+   if(root.dataset.secretScene){after('portfolio-scene-closed','portfolio-scene-close');return;}
+   if(root.dataset.gravity){after('portfolio-gravity-restored','portfolio-gravity-restore');return;}
+   // A page turn in flight ends where it is; the ball keeps its pose and eases to the front from there.
+   root.dataset.boot='1';routeCancel.current?.(false);routeCancel.current=null;
+   bootLead.current=360;setBootRun(n=>n+1);setBootShown(true);
+   setTimeout(()=>{if(getView()!=='home')location.hash='#/portfolio';window.scrollTo({top:0,behavior:'instant'});setBooting(true);},340);
+  };
+  window.addEventListener('portfolio-reboot',reboot);return()=>window.removeEventListener('portfolio-reboot',reboot);
+ },[]);
  const [filename]=useState(deviceFilename),[gravity,setGravity]=useState(false);
  const gravityCleanup=useRef<GravitySession|null>(null),gravityPending=useRef<GravityMode|null>(null);
  useEffect(()=>{let disposed=false,request=0;const reset=()=>{request++;const hadSession=!!gravityCleanup.current;gravityCleanup.current?.dispose();gravityCleanup.current=null;gravityPending.current=null;if(!disposed){setGravity(false);if(hadSession)requestAnimationFrame(()=>window.dispatchEvent(new Event('portfolio-gravity-restored')));}};const enable=(e:Event)=>{const mode=(e as CustomEvent<GravityMode>).detail;if(!['earth','moon','zero','reverse'].includes(mode)||document.documentElement.dataset.secretScene||document.documentElement.dataset.ballSummon)return;if(gravityCleanup.current){gravityCleanup.current.setMode(mode);return;}if(gravityPending.current){gravityPending.current=mode;return;}gravityPending.current=mode;const tiltPermission=requestTiltPermission();const id=++request;void import('./gravity-world.js').then(m=>{if(disposed||id!==request||!gravityPending.current)return;const next=gravityPending.current;gravityPending.current=null;if(document.documentElement.dataset.secretScene||document.documentElement.dataset.ballSummon||getView()!==routeRef.current)return;gravityCleanup.current=m.startGravity(next,reset,tiltPermission);setGravity(true);window.dispatchEvent(new Event('portfolio-gravity-started'));}).catch(()=>{if(id===request)gravityPending.current=null;});};const restore=()=>{if(gravityCleanup.current)gravityCleanup.current.restore();else reset();};window.addEventListener('portfolio-gravity',enable);window.addEventListener('portfolio-gravity-restore',restore);window.addEventListener('portfolio-gravity-reset',reset);return()=>{disposed=true;reset();window.removeEventListener('portfolio-gravity',enable);window.removeEventListener('portfolio-gravity-restore',restore);window.removeEventListener('portfolio-gravity-reset',reset);};},[]);
@@ -121,7 +139,7 @@ export default function App(){
   const root=document.documentElement,main=()=>document.querySelector<HTMLElement>('main:not([hidden] main)');
   const go=()=>{
    const from=routeRef.current,to=getView(),ticket=++routeTicket.current;
-   const el=main(),animate=!!el&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const el=main(),animate=!!el&&!document.hidden&&!root.dataset.boot&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
    // Browser history or a deep link must not replace the page underneath an
    // owning physical scene. Close that scene through its normal animation.
    if(root.dataset.secretScene){window.dispatchEvent(new Event('portfolio-scene-close'));return;}
@@ -152,11 +170,13 @@ export default function App(){
     if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));
     if(from==='weekly')weeklyScroll.current=scrollY;if(from==='home')homeScroll.current=scrollY;
     const requested=requestedRestore.current;requestedRestore.current=null;
-    restoreScroll.current=requested&&requested.hash===location.hash?requested.scroll:to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;
+    restoreScroll.current=root.dataset.boot?0:requested&&requested.hash===location.hash?requested.scroll:to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;
     routeRef.current=to;setView(to);
    };
    if(!animate||!el){commit();return;}
-   routeCancel.current=assembleRoute(el,'out',commit);
+   // The ball turns once per page change: forward along the header nav one way, back the other.
+   const order=(v:View)=>v==='home'?0:v==='chat'?1:v==='weekly'?2:3;
+   routeCancel.current=assembleRoute(el,'out',commit,order(to)>=order(from)?1:-1);
   };
   const afterScene=()=>{if(getView()!==routeRef.current||requestedRestore.current)go();};
   const restoreVisit=(e:Event)=>{const detail=(e as CustomEvent<{hash:string;scroll:number}>).detail;if(!detail)return;requestedRestore.current=detail;if(location.hash===detail.hash)go();else location.hash=detail.hash;};
@@ -190,7 +210,7 @@ export default function App(){
  },[reading,view,lang]);
  useEffect(()=>{if(view==='chat')setAiVisited(true);},[view]);
  useLayoutEffect(()=>{
-  const footer=footerRef.current;if(!footer||view!=='chat'||gravity)return;
+  const footer=footerRef.current;if(!footer||gravity)return;
   const root=document.documentElement;let frame=0;
   const measure=()=>{frame=0;const dock=footer.getBoundingClientRect(),height=dock.height+'px';if(root.style.getPropertyValue('--terminal-footer-height')!==height)root.style.setProperty('--terminal-footer-height',height);const main=document.querySelector('.ai-page');if(main){const h=Math.max(80,dock.top-main.getBoundingClientRect().top)+'px';if(root.style.getPropertyValue('--terminal-chat-height')!==h)root.style.setProperty('--terminal-chat-height',h);}};
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};measure();
@@ -203,7 +223,8 @@ export default function App(){
  return <><SecretScenes lang={lang} view={view}/><MorseSignal/><HiddenLayer lang={lang} view={view} theme={theme} filename={filename}/><CursorTrace enabled/><header ref={headerRef} className={'site-header'+(reading?' reading-header':'')}><div className="header-inner"><a href="#/portfolio" className="brand" aria-label={t(lang,"Home · top","首頁頂端")} onClick={e=>{if(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();window.dispatchEvent(new CustomEvent('portfolio-route-restore',{detail:{hash:'#/portfolio',scroll:0}}));}}>eric<span>{filename.slice(4)}</span></a><nav aria-label={t(lang,'Navigation','導航')}><a href="#/portfolio" aria-label={t(lang,'work','作品')} aria-current={view==='home'?'page':undefined}>{t(lang,'work','作品')}</a><a href="#/chat" aria-label={t(lang,'local AI','本地 AI')} aria-current={view==='chat'?'page':undefined} onClick={e=>{if(e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!gravity)footerRef.current?.querySelector<HTMLInputElement>('.hidden-shell input')?.focus({preventScroll:true});}}>{t(lang,'local AI','本地 AI')}</a><a href="#/weekly" aria-label={t(lang,'writing','週刊')} aria-current={isWriting?'page':undefined}>{t(lang,'writing','週刊')}</a><a href={cv(lang)} aria-label={t(lang,'CV','履歷')} target="_blank" rel="noopener noreferrer">{t(lang,'CV','履歷')} ↗</a></nav><div className="preferences"><button aria-label={(lang==='en'?'繁 ':'EN ')+t(lang,'Switch language','切換語言')} onClick={()=>{suppressBuildAnimation();const blocks=Array.from(document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)'));const i=blocks.findIndex(b=>b.getBoundingClientRect().bottom>100),offset=i>=0?blocks[i].getBoundingClientRect().top:0;setLang(l=>l==='en'?'zh':'en');if(i>=0)requestAnimationFrame(()=>{const next=document.querySelectorAll<HTMLElement>('.article-body :is(h2,h3,p,pre,table,li)')[i];if(next)window.scrollTo({top:scrollY+next.getBoundingClientRect().top-offset,behavior:'instant'});});}}>{lang==='en'?'繁':'EN'}</button><button aria-label={t(lang,'Switch theme','切換主題')} onClick={()=>setTheme(v=>v==='light'?'dark':'light')} title={moonTitle(lang)}><MoonGlyph/></button></div></div></header>
  <PersistentBall lang={lang} view={view} state={aiState} stream={aiStream} loadProgress={aiProgress}/>
  <VisitMemory lang={lang} view={view}/><ProfileBlame lang={lang} view={view}/>
- {view==='home'&&<Home lang={lang}/>}
+ {bootShown&&<BootScreen key={bootRun} lead={bootLead.current} lang={lang} onHandoff={()=>setBooting(false)} onDone={()=>setBootShown(false)}/>}
+ {view==='home'&&!booting&&<Home lang={lang}/>}
  {isWriting&&<Writing lang={lang} view={view} search={search} setSearch={setSearch}/>}
  {view.startsWith('missing:')&&<NotFound lang={lang} path={view.slice(8)}/>}
  {(aiVisited||view==='chat')&&<div hidden={view!=='chat'}><LocalAI lang={lang} messages={aiMessages} setMessages={setAIMessages} input={aiDraft} setInput={setAIDraft} terminalBridge={terminalBridge} onTranscriptHost={setAIHost} onState={setAIState} onProgress={setAIProgress} onStart={beginAI} onStream={streamAI}/></div>}

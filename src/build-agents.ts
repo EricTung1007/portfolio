@@ -1,4 +1,5 @@
 import {backlogPace,MAX_BUILD_PACE} from './build-pace.js';
+import {usableBottom} from './usable-viewport.js';
 import {agentLabel,type Agent} from './agent-labels.js';
 export type {Agent} from './agent-labels.js';
 export type BuilderPoint={x:number;y:number};
@@ -15,11 +16,13 @@ const scrollSpeed=(now:number)=>now<paceUntil?pace:1;
 const speed=(w:Worker,now:number)=>Math.max(w.pace,scrollSpeed(now));
 let routeLease:symbol|null=null;
 let mounted=false,frame=0,layer:HTMLDivElement|null=null,observer:MutationObserver|null=null,media:MediaQueryList|null=null,resize:ResizeObserver|null=null;
-const header=()=>Math.max(0,document.querySelector('.site-header')?.getBoundingClientRect().bottom??0);
+// The header barely moves; one measurement per frame serves every cursor and task.
+let headerAt=-1,headerBottom=0;
+const header=()=>{const now=performance.now();if(now-headerAt>12){headerAt=now;headerBottom=Math.max(0,document.querySelector('.site-header')?.getBoundingClientRect().bottom??0);}return headerBottom;};
 const blocked=()=>document.hidden||!!document.documentElement.dataset.gravity||!!document.documentElement.dataset.secretScene;
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const ease=(p:number)=>p*p*(3-2*p);
-const visible=(t:BuildTask)=>{const r=t.node.getBoundingClientRect();return t.node.isConnected&&!t.node.closest('[hidden]')&&r.width>0&&r.height>0&&r.bottom>header()&&r.top<innerHeight&&r.right>0&&r.left<innerWidth;};
+const visible=(t:BuildTask)=>{const r=t.node.getBoundingClientRect();return t.node.isConnected&&!t.node.closest('[hidden]')&&r.width>0&&r.height>0&&r.bottom>header()&&r.top<usableBottom()&&r.right>0&&r.left<innerWidth;};
 function insertion(t:BuildTask):Point{
  const ink=t.node.querySelector('.build-typed'),reserve=t.node.querySelector('.build-reserve'),range=document.createRange();
  const target=t.done?reserve:ink;
@@ -29,7 +32,7 @@ function insertion(t:BuildTask):Point{
 }
 function screenInsertion(t:BuildTask):Point{
  const p=insertion(t),top=header()+3;
- return {x:clamp(p.x,2,Math.max(2,innerWidth-14)),y:clamp(p.y,top,Math.max(top,innerHeight-24))};
+ return {x:clamp(p.x,2,Math.max(2,innerWidth-14)),y:clamp(p.y,top,Math.max(top,usableBottom()-24))};
 }
 function follow(w:Worker,t:BuildTask){
  // A typing cursor is attached to its actual insertion point. Scroll moves
@@ -47,29 +50,40 @@ function ensure(w:Worker){
 function remove(w:Worker){w.cursor?.remove();w.cursor=null;w.task=null;w.anchor=null;w.started=false;w.phase='waiting';w.last=0;w.pace=1;w.backlog=0;if(layer&&!layer.childElementCount){layer.remove();layer=null;}}
 function render(w:Worker,lang:'en'|'zh',edge=''){
  const c=ensure(w),label=agentLabel(w.agent,lang);
- c.dataset.backlog=String(Math.round(w.backlog));c.dataset.phase=w.phase;c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(w,performance.now()));c.dataset.task=w.task?.id??w.anchor?.id??'';c.dataset.edge=edge;
+ c.dataset.backlog=String(Math.round(w.backlog));c.dataset.phase=w.phase;c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(w,performance.now()));c.dataset.task=w.task?.id??w.anchor?.id??'';c.dataset.edge=edge;c.dataset.compact=String(compactPark);
  c.querySelector('b')!.textContent=label;
  if(w.phase==='waiting')c.dataset.parked='true';else delete c.dataset.parked;
  c.style.left=w.point.x+'px';c.style.top=w.point.y+'px';
  // Docked labels point inward; moving labels follow the actual screen edge.
- c.dataset.flip=String(w.phase==='waiting'||w.point.x+c.offsetWidth+12>innerWidth);
+ c.dataset.flip=String(w.point.x+c.offsetWidth+12>innerWidth);
 }
 function beginMove(w:Worker,t:BuildTask,now:number){
  const target=screenInsertion(t);
  w.task=t;w.anchor=t;w.phase='moving';w.last=0;
- w.from={...w.point};w.since=now;w.duration=clamp(170+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.48,180,650)/Math.pow(speed(w,now),.75);
+ w.from={...w.point};w.since=now;w.duration=Math.max(240,clamp(230+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.6,260,820)/Math.pow(speed(w,now),.75));
 }
-// Every role has its own stable, compact berth in the upper-right corner.
+// Every role has its own stable, compact berth in the header, beside the brand.
 // No work, no visible tasks, or no registered tasks all use the same dock.
+let compactPark=false;
 function parkingPoint(w:Worker):Point{
- const viewport=window.visualViewport,top=Math.max(header(),viewport?.offsetTop??0)+8,bottom=(viewport?.offsetTop??0)+(viewport?.height??innerHeight)-22;
- const step=Math.max(14,Math.min(24,(bottom-top)/3));
- return {x:Math.max(20,(viewport?.offsetLeft??0)+(viewport?.width??innerWidth)-18),y:top+agents.indexOf(w.agent)*step};
+ // Idle builders wait in the empty header space, right of the brand, close together.
+ // If the labels do not fit (phones), they wait as bare arrows there; the label opens when they start work.
+ const brand=document.querySelector<HTMLElement>('.brand')?.getBoundingClientRect(),nav=document.querySelector<HTMLElement>('.header-inner nav')?.getBoundingClientRect(),prefs=document.querySelector<HTMLElement>('.preferences')?.getBoundingClientRect();
+ const zh=document.documentElement.lang.startsWith('zh'),i=agents.indexOf(w.agent),gap=10,arrow=14;
+ const estimate=agents.map(a=>agentLabel(a,zh?'zh':'en').length*(zh?10:6.2)+28),total=estimate.reduce((n,v)=>n+v,0)+gap*(agents.length-1);
+ if(brand){
+  const start=brand.right+26,stop=nav&&nav.top<brand.bottom?nav.left:prefs?prefs.left:innerWidth,y=brand.top+brand.height/2-9;
+  if(start+total<stop-10){compactPark=false;const widths=agents.map((a,k)=>workers.find(x=>x.agent===a)?.cursor?.offsetWidth||estimate[k]);return {x:start+widths.slice(0,i).reduce((n,v)=>n+v+gap,0),y};}
+  if(start+arrow*agents.length+8*(agents.length-1)<stop-10){compactPark=true;return {x:start+i*(arrow+8),y};}
+ }
+ compactPark=false;
+ const viewport=window.visualViewport,left=viewport?.offsetLeft??0,width=viewport?.width??innerWidth;
+ return {x:left+(width-total)/2+i*(total/agents.length),y:Math.max(header(),viewport?.offsetTop??0)+8};
 }
 function park(w:Worker,lang:'en'|'zh',now:number){
  const end=parkingPoint(w);w.task=null;w.last=0;
  if(w.phase==='waiting'){w.point=end;render(w,lang);return false;}
- if(w.phase!=='returning'){w.phase='returning';w.from={...w.point};w.since=now;w.duration=clamp(200+Math.hypot(end.x-w.from.x,end.y-w.from.y)*.48,240,650);}
+ if(w.phase!=='returning'){w.phase='returning';w.from={...w.point};w.since=now;w.duration=clamp(280+Math.hypot(end.x-w.from.x,end.y-w.from.y)*.6,320,820);}
  const p=clamp((now-w.since)/w.duration,0,1),e=ease(p);
  w.point={x:w.from.x+(end.x-w.from.x)*e,y:w.from.y+(end.y-w.from.y)*e};
  if(p>=1)w.phase='waiting';
@@ -89,7 +103,7 @@ function tick(now:number){
   // Weight by the visible fraction, but include the earlier text in any task
   // whose next lines are visible: the worker must reach those lines first.
   let visibleChars=0,unfinished=0,remainingMs=0;
-  for(const t of owned){if(!visible(t))continue;const box=t.node.getBoundingClientRect(),fraction=clamp((Math.min(box.bottom,innerHeight)-Math.max(box.top,header()))/Math.max(1,box.height),0,1);visibleChars+=t.length*fraction;if(!t.done){unfinished+=(t.length-t.count)*fraction;remainingMs+=Math.max(0,t.duration+t.delay-t.elapsed);}}
+  for(const t of owned){if(!visible(t))continue;const box=t.node.getBoundingClientRect(),fraction=clamp((Math.min(box.bottom,usableBottom())-Math.max(box.top,header()))/Math.max(1,box.height),0,1);visibleChars+=t.length*fraction;if(!t.done){unfinished+=(t.length-t.count)*fraction;remainingMs+=Math.max(0,t.duration+t.delay-t.elapsed);}}
   w.backlog=remainingMs;w.pace=backlogPace(remainingMs,unfinished/Math.max(1,visibleChars),scrollSpeed(now));
   if(w.cursor)w.cursor.style.visibility='visible';
   if(w.task&&(w.task.done||!visible(w.task)||!tasks.has(w.task))){
@@ -165,10 +179,10 @@ export function borrowRouteBuilders(direction:'in'|'out'){
  }
  const position=(agent:Agent)=>({...workers.find(w=>w.agent===agent)!.point});
  const dock=(agent:Agent)=>parkingPoint(workers.find(w=>w.agent===agent)!);
- const move=(agent:Agent,point:Point,stage:'travel'|'carry'|'return')=>{
+ const move=(agent:Agent,point:Point,stage:'travel'|'carry'|'return',lit=true)=>{
   if(routeLease!==lease)return;
-  const w=workers.find(w=>w.agent===agent)!;w.point=point;w.phase=direction==='out'?'packing':'assembling';
-  render(w,lang);w.cursor!.style.visibility='visible';w.cursor!.dataset.routeStage=stage;
+  const w=workers.find(w=>w.agent===agent)!;w.point=point;w.phase=!lit?'waiting':direction==='out'?'packing':'assembling';
+  render(w,lang);w.cursor!.style.visibility='visible';if(lit)w.cursor!.dataset.routeStage=stage;else delete w.cursor!.dataset.routeStage;
  };
  const release=()=>{
   if(routeLease!==lease)return;routeLease=null;

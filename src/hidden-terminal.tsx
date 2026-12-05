@@ -50,15 +50,32 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
  const notices=useTerminalNotices();
  const visibleEntries=frozen??transcript,visibleAI=frozenAI??aiMessages;
  const rows=[...visibleEntries.map((entry,i)=>({kind:'local' as const,entry,i,sequence:entry.sequence})),...visibleAI.map(item=>({kind:'ai' as const,item,sequence:item.sequence}))].sort((a,b)=>a.sequence-b.sequence);
- const log=<div ref={transcriptRef} className="gravity-transcript shared-terminal-transcript" data-has-ai={visibleAI.length>0}><TerminalNotices entries={notices} lang={lang}/>
+ // The dock shows one input line. Output opens in a log above it when something is produced, and stays until dismissed.
+ const [panel,setPanel]=useState(false),panelBy=useRef<'notice'|'use'>('notice'),seen=useRef(-1),count=rows.length+(output&&!frozen?1:0);
+ useEffect(()=>{if(seen.current<0){seen.current=count;return;}if(!aiMode&&count>seen.current){panelBy.current='use';setPanel(true);}seen.current=count;},[count,aiMode]);
+ useEffect(()=>{if(aiMode||panelBy.current!=='notice'||!notices.length)return;setPanel(true);},[notices.length,aiMode]);
+ // The log hides itself 5 s after the last output, unless it is still typing or the pointer or focus is inside it.
+ const [hold,setHold]=useState(false),typing=notices.some(n=>n.progress<1);
+ const openedAt=useRef(0);
+ useEffect(()=>{if(panel)openedAt.current=performance.now();},[panel]);
+ // Reading is over when the visitor clicks the page, scrolls it, or leaves the log open too long.
+ useEffect(()=>{if(aiMode||!panel)return;const away=(e:Event)=>{if(!(e.target as Element|null)?.closest?.('.site-footer'))setPanel(false);},scroll=()=>{if(performance.now()-openedAt.current>700)setPanel(false);},cap=window.setTimeout(()=>setPanel(false),12000);window.addEventListener('pointerdown',away,true);window.addEventListener('scroll',scroll,{passive:true});return()=>{window.clearTimeout(cap);window.removeEventListener('pointerdown',away,true);window.removeEventListener('scroll',scroll);};},[panel,aiMode,count]);
+ useEffect(()=>{if(aiMode||!panel||hold||typing)return;const id=window.setTimeout(()=>setPanel(false),5000);return()=>window.clearTimeout(id);},[panel,hold,typing,count,aiMode]);
+ useEffect(()=>{const close=()=>setPanel(false);window.addEventListener('hashchange',close);return()=>window.removeEventListener('hashchange',close);},[]);
+ const log=<div ref={transcriptRef} className="gravity-transcript shared-terminal-transcript" onPointerEnter={()=>setHold(true)} onPointerLeave={()=>setHold(false)} onFocus={()=>setHold(true)} onBlur={()=>setHold(false)} data-has-ai={visibleAI.length>0}>{!aiMode&&<button type="button" className="terminal-panel-close" onClick={()=>{setPanel(false);focus();}} aria-label={zh?'收合輸出':'Hide output'}>[x]</button>}<TerminalNotices entries={notices} lang={lang}/>
   {rows.length>0&&<div className="rpg-conversation terminal-history" role="log" aria-live="polite" aria-busy={aiBusy&&!frozenAI}>{rows.map(row=>row.kind==='local'?<section key={row.sequence} className={row.i===visibleEntries.length-1&&(!output||frozen)?'shell-response':'shell-history-entry'}><pre className="shell-command">{'eric@local:'+row.entry.cwd+'$ '+row.entry.command}</pre>{row.entry.result?.text&&<pre>{row.entry.result.text}</pre>}{row.entry.result?.href&&<a href={row.entry.result.href}>{row.entry.result.label} ↗</a>}</section>:<TerminalAIMessage key={row.sequence} item={row.item} language={lang} streaming={aiBusy&&!frozenAI&&row.item.role==='assistant'&&row.item.sequence===visibleAI[visibleAI.length-1]?.sequence}/>)}</div>}
   {output&&!frozen&&<section className="shell-response" role="status"><pre>{output.text}</pre>{output.href&&<a href={output.href}>{output.label} ↗</a>}</section>}
  </div>;
  useLayoutEffect(()=>{const el=transcriptRef.current;if(!aiMode&&!frozen&&el)el.scrollTop=el.scrollHeight;},[aiMode,transcript.length,output,frozen]);
- return <section className="footer-terminal terminal-surface" data-has-output={!aiMode&&Boolean(notices.length||rows.length||output&&!frozen)} data-focused={focused} data-repairing={repairing}>
+ return <section className="footer-terminal terminal-surface" data-has-output={!aiMode&&Boolean(notices.length||rows.length||output&&!frozen)} data-panel={aiMode?undefined:panel?'open':'closed'} data-focused={focused} data-repairing={repairing}>
   <form ref={form} className={"hidden-shell"+(aiMode?" rpg-input terminal-composer":"")} onSubmit={e=>{
    e.preventDefault();if(composing.current||e.nativeEvent instanceof KeyboardEvent&&e.nativeEvent.isComposing)return;const submitted=field.current?.value??input;if(!submitted.trim())return;
-   if(aiMode){if(!aiBusy&&aiHost)void aiBridge.current?.send(submitted);return;}
+   if(aiMode){
+    const typed=submitted.trim(),probe=shellCommand(typed,lang,true,performance.now(),new Date(),cwdRef.current);
+    // Any real command runs here, on every route. Clear and exit also reset the conversation, so the AI panel keeps them.
+    if(probe&&probe.action!=='clear'&&probe.action!=='exit'){if(commands.current[commands.current.length-1]!==typed){commands.current=[...commands.current.slice(-99),typed];storeHistory(commands.current);}reverse.current=null;historyIndex.current=commands.current.length;draft.current='';replaceInput('');setOutput(null);execute(typed);return;}
+    if(!aiBusy&&aiHost)void aiBridge.current?.send(submitted);return;
+   }
    const cmd=submitted.trim();if(commands.current[commands.current.length-1]!==cmd){commands.current=[...commands.current.slice(-99),cmd];storeHistory(commands.current);}reverse.current=null;historyIndex.current=commands.current.length;draft.current='';replaceInput('');setOutput(null);
    if('gravityLeave' in document.documentElement.dataset){queue.current.push(cmd);status(lang==='zh'?'已排入佇列；重組後執行':'Queued until reassembly completes');return;}
    execute(cmd);
@@ -67,16 +84,16 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
    if(aiMode){if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&selection.start===selection.end){const value=aiBridge.current?.recall(e.key==='ArrowUp'?-1:1,input);if(value!==null&&value!==undefined){e.preventDefault();replaceInput(value);}}if(e.key==='Escape')field.current?.blur();return;}
    if(e.key==='ArrowUp'||e.key==='ArrowDown'){reverse.current=null;e.preventDefault();const h=commands.current;if(historyIndex.current===h.length)draft.current=input;historyIndex.current=Math.max(0,Math.min(h.length,historyIndex.current+(e.key==='ArrowUp'?-1:1)));replaceInput(h[historyIndex.current]??draft.current);return;}
    if(e.key==='Tab'&&!e.shiftKey&&input){const matches=completeShell(input,cwd,lang);if(matches.length){e.preventDefault();const prefix=matches.reduce((a,b)=>{let i=0;while(i<a.length&&a[i]===b[i])i++;return a.slice(0,i);});replaceInput(prefix);if(matches.length>1){const message=matches.join('  ');if(frozen)status(message);else setOutput({text:message});}return;}}
-   if(e.key==='Escape'&&!document.documentElement.dataset.gravity){e.preventDefault();field.current?.blur();}
+   if(e.key==='Escape'&&!document.documentElement.dataset.gravity){e.preventDefault();setPanel(false);field.current?.blur();}
    if(e.key.toLowerCase()==='r'&&e.ctrlKey&&!e.metaKey){e.preventDefault();const prior=reverse.current,query=prior?.query??input.trim(),match=reverseHistory(commands.current,query,prior?.index??commands.current.length);if(match){reverse.current={query,index:match.index};replaceInput(match.value);}else if(frozen)status(zh?'找不到歷史指令':'No matching history');else setOutput({text:zh?'找不到歷史指令':'No matching history'});return;}
    if(e.key.toLowerCase()==='l'&&e.ctrlKey&&!e.metaKey){e.preventDefault();setTranscript([]);setOutput(null);if(frozen)status(zh?'已清除輸出':'Output cleared');}
    if(e.key.toLowerCase()==='c'&&e.ctrlKey&&!e.metaKey&&selection.start===selection.end){e.preventDefault();const sequence=nextTerminalSequence();setTranscript(v=>[...v.slice(-24),{sequence,command:input+'^C',result:null,cwd}]);replaceInput('');setOutput(null);}
   }}>
    {aiMode?(aiHost?createPortal(log,aiHost):null):log}
-   <div className="shared-prompt-row"><label className="footer-prompt" onClick={focus}>
+   <div className="shared-prompt-row"><label className="footer-prompt" onClick={()=>{focus();if(!aiMode&&count>0){panelBy.current='use';setPanel(true);}}}>
     <span className="shell-prompt-name" aria-hidden="true">{aiMode?'eric@ai >':'eric@local:'+cwd+'$'}</span>
     <span className="shell-input-line">
-     <input ref={field} aria-label={aiMode?(zh?'詢問關於 Eric 的問題':'Ask about Eric'):(zh?'本地終端機指令':'Local shell command')} disabled={aiMode&&aiBusy} value={input} maxLength={4096} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;syncSelection();}} onChange={e=>{if(aiMode){aiBridge.current?.resetRecall();setInput(e.target.value);syncSelection();return;}reverse.current=null;if(historyIndex.current!==commands.current.length){historyIndex.current=commands.current.length;draft.current=e.target.value;}setInput(e.target.value);setOutput(null);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);discover('shell');syncSelection();}} onBlur={()=>setFocused(false)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint={aiMode?"send":"go"}/>
+     <input ref={field} aria-label={aiMode?(zh?'輸入面試問題':'Ask an interview question'):(zh?'本地終端機指令':'Local shell command')} disabled={aiMode&&aiBusy} value={input} maxLength={4096} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;syncSelection();}} onChange={e=>{if(aiMode){aiBridge.current?.resetRecall();setInput(e.target.value);syncSelection();return;}reverse.current=null;if(historyIndex.current!==commands.current.length){historyIndex.current=commands.current.length;draft.current=e.target.value;}setInput(e.target.value);setOutput(null);syncSelection();}} onSelect={syncSelection} onClick={syncSelection} onKeyUp={syncSelection} onFocus={()=>{setFocused(true);discover('shell');syncSelection();if(!aiMode&&count>0){panelBy.current='use';setPanel(true);}}} onBlur={()=>setFocused(false)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint={aiMode?"send":"go"}/>
      <span className="shell-measure" ref={mirror} aria-hidden="true"/>
      <span ref={caret} className="caret shell-underline" aria-hidden="true" hidden={aiMode&&aiBusy||focused&&selection.start!==selection.end}>_</span>
     </span>

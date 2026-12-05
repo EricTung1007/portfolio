@@ -156,6 +156,8 @@ export default function App(){
     return;
    }
    old?.(animate);
+   // Read the reader's position before the outgoing animation can shrink the page and clamp it.
+   const leaveScroll=scrollY;
    const commit=()=>{
     if(ticket!==routeTicket.current||getView()!==to)return;
     // Article text loads in its own chunk at boot. If a visitor is faster, hold the
@@ -168,7 +170,7 @@ export default function App(){
      const row=footerRef.current?.querySelector<HTMLElement>('.shared-prompt-row');if(row)delete row.dataset.transitioning;
     }
     if(gravityPending.current||gravityCleanup.current)window.dispatchEvent(new Event('portfolio-gravity-reset'));
-    if(from==='weekly')weeklyScroll.current=scrollY;if(from==='home')homeScroll.current=scrollY;
+    if(from==='weekly')weeklyScroll.current=leaveScroll;if(from==='home')homeScroll.current=leaveScroll;
     const requested=requestedRestore.current;requestedRestore.current=null;
     restoreScroll.current=root.dataset.boot?0:requested&&requested.hash===location.hash?requested.scroll:to==='weekly'&&from.startsWith('post:')?weeklyScroll.current:to==='home'&&from==='chat'?homeScroll.current:0;
     routeRef.current=to;setView(to);
@@ -185,7 +187,9 @@ export default function App(){
  },[]);
  useLayoutEffect(()=>{
   document.documentElement.dataset.routeView=view;
-  window.scrollTo({top:restoreScroll.current,behavior:'instant'});restoreScroll.current=0;
+  const target=restoreScroll.current;window.scrollTo({top:target,behavior:'instant'});restoreScroll.current=0;
+  // The new page can still be shorter than the saved position while it assembles; keep trying until it fits or the visitor scrolls.
+  if(target>0){let n=0,stop=false;const off=()=>{stop=true;};addEventListener('wheel',off,{once:true,passive:true});addEventListener('touchstart',off,{once:true,passive:true});addEventListener('keydown',off,{once:true});const tick=()=>{if(stop||++n>120)return;if(Math.abs(scrollY-target)>1&&document.documentElement.scrollHeight-innerHeight>=target)window.scrollTo({top:target,behavior:'instant'});requestAnimationFrame(tick);};requestAnimationFrame(tick);}
   routeCancel.current?.();routeCancel.current=null;
   if(routeReveal.current){routeReveal.current=false;const nextMain=document.querySelector<HTMLElement>('main:not([hidden] main)');if(nextMain)routeCancel.current=assembleRoute(nextMain,'in',()=>{routeCancel.current=null;});}
   const previous=promptFrom.current;promptFrom.current=null;

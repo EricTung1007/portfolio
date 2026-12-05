@@ -10,7 +10,7 @@ for(const [name,engine,viewport,mobile] of [['desktop',chromium,{width:1280,heig
   const go=async(hash,view,allowed)=>{
    await page.evaluate(()=>{window.frames=[];window.sampleRoute=()=>{const d=document.documentElement.dataset.routeTransition;if(!d)return;const units=Array.from(document.querySelectorAll('[data-route-carry]')).map(el=>{const r=el.getBoundingClientRect();return {owner:el.dataset.routeOwner,offset:el.dataset.routeCarry.split(',').map(Number),opacity:Number(getComputedStyle(el).opacity),outside:r.right<=0||r.left>=innerWidth||r.bottom<=0||r.top>=innerHeight};});const cursors=Array.from(document.querySelectorAll('.build-agent-cursor[data-route-stage=carry]')).map(c=>c.dataset.agent);window.frames.push({d,units,cursors,q:window.ball.dataset.q});};window.addEventListener('portfolio-route-frame',window.sampleRoute);});
    await page.evaluate(h=>location.hash=h,hash);
-   await page.waitForFunction(v=>document.documentElement.dataset.routeView===v&&!document.documentElement.dataset.routeTransition,v);
+   await page.waitForFunction(v=>document.documentElement.dataset.routeView===v&&!document.documentElement.dataset.routeTransition,view);
    const samples=await page.evaluate(()=>{window.removeEventListener('portfolio-route-frame',window.sampleRoute);return window.frames;});
    assert(samples.some(f=>f.d==='out'&&f.units.some(u=>u.outside)),name+' outgoing material reaches the screen edge');
    assert(samples.some(f=>f.d==='in'&&f.units.some(u=>u.outside)),name+' incoming material starts outside');

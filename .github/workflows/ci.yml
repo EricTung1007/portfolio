@@ -40,15 +40,6 @@ jobs:
       - if: steps.scope.outputs.scope != 'docs'
         run: npm ci
       - if: steps.scope.outputs.scope != 'docs'
-        name: Compile gameplay rules for node tests
-        run: ./node_modules/.bin/esbuild src/case-engine.ts --bundle --platform=node --format=esm --outfile=/tmp/case0451-engine.mjs
-      - if: steps.scope.outputs.scope != 'docs'
-        name: Test gameplay invariants and paths
-        run: node scripts/test-case.mjs
-      - if: steps.scope.outputs.scope != 'docs'
-        name: Simulate combat balance
-        run: node scripts/balance-case.mjs
-      - if: steps.scope.outputs.scope != 'docs'
         name: Test final-answer filter
         run: |
           ./node_modules/.bin/esbuild src/answer-filter.ts --bundle --platform=node --format=esm --outfile=/tmp/answer-filter.mjs

@@ -75,7 +75,7 @@
 .identity-name{position:relative}
 .identity-reserve{visibility:hidden;white-space:nowrap}
 .identity-ink{position:absolute;left:0;top:0;white-space:nowrap}
-.identity-name .identity-caret{animation:none;display:inline;color:var(--accent)}
+.identity-name .identity-caret,.role-typed .identity-caret{animation:none;display:inline;color:var(--accent)}
 .profile-name .role{min-height:1.5em}
 
 .ambiguous-role{display:inline-block;max-width:100%;white-space:normal}

@@ -5,7 +5,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
  const browser=await engine.launch({headless:true});
  try{
   const page=await browser.newPage({viewport,isMobile:touch,hasTouch:touch,reducedMotion:'no-preference'});
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>console.error('PAGE CRASHED',name));page.on('close',()=>console.error('PAGE CLOSED',name,new Date().toISOString()));browser.on('disconnected',()=>console.error('BROWSER DISCONNECTED',name,new Date().toISOString()));page.on('console',m=>{if(m.type()==='error')console.error('CONSOLE',name,m.text().slice(0,200));});
   await page.goto(base);await page.locator('.portrait').waitFor();await page.evaluate(()=>document.fonts.ready);
   const go=async(hash,view)=>{await page.evaluate(h=>{location.hash=h;},hash);await page.waitForFunction(v=>document.documentElement.dataset.routeView===v&&!document.documentElement.dataset.routeTransition,view);if(view==='chat')await page.locator('.ai-guide').waitFor();};
   await go('#/weekly','weekly');const articleHash=await page.locator('.post-row').first().getAttribute('href');

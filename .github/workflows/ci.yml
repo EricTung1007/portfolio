@@ -189,16 +189,16 @@ jobs:
           for n in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null
           free -m; nproc
-          A="LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MESA_LOADER_DRIVER_OVERRIDE=llvmpipe"
-          B="$A WEBKIT_DISABLE_COMPOSITING_MODE=1"
-          for cfg in A B; do
-            for i in 1 2 3; do
-              if [ $cfg = A ]; then E="$A"; else E="$B"; fi
-              S=$(date +%s)
-              if env $E node scripts/diag-matrix.mjs > /tmp/matrix-$cfg$i.log 2>&1; then R=passed; else R=FAILED; fi
-              echo "RESULT cfg=$cfg run=$i $R after $(( $(date +%s) - S ))s"
-              grep -aE "DIAG.*(CRASH|start)" /tmp/matrix-$cfg$i.log | tail -2 | cut -c1-200
-            done
+          for i in 1 2 3; do
+            S=$(date +%s)
+            if DEBUG=pw:browser,pw:protocol node scripts/diag-matrix.mjs > /tmp/matrix-$i.log 2>&1; then R=passed; else R=FAILED; fi
+            echo "RESULT run=$i $R after $(( $(date +%s) - S ))s"
+            if [ $R = FAILED ]; then
+              echo "--- browser stderr and last events"
+              grep -a "\[err\]" /tmp/matrix-$i.log | grep -av "MESA: error: ZINK" | sort | uniq -c | sort -rn | head -12 | cut -c1-260
+              echo "--- tail"
+              tail -25 /tmp/matrix-$i.log | cut -c1-260
+            fi
           done
           true
       - uses: actions/upload-artifact@v4

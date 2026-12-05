@@ -159,7 +159,7 @@ Baseline before this pass: `181a573` had 3/4 CI checks green. Smoke failed at `s
 
 At `e80d9d5`, Build and Validate passed. Browser smoke generated an actual one-page A4 PDF (594.96 × 841.92 pt) and failed only on the overly exact size matcher; the subsequent test accepts a one-point tolerance and retains the page-count and content checks. Responsive repair passed desktop and reached the mobile author-label assertion; the new off-screen direction indicator is valid, so the assertion now accepts the exact author name with an optional ↑ or ↓. These are test-contract corrections, not removed coverage. Final-head CI is still required.
 
-The latest refinements require fresh CI and visual review. Real-device iOS motion permission, orientation sensor calibration, actual WebGPU model loading/inference/abort/release, OS/browser print variations, and final cross-mode surface fidelity need manual confirmation. The A4 automated check is Chromium output, not a physical printer. Pool physics is 2D with approximated spin and does not implement a full professional ruleset. Long article anchor recovery is still paragraph-index based (especially translations with different block counts); it is not semantic paragraph matching. The ordinary site still has legacy source files not reachable from `src/main.tsx`; do not delete them without checking historical builds. The old docs contain historical instructions, not additional live functions. Finish a current-head CI Required checks run before merge; update this section with exact run IDs/results and any new limitations.
+The latest refinements require fresh CI and visual review. Real-device iOS motion permission, orientation sensor calibration, actual WebGPU model loading/inference/abort/release, OS/browser print variations, and final cross-mode surface fidelity need manual confirmation. The A4 automated check is Chromium output, not a physical printer. Pool physics is 2D with approximated spin and does not implement a full professional ruleset. Long article anchor recovery is still paragraph-index based (especially translations with different block counts); it is not semantic paragraph matching. The old docs contain historical instructions, not additional live functions. Finish a current-head CI Required checks run before merge; update this section with exact run IDs/results and any new limitations.
 
 ## Handoff procedure
 
@@ -232,9 +232,10 @@ Code: `src/hidden-layer.tsx` (components and listeners), `src/hidden-helpers.ts`
 - Local AI quality and GPU memory need real-device tests. The docs say so too.
 - The main bundle is over 500 kB. The model worker chunk is about 6 MB.
   It loads only when a visitor opens Local AI.
-- About 250 kB of source is not reachable from `src/main.tsx`: the old game and scene shells
-  (`department`, `retro`, `scene`, `case-*`, `archive`, `ascii-*`) and several old CSS files.
-  CI still tests `case-engine`. Decide whether to delete them.
+- 2026-12-05: removed about 290 kB of source not reachable from `src/main.tsx` (old game and
+  scene shells `department`, `retro`, `scene`, `case-*`, `archive`, `ascii-*`, unused components
+  and old CSS) with its CI steps (`test-case`, `balance-case`). Historical builds use Git worktrees
+  of old commits, so they are not affected.
 - `src/*.tsx` files use very long lines. Review diffs with a wrap-aware tool.
 
 ## Shared physical object audit and cursor/prompt refinement (2026-12-04)

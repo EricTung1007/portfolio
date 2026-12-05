@@ -16,7 +16,7 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C07 | Sparse global cursor trace on the ball lattice, single-cell overwrite, fall under gravity, fade and protection of readable content | cursor-trace, trace-field, trace-motion, trace-protection | unit + gravity zoom; inspect orbit/scene overlap |
 | C22 | Shared physical footer input and dock, chronological command/reply history across routes, authored `eric@local` transmissions and `eric@ai` conversation, live model stream vs verified records | terminal-notices, terminal-transmission, hidden-terminal, ChatPanel | pure timing + terminal-transmission browsers; real GPU pending |
 | C08 | Single-line footer shell, one real caret, selection, draft, arrows, Tab, repeated Ctrl+R, IME, clear/exit | hidden-terminal, shell-history | hidden-polish, repair tests |
-| C09 | Read-only VFS: cwd, ls, tree, cat, grep, wc, diff, checksum, suggestions | virtual-shell, shell-paths, terminal-files | pure shell checks |
+| C09 | Read-only VFS: cwd, ls, tree, cat, grep, wc, diff, checksum, suggestions | virtual-shell, shell-paths | pure shell checks |
 | C10 | Earth, Moon, Space/Zero, Australia/AUS/Reverse, fixed viewport/document height and live footer | gravity-world, gravity-mode, gravity-physics | repair, portrait, zoom, gravity tests |
 | C11 | Motion permission on initial user gesture, tilt, retry/denial, orientation mapping | gravity-sensor, gravity-world | permission emulation; physical phone pending |
 | C12 | Repair by eric, engineering, nursing and academia; exact placement and off-screen cues | gravity-repair, gravity-world | pure plan, repair browsers |

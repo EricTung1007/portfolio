@@ -190,7 +190,8 @@ jobs:
           curl -fsS http://127.0.0.1:4173/portfolio/ >/dev/null
           free -m; nproc
           for i in 1 2; do
-            DEBUG=pw:browser node scripts/test-transition-matrix.mjs > /tmp/matrix-$i.log 2>&1 || { echo "matrix run $i FAILED"; grep -aE "PASS|rash|losed|signal|killed|exit|Error" /tmp/matrix-$i.log | tail -25 | cut -c1-300; free -m; }
+            DEBUG=pw:browser node scripts/diag-matrix.mjs > /tmp/matrix-$i.log 2>&1 && echo "diag run $i passed" || echo "diag run $i FAILED"
+            grep -aE "DIAG|did exit|rror" /tmp/matrix-$i.log | tail -40 | cut -c1-300
           done
           true
       - uses: actions/upload-artifact@v4

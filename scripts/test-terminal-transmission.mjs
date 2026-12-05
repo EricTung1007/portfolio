@@ -12,13 +12,13 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   await page.goto(base);const footer=page.locator('.site-footer'),input=footer.locator('.hidden-shell input'),notice=footer.locator('.terminal-notice').first();
   assert.equal(await footer.locator('.terminal-notice').count(),2);
   assert.equal(await notice.locator('.terminal-sender').textContent(),'eric@local > ');
-  await page.waitForTimeout(350);assert.equal(await notice.getAttribute('data-progress'),'0.0000','offscreen notice waits');
+  await page.waitForFunction(()=>Number(document.querySelector('.site-footer .terminal-notice')?.dataset.progress)>0,null,{timeout:2000});/* the docked terminal is always visible, so its notice types without waiting for a scroll */
   await input.scrollIntoViewIfNeeded();assert(await input.evaluate(el=>{const row=el.closest('.shared-prompt-row'),name=row.querySelector('.shell-prompt-name'),range=document.createRange();range.selectNodeContents(name);const right=range.getBoundingClientRect().right,style=getComputedStyle(el),ctx=document.createElement('canvas').getContext('2d');ctx.font=style.font;const cell=ctx.measureText('0').width,gap=el.getBoundingClientRect().left-right;return gap>=-1&&gap<=cell+2;}),'input begins one character space after the actual prompt');await input.fill('draft');
   await page.waitForFunction(()=>{const n=document.querySelector('.site-footer .terminal-notice');return n&&+n.dataset.progress>.1&&+n.dataset.progress<.8;});
   const h=await footer.evaluate(e=>e.offsetHeight),doc=await page.evaluate(()=>document.documentElement.scrollHeight);await footer.locator('.build-toggle').evaluate(el=>{window.sharedCopyright=el;});
   const progress=Number(await notice.getAttribute('data-progress'));
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await page.waitForTimeout(250);
-  const paused=await notice.getAttribute('data-progress');await page.waitForTimeout(400);assert.equal(await notice.getAttribute('data-progress'),paused,'offscreen delivery pauses');
+  assert(await footer.evaluate(el=>{const r=el.getBoundingClientRect();return r.top<innerHeight&&r.bottom>0;}),'the terminal stays in view at the top of the page');
   await input.scrollIntoViewIfNeeded();
   await page.waitForFunction(()=>[...document.querySelectorAll('.site-footer .terminal-notice')].every(n=>n.dataset.phase==='sent'));
   assert.equal(await input.inputValue(),'draft');assert.equal(await footer.evaluate(e=>e.offsetHeight),h);assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),doc);
@@ -36,8 +36,8 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   assert.equal(await footer.locator('.terminal-composer .caret').count(),1);await page.screenshot({path:'artifacts/ui/terminal-ai-'+name+'.png'});
   await page.locator('.site-header nav a[href="#/portfolio"]').click();await footer.waitFor();assert.equal(await notice.getAttribute('data-progress'),'1.0000');assert.equal(await input.inputValue(),'draft');assert(await input.evaluate(el=>el===window.sharedInput));assert.equal((await footer.locator('.rpg-message.assistant .terminal-sender').innerText()).trim(),'eric@ai >');assert.equal(await page.locator('.rpg-message.assistant').count(),1,'AI history returns to the same local terminal without duplication');
   await input.fill('pwd');await input.press('Enter');assert(await footer.locator('.terminal-history').evaluate(el=>{const a=el.querySelector('.rpg-message.assistant'),b=el.querySelector('.shell-response');return !!a&&!!b&&Boolean(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);}),'local command follows AI reply in the shared history');
-  await input.fill('gravity zero');await input.press('Enter');await page.locator('.gravity-world').waitFor();const locked=await footer.evaluate(e=>e.offsetHeight);
-  await page.clock.setFixedTime(new Date('2026-11-21T05:00:00Z'));await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));assert.equal(await footer.locator('.terminal-notice').count(),2);assert.equal(await footer.evaluate(e=>e.offsetHeight),locked);
+  await input.fill('gravity zero');await input.press('Enter');await page.locator('.gravity-world').waitFor();
+  await page.clock.setFixedTime(new Date('2026-11-21T05:00:00Z'));await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));assert.equal(await footer.locator('.terminal-notice').count(),2);assert.equal(await footer.evaluate(e=>getComputedStyle(e).position),'fixed','the dock stays fixed while gravity runs');
   await input.fill('gravity reset');await input.press('Enter');await page.locator('.gravity-world').waitFor({state:'detached',timeout:15000});
   await input.scrollIntoViewIfNeeded();const deferredNotice=footer.locator('[data-notice^=magritte]');await deferredNotice.waitFor({state:'attached'});await deferredNotice.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.site-footer [data-notice^=magritte]')?.dataset.phase==='sent');
   assert.equal(await footer.locator('.terminal-notice').count(),3);

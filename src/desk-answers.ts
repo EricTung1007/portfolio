@@ -2,8 +2,10 @@ import {localizedKnowledge} from './localization.js';
 export type DeskLanguage='en'|'zh';
 const unknown={en:"That detail isn't verified in Eric's published profile or CV. Please check with Eric directly.",zh:'Eric 公開的履歷與個人資料沒有經過確認的相關資訊，我不會猜測。你可以查看履歷或直接向本人確認。'};
 const normalize=(s:string)=>s.toLowerCase().trim().replace(/[？?！!.,，。:：]/g,' ').replace(/\s+/g,' ').trim();
+// Interview phrasing ("you") points at the same verified records as the third-person questions.
+const interview:Record<string,string>={'tell me about yourself':'who is eric','what is your education':'what is his education','walk me through your experience':'what is his experience','what ai projects have you built':'what ai projects has eric built','what are your strongest skills':'what skills does he have','have you published research':'what has he published','how can i reach you':'how can i contact eric','where can i find your cv':'cv','請簡單介紹你自己':'你是誰','你的學歷是什麼':'學歷','請說明你的工作經歷':'工作經歷','你做過哪些 ai 專案':'專案','你最強的技術能力是什麼':'技能','你發表過哪些論文':'論文','如何聯絡你':'聯絡方式','你的履歷在哪裡':'履歷'};
 export function resolveProfileQuestion(question:string,language:DeskLanguage){
- const q=normalize(question),zh=language==='zh',k=localizedKnowledge(language);
+ const asked=normalize(question),q=interview[asked]??asked,zh=language==='zh',k=localizedKnowledge(language);
  const cv='CV.pdf';
  const result=(content:string,href=cv,label='CV')=>({content,href,label});
  const local=(a:string,b:string)=>zh?b:a;

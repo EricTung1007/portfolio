@@ -2,7 +2,7 @@ import {chromium,webkit} from 'playwright';
 import assert from 'node:assert/strict';
 const base='http://127.0.0.1:4173/portfolio/';
 // MATRIX_PART=<desktop|phone>[:<section>] runs one engine, or one section of it, in its own browser (CI retries a lost WebKit page per section).
-// Sections: route:0-2, interrupt, gravity, scene:0-1, handoff, normal. No MATRIX_PART runs everything.
+// Sections: route:0-8, interrupt, gravity, scene:0-1, handoff, normal. No MATRIX_PART runs everything.
 const [onlyEngine,...onlyRest]=(process.env.MATRIX_PART||'').split(':'),section=onlyRest.join(':'),want=part=>!section||section===part;
 for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,height:900},false],['phone',webkit,{width:390,height:740},true]]){
  if(onlyEngine&&onlyEngine!==name)continue;
@@ -18,7 +18,7 @@ for(const [name,engine,viewport,touch] of [['desktop',chromium,{width:1440,heigh
   await page.evaluate(()=>{window.matrixBall=document.querySelector('.persistent-ball canvas');window.matrixPrompt=document.querySelector('.hidden-shell input');});
   const shared=()=>page.evaluate(()=>window.matrixBall===document.querySelector('.persistent-ball canvas')&&window.matrixPrompt===document.querySelector('.hidden-shell input')&&document.querySelectorAll('.persistent-ball canvas').length===1&&!document.querySelector('[data-route-cut]'));
   const counts={route:0,gravity:0,scene:0,handoff:0,interrupt:0};
-  for(const [fi,from] of routes.entries())for(const to of routes){if(from===to||!want('route:'+fi%3))continue;await go(...from);await go(...to);assert(await shared(),'route '+from[1]+' → '+to[1]);counts.route++;}
+  for(const [fi,from] of routes.entries())for(const to of routes){if(from===to||!want('route:'+fi))continue;await go(...from);await go(...to);assert(await shared(),'route '+from[1]+' → '+to[1]);counts.route++;}
   if(want('interrupt')){
   // Cancel the outgoing assembly by returning to its actual current route.
   await go('#/portfolio','home');await page.evaluate(()=>{location.hash='#/chat';});

@@ -4,7 +4,7 @@
 // that fails the same way on every attempt, still fails the job.
 import {spawn} from 'node:child_process';
 const [script,...args]=process.argv.slice(2);
-const attempts=Number(process.env.RETRY_ATTEMPTS||5);
+const attempts=Number(process.env.RETRY_ATTEMPTS||7);
 const infrastructure=/Target page, context or browser has been closed|Target crashed|Page crashed|browserType\.launch|Timeout \d+ms exceeded/;
 const assertion=/AssertionError/;
 function run(){return new Promise(resolve=>{

@@ -24,7 +24,7 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
  const drag=useRef<{x:number;y:number;startX:number;startY:number;id:number}|null>(null),[slider,setSlider]=useState(1),[face,setFace]=useState(0),[closing,setClosing]=useState(false);
  const zh=lang==='zh',t=(en:string,cn:string)=>zh?cn:en,faceRef=useRef(face);faceRef.current=face;
  const close=()=>{if(closed.current)return;drag.current=null;closed.current=true;target.current=0;setClosing(true);};
- useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};window.addEventListener('keydown',h,true);window.addEventListener('portfolio-scene-close',close);return()=>{window.removeEventListener('keydown',h,true);window.removeEventListener('portfolio-scene-close',close);};},[]);
+ useLayoutEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};window.addEventListener('keydown',h,true);window.addEventListener('portfolio-scene-close',close);return()=>{window.removeEventListener('keydown',h,true);window.removeEventListener('portfolio-scene-close',close);};},[]);
  useLayoutEffect(()=>{
   const c=canvas.current,scene=c?.closest<HTMLElement>('.secret-scene');if(!c||!source||!scene)return;const ctx=c.getContext('2d'),shell=source.getContext('2d');if(!ctx||!shell)return;
   const assembly=captureSceneAssembly(scene);assembly.update(1,0);

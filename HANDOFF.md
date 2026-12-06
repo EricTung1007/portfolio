@@ -232,8 +232,11 @@ Code: `src/hidden-layer.tsx` (components and listeners), `src/hidden-helpers.ts`
 ## Known gaps
 
 - Local AI quality and GPU memory need real-device tests. The docs say so too.
-- The main bundle is over 500 kB. The model worker chunk is about 6 MB.
-  It loads only when a visitor opens Local AI.
+- The main bundle is about 408 kB (143 kB gzip). The Vite 500 kB warning comes only from the two
+  WebLLM chunks (`chat-engine` and `llm.worker`, about 6.1 MB each). WebLLM does not tree-shake:
+  any import from `@mlc-ai/web-llm` pulls the full runtime. Both chunks now download only when the
+  visitor starts a model (in parallel). The AI page checks the LFM3 cache with `src/model-cache.ts`,
+  a small copy of WebLLM's Cache API check; keep it in step when WebLLM changes its cache layout.
 - 2026-12-05: removed about 290 kB of source not reachable from `src/main.tsx` (old game and
   scene shells `department`, `retro`, `scene`, `case-*`, `archive`, `ascii-*`, unused components
   and old CSS) with its CI steps (`test-case`, `balance-case`). Historical builds use Git worktrees

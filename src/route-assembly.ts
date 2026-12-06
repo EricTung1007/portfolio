@@ -183,6 +183,8 @@ function insertion(c:Carry):BuilderPoint{
    const rects=range.getClientRects(),r=rects.length?rects[rects.length-1]:range.getBoundingClientRect();
    if(r.width||r.height)return pin(r.right||r.left,r.top);
   }
+  // No letter is typed yet (or all are gone): the hand waits on the first letter, not at the far end of the block.
+  else return pin(c.rect.left+c.run.starts[0],c.rect.top+c.run.first);
  }
  const [,r,,l]=c.cut,w=Math.max(0,c.rect.width-l-r),shell=c.run?(c.p>=1?1:0):c.p;
  return pin(c.rect.left+l+w*(1-shell),c.rect.top+Math.min(10,c.rect.height/2));
@@ -236,7 +238,7 @@ function unlift(main:HTMLElement,records:Carry[]){
 
 const HANDS=3,LEAD=60,STAGGER=24,SEEK=55,BUDGET=520,MERGE=110;
 type Slot={c:Carry;p0:number;start:number;end:number;last:BuilderPoint|null};
-type Hand={agent:Agent;slots:Slot[];el:HTMLElement|null;start:BuilderPoint;pos:BuilderPoint;vx:number;vy:number;at:number;gone:boolean};
+type Hand={agent:Agent;slots:Slot[];el:HTMLElement|null;start:BuilderPoint;pos:BuilderPoint;vx:number;vy:number;at:number;gone:boolean;leg:number;origin:BuilderPoint;t0:number};
 const smooth=(a:BuilderPoint,b:BuilderPoint,t:number)=>{const e=ease(t);return {x:a.x+(b.x-a.x)*e,y:a.y+(b.y-a.y)*e};};
 function handLayer(){const layer=document.createElement('div');layer.className='builder-layer route-hands';layer.setAttribute('aria-hidden','true');document.body.append(layer);return layer;}
 function handCursor(layer:HTMLElement,agent:Agent){
@@ -277,19 +279,25 @@ export function assembleRoute(main:HTMLElement,direction:'in'|'out',done:()=>voi
   queues.forEach((q,k)=>{
    let t=LEAD+k*STAGGER;const slots:Slot[]=[];
    for(const item of q){const dur=Math.max(floor,item.w*mpc);slots.push({c:item.c,p0:item.p0,start:t,end:t+dur,last:null});t+=dur+seek;span=Math.max(span,t-seek);}
-   hands.push({agent:lane.agent,slots,el:k?handCursor(layer,lane.agent):null,start:lane.cursor,pos:{...lane.cursor},vx:0,vy:0,at:0,gone:false});
+   hands.push({agent:lane.agent,slots,el:k?handCursor(layer,lane.agent):null,start:lane.cursor,pos:{...lane.cursor},vx:0,vy:0,at:0,gone:false,leg:-1,origin:lane.cursor,t0:0});
   });
  }
  const everySlot=hands.flatMap(h=>h.slots);
  const progress=(s:Slot,t:number)=>{const x=clamp((t-s.start)/Math.max(1,s.end-s.start));return direction==='out'?s.p0+(1-s.p0)*x:s.p0*(1-x);};
- // Where a hand wants to be: on its block while working, on the next block while moving,
- // and at the lead cursor (or the dock, for the lead) once its blocks are finished.
- const wanted=(h:Hand,t:number):{point:BuilderPoint;typing:boolean;home:boolean}=>{
-  for(const s of h.slots){
-   if(t<s.start)return {point:insertion(s.c),typing:false,home:false};
-   if(t<=s.end)return {point:insertion(s.c),typing:true,home:false};
+ // Where a hand is. While it writes, it sits on the insertion point of its row, exactly: the
+ // typed edge is the clock, and a spring cannot follow an edge that sweeps a short phone row in a
+ // few frames (it hangs in the middle of the row and the text runs ahead of its hand). Between two
+ // blocks it flies on a fixed schedule that ends on the first letter of the next one, so it never
+ // arrives late. Only a finished hand, with nothing left to write, glides home on a spring.
+ const wanted=(h:Hand,t:number):{point:BuilderPoint;typing:boolean;home:boolean;spring:boolean}=>{
+  for(const [k,s] of h.slots.entries()){
+   if(t>s.end)continue;
+   const point=insertion(s.c);
+   if(t>=s.start)return {point,typing:true,home:false,spring:false};
+   if(h.leg!==k){h.leg=k;h.origin={...h.pos};h.t0=Math.min(s.start,Math.max(t,k?h.slots[k-1].end:0));}
+   return {point:smooth(h.origin,point,(t-h.t0)/Math.max(1,s.start-h.t0)),typing:false,home:false,spring:false};
   }
-  return {point:h.el?builders.position(h.agent):builders.dock(h.agent),typing:false,home:true};
+  return {point:h.el?builders.position(h.agent):builders.dock(h.agent),typing:false,home:true,spring:true};
  };
  // How far the page has left the ball's window: 0 intact, 1 fully erased.
  const openness=()=>records.length?records.reduce((sum,c)=>sum+c.p,0)/records.length:direction==='out'?1:0;
@@ -311,9 +319,11 @@ export function assembleRoute(main:HTMLElement,direction:'in'|'out',done:()=>voi
   for(const h of hands){
    if(h.gone)continue;
    const r=wanted(h,elapsed),dt=Math.min(64,Math.max(0,elapsed-h.at));h.at=elapsed;
-   // Critically damped spring: starts from rest (no first-frame jump), never overshoots, settles smoothly.
-   const w0=r.typing?24:14,steps=Math.max(1,Math.ceil(dt/8)),q=dt/1000/steps;
-   for(let n=0;n<steps;n++){h.vx+=(w0*w0*(r.point.x-h.pos.x)-2*w0*h.vx)*q;h.vy+=(w0*w0*(r.point.y-h.pos.y)-2*w0*h.vy)*q;h.pos={x:h.pos.x+h.vx*q,y:h.pos.y+h.vy*q};}
+   if(r.spring){
+    // Critically damped spring: starts from rest (no first-frame jump), never overshoots, settles smoothly.
+    const w0=14,steps=Math.max(1,Math.ceil(dt/8)),q=dt/1000/steps;
+    for(let n=0;n<steps;n++){h.vx+=(w0*w0*(r.point.x-h.pos.x)-2*w0*h.vx)*q;h.vy+=(w0*w0*(r.point.y-h.pos.y)-2*w0*h.vy)*q;h.pos={x:h.pos.x+h.vx*q,y:h.pos.y+h.vy*q};}
+   }else{h.vx=0;h.vy=0;h.pos={...r.point};}
    for(const s of h.slots)if(elapsed>=s.start&&elapsed<=s.end)s.last=h.pos;
    if(h.el){
     h.el.style.left=h.pos.x+'px';h.el.style.top=h.pos.y+'px';h.el.dataset.ride=String(r.typing);

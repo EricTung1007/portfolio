@@ -192,7 +192,7 @@ jobs:
           node scripts/run-with-retry.mjs scripts/test-hidden-polish.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-zoom.mjs
           MATRIX_PART=desktop node scripts/run-with-retry.mjs scripts/test-transition-matrix.mjs
-          for part in route:0 route:1 route:2 interrupt gravity scene:0 scene:1 handoff normal; do
+          for part in route:0 route:1 route:2 route:3 route:4 route:5 route:6 route:7 route:8 interrupt gravity scene:0 scene:1 handoff normal; do
             MATRIX_PART=phone:$part node scripts/run-with-retry.mjs scripts/test-transition-matrix.mjs
           done
       - uses: actions/upload-artifact@v4

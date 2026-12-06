@@ -42,6 +42,18 @@ try{
  }
  assert.equal(rolePhrase('ENGINEER'),'an engineer');assert.equal(rolePhrase('NURSE'),'a nurse');
  console.log('PASS profession scramble resolves complete lowercase phrases and correct English articles');
+ {const {rolePhrase:zhPhrase,scrambleRolePhrase:zhScramble,roleLead,roleLabel}=await build('src/role-scramble.ts');
+  assert.equal(zhPhrase('ENGINEER','zh'),'工程師');assert.equal(zhPhrase('NURSE','zh'),'護理師');assert.equal(roleLead('zh')+zhPhrase('ENGINEER','zh'),'這不是工程師');assert.equal(roleLabel('zh'),'這不是工程師。這不是護理師。');
+  for(const role of ['ENGINEER','NURSE']){const start=zhScramble(role,0,()=>.3,'zh'),target=zhPhrase(role,'zh');assert.equal(Array.from(start).length,3);assert.ok(Array.from(start).every((c,i)=>c!==Array.from(target)[i]),'every unsettled Chinese position changes');assert.equal(zhScramble(role,1,Math.random,'zh'),target);}
+  const {rewriteFrame}=await build('src/rewrite-text.ts');
+  const from='Software engineer',to='這不是工程師',erase=400,gap=100,write=600;
+  assert.equal(rewriteFrame(from,to,0,erase,gap,write),from,'rewrite starts from the text on screen');
+  assert.equal(rewriteFrame(from,to,erase/2,erase,gap,write),from.slice(0,9),'erase removes from the end, evenly');
+  assert.equal(rewriteFrame(from,to,erase+gap/2,erase,gap,write),'','pause shows an empty line');
+  assert.equal(rewriteFrame(from,to,erase+gap,erase,gap,write),'這','the first character appears when writing begins');
+  assert.equal(rewriteFrame(from,to,erase+gap+write,erase,gap,write),to,'rewrite ends on the full target');
+  let last=Infinity;for(let t=0;t<erase;t+=10){const n=Array.from(rewriteFrame(from,to,t,erase,gap,write)).length;assert.ok(n<=last);last=n;}
+  console.log('PASS Chinese subtitle phrases and the shared erase-pause-write rewrite');}
  const {planRepair,repairAgents}=await build('src/gravity-repair.ts');
  const bodies=repairAgents.flatMap((agent,i)=>Array.from({length:7},(_,j)=>({agent,x:20+j*12,y:300+i*40,w:20,h:10,x0:100+i*60,y0:50+j*20,angle:1.2})));
  const initial=bodies.map(p=>({...p})),repair=planRepair(bodies,0,500,800);assert.equal(repairAgents.length,4);

@@ -47,6 +47,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const frames=await page.evaluate(()=>window.portraitFrames),on=frames.find(f=>f.visible),off=frames.find(f=>!f.visible&&f.at>=on.at);
   assert(on.aligned,'aligned portrait frames');assert(on.original&&!on.selected,'only the original picture appears during automatic flash');assert(off.at-on.at>=15&&off.at-on.at<=150,'brief afterimage duration');
   assert.equal(await son.isVisible(),false);
+  await page.evaluate(()=>{window.roleLog=[];const el=document.querySelector('.role');new MutationObserver(()=>{window.roleLog.push((el.querySelector('[aria-hidden]')??el).textContent);}).observe(el,{subtree:true,childList:true,characterData:true});});
   await wrap.tap();await page.waitForFunction(()=>document.querySelector('.ambiguous-role')?.textContent?.includes('This is not'));
   await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');
   await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='an engineer');
@@ -56,6 +57,15 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
   const nurseBox=await page.locator('.role-word').boundingBox(),nurseOrigin=await page.locator('.role-letters').boundingBox();assert(Math.abs(roleBox.width-nurseBox.width)<1&&Math.abs(roleBox.height-nurseBox.height)<1,'role substitution preserves layout');assert(Math.abs(engineerOrigin.x-nurseOrigin.x)<1&&Math.abs(engineerOrigin.y-nurseOrigin.y)<1,'both complete phrases share the same origin');
   await page.waitForFunction(()=>{const el=document.querySelector('.role-ink');return el?.dataset.scrambling==='true'&&/^[a-z]{2} [a-z]{8}$/.test(el.textContent??'')&&el.textContent.slice(0,2)!=='an';});
   await page.waitForFunction(()=>document.querySelector('.role-ink')?.textContent==='an engineer'&&document.querySelector('.role-ink')?.dataset.scrambling==='false');
+  {const log=await page.evaluate(()=>window.roleLog),word='This is not an engineer';
+   assert(log.some(t=>/^Software/.test(t)&&t.length<'Software engineer / Registered nurse'.length),'subtitle is erased letter by letter, like the name');
+   assert(log.some(t=>t==='_'),'subtitle passes through an empty line');
+   assert(log.some(t=>word.startsWith(t.replace(/_$/,''))&&t.length>4&&t.length<word.length),'new subtitle is written letter by letter');}
+  // Chinese: the covered subtitle follows the language switch instead of staying English.
+  await page.getByRole('button',{name:'Switch language'}).click();
+  await page.waitForFunction(()=>document.querySelector('.ambiguous-role')?.getAttribute('aria-label')==='這不是工程師。這不是護理師。'&&document.querySelector('.ambiguous-role')?.textContent?.startsWith('這不是'));
+  await page.waitForFunction(()=>/^[\u4e00-\u9fff]{3}$/.test(document.querySelector('.role-ink')?.textContent??'')&&document.querySelector('.role-ink')?.dataset.scrambling==='true');
+  await page.getByRole('button',{name:/Switch language|切換語言/}).click();await page.waitForFunction(()=>document.querySelector('.ambiguous-role')?.getAttribute('aria-label')==='This is not an engineer. This is not a nurse.');
   assert.equal(await son.isVisible(),true,'explicit cover remains during the role animation');
   await page.screenshot({path:'artifacts/ui/portrait-'+name+'.png'});
   await wrap.tap();await page.waitForFunction(()=>document.querySelector('.identity-name')?.getAttribute('aria-label')==='Eric Tung'&&document.querySelector('.identity-name')?.dataset.rewriting==='false');

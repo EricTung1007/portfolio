@@ -1,27 +1,10 @@
-import { CreateMLCEngine, CreateWebWorkerMLCEngine, type MLCEngineInterface, prebuiltAppConfig, hasModelInCache } from '@mlc-ai/web-llm';
+import { CreateMLCEngine, CreateWebWorkerMLCEngine, type MLCEngineInterface, prebuiltAppConfig } from '@mlc-ai/web-llm';
 import {buildMessages,OUTPUT_TOKENS,type HistoryMessage} from './chat-context.js';
 import { LFM3_MODEL_ID,LFM3_RECORD,isMobilePlatform } from './browser-capability.js';
 import { AnswerFilter } from './answer-filter.js';
+import { takeWorker, type WarmWorker } from './llm-worker-client.js';
 
 const APP_CONFIG={...prebuiltAppConfig,model_list:[...prebuiltAppConfig.model_list.filter(m=>m.model_id!==LFM3_MODEL_ID),LFM3_RECORD]};
-type WarmWorker={worker:Worker;ready:Promise<boolean>};
-let warmed:WarmWorker|null=null;
-function makeWorker():WarmWorker{
- const worker=new Worker(new URL('./llm.worker.ts',import.meta.url),{type:'module'});
- const ready=new Promise<boolean>(resolve=>{
-   const done=(ok:boolean)=>{window.clearTimeout(timer);worker.removeEventListener('message',message);worker.removeEventListener('error',failed);resolve(ok);};
-   const message=(e:MessageEvent)=>{if(e.data?.type==='portfolio-probe-result')done(e.data.webgpu===true);};
-   const failed=()=>done(false);
-   const timer=window.setTimeout(()=>done(false),15000);
-   worker.addEventListener('message',message);worker.addEventListener('error',failed,{once:true});
-   worker.postMessage({type:'portfolio-probe'});
- });
- return {worker,ready};
-}
-export function warmRuntime(){if(!warmed)try{warmed=makeWorker();}catch{/* same-model fallback available */}}
-function takeWorker(){const prepared=warmed;warmed=null;return prepared??makeWorker();}
-export async function modelCached(id:string){try{return await hasModelInCache(id,APP_CONFIG);}catch{return false;}}
-
 export type ChatLanguage = 'en' | 'zh';
 type AppState = 'not-initialized' | 'downloading' | 'loading' | 'ready' | 'generating' | 'error';
 

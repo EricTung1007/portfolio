@@ -6,9 +6,9 @@ export type BuilderPoint={x:number;y:number};
 type Point=BuilderPoint;
 type Phase='waiting'|'moving'|'typing'|'returning'|'packing'|'assembling';
 export type BuildTask={id:string;agent:Agent;lang:'en'|'zh';node:HTMLSpanElement;length:number;count:number;elapsed:number;delay:number;duration:number;thresholds:number[];total:number;done:boolean;paint:(count:number,running:boolean)=>void};
-type Worker={agent:Agent;cursor:HTMLSpanElement|null;task:BuildTask|null;anchor:BuildTask|null;phase:Phase;point:Point;from:Point;since:number;duration:number;last:number;started:boolean;pace:number;backlog:number};
+type Worker={agent:Agent;cursor:HTMLSpanElement|null;task:BuildTask|null;anchor:BuildTask|null;phase:Phase;point:Point;from:Point;since:number;duration:number;last:number;started:boolean;pace:number;backlog:number;width:number;wkey:string};
 const agents:Agent[]=['profile','eng','care','research'];
-const workers=agents.map<Worker>(agent=>({agent,cursor:null,task:null,anchor:null,phase:'waiting',point:{x:0,y:0},from:{x:0,y:0},since:0,duration:0,last:0,started:false,pace:1,backlog:0}));
+const workers=agents.map<Worker>(agent=>({agent,cursor:null,task:null,anchor:null,phase:'waiting',point:{x:0,y:0},from:{x:0,y:0},since:0,duration:0,last:0,started:false,pace:1,backlog:0,width:0,wkey:''}));
 const tasks=new Set<BuildTask>();
 let scrollAt=-Infinity,scrollYBefore=0,pace=1,paceUntil=0;
 const scrolling=(now:number)=>now-scrollAt<130;
@@ -22,7 +22,9 @@ const header=()=>{const now=performance.now();if(now-headerAt>12){headerAt=now;h
 const blocked=()=>document.hidden||!!document.documentElement.dataset.gravity||!!document.documentElement.dataset.secretScene;
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const ease=(p:number)=>p*p*(3-2*p);
-const visible=(t:BuildTask)=>{const r=t.node.getBoundingClientRect();return t.node.isConnected&&!t.node.closest('[hidden]')&&r.width>0&&r.height>0&&r.bottom>header()&&r.top<usableBottom()&&r.right>0&&r.left<innerWidth;};
+// Inside one frame a task is measured once, not once per question asked about it.
+let seen:Map<BuildTask,boolean>|null=null;
+const visible=(t:BuildTask)=>{const hit=seen?.get(t);if(hit!==undefined)return hit;const r=t.node.getBoundingClientRect(),v=t.node.isConnected&&!t.node.closest('[hidden]')&&r.width>0&&r.height>0&&r.bottom>header()&&r.top<usableBottom()&&r.right>0&&r.left<innerWidth;seen?.set(t,v);return v;};
 function insertion(t:BuildTask):Point{
  const ink=t.node.querySelector('.build-typed'),reserve=t.node.querySelector('.build-reserve'),range=document.createRange();
  const target=t.done?reserve:ink;
@@ -47,20 +49,32 @@ function ensure(w:Worker){
  c.innerHTML='<i></i><svg viewBox="0 0 16 20" width="13" height="16"><path d="M1 1 1 15 5 11.5 8.5 18 11 16.5 7.5 10.5 14 10Z" fill="currentColor" stroke="var(--paper)" stroke-width="1"/></svg><b></b>';
  layer.append(c);w.cursor=c;return c;
 }
-function remove(w:Worker){w.cursor?.remove();w.cursor=null;w.task=null;w.anchor=null;w.started=false;w.phase='waiting';w.last=0;w.pace=1;w.backlog=0;if(layer&&!layer.childElementCount){layer.remove();layer=null;}}
+function remove(w:Worker){w.cursor?.remove();w.cursor=null;w.task=null;w.anchor=null;w.started=false;w.phase='waiting';w.last=0;w.pace=1;w.backlog=0;w.width=0;if(layer&&!layer.childElementCount){layer.remove();layer=null;}}
+// A cursor is rewritten only when a value really changed. Scrolling wakes every
+// frame; rewriting identical styles and reading offsetWidth after each write forced
+// a synchronous layout per cursor per frame, and the cursors fell behind the page.
+function put(c:HTMLElement,key:string,value:string){if(c.dataset[key]!==value)c.dataset[key]=value;}
 function render(w:Worker,lang:'en'|'zh',edge=''){
- const c=ensure(w),label=agentLabel(w.agent,lang);
- c.dataset.backlog=String(Math.round(w.backlog));c.dataset.phase=w.phase;c.dataset.scrolling=String(scrolling(performance.now()));c.dataset.pace=String(speed(w,performance.now()));c.dataset.task=w.task?.id??w.anchor?.id??'';c.dataset.edge=edge;c.dataset.compact=String(compactPark);
- c.querySelector('b')!.textContent=label;
- if(w.phase==='waiting')c.dataset.parked='true';else delete c.dataset.parked;
- c.style.left=w.point.x+'px';c.style.top=w.point.y+'px';
+ const c=ensure(w),label=agentLabel(w.agent,lang),now=performance.now();
+ put(c,'backlog',String(Math.round(w.backlog)));put(c,'phase',w.phase);put(c,'scrolling',String(scrolling(now)));put(c,'pace',String(speed(w,now)));put(c,'task',w.task?.id??w.anchor?.id??'');put(c,'edge',edge);put(c,'compact',String(compactPark));
+ const text=c.querySelector('b')!;
+ if(text.textContent!==label){text.textContent=label;w.width=0;}
+ if(w.phase==='waiting')put(c,'parked','true');else delete c.dataset.parked;
+ const left=w.point.x+'px',top=w.point.y+'px';
+ if(c.style.left!==left)c.style.left=left;
+ if(c.style.top!==top)c.style.top=top;
  // Docked labels point inward; moving labels follow the actual screen edge.
- c.dataset.flip=String(w.point.x+c.offsetWidth+12>innerWidth);
+ // The label width is measured once per label (and after fonts load), not every frame.
+ const wkey=compactPark+':'+(w.phase==='waiting')+':'+innerWidth;if(wkey!==w.wkey){w.wkey=wkey;w.width=0;}
+ if(!w.width)w.width=c.offsetWidth;
+ put(c,'flip',String(w.point.x+w.width+12>innerWidth));
 }
 function beginMove(w:Worker,t:BuildTask,now:number){
  const target=screenInsertion(t);
  w.task=t;w.anchor=t;w.phase='moving';w.last=0;
- w.from={...w.point};w.since=now;w.duration=Math.max(240,clamp(230+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.6,260,820)/Math.pow(speed(w,now),.75));
+ w.from={...w.point};w.since=now;// The 240 ms floor keeps the authored boot choreography readable. While the visitor scrolls
+ // it must not apply: a worker that flies for 240 ms per hop never catches up with the page.
+ w.duration=Math.max(scrollSpeed(now)>1?0:240,clamp(230+Math.hypot(target.x-w.from.x,target.y-w.from.y)*.6,260,820)/Math.pow(speed(w,now),.75));
 }
 // Every role has its own stable, compact berth in the header, beside the brand.
 // No work, no visible tasks, or no registered tasks all use the same dock.
@@ -90,6 +104,10 @@ function park(w:Worker,lang:'en'|'zh',now:number){
  render(w,lang);return p<1;
 }
 function tick(now:number){
+ seen=new Map();
+ try{run(now);}finally{seen=null;}
+}
+function run(now:number){
  frame=0;
  if(routeLease)return;
  if(blocked()){for(const w of workers){if(w.task&&!w.task.done)w.task.paint(w.task.count,false);w.last=0;if(w.cursor)w.cursor.style.visibility='hidden';}return;}
@@ -156,7 +174,7 @@ function start(){
  media=matchMedia('(prefers-reduced-motion: reduce)');media.addEventListener('change',wake);
  observer=new MutationObserver(wake);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene','data-theme','lang']});
  resize=new ResizeObserver(wake);resize.observe(document.body);
- window.addEventListener('scroll',onScroll,{passive:true,capture:true});window.addEventListener('resize',wake,{passive:true});window.visualViewport?.addEventListener('resize',wake);window.visualViewport?.addEventListener('scroll',wake);document.addEventListener('visibilitychange',wake);void document.fonts.ready.then(wake);
+ window.addEventListener('scroll',onScroll,{passive:true,capture:true});window.addEventListener('resize',wake,{passive:true});window.visualViewport?.addEventListener('resize',wake);window.visualViewport?.addEventListener('scroll',wake);document.addEventListener('visibilitychange',wake);void document.fonts.ready.then(()=>{for(const w of workers)w.width=0;wake();});
 }
 function stop(){
  cancelAnimationFrame(frame);frame=0;routeLease=null;observer?.disconnect();observer=null;resize?.disconnect();resize=null;media?.removeEventListener('change',wake);media=null;

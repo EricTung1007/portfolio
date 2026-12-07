@@ -95,7 +95,7 @@ function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurfa
  // Dense internal detail stays available; inspect mode dims the surrounding machinery.
  const internal=ease(clamp((open-.18)/.82));
  for(const d of dots){const v=forwardRotate(view,...d.v),z=v[2],persp=mode==='minerva'?1:1/(1-z*.22),core=!!d.core;
-  const detail=focus==='core'?(mode==='minerva'?0:core?1:.12):mode==='ouroboros'?(core?1:.53):.86;
+  const detail=focus==='core'?(mode==='minerva'?0:core?1:.12):mode==='ouroboros'?(core?1:.53):.52;
   put(v[0]*r*persp*open,v[1]*r*persp*open,z,d.g,internal*d.alpha*detail*(.58+.42*clamp((z+1)/2)),!!d.hot);}
  // The centerpiece is the same signed-distance-field Thinker as Minerva's Den
  // on the reading page. No bitmap, flat glyph panel or opaque backing.
@@ -113,7 +113,8 @@ function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurfa
  }
  // Draw the whole physical shell, not just the hemisphere captured on entry.
  // Both cut membership and displacement use the same quaternion as the art.
- const shellOpacity=1-ease(clamp((open-.50)/.50)),shellScale=mix(1,.82,open),shellRadius=r*shellScale;
+ // The ball stays: its two bowls remain beside the machine, opened like the 42 scene's, lighter so the machine leads.
+ const shellOpacity=mix(1,.6,ease(clamp((open-.30)/.50))),shellScale=mix(1,.82,open),shellRadius=r*shellScale;
  const normal=shellSeamNormal(shellView),spread=r*open*1.65;
  const layout:Layout={radius:shellRadius,vertical:Math.abs(normal[1])>Math.abs(normal[0]),spread,swing:bowlSwing(open),reachX:Math.abs(normal[0])*spread,reachY:Math.abs(normal[1])*spread};
  const bowls=makeBowls(layout,shellView),hit=newShellHit();

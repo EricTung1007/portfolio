@@ -9,9 +9,9 @@ import {setHaptics,hapticsStatus} from './haptics.js';
 import {answerPair,currentReading,recordReading} from './ball-behavior.js';
 import {GREETING_IDS,parsePreview} from './seasons.js';
 import {activeGreeting,nextReading,setPreview} from './season-state.js';
-import {parseTopic,setTopicPreview,currentTopicPreview,wantedTopic,LISTED_TOPICS} from './ball-topic.js';
+import {parseTopic,topicOfSearch,topicRest,setTopicPreview,currentTopicPreview,wantedTopic,LISTED_TOPICS} from './ball-topic.js';
 type Lang='en'|'zh';
-export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument' |'reboot'|'forty-two'|'pong'|'pendulum'|'minerva'|'ouroboros'|'minerva-documents'|'ouroboros-documents';cwd?:string;href?:string;label?:string};
+export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument' |'reboot'|'forty-two'|'pong'|'pendulum'|'minerva'|'ouroboros'|'minerva-documents'|'ouroboros-documents'|'topic';cwd?:string;href?:string;label?:string;query?:string};
 export function publicChecksum(){
  // FNV-1a of the actual public record JSON, a checksum rather than a security claim.
  let h=2166136261;for(const byte of new TextEncoder().encode(JSON.stringify(knowledge))){h=Math.imul(h^byte,16777619);}
@@ -52,19 +52,27 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
   const today=activeGreeting(now);
   return {text:(arg?t('unknown season: ','不認得的節日：')+arg:today?t('today: ','今天：')+today.id:t('no festival today','今天不是節日'))+'\nseason '+['christmas','newyear','lny','pi','birthday'].join(' | ')+'\n'+t('also: ','還有：')+GREETING_IDS.filter(g=>!['christmas','newyear','lny','pi','birthday'].includes(g)).join(' ')+'\n'+t('URL: ?season=pi · season off ends a preview','網址：?season=pi · season off 結束預覽')};
  }
- // Secret: open the ball on a topic on any reading page. No manual page, no help line. Nothing is saved.
- const topicCmd=q.match(/^topic(?: (.+))?$/);
- if(topicCmd){
-  const arg=topicCmd[1]?.trim(),named=parseTopic(arg);
-  if(chat&&!explicit&&arg&&!named&&arg!=='off')return null;
-  const reading=/^(weekly|post:[^.])/.test(document.documentElement.dataset.routeView??'');
-  const where=reading?undefined:{href:'#/weekly',label:'weekly'};
-  if(arg==='off'){setTopicPreview(null);return {text:t('preview ended · the page decides again','預覽結束 · 回到由頁面決定')};}
-  if(named){setTopicPreview(named);return {text:named==='off'?t('the ball stays shut · topic off ends this','球保持合上 · topic off 結束預覽'):t('preview: ','預覽：')+named+'\n'+t(reading?'the ball opens on this page · nothing is saved\ntopic off ends the preview':'the ball opens on reading pages · nothing is saved\ntopic off ends the preview',reading?'球在這一頁打開 · 不會儲存\ntopic off 結束預覽':'球在文章頁打開 · 不會儲存\ntopic off 結束預覽'),...where};}
-  const now0=wantedTopic(),preview=currentTopicPreview();
-  return {text:(arg?t('unknown topic: ','不認得的主題：')+arg:now0?t('open now: ','現在打開：')+now0+(preview?t(' (preview)','（預覽）'):''):t('the ball is shut','球是合上的'))+'\ntopic '+LISTED_TOPICS.join(' | ')+' | none\n'+t('URL: ?topic=minerva · topic off ends a preview','網址：?topic=minerva · topic off 結束預覽')};
+ // Topics. `minerva`, `ouroboros` and `topic <name>` open the weekly list on that topic: the ball opens on its art with room to look at it,
+// and the related posts follow. More words narrow the posts (`minerva documents`, `ouroboros --linux`). `topic novel` and `topic none` only
+// preview, on the page you are on. No manual page, no help line. Nothing is saved: a new session starts from the page itself.
+const topicCmd=q.match(/^(topic|minerva|ouroboros)(?: (.+))?$/);
+if(topicCmd){
+ const bare=topicCmd[1]!=='topic',arg=((bare?topicCmd[1]+' ':'')+(topicCmd[2]??'')).trim();
+ const named=parseTopic(arg),words=arg.split(/\s+/).map(w=>w.replace(/^-+/,'')).filter(Boolean);
+ let listed=topicOfSearch(arg),rest=topicRest(arg);
+ if(!listed){const head=parseTopic(words[0]);if(head&&head!=='off'){listed=head;rest=words.slice(1).join(' ');}}
+ if(chat&&!explicit&&(bare||arg&&!named&&!listed&&arg!=='off'))return null;
+ const reading=/^(weekly|post:[^.])/.test(document.documentElement.dataset.routeView??'');
+ if(arg==='off'){setTopicPreview(null);return {text:t('preview ended · the page decides again','預覽結束 · 回到由頁面決定')};}
+ if(listed&&LISTED_TOPICS.includes(listed)){
+  const query=listed+(rest?' '+rest:'');
+  return {text:t('showing ','展示 ')+listed+(rest?' · '+rest:'')+'\n'+t('the ball opens on its art, the related posts follow\nclear the search to put the ball away','球打開展示它的作品，相關文章在下方\n清除搜尋框，球就合上'),action:'topic',query};
  }
- const names:Record<string,string>={'cat .plan':'plan','cat .sig':'signature','cat .gravity':'gravity','cat .morse':'morse','morse':'morse','sudo':'sudo','uname':'platform'};if(names[q])discover(names[q]);
+ if(named){setTopicPreview(named);return {text:named==='off'?t('the ball stays shut · topic off ends this','球保持合上 · topic off 結束預覽'):t('preview: ','預覽：')+named+'\n'+t(reading?'the ball opens on this page · nothing is saved\ntopic off ends the preview':'the ball opens on reading pages · nothing is saved\ntopic off ends the preview',reading?'球在這一頁打開 · 不會儲存\ntopic off 結束預覽':'球在文章頁打開 · 不會儲存\ntopic off 結束預覽')};}
+ const now0=wantedTopic(),preview=currentTopicPreview();
+ return {text:(arg?t('unknown topic: ','不認得的主題：')+arg:now0?t('open now: ','現在打開：')+now0+(preview?t(' (preview)','（預覽）'):''):t('the ball is shut','球是合上的'))+'\ntopic '+LISTED_TOPICS.join(' | ')+' | none\n'+t('then add words to narrow the posts: minerva documents','再加字縮小文章：minerva documents')+'\n'+t('URL: ?topic=minerva · topic off ends a preview','網址：?topic=minerva · topic off 結束預覽')};
+}
+const names:Record<string,string>={'cat .plan':'plan','cat .sig':'signature','cat .gravity':'gravity','cat .morse':'morse','morse':'morse','sudo':'sudo','uname':'platform'};if(names[q])discover(names[q]);
  switch(q){
  case 'help':return {text:'whoami  pwd  cd  ls  tree  uptime  date  fortune\nls -a  cat <file>  grep  wc -l  diff  checksum  clear  exit\nls .eggs  cat .eggs/ID  [spoilers gated]\ncat experience | grep AI | wc -l\n'+t('man <command>  how a command works · man portfolio lists the pages\nrss  subscribe to the weekly articles','man <指令>  指令怎麼用 · man portfolio 列出所有頁面\nrss  訂閱週刊文章')};
  case 'rss':return {text:t('RSS feeds\nEnglish  ','RSS 摘要\nEnglish  ')+feedUrl('feed.xml')+'\n中文      '+feedUrl('feed.zh.xml')+'\n'+t('Copy an address into your feed reader.','把網址複製到你的摘要閱讀器。'),href:(import.meta.env?.BASE_URL??'./')+(zh?'feed.zh.xml':'feed.xml'),label:zh?'feed.zh.xml':'feed.xml'};
@@ -99,7 +107,8 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  }
 }
 
-export function applyShellEffect(action:ShellResult['action']){
+export function applyShellEffect(action:ShellResult['action'],query?:string){
+ if(action==='topic'){window.dispatchEvent(new CustomEvent('portfolio-topic-search',{detail:query??''}));return false;}
  if(action==='reboot'){setTimeout(()=>window.dispatchEvent(new Event('portfolio-reboot')),450);return false;}
  if(action==='gravity-reset'){window.dispatchEvent(new Event('portfolio-gravity-restore'));return true;}
  if(action==='sbar'||action==='instrument'){window.dispatchEvent(new CustomEvent('portfolio-'+action));return true;}

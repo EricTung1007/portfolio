@@ -44,10 +44,12 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
    assert.equal(await page.locator('.footer-terminal').getAttribute('data-panel'),'closed',tag+'first Escape closes the log');
    // 4. A command that needs the page waits for the scene's own exit, then runs. The same scene says it is open.
    await input.click();await page.keyboard.press('Control+a');await page.keyboard.type(scene==='forty-two'?'42':scene);await page.keyboard.press('Enter');
-   await page.waitForFunction(()=>/already open/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:4000});
+   // Minerva and Ouroboros answer their own name by showing their topic in the scene (and put the phone keyboard away); the others say "already open".
+   const topic=scene==='minerva'||scene==='ouroboros';
+   if(topic)await page.waitForTimeout(600);else await page.waitForFunction(()=>/already open/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:4000});
    assert.equal(await page.evaluate(()=>document.documentElement.dataset.secretScene),scene,tag+'the scene you are in does not restart');
    const other=scene==='billiards'?'disassemble':'billiards';
-   await page.keyboard.press('Control+a');await page.keyboard.type(other);await page.keyboard.press('Enter');
+   await input.click();await page.keyboard.press('Control+a');await page.keyboard.type(other);await page.keyboard.press('Enter');
    await page.waitForFunction(o=>document.documentElement.dataset.secretScene===o,other,{timeout:30000}).catch(async e=>{throw new Error(tag+'switching to '+other+' timed out; state='+JSON.stringify(await page.evaluate(()=>({scene:document.documentElement.dataset.secretScene||null,handoff:document.documentElement.dataset.sceneHandoff||null,summon:document.documentElement.dataset.ballSummon||null,log:document.querySelector('.site-footer .gravity-transcript')?.textContent}))));});
    assert.equal(await page.evaluate(()=>document.querySelector('.secret-scene')?.dataset.mark),undefined,tag+'a different scene is a new scene, after the first one left');
    await page.waitForTimeout(1500);

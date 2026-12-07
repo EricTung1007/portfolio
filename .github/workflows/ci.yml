@@ -230,6 +230,7 @@ jobs:
           node scripts/run-with-retry.mjs scripts/test-discovery-meaning.mjs
           node scripts/run-with-retry.mjs scripts/test-disassemble-loose.mjs
           node scripts/run-with-retry.mjs scripts/test-ball-topic-browser.mjs
+          node scripts/run-with-retry.mjs scripts/test-ball-topic-states.mjs
           node scripts/run-with-retry.mjs scripts/test-scene-terminal.mjs
           node scripts/run-with-retry.mjs scripts/test-oracle-machines.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-repair.mjs

@@ -128,7 +128,7 @@ export function fillOpenBall(cells:OpenCell[],a:OpenInput){
  const {cx,cy,cw,ch,layout,bowls,sculpture,clock,lightShift,ink,accent,rimAlpha,open}=a,R=layout.radius;
  const du=layout.spread/R,guideX=du?bowls[1].ux/du:0,guideY=du?bowls[1].uy/du:0,guideLength=Math.hypot(guideX,guideY);
  // the sculpture, in the ball's own units: it fits inside the closed shell
- const ms=.8/sculpture.bound,mInv=inverseMatrix(a.object);
+ const ms=1/sculpture.bound,mInv=inverseMatrix(a.object);
  applyMatrix(mInv,0,0,-1,v);md[0]=v[0]/ms;md[1]=-v[1]/ms;md[2]=v[2]/ms;
  const boundSq=(sculpture.bound*ms)**2;
  // free-floating points (thought sparks) are placed on the lattice first and win a cell only where nothing is in front of them
@@ -137,7 +137,8 @@ export function fillOpenBall(cells:OpenCell[],a:OpenInput){
   const s3=forwardRotate(a.object,sp.x*ms,-sp.y*ms,sp.z*ms),col=Math.round((cx+s3[0]*R-a.startX)/cw),row=Math.round((cy+s3[1]*R-a.startY)/ch);
   const key=row*4096+col,old=sparkAt.get(key);if(!old||old.z<s3[2])sparkAt.set(key,{z:s3[2],a:sp.a*open});
  }
- const shellHit=newShellHit();let ri=-1;
+ // While open the shell is the frame and the sculpture is the picture: the shell is drawn lighter so the figure leads.
+ const shellDim=mix(1,.45,clamp(open*1.5)),shellHit=newShellHit();let ri=-1;
  for(let gy=a.startY;gy<a.endY;gy+=ch){ri++;let ci=-1;for(let gx=a.startX;gx<a.endX;gx+=cw){ci++;
   const X=(gx-cx)/R,Y=(gy-cy)/R;
   castShell(bowls,X,Y,shellHit);let bz=shellHit.z,kind:number=shellHit.kind;
@@ -161,7 +162,7 @@ export function fillOpenBall(cells:OpenCell[],a:OpenInput){
    sculpture.shade(marched.x,marched.y,marched.z,marched.nx,marched.ny,marched.nz,shine,clock,shade);
    push(shade.glyph,shade.accent?accent:ink,shade.alpha);continue;
   }
-  const material=shellGlyph(shellHit,lightShift,rimAlpha,a.hasFortune);push(material.glyph,material.accent?accent:ink,material.alpha);
+  const material=shellGlyph(shellHit,lightShift,rimAlpha,a.hasFortune);push(material.glyph,material.accent?accent:ink,material.alpha*shellDim);
  }}
 }
 

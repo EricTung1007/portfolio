@@ -134,16 +134,11 @@ function thinkerShade(x:number,y0:number,z:number,nx:number,ny:number,nz:number,
  // the figure is the accent colour, the stone is ink, so the Thinker stands out of his rock
  out.glyph=shadeRamp(shine,0);out.accent=true;out.alpha=.95;
 }
-/** Thought: three sparks on slow, unequal orbits above the head (model units, before the figure is scaled). */
-function thinkerSparks(clock:number){
- return sparkList.map((k)=>{const a=clock*.9+k*2.094;return {x:.4+Math.cos(a)*.17,y:.37+DY+.045*Math.sin(clock*1.7+k*2),z:.02+Math.sin(a)*.17,a:.55+.45*Math.sin(clock*3+k)};});
-}
-const sparkList=[0,1,2];
 /** A sculpture blown up about its own centre, so it fills the ball's opening. */
 function scaled(s:Sculpture,k:number):Sculpture{
  return {...s,bound:s.bound*k,distance:(x,y,z)=>s.distance(x/k,y/k,z/k)*k,sparks:s.sparks?(clock)=>s.sparks!(clock).map(p=>({...p,x:p.x*k,y:p.y*k,z:p.z*k})):undefined,shade:(x,y,z,nx,ny,nz,shine,clock,out)=>s.shade(x/k,y/k,z/k,nx,ny,nz,shine,clock,out)};
 }
-export const thinker:Sculpture=scaled({topic:'minerva',bound:.92,distance:thinkerDistance,shade:thinkerShade,sparks:thinkerSparks,start:{tilt:.14,yaw:.3,roll:0}},1.3);
+export const thinker:Sculpture=scaled({topic:'minerva',bound:.92,distance:thinkerDistance,shade:thinkerShade,start:{tilt:.14,yaw:.3,roll:0}},1.3);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The quill. A curved shaft, a vane that swells and tapers with barbs slanting away from the shaft, a cut nib and one

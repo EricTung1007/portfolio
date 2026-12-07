@@ -8,8 +8,8 @@ const INIT=`
  window.__v=[];navigator.vibrate=p=>{window.__v.push(p);return true;};
  window.__t=[];let last='';setInterval(()=>{if(document.title!==last){last=document.title;window.__t.push(last);}},6);
  window.__hide=h=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});document.dispatchEvent(new Event('visibilitychange'));};`;
-async function open(extra=''){
- const ctx=await browser.newContext({viewport:{width:390,height:800},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
+async function open(extra='',desktop=false){
+ const ctx=await browser.newContext(desktop?{viewport:{width:1280,height:800},reducedMotion:'no-preference'}:{viewport:{width:390,height:800},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
  await ctx.addInitScript(INIT+extra);
  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base);await page.locator('.portrait').waitFor();
@@ -22,7 +22,7 @@ const dot=(a,b)=>Math.abs(a.reduce((s,v,i)=>s+v*b[i],0));
 try{
  // ---- Title: written on load, then rewritten on a route change, never swapped.
  {
-  const {ctx,page,errors}=await open();
+  const {ctx,page,errors}=await open('',true);
   await settled(page);
   const seen=await page.evaluate(()=>window.__t.slice());
   const final=await page.title();
@@ -51,7 +51,7 @@ try{
  }
  // ---- Favicon is the real ball: scrolling turns the icon with the page's ball.
  {
-  const {ctx,page,errors}=await open();await settled(page);await page.waitForTimeout(350);
+  const {ctx,page,errors}=await open('',true);await settled(page);await page.waitForTimeout(350);
   const href=await page.evaluate(()=>document.querySelector('link[rel~=icon]').href);
   assert(href.startsWith('data:image/png;base64,'),'the live icon is a 32 px PNG');
   const before=await key(page);
@@ -99,6 +99,9 @@ try{
  // ---- The AI page turns the ball on its own. That must never click.
  {
   const {ctx,page}=await open();await settled(page);
+  // A touch-only device shows no tab strip: the static icon stays and nothing redraws it.
+  await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(()=>[document.querySelector('link[rel~=icon]').getAttribute('href'),document.documentElement.dataset.faviconKey||'']),['./eight.svg',''],'touch-only keeps the static icon');
   await page.evaluate(()=>{window.__ua.hasBeenActive=true;});
   await page.locator('.header-inner nav a[href="#/chat"]').click();
   await page.waitForFunction(()=>document.querySelector('.persistent-ball')?.dataset.context==='ai');

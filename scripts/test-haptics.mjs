@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {newDial,turnDial,weightOf,newStops,stepStops,DETENT,DETENTS_PER_REV,MIN_GAP_MS,PULSES,hapticsStatus} from '/tmp/haptics.mjs';
 import {createTitleWriter,editPlan,eraseDelay,typeDelay,CARET} from '/tmp/tab-title.mjs';
-import {renderBall,faceFor,parseColor,SIZE} from '/tmp/dynamic-favicon.mjs';
+import {renderBall,faceFor,parseColor,faviconWanted,SIZE} from '/tmp/dynamic-favicon.mjs';
 import {back,identity,roll} from '/tmp/ball-geometry.mjs';
 import {shellCommand} from '/tmp/easter-eggs.mjs';
 
@@ -137,6 +137,12 @@ assert.deepEqual([...renderBall(identity,light,{lightShift:0,progress:null})],[.
 assert.deepEqual([...renderBall(identity,light,{lightShift:0})],[...renderBall(identity,light,{lightShift:0})],'rendering is deterministic');
 // Pose the icon shows.
 assert.deepEqual(faceFor(true,[0,0,0,1]),back);assert.deepEqual(faceFor(false,[.1,.2,.3,.9]),[.1,.2,.3,.9]);assert.deepEqual(faceFor(false,null),identity);
+
+// Where the live icon runs: Chromium and Firefox on a fine pointer; not Safari, not touch-only devices.
+const CHROME='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',SAFARI='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',FIREFOX='Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',IOSCHROME='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1';
+assert.equal(faviconWanted(CHROME,'Google Inc.',false),true);assert.equal(faviconWanted(FIREFOX,'',false),true);
+assert.equal(faviconWanted(SAFARI,'Apple Computer, Inc.',false),false,'Safari keeps the static icon');
+assert.equal(faviconWanted(CHROME,'Google Inc.',true),false,'touch-only keeps the static icon');assert.equal(faviconWanted(IOSCHROME,'Apple Computer, Inc.',true),false);
 
 // ---- Shell command.
 {

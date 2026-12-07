@@ -260,6 +260,8 @@ html[data-gravity]:not([data-gravity-header]) .site-header::after{display:none}
 html[data-gravity]:not([data-gravity-header]) .brand{pointer-events:auto;position:relative;z-index:1}
 
 .site-header{transition:background-color .35s ease,border-color .35s ease}
+/* While the palette travels (theme-shift.ts) the header follows it directly; its own fade would chase a moving target. */
+html[data-theme-shift] .site-header{transition:none}
 html[data-gravity][data-gravity-leave] .site-header{background:var(--paper);border-color:var(--line)}
 html[data-gravity=zero][data-gravity-leave] main .ball-stage{visibility:visible;animation:gravity-fade .5s ease both}
 @keyframes gravity-fade{from{opacity:0}to{opacity:1}}

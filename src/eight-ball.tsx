@@ -1,3 +1,4 @@
+import {THEME_SHIFT_MS} from './theme-shift.js';
 import {sampleBallMaterial,windowGlyph,drawBallWindow} from './ball-material.js';
 import {bootLevel,bootPose,bootActive} from './boot-state.js';
 import {identity,back,normalized,forwardRotate,inverseRotate,inverseMatrix,applyMatrix,slerp,roll,applyAngular,mul,rotation,type Q} from './ball-geometry.js';
@@ -51,7 +52,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let scrollApplied=scrollMotion?.distance??0;
   let frame=0,last=0,cost=0,lowRes=false,time=0,spinTurns=persistent?routeSpinAngle():0,aiVelocity:AngularVelocity=[0,0,0],visible=true,ink='',paper='',accent='',paintKey='',paintCount=0;
-  let lastBox:{x:number;y:number;w:number;h:number;vw:number;vh:number}|null=null,rx=0,ry=0,rvx=0,rvy=0,themeAt=-Infinity,lightShift=0,lightFrom=0,lightTo=0,savedAt=0,savedQ='';
+  let lastBox:{x:number;y:number;w:number;h:number;vw:number;vh:number}|null=null,rx=0,ry=0,rvx=0,rvy=0,themeAt=-Infinity,wasShifting=false,lightShift=0,lightFrom=0,lightTo=0,savedAt=0,savedQ='';
   const persist=()=>{if((persistent||!live.current.stream)&&!orbital)savePose(readBallState()?.q??pose.current.q);};window.addEventListener('pagehide',persist);
   const lightDark=()=>document.documentElement.dataset.theme==='dark'?1:0;
   const textureFont='"Geist Mono", "SFMono-Regular", Consolas, monospace';
@@ -99,7 +100,9 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     if(Math.abs(box.vw-lastBox.vw)+Math.abs(box.vh-lastBox.vh)>15){discover('window');}
    }lastBox=box;
    if(pausedNow){rx=ry=rvx=rvy=0;}else if(position.active){rvx=rvy=0;}else{rvx+=(-rx*72-rvx*11)*dt;rvy+=(-ry*72-rvy*11)*dt;rx+=rvx*dt;ry+=rvy*dt;if(Math.abs(rx)+Math.abs(ry)+Math.abs(rvx)+Math.abs(rvy)<.07)rx=ry=rvx=rvy=0;}
-   const fTheme=pausedNow?1:clamp((now-themeAt)/420,0,1);lightShift=lightFrom+(lightTo-lightFrom)*(fTheme*fTheme*(3-2*fTheme));
+   // The page palette travels with the lamp (theme-shift.ts): follow it each frame, then once more after it lands.
+   const shifting=document.documentElement.hasAttribute('data-theme-shift');if(shifting||wasShifting)readTheme();wasShifting=shifting;
+   const fTheme=pausedNow?1:clamp((now-themeAt)/THEME_SHIFT_MS,0,1);lightShift=lightFrom+(lightTo-lightFrom)*(fTheme*fTheme*(3-2*fTheme));
    if((persistent||!model.stream)&&!orbital&&!position.active&&now-savedAt>900){const q=position.q.map(v=>v.toFixed(4)).join(',');if(q!==savedQ){savedQ=q;persist();}savedAt=now;}
    const targetLight=pausedNow?0:glow.target;
    const lightMoving=Math.abs(glow.light-targetLight)>.005||(targetLight>.005&&(Math.abs(glow.x-glow.px)+Math.abs(glow.y-glow.py)>.005));

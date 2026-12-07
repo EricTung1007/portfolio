@@ -211,6 +211,8 @@ jobs:
           node scripts/run-with-retry.mjs scripts/test-gravity-keyboard.mjs
           node scripts/run-with-retry.mjs scripts/test-motion-continuity.mjs
           node scripts/run-with-retry.mjs scripts/test-persistent-ball.mjs
+          node scripts/run-with-retry.mjs scripts/test-upright-scroll.mjs
+          node scripts/run-with-retry.mjs scripts/test-boot-mask.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-repair.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-portrait.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-permission.mjs

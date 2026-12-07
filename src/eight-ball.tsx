@@ -8,7 +8,7 @@ import {discover,loadPose,savePose} from './visitor-memory.js';
 import {armPortrait} from './portrait-memory.js';
 import type {OrbitGeometry} from './orbit-transition.js';
 import {nextReading} from './season-state.js';
-import {ballSnapshot,readBallState,writeBallState,type BallSnapshot} from './ball-state.js';
+import {ballSnapshot,readBallState,writeBallState,writeDrawnPose,type BallSnapshot} from './ball-state.js';
 import {scrollRotate,ballPhasePose,SCROLL_REVOLUTION,type BallScroll} from './ball-scroll.js';
 import {newDial,turnDial,buzz} from './haptics.js';
 import {rememberSurface} from './ascii-snapshot.js';
@@ -139,6 +139,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    if(target.width!==pw||target.height!==ph){target.width=pw;target.height=ph;}
    const ctx=target.getContext('2d');if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
    const p=pose.current,settled:Q=turned?mul(rotation(0,1,0,spinTurns*Math.PI*2),pose.current.q):pose.current.q,drawn:Q=booting?bootPose(settled):settled,active=live.current.state==='thinking',loading=live.current.state==='loading',still=stop.current||reduced.matches;
+   if(persistent||live.current.stream===undefined)writeDrawnPose(drawn);// the favicon mirrors what is painted, not the stored pose
    const f=flow.current,src=live.current.stream;
    if(active){
     if(!f.active||((src?.characters??0)<f.count)){f.active=true;f.head=0;f.count=0;f.ended=-Infinity;f.glyphs=[];}

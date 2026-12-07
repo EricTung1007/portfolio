@@ -4,7 +4,7 @@
 // Pure rendering lives in renderBall. startFavicon only reads state and swaps the link.
 import {inverseMatrix,applyMatrix,back,identity,type Q} from './ball-geometry.js';
 import {sampleBallMaterial} from './ball-material.js';
-import {readBallState} from './ball-state.js';
+import {readBallState,readDrawnPose} from './ball-state.js';
 
 export type Rgb=[number,number,number];
 export type Palette={paper:Rgb;ink:Rgb;accent:Rgb};
@@ -89,7 +89,7 @@ export function startFavicon(){
  let key='';
  const draw=()=>{
   const palette=readPalette();if(!palette)return;
-  const hidden=document.hidden,state=readBallState(),q=faceFor(hidden,state?state.q as Q:null);
+  const hidden=document.hidden,seen=readDrawnPose()??readBallState()?.q??null,q=faceFor(hidden,seen as Q|null);
   const dark=document.documentElement.dataset.theme==='dark'?1:0;
   const progress=live.progress===null?null:Math.round(live.progress*64)/64;
   const next=[q.map(v=>v.toFixed(3)).join(','),palette.paper,palette.ink,palette.accent,dark,progress,hidden].join('|');
@@ -101,7 +101,8 @@ export function startFavicon(){
   document.documentElement.dataset.faviconKey=next;
  };
  draw();
- // About ten changes a second is enough for a 16 px icon. An idle page costs one comparison per tick.
- setInterval(draw,100);
+ // The icon follows the painted pose (page-change turn and boot included). 60 ms keeps a one-turn spin readable at 16 px.
+ // An idle page costs one comparison per tick.
+ setInterval(draw,60);
  document.addEventListener('visibilitychange',draw);
 }

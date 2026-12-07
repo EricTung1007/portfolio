@@ -104,6 +104,11 @@ jobs:
           ./node_modules/.bin/esbuild src/browser-capability.ts --bundle --platform=node --format=esm --outfile=/tmp/browser-capability.mjs
           node scripts/test-browser-capability.mjs
       - if: steps.scope.outputs.scope != 'docs'
+        name: Test language scramble
+        run: |
+          ./node_modules/.bin/esbuild src/language-scramble.ts --bundle --platform=node --format=esm --outfile=/tmp/language-scramble.mjs
+          node scripts/test-language-scramble.mjs
+      - if: steps.scope.outputs.scope != 'docs'
         name: Test profile localization coverage
         run: |
           ./node_modules/.bin/esbuild src/localization.ts --bundle --platform=node --format=esm --outfile=/tmp/localization.mjs

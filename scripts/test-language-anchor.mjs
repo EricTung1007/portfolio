@@ -19,9 +19,48 @@ async function check(name,viewport,options,hash,scrollTo){
  }
  await page.close();
 }
+// Words that change pass through random characters of the new script, then settle exactly. Same words stay still.
+async function scramble(){
+ const page=await browser.newPage({viewport:{width:1280,height:800}});
+ await page.goto(base);await page.locator('.intro-description').waitFor();await page.waitForTimeout(4500);
+ const probe=await page.evaluate(async()=>{
+  const el=document.querySelector('.intro-description'),doc=document.documentElement,en=el.textContent;
+  document.querySelector('.preferences button').click();
+  await new Promise(r=>requestAnimationFrame(r));
+  const first=el.textContent,flag=doc.dataset.languageScramble;
+  const frames=[];for(let i=0;i<40;i++){await new Promise(r=>requestAnimationFrame(r));frames.push(el.textContent);}
+  return {en,first,flag,frames};
+ });
+ assert.equal(probe.flag,'1','scramble is flagged while it runs');
+ assert.notEqual(probe.first,probe.en);assert.match(probe.first,/\p{Script=Han}/u);
+ assert.ok(probe.first.includes('AI'),'a word that is the same in both languages stays still');
+ assert.ok(probe.frames.every(f=>f.includes('AI')),'AI never scrambles');
+ await page.waitForFunction(()=>!document.documentElement.dataset.languageScramble,null,{timeout:3000});
+ const settled=await page.evaluate(()=>({desc:document.querySelector('.intro-description').textContent,nav:[...document.querySelectorAll('.site-header nav a')].map(a=>a.textContent),button:document.querySelector('.preferences button').textContent}));
+ // The settled page equals a page that loaded in Chinese: no stray noise is left behind.
+ const control=await browser.newPage({viewport:{width:1280,height:800}});
+ await control.addInitScript(()=>{try{localStorage.setItem('eric_language','zh');}catch{}});
+ await control.goto(base);await control.locator('.intro-description').waitFor();await control.waitForTimeout(4500);
+ const want=await control.evaluate(()=>({desc:document.querySelector('.intro-description').textContent,nav:[...document.querySelectorAll('.site-header nav a')].map(a=>a.textContent),button:document.querySelector('.preferences button').textContent}));
+ assert.deepEqual(settled,want);await control.close();
+ // A second switch in the middle of the first lands on the right language, with clean text.
+ const quick=await page.evaluate(async()=>{
+  const b=document.querySelector('.preferences button');b.click();await new Promise(r=>setTimeout(r,120));b.click();
+  await new Promise(r=>setTimeout(r,1800));
+  return {flag:document.documentElement.dataset.languageScramble||'',desc:document.querySelector('.intro-description').textContent,lang:document.documentElement.lang};
+ });
+ assert.equal(quick.flag,'');assert.equal(quick.lang,'zh-Hant');assert.equal(quick.desc,want.desc);
+ await page.close();
+ // Reduced motion: no scramble, same final text at once.
+ const calm=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
+ await calm.goto(base);await calm.locator('.intro-description').waitFor();await calm.waitForTimeout(800);
+ const instant=await calm.evaluate(async()=>{document.querySelector('.preferences button').click();await new Promise(r=>requestAnimationFrame(r));return {flag:document.documentElement.dataset.languageScramble||'',desc:document.querySelector('.intro-description').textContent};});
+ assert.equal(instant.flag,'');assert.equal(instant.desc,want.desc);await calm.close();
+}
 try{
+ await scramble();
  await check('desktop home',{width:1280,height:800},{},'',1200);
  await check('phone home',{width:390,height:844},{isMobile:true,hasTouch:true},'',1200);
  await check('desktop article',{width:1280,height:800},{},'#/writing/'+'eight-ball-on-device-decisions',600);
- console.log('PASS language change keeps the reader on the same block');
+ console.log('PASS language change scrambles changed words only, settles exactly, and keeps the reader on the same block');
 }finally{await browser.close();}

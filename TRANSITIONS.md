@@ -97,3 +97,20 @@ A frame-by-frame probe (every animation frame, bounding boxes, colors and text o
 * **Language (EN ↔ 繁): fixed.** Only articles kept the reader's place. Home and other routes jumped by 42 px (desktop) to 147 px (phone) because the text changed length. `src/reading-anchor.ts` holds the block under the header line before the change and restores it after the commit, on every route and in both directions. Test: `scripts/test-language-anchor.mjs`.
 * **Phone rotation and window resize: intentional hard cut.** Layout reflows in one frame and the canvas ball re-fits. The OS owns the rotation animation, and a live window drag is continuous input. No FLIP layer was added: it would fight the ball's own resize physics (`window` discovery).
 * Under gravity the theme and language buttons are hidden by design, so those pairs are not reachable.
+
+## Ball topics (2026-12-07)
+
+One more state on the persistent ball: `topic.shown` and its openness (0 closed, 1 open, `data-topic`, `data-topic-open`). Invariants: the canvas, the shell pose and the glyph lattice are the same objects as when shut; the shell pose does not change while open; the contents change only at openness 0.
+
+| From | Event | To | Reason and behavior |
+|---|---|---|---|
+| shut | route lands on a topic article, or the weekly search is exactly a topic word, or `topic x` | opening (1.15 s) | smooth swing; the ball shrinks only as much as the screen needs |
+| open | scroll | open | shell frozen; the sculpture turns at the ball's rate |
+| open / opening | a different topic is wanted | closing, then opening on the other sculpture | contents change at 0; an interrupted close or open continues from the value on screen |
+| open | page turn (route transition), boot, local AI generation | closing (0.8 s; 0.4 s for a scene) | the ball is whole for the turn; it still turns with the route spin |
+| open | scene (`billiards`, `disassemble`, `42`) | closing fast, then the scene starts | the scene's locate loop waits for `data-topic-open` = 0, so it captures the whole ball |
+| open | gravity | closing fast, then gravity starts | `sealBall()` awaited before `startGravity` (1.5 s fallback) |
+| closed after open | latch | seam glint 0.8 s | none with reduced motion or when a scene asked for the ball |
+| any | reduced motion | instant | same states, no animation, no glint |
+
+Hard cut: none. Every change of the ball's contents passes through openness 0.

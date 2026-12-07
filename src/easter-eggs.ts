@@ -9,6 +9,7 @@ import {setHaptics,hapticsStatus} from './haptics.js';
 import {answerPair,currentReading,recordReading} from './ball-behavior.js';
 import {GREETING_IDS,parsePreview} from './seasons.js';
 import {activeGreeting,nextReading,setPreview} from './season-state.js';
+import {parseTopic,setTopicPreview,currentTopicPreview,wantedTopic,LISTED_TOPICS} from './ball-topic.js';
 type Lang='en'|'zh';
 export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument' |'reboot'|'forty-two';cwd?:string;href?:string;label?:string};
 export function publicChecksum(){
@@ -46,6 +47,18 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
   if(id){setPreview(id);return {text:t('preview: ','預覽：')+id+'\n'+t('sent to the log · the next oracle reading is the greeting · nothing is saved\nseason off ends the preview','已送到紀錄 · 下一次八號球答案是祝福 · 不會儲存\nseason off 結束預覽')};}
   const today=activeGreeting(now);
   return {text:(arg?t('unknown season: ','不認得的節日：')+arg:today?t('today: ','今天：')+today.id:t('no festival today','今天不是節日'))+'\nseason '+['christmas','newyear','lny','pi','birthday'].join(' | ')+'\n'+t('also: ','還有：')+GREETING_IDS.filter(g=>!['christmas','newyear','lny','pi','birthday'].includes(g)).join(' ')+'\n'+t('URL: ?season=pi · season off ends a preview','網址：?season=pi · season off 結束預覽')};
+ }
+ // Secret: open the ball on a topic on any reading page. No manual page, no help line. Nothing is saved.
+ const topicCmd=q.match(/^topic(?: (.+))?$/);
+ if(topicCmd){
+  const arg=topicCmd[1]?.trim(),named=parseTopic(arg);
+  if(chat&&!explicit&&arg&&!named&&arg!=='off')return null;
+  const reading=/^(weekly|post:[^.])/.test(document.documentElement.dataset.routeView??'');
+  const where=reading?undefined:{href:'#/weekly',label:'weekly'};
+  if(arg==='off'){setTopicPreview(null);return {text:t('preview ended · the page decides again','預覽結束 · 回到由頁面決定')};}
+  if(named){setTopicPreview(named);return {text:named==='off'?t('the ball stays shut · topic off ends this','球保持合上 · topic off 結束預覽'):t('preview: ','預覽：')+named+'\n'+t(reading?'the ball opens on this page · nothing is saved\ntopic off ends the preview':'the ball opens on reading pages · nothing is saved\ntopic off ends the preview',reading?'球在這一頁打開 · 不會儲存\ntopic off 結束預覽':'球在文章頁打開 · 不會儲存\ntopic off 結束預覽'),...where};}
+  const now0=wantedTopic(),preview=currentTopicPreview();
+  return {text:(arg?t('unknown topic: ','不認得的主題：')+arg:now0?t('open now: ','現在打開：')+now0+(preview?t(' (preview)','（預覽）'):''):t('the ball is shut','球是合上的'))+'\ntopic '+LISTED_TOPICS.join(' | ')+' | none\n'+t('URL: ?topic=minerva · topic off ends a preview','網址：?topic=minerva · topic off 結束預覽')};
  }
  const names:Record<string,string>={'cat .plan':'plan','cat .sig':'signature','cat .gravity':'gravity','cat .morse':'morse','morse':'morse','sudo':'sudo','uname':'platform'};if(names[q])discover(names[q]);
  switch(q){

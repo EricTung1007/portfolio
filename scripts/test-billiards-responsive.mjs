@@ -15,9 +15,15 @@ async function open(page){
 async function assertSceneBackdrop(page){
  const backdrop=await page.locator('.billiards-scene').evaluate(el=>{
   const r=el.getBoundingClientRect(),style=getComputedStyle(el),paper=getComputedStyle(el.querySelector('.scene-bar')).backgroundColor;
-  return {background:style.backgroundColor,paper,opaque:style.backgroundColor!=='rgba(0, 0, 0, 0)',covers:r.left<=1&&r.top<=1&&r.right>=innerWidth-1&&r.bottom>=innerHeight-1};
+  // A fixed layer cannot paint under a classic scrollbar gutter (html keeps scrollbar-gutter:stable), so
+  // measure coverage against the reachable fixed box. The page background paints the gutter itself.
+  const probe=document.createElement('div');probe.style.cssText='position:fixed;inset:0;visibility:hidden;pointer-events:none';document.body.append(probe);
+  const box=probe.getBoundingClientRect();probe.remove();
+  const gutter=innerWidth-box.right;
+  return {background:style.backgroundColor,paper,opaque:style.backgroundColor!=='rgba(0, 0, 0, 0)',covers:r.left<=box.left+1&&r.top<=box.top+1&&r.right>=box.right-1&&r.bottom>=box.bottom-1,gutter,gutterPaper:gutter<=0||getComputedStyle(document.body).backgroundColor===paper};
  });
  assert.ok(backdrop.opaque&&backdrop.covers,'settled billiards must cover the entire viewport: '+JSON.stringify(backdrop));
+ assert.ok(backdrop.gutterPaper,'scrollbar gutter uses the theme paper: '+JSON.stringify(backdrop));
  assert.equal(backdrop.background,backdrop.paper,'scene backdrop matches the active theme');
 }
 async function geometry(canvas){

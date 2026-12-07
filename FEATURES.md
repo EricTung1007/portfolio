@@ -79,3 +79,12 @@ Builder and gravity-repair display labels share `src/agent-labels.ts` (eric, eng
 Builder lifecycle: the four persistent application-owned cursors depart from and return to fixed upper-right berths, including on task-free routes. No automatic departure/removal after finishing. Reduced motion and exclusive physical scenes retain their prior ownership rules.
 
 Ordinary route transitions: the persistent builder team physically carries real visible blocks beyond the screen and back, with semantic assignments and the existing ball/input retained. The special-scene clipping path remains separate because its camera is the owner.
+
+## Additional oracle scenes (proposed PR)
+
+| ID | Feature | Main source | Verification |
+|---|---|---|---|
+| E33 | Pong: one oracle, paddle control, spin and scoring | oracle-machines, oracle-machine-engine | unit assertions added; browser review pending |
+| E34 | Pendulum: signed gravity, adjustable length, energy trace | oracle-machines, oracle-machine-engine | unit assertions added; browser review pending |
+| E35 | Minerva: dense projected ASCII mainframe, independent rings, research packets and central Thinker-inspired computer | oracle-machines, oracle-machine-engine | simulation; visual review pending |
+| E36 | Ouroboros: candidate mutation, evaluation, commit/rollback, retained records and changing topology | oracle-machines, oracle-machine-engine | simulation; visual review pending |

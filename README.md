@@ -133,6 +133,10 @@ The compact terminal remains available in gravity mode. Switch modes with the co
 | `moon` | Display the current lunar phase and illumination |
 | `cat .answer`, `0x2a` | Discover the hidden answer |
 | `42`, `42 --replay` | Play the Deep Thought and Earth narrative; Escape restores the oracle |
+| `pong` | ASCII Pong, computer or two players |
+| `pendulum` | Drag the suspended oracle; change gravity and length; inspect energy |
+| `minerva` | Explore a simulated local research mainframe, inspired by The Thinker |
+| `ouroboros` | Explore a simulated autonomous experiment loop with candidate inspection |
 | `cat .plan` | Read the design principles |
 | `cat .sig` | Display the public profile checksum and record counts |
 | `cat .dream` | Link to the hidden dream page |

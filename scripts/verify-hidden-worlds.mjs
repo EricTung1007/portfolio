@@ -136,6 +136,19 @@ try{
  const edge={x:20,y:499,vx:0,vy:200};moveTrace(edge,.05,0,1500,200,500,0);assert.equal(edge.y,500);assert.ok(edge.vy<0);
  console.log('PASS trail gravity direction and momentum');
  console.log('PASS reversible zoom focus, full-screen peak and continuous gravity acceleration');
+ const machines=await build('src/oracle-machine-engine.ts');
+ for(const name of machines.machineScenes)assert.equal(shellCommand(name,'en',true).action,name);
+ assert.equal(shellCommand('what is minerva?','en',true),null);
+ const pend=machines.newPendulum('earth'),initialEnergy=machines.energy(pend).total;
+ for(let i=0;i<1200;i++)machines.pendulumStep(pend,1/120);
+ assert.ok(Math.abs(machines.energy(pend).total-initialEnergy)<.15);
+ const zero=machines.newPendulum('zero');zero.omega=1;machines.pendulumStep(zero,.1);assert.equal(zero.omega,1);
+ const pong=machines.newPong();pong.wait=0;pong.x=46;pong.vx=-400;pong.y=pong.left;machines.pongStep(pong,1/120,false,300,300);assert.ok(pong.vx>0);
+ const min=machines.newMinerva(),ouro=machines.newOuroboros(),initialBest=ouro.best;
+ for(let i=0;i<3600;i++){machines.minervaStep(min,1/120);machines.ouroStep(ouro,1/120);}
+ assert.ok(min.completed>0&&min.retried>0&&min.packets.length<=72);
+ assert.ok(ouro.accepted>0&&ouro.rejected>0&&ouro.best>=initialBest&&ouro.records.length<=96&&ouro.active.length<=24);
+ console.log('PASS oracle machine physics and research simulations');
  console.log('PASS billiards rules, bounded physics, spoiler gating, local memory and virtual shell');
 }finally{rmSync(dir,{recursive:true,force:true});}
 

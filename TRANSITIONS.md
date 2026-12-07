@@ -97,3 +97,7 @@ A frame-by-frame probe (every animation frame, bounding boxes, colors and text o
 * **Language (EN ↔ 繁): fixed.** Only articles kept the reader's place. Home and other routes jumped by 42 px (desktop) to 147 px (phone) because the text changed length. `src/reading-anchor.ts` holds the block under the header line before the change and restores it after the commit, on every route and in both directions. Test: `scripts/test-language-anchor.mjs`.
 * **Phone rotation and window resize: intentional hard cut.** Layout reflows in one frame and the canvas ball re-fits. The OS owns the rotation animation, and a live window drag is continuous input. No FLIP layer was added: it would fight the ball's own resize physics (`window` discovery).
 * Under gravity the theme and language buttons are hidden by design, so those pairs are not reachable.
+
+## Four additional exclusive scenes (proposed PR)
+
+Pong, Pendulum, Minerva and Ouroboros share the existing exclusive scene controller. Normal → scene summons the current canvas; gravity → scene repairs first and passes the originating gravity to Pendulum. Scene → Normal reverses the current camera and restores the saved source; other scenes/modes require closing first. Hash navigation and reboot use the existing `portfolio-scene-close` path. Reduced motion starts settled and paused. These are additional directed edges beyond the historical matrix above; visual and runtime matrix coverage is pending, not certified.

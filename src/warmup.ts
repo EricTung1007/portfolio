@@ -2,6 +2,7 @@
 // time inside it fetches what the page will ask for next. It only fills caches. It adds
 // no waiting: boot never blocks on it, and a slow network just leaves some items for later.
 // WebLLM stays out on purpose: it loads only after START LOCAL AI.
+import {loadPosts} from './posts.js';
 const base=import.meta.env.BASE_URL;
 type Item={name:string;run:()=>Promise<unknown>;heavy?:boolean};
 const state={total:0,done:0,started:false};
@@ -17,6 +18,9 @@ const items:Item[]=[
  image('portrait.webp'),
  // The portrait's two other faces appear on click and on the first look back.
  image('portrait-selected.webp'),image('portrait-son.webp'),
+ // Article bodies: the Weekly list searches them and the terminal reads them. They wait behind the
+ // images above, so they never slow the first screen. Save-data visitors load them only on demand.
+ {name:'posts',heavy:true,run:loadPosts},
  // Chunks of features a visitor may ask for. Evaluating them runs no code of their own.
  {name:'gravity',heavy:true,run:()=>import('./gravity-world.js')},
 ];

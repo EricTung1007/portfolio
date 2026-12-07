@@ -5,7 +5,7 @@ import {useTerminalCaret} from './terminal-caret.js';
 import {TerminalNotices,useTerminalNotices} from './terminal-transmission.js';
 import {loadHistory,storeHistory,reverseHistory} from './shell-history.js';
 import {completeShell} from './virtual-shell.js';
-import {postsReady,postsLoaded} from './posts.js';
+import {loadPosts,postsLoaded} from './posts.js';
 import {discover} from './visitor-memory.js';
 import {shellCommand,applyShellEffect,type ShellResult} from './easter-eggs.js';
 
@@ -37,7 +37,7 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
  const execute=(cmd:string)=>{
    // Article files arrive in their own chunk at boot. A file-reading command typed
    // before it lands runs the moment it does, instead of printing an empty file.
-   if(!postsLoaded()&&/\b(cat|grep|head|tail|less|more|wc|find)\b|weekly|\.md\b/.test(cmd+' '+cwdRef.current)){postsReady.then(()=>execute(cmd));return;}
+   if(!postsLoaded()&&/\b(cat|grep|head|tail|less|more|wc|find)\b|weekly|\.md\b/.test(cmd+' '+cwdRef.current)){loadPosts().then(()=>execute(cmd));return;}
    const active=Boolean(document.documentElement.dataset.gravity),dir=cwdRef.current,scene=document.documentElement.dataset.secretScene;
    const result=shellCommand(cmd,lang,false,performance.now(),new Date(),dir);
    if(result?.cwd){cwdRef.current=result.cwd;setCwd(result.cwd);}

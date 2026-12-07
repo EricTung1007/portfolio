@@ -8,7 +8,7 @@ const files=[
  ['OFL.txt','OFL.txt','999fa2373263f4ce66077075c9ede594c6a49510']
 ];
 const sha=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
-const dir=new URL('../public/fonts/',import.meta.url);await mkdir(dir,{recursive:true});
+const dir=new URL('./.font-source/',import.meta.url);await mkdir(dir,{recursive:true});
 await Promise.all(files.map(async ([name,path,expected])=>{
  const dest=new URL(name,dir);try{if(sha(await readFile(dest))===expected)return;}catch{}
  const response=await fetch(root+path,{signal:AbortSignal.timeout(25000)});

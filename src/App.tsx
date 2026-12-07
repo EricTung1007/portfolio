@@ -14,7 +14,7 @@ import {captureLanguageText,playLanguageScramble,settleLanguageScramble} from '.
 import {CursorTrace} from './cursor-trace.js';
 import {knowledge} from './data.js';
 import {localizedKnowledge} from './localization.js';
-import {getPosts,getPost,postsReady,postsLoaded,viewNeedsPosts} from './posts.js';
+import {getPosts,getPost,loadPosts,postsLoaded,viewNeedsPosts} from './posts.js';
 import {ArticleBody} from './article-body.js';
 import {FooterPrompt,HiddenAnswer,type TerminalAIBridge} from './hidden-terminal.js';
 import {Dream,HistoryArchive,MorseSignal} from './secret-worlds.js';
@@ -173,7 +173,7 @@ export default function App(){
     if(ticket!==routeTicket.current||getView()!==to)return;
     // Article text loads in its own chunk at boot. If a visitor is faster, hold the
     // committed route behind the finished "out" frame until it arrives.
-    if(viewNeedsPosts(to)&&!postsLoaded()){postsReady.then(commit);return;}
+    if(viewNeedsPosts(to)&&!postsLoaded()){loadPosts().then(commit);return;}
     if(root.dataset.secretScene||root.dataset.gravity){routeCancel.current?.();routeCancel.current=null;go();return;}
     routeReveal.current=animate;
     if((from==='chat'||to==='chat')&&!root.dataset.gravity){

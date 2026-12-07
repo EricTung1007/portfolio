@@ -13,7 +13,7 @@ try{
  await page.waitForFunction(()=>window.__buildObserved);
  await page.waitForFunction(()=>document.querySelector('.identity-name')?.dataset.rewriting==='false');assert.equal(await page.locator('.identity-ink').innerText(),'Eric Tung');
  await page.evaluate(async()=>{await document.fonts.load('600 16px "Geist Mono"');await document.fonts.load('400 16px Geist');});
- assert(await page.evaluate(()=>Array.from(document.fonts).filter(f=>/Geist/.test(f.family)).every(f=>f.status==='loaded')&&Array.from(document.fonts).some(f=>f.family.includes('Geist Mono'))),'self-hosted typefaces loaded');
+ assert(await page.evaluate(()=>Array.from(document.fonts).filter(f=>/Geist/.test(f.family)&&f.unicodeRange.includes('U+0020-007E')).every(f=>f.status==='loaded')&&Array.from(document.fonts).some(f=>f.family.includes('Geist Mono'))),'self-hosted typefaces loaded');
  assert.match(await page.locator('.name-block h1').evaluate(el=>getComputedStyle(el).fontFamily),/Geist Mono/);
  assert(await page.locator('.name-block').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'desktop name fits');
  assert(await page.locator('.portrait').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));

@@ -34,7 +34,7 @@ export const eggs:Egg[]=[
  {id:'30',name:'print',hint:'Print the home page.',zh:'列印首頁。',command:'browser print'},
  {id:'31',name:'forty-two',hint:'An answer without a question.',zh:'沒有問題的答案。',command:'42'},
 
- {id:'32',name:'season',hint:'Visit on Christmas Eve or Day, January 1, Lunar New Year, or March 14. The first oracle reading answers back.',zh:'在聖誕節前夕或當天、1 月 1 日、農曆新年或 3 月 14 日造訪。第一次八號球答案會回應你。',command:'date / season <name> (preview)'},
+ {id:'32',name:'season',hint:'Visit on Christmas Eve or Day, January 1, Lunar New Year, March 14, or October 7. The first oracle reading answers back.',zh:'在聖誕節前夕或當天、1 月 1 日、農曆新年、3 月 14 日或 10 月 7 日造訪。第一次八號球答案會回應你。',command:'date / season <name> (preview)'},
  {id:'33',name:'pong',hint:'Return the oracle across a court.',zh:'在球場上將八號球擊回。',command:'pong'},
  {id:'34',name:'pendulum',hint:'Suspend the oracle and change gravity.',zh:'懸掛八號球並改變重力。',command:'pendulum'},
  {id:'35',name:'minerva',hint:'Open the local thinking machine.',zh:'打開本地思考機械。',command:'minerva'},
@@ -48,7 +48,7 @@ export const discovered=():string[]=>{const v=read<unknown>(foundKey,[]);return 
 export function discover(name:string){const egg=eggs.find(e=>e.name===name);if(!egg)return;const ids=discovered();if(!ids.includes(egg.id))write(foundKey,[...ids,egg.id]);}
 export function previousVisit():Visit|null{const v=read<Visit|null>(key,null);return v&&typeof v.route==='string'&&typeof v.commit==='string'&&Number.isFinite(v.at)&&Number.isFinite(v.scroll)&&Array.isArray(v.read)?{...v,read:v.read.filter(x=>typeof x==='string')}:null;}
 let prior=previousVisit();
-export function clearVisitMemory(){try{localStorage.removeItem(key);localStorage.removeItem(foundKey);localStorage.removeItem('eric_spin_cue_v1');for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('eric_read:'))localStorage.removeItem(k);}}catch{/* optional */}prior=null;resetPortraitEncounter();clearBallState();}
+export function clearVisitMemory(){try{localStorage.removeItem(key);localStorage.removeItem(foundKey);localStorage.removeItem('eric_spin_cue_v1');localStorage.removeItem('eric_dream_v1');for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('eric_read:'))localStorage.removeItem(k);}}catch{/* optional */}prior=null;resetPortraitEncounter();clearBallState();}
 export const lastVisit=()=>prior;
 export function saveVisit(route:string,scroll:number,commit:string){
  const v=previousVisit(),readIds=v?.read??[];if(route.startsWith('post:')&&!route.startsWith('post:.')&&!readIds.includes(route.slice(5)))readIds.push(route.slice(5));

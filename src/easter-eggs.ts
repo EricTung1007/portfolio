@@ -50,7 +50,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
   if(arg==='off'){setPreview(null);return {text:t('preview ended · the calendar decides again','預覽結束 · 回到依日期決定')};}
   if(id){setPreview(id);return {text:t('preview: ','預覽：')+id+'\n'+t('sent to the log · the next oracle reading is the greeting · nothing is saved\nseason off ends the preview','已送到紀錄 · 下一次八號球答案是祝福 · 不會儲存\nseason off 結束預覽')};}
   const today=activeGreeting(now);
-  return {text:(arg?t('unknown season: ','不認得的節日：')+arg:today?t('today: ','今天：')+today.id:t('no festival today','今天不是節日'))+'\nseason '+['christmas','newyear','lny','pi'].join(' | ')+'\n'+t('also: ','還有：')+GREETING_IDS.filter(g=>!['christmas','newyear','lny','pi'].includes(g)).join(' ')+'\n'+t('URL: ?season=pi · season off ends a preview','網址：?season=pi · season off 結束預覽')};
+  return {text:(arg?t('unknown season: ','不認得的節日：')+arg:today?t('today: ','今天：')+today.id:t('no festival today','今天不是節日'))+'\nseason '+['christmas','newyear','lny','pi','birthday'].join(' | ')+'\n'+t('also: ','還有：')+GREETING_IDS.filter(g=>!['christmas','newyear','lny','pi','birthday'].includes(g)).join(' ')+'\n'+t('URL: ?season=pi · season off ends a preview','網址：?season=pi · season off 結束預覽')};
  }
  // Secret: open the ball on a topic on any reading page. No manual page, no help line. Nothing is saved.
  const topicCmd=q.match(/^topic(?: (.+))?$/);

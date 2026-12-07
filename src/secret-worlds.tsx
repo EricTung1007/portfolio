@@ -1,23 +1,53 @@
 import {useEffect,useRef,useState} from 'react';
-const stars=[
- {x:10,y:48,g:'+',name:'care',zh:'臨床',href:'#/portfolio'},
- {x:25,y:24,g:'*',name:'local',zh:'本地運算',href:'#/chat'},
- {x:45,y:38,g:'@',name:'minerva',zh:'Minerva',href:'#/writing/minervas-den-architecture'},
- {x:66,y:16,g:'+',name:'memory',zh:'記憶',href:'#/writing/ouroboros-continual-autoresearch-memory-2026-11-22'},
- {x:84,y:42,g:'*',name:'42',zh:'42',href:'#/writing/.answer'},
- {x:62,y:75,g:'*',name:'research',zh:'研究',href:'#/writing/research-agenda-agentic-rag'},
- {x:30,y:77,g:'+',name:'inference',zh:'推論',href:'#/writing/local-inference-32gb'}
+import {getPost} from './posts.js';
+type Lang='en'|'zh';
+// Seven things this portfolio keeps coming back to. Each star opens the real page or article it names.
+const stars:{x:number;y:number;g:string;name:string;zh:string;href:string;slug?:string;note?:{en:string;zh:string}}[]=[
+ {x:10,y:48,g:'+',name:'care',zh:'臨床',href:'#/portfolio',note:{en:'Registered nurse, and the clinical perspective behind everything else here.',zh:'護理師，也是這裡其他一切背後的臨床視角。'}},
+ {x:25,y:24,g:'*',name:'local',zh:'本地運算',href:'#/chat',note:{en:'Local AI. The model runs in your browser, on your own device.',zh:'本地 AI。模型在你的瀏覽器、你自己的裝置上執行。'}},
+ {x:45,y:38,g:'@',name:'minerva',zh:'Minerva',href:'#/writing/minervas-den-architecture',slug:'minervas-den-architecture'},
+ {x:66,y:16,g:'+',name:'memory',zh:'記憶',href:'#/writing/ouroboros-continual-autoresearch-memory-2026-11-22',slug:'ouroboros-continual-autoresearch-memory-2026-11-22'},
+ {x:84,y:42,g:'*',name:'42',zh:'42',href:'#/writing/.answer',note:{en:'0x2A. An answer, read as a byte.',zh:'0x2A。把一個答案當成一個位元組來讀。'}},
+ {x:62,y:75,g:'*',name:'research',zh:'研究',href:'#/writing/research-agenda-agentic-rag',slug:'research-agenda-agentic-rag'},
+ {x:30,y:77,g:'+',name:'inference',zh:'推論',href:'#/writing/local-inference-32gb',slug:'local-inference-32gb'}
 ];
 const edges=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,2],[5,6],[6,0]];
-export function Dream({lang}:{lang:'en'|'zh'}){
- const [selected,setSelected]=useState<number|null>(null),[visited,setVisited]=useState<number[]>([]),[traced,setTraced]=useState<string[]>([]);const last=useRef<number|null>(null);
- const visit=(next:number)=>{setSelected(next);setVisited(v=>v.includes(next)?v:[...v,next]);const prev=last.current;if(prev!==null&&prev!==next){const link=edges.find(([a,b])=>a===prev&&b===next||a===next&&b===prev);if(link){const key=link.join(':');setTraced(v=>v.includes(key)?v:[...v,key]);}}last.current=next;};
- const active=selected===null?null:stars[selected];
+// The lines a visitor has walked are kept in this browser (cleared by `forget --confirm`), so the sky is still drawn when they return.
+const KEY='eric_dream_v1';
+const readTraced=():{key:string;from:number;to:number}[]=>{try{const v=JSON.parse(localStorage.getItem(KEY)??'[]');return Array.isArray(v)?v.filter(e=>edges.some(([a,b])=>a===e?.from&&b===e?.to||a===e?.to&&b===e?.from)).map(e=>({key:Math.min(e.from,e.to)+':'+Math.max(e.from,e.to),from:e.from,to:e.to})):[];}catch{return [];}};
+const writeTraced=(v:{from:number;to:number}[])=>{try{localStorage.setItem(KEY,JSON.stringify(v.map(({from,to})=>({from,to}))));}catch{/* storage optional */}};
+const edgeKey=(a:number,b:number)=>Math.min(a,b)+':'+Math.max(a,b);
+export function Dream({lang}:{lang:Lang}){
+ const zh=lang==='zh',coarse=()=>matchMedia('(pointer:coarse)').matches;
+ const [saved]=useState(readTraced);
+ const [selected,setSelected]=useState<number|null>(null),[shown,setShown]=useState<number|null>(null),[traced,setTraced]=useState(saved),[fresh,setFresh]=useState<string[]>([]);
+ const [visited,setVisited]=useState<number[]>(()=>[...new Set(saved.flatMap(e=>[e.from,e.to]))]),[finished,setFinished]=useState<'restored'|'now'|null>(saved.length===edges.length?'restored':null);
+ const last=useRef<number|null>(null);
+ const visit=(next:number)=>{
+  setSelected(next);setShown(next);setVisited(v=>v.includes(next)?v:[...v,next]);
+  const prev=last.current;
+  if(prev!==null&&prev!==next&&edges.some(([a,b])=>a===prev&&b===next||a===next&&b===prev)){
+   const key=edgeKey(prev,next);
+   if(!traced.some(e=>e.key===key)){const nextTraced=[...traced,{key,from:prev,to:next}];setTraced(nextTraced);setFresh(f=>[...f,key]);writeTraced(nextTraced);if(nextTraced.length===edges.length)setFinished('now');}
+  }
+  last.current=next;
+ };
+ const info=(i:number)=>{const s=stars[i],post=s.slug?getPost(s.slug,lang):undefined;return {name:zh?s.zh:s.name,line:post?post.title:s.note?s.note[lang]:'',meta:post?post.date+' · '+post.minutes+' min':''};};
+ const card=shown===null?null:info(shown);
+ const tagline=zh?'以臨床視角開發本地 AI 與軟體。':'Building local AI and software with a clinical perspective.';
  return <main className="shell writing reading dream-page"><a className="prompt" href="#/weekly">&lt;- cd weekly</a><h1>.dream</h1>
- <div className="dream-field" onPointerLeave={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}}>
- <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{edges.map(([a,b])=><line key={a+':'+b} x1={stars[a].x} y1={stars[a].y} x2={stars[b].x} y2={stars[b].y} className={selected===a||selected===b?'lit':traced.includes(a+':'+b)?'traced':''}/>)}</svg>
- {stars.map((s,i)=><a key={s.name} href={s.href} style={{left:s.x+'%',top:s.y+'%'}} className={'dream-star'+(selected===i?' lit':visited.includes(i)?' visited':'')} aria-label={lang==='zh'?s.zh:s.name} onPointerEnter={e=>{if(e.pointerType==='mouse')visit(i);}} onFocus={()=>{if(!matchMedia('(pointer:coarse)').matches)visit(i);}} onBlur={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}} onClick={e=>{if(matchMedia('(pointer:coarse)').matches&&selected!==i){e.preventDefault();visit(i);}}}>{s.g}</a>)}
- <span className="dream-coordinate">{active?(lang==='zh'?active.zh:active.name)+(matchMedia('(pointer:coarse)').matches?' · '+(lang==='zh'?'再點一次開啟':'tap again to open'):''):' . . . '}</span></div>
+ <div className="dream-field" data-traced={traced.length} data-complete={finished?'1':'0'} data-finished={finished??''} onPointerLeave={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}}>
+ <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+  {edges.map(([a,b])=><line key={a+':'+b} x1={stars[a].x} y1={stars[a].y} x2={stars[b].x} y2={stars[b].y} className={selected===a||selected===b?'lit':traced.some(e=>e.key===a+':'+b)?'traced':''}/>)}
+  {traced.map(e=><line key={'ink'+e.key} pathLength={1} x1={stars[e.from].x} y1={stars[e.from].y} x2={stars[e.to].x} y2={stars[e.to].y} className={'ink'+(fresh.includes(e.key)?' fresh':'')}/>)}
+ </svg>
+ {stars.map((s,i)=><a key={s.name} href={s.href} style={{left:s.x+'%',top:s.y+'%',['--n' as string]:i}} className={'dream-star'+(selected===i?' lit':visited.includes(i)?' visited':'')} aria-label={zh?s.zh:s.name} onPointerEnter={e=>{if(e.pointerType==='mouse')visit(i);}} onFocus={()=>{if(!coarse())visit(i);}} onBlur={()=>{if(matchMedia('(hover:hover)').matches)setSelected(null);}} onClick={e=>{if(coarse()&&selected!==i){e.preventDefault();visit(i);}}}>{s.g}</a>)}
+ </div>
+ <div className="dream-card" aria-live="polite" data-active={selected!==null?'1':'0'}>
+  {finished?<p className="dream-sentence" data-finished={finished} style={{['--chars' as string]:Array.from(tagline).length}}>{tagline}</p>:null}
+  <p className="dream-coordinate">{card?<><strong>{card.name}</strong>{card.line?' · '+card.line:''}{card.meta?<span className="muted"> · {card.meta}</span>:null}{selected!==null?<span className="muted"> · {coarse()?(zh?'再點一次開啟':'tap again to open'):(zh?'點擊開啟':'click to open')}</span>:null}</>:<span className="muted">{zh?'沿著連線走過每一顆星':'walk the lines from star to star'}</span>}</p>
+  <p className="dream-count muted">{traced.length}/{edges.length} {zh?'條線':'lines'}{finished?' · '+(zh?'星圖完成':'the sky is drawn'):''}</p>
+ </div>
  </main>;
 }
 const history=[

@@ -126,7 +126,7 @@ The compact terminal remains available in gravity mode. Switch modes with the co
 | Command | Effect |
 |---|---|
 | `billiards`, `billiards --8ball`, `pool` | Open the ASCII eight-ball game |
-| `disassemble`, `disassemble 8ball` | Open the oracle disassembly scene |
+| `disassemble`, `disassemble 8ball` | Open the ball. The die inside is the oracle: roll it for a real reading |
 | `fortune` | Read an oracle answer |
 | `instrument` | Open the oracle instrument |
 | `sbar` | Open the SBAR (Situation, Background, Assessment, Recommendation) panel |

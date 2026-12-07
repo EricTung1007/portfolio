@@ -151,8 +151,8 @@ const P: Record<string, Page> = {
     see: ['disassemble', 'fortune'],
   },
   disassemble: {
-    en: {sum: 'take the eight ball apart', use: 'disassemble', desc: ['Split the eight ball into a D20 and its faces.', 'Esc closes it and the ball returns.'], ex: ['disassemble']},
-    zh: {sum: '拆開八號球', use: 'disassemble', desc: ['把八號球拆成 D20 與它的各個面。', 'Esc 關閉，球會回來。'], ex: ['disassemble']},
+    en: {sum: 'take the eight ball apart', use: 'disassemble', desc: ['Open the eight ball. Inside is the die that answers: twenty faces, twenty answers.', 'The die shows the answer the ball gave you last. Roll it with [roll] or Space, and the face it lands on is a real reading. The shell reads the same one.', 'Esc closes it and the ball returns.'], ex: ['disassemble']},
+    zh: {sum: '拆開八號球', use: 'disassemble', desc: ['打開八號球。裡面是回答問題的骰子：二十個面，二十個答案。', '骰子會顯示球上一次給你的答案。按 [擲骰] 或空白鍵擲骰，停下的面就是一次真正的答案，shell 讀到的也是同一個。', 'Esc 關閉，球會回來。'], ex: ['disassemble']},
     see: ['billiards', 'instrument'],
   },
   sbar: {
@@ -161,8 +161,8 @@ const P: Record<string, Page> = {
     see: ['whoami'],
   },
   instrument: {
-    en: {sum: 'read the eight ball instruments', use: 'instrument', desc: ['Show the angle and the turn rate of the ball as it is now.'], ex: ['instrument']},
-    zh: {sum: '讀取八號球儀表', use: 'instrument', desc: ['顯示球目前的角度與轉速。'], ex: ['instrument']},
+    en: {sum: 'read the eight ball instruments', use: 'instrument', desc: ['Show the angle and the turn rate of the ball as it is now, read from the ball itself. A ring marks the sphere and an arrow shows where its face is moving.', 'The ball can be behind the text. Scroll or drag and the numbers follow. Esc or the same command again turns it off.'], ex: ['instrument']},
+    zh: {sum: '讀取八號球儀表', use: 'instrument', desc: ['顯示球目前的角度與轉速，數字直接取自這顆球。圓環標出球體，箭頭指出球面正往哪裡移動。', '球在文字後面也可以讀。捲動或拖曳，數字會跟著變。Esc 或再輸入一次指令即可關閉。'], ex: ['instrument']},
     see: ['disassemble', 'fortune'],
   },
 };

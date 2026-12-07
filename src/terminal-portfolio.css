@@ -290,7 +290,11 @@ html[data-gravity=zero][data-gravity-leave] main .ball-stage{visibility:visible;
 .dream-field line.lit{stroke:var(--accent);stroke-width:.4;stroke-dasharray:none}
 .dream-star{position:absolute;transform:translate(-50%,-50%);font:600 22px/1 var(--mono);padding:12px;color:var(--sub);text-decoration:none;z-index:1}
 .dream-star.lit{color:var(--accent);transform:translate(-50%,-50%) scale(1.2)}
-.dream-coordinate{position:absolute;bottom:0;left:0;color:var(--sub);font:12px var(--mono)}
+.dream-coordinate{margin:0;color:var(--sub);font:12px/1.6 var(--mono)}
+.dream-coordinate strong{color:var(--accent)}
+.dream-card{max-width:720px;min-height:6.4em;margin:-8px 0 24px}
+.dream-count{margin:2px 0 0;font:11px/1.6 var(--mono)}
+.dream-sentence{margin:0 0 6px;font:600 14px/1.5 var(--mono);color:var(--accent)}
 .archive-page input[type=range]{width:min(100%,440px);accent-color:var(--accent);margin:25px 0}
 .archive-revision{display:grid;gap:12px;justify-items:start;max-width:540px;padding:20px 0;border-top:1px solid var(--line)}
 .archive-revision time,.archive-revision code{color:var(--sub);font-size:12px}
@@ -455,7 +459,18 @@ html[data-gravity] .site-footer{flex-wrap:var(--gravity-footer-wrap,nowrap);alig
 .gravity-repair-cursor[data-edge]:not([data-edge=""]){opacity:.8}
 .gravity-repair-cursor[data-edge]:not([data-edge=""]) svg{opacity:.6}
 
-.dream-field line.traced{stroke:var(--accent);stroke-width:.25;stroke-dasharray:none;opacity:.65}
+.dream-field line.traced{stroke-opacity:0}
+/* A walked line is drawn in ink from the star it left to the star it reached. */
+.dream-field line.ink{stroke:var(--accent);stroke-width:.3;stroke-dasharray:none;opacity:.7}
+.dream-field line.ink.fresh{stroke-dasharray:1;animation:dream-ink .55s ease-out both}
+@keyframes dream-ink{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.dream-star{transition:transform .18s,color .18s,text-shadow .18s}
+.dream-star.lit{text-shadow:0 0 10px var(--accent)}
+/* When the last line closes, the stars answer in the order they were drawn, then the sentence they spell is written. */
+.dream-field[data-finished=now] .dream-star{animation:dream-pulse .9s calc(var(--n) * .11s) both}
+@keyframes dream-pulse{0%{transform:translate(-50%,-50%) scale(1)}35%{transform:translate(-50%,-50%) scale(1.6)}100%{transform:translate(-50%,-50%) scale(1)}}
+.dream-sentence[data-finished=now]{animation:dream-write calc(var(--chars) * 45ms) steps(var(--chars),end) .9s both}
+@keyframes dream-write{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 .dream-star.visited:not(.lit){color:var(--accent)}
 .provenance-note:focus-within{outline:1px solid var(--accent);outline-offset:3px}
 [data-provenance]:has(.provenance-note:hover){box-shadow:inset 2px 0 var(--accent)}

@@ -4,15 +4,19 @@ import {portraitEncounter,consumePortrait,PORTRAIT_DWELL,PORTRAIT_FLASH,PORTRAIT
 import {SON_SRC} from './hidden-layer.js';
 import {scrambleRolePhrase,rolePhrase,roleLead,roleLabel,roleBoth,ROLE_TRANSITION_MS,type Profession} from './role-scramble.js';
 import {startRewrite} from './rewrite-text.js';
+import {currentPreview} from './season-state.js';
 type Lang='en'|'zh';
 const EN='Eric Tung',REAL_EN='Che-Hao,Tung',ZH='董哲豪';let rememberedChinese=false;
 const plainRole=(lang:Lang)=>lang==='zh'?'軟體工程師 / 護理師':'Software engineer / Registered nurse';
+/** The Santa hat sits on Eric's head all of December. A season preview wins: ?season=christmas shows it, any other preview takes it off. */
+const wearsHat=()=>{const p=currentPreview();return p?p.id.startsWith('christmas'):new Date().getMonth()===11;};
 /** The first phrase of the covered subtitle, which is where its rewrite ends. */
 const coveredRole=(lang:Lang)=>roleLead(lang)+rolePhrase('ENGINEER',lang);
 export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
  const realName=lang==='zh'?ZH:REAL_EN,latestReal=useRef(realName);latestReal.current=realName;
  const portrait=useRef<HTMLButtonElement>(null),alternate=useRef<HTMLImageElement>(null);
  const [flash,setFlash]=useState(false),[covered,setCovered]=useState(rememberedChinese),[chinese,setChinese]=useState(rememberedChinese),[typing,setTyping]=useState(false),[name,setName]=useState(rememberedChinese?realName:EN);
+ const [hat,setHat]=useState(wearsHat);useEffect(()=>{const sync=()=>setHat(wearsHat());window.addEventListener('portfolio-season',sync);return()=>window.removeEventListener('portfolio-season',sync);},[]);
  const rewrite=useRef(0),busy=useRef(false),current=useRef(rememberedChinese?realName:EN);
  // The subtitle is rewritten with the name: same phases, same end. These hold what it shows right now.
  const [roleText,setRoleText]=useState(''),roleCur=useRef(''),roleStop=useRef<()=>void>(()=>{}),ambient=useRef(coveredRole(lang));
@@ -77,6 +81,7 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
   <img src={base+'portrait.webp'} alt="Che-Hao (Eric) Tung" className="portrait" decoding="async" fetchPriority="high" draggable={false}/>
   <img ref={alternate} className="portrait-son" src={SON_SRC} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={flash&&!covered?'true':'false'}/>
   <img className="portrait-selected" src={base+'portrait-selected.webp'} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={covered?'true':'false'}/>
+  {hat&&<img className="portrait-hat" src={base+'accessories/christmas-hat.png'} alt="" aria-hidden="true" decoding="async" draggable={false}/>}
  </button><div className="profile-name"><h1 className="identity-name" aria-label={chinese?realName:EN} data-rewriting={typing?'true':'false'}><span className="identity-reserve" aria-hidden="true">{REAL_EN}</span><span className="identity-ink" aria-hidden="true">{name}{typing&&<span className="caret identity-caret">_</span>}</span></h1><p className="role">{typing?<TypedRole text={roleText} lang={lang} label={covered?roleLabel(lang):plainRole(lang)}/>:chinese?<AmbiguousRole key={lang} lang={lang} shown={ambient}/>:plainRole(lang)}</p></div></div>;
 }
 

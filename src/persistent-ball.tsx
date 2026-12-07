@@ -41,7 +41,7 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    frame=0;if(disposed)return;
    const y=Math.max(0,scrollY);
    const chat=ai?document.querySelector<HTMLElement>('.ai-page .chat-scroll'):null;
-   const slot=home?document.querySelector<HTMLElement>('.home .intro>.ball-slot'):chat?.querySelector<HTMLElement>('.ball-slot')??null;
+   const slot=home?document.querySelector<HTMLElement>('.home .intro>.ball-slot'):chat?.querySelector<HTMLElement>('.ball-slot')??(view==='weekly'?document.querySelector<HTMLElement>('.topic-stage>.ball-slot'):null);
    if(chat!==observedPane){if(observedPane)resize.unobserve(observedPane);if(chat)resize.observe(chat);observedPane=chat;}
    if(slot!==observedSlot){if(observedSlot)resize.unobserve(observedSlot);if(slot)resize.observe(slot);observedSlot=slot;}
    const headerBottom=document.querySelector('.site-header')?.getBoundingClientRect().bottom??0;
@@ -68,6 +68,8 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    const phaseOn=home&&!locked&&!document.hidden&&!document.documentElement.dataset.boot&&!!windowRect;
    const range=phaseOn?ballInteractiveRange({top:windowRect.top+y,bottom:windowRect.bottom+y},sphere,clip,document.documentElement.scrollHeight-innerHeight):null;
    motion.current.uprightAt=range?(range.from+range.to)/2:undefined;motion.current.y=y;
+   // On a topic stage the sculpture faces front where the stage's window is centred on the ball; the same scroll turns it from there.
+   motion.current.showAt=view==='weekly'&&windowRect&&windowRect.height>0?y+(windowRect.top+windowRect.height/2-center):undefined;
    if(range)node.dataset.uprightAt=String(Math.round(motion.current.uprightAt!));else delete node.dataset.uprightAt;
    node.dataset.background=String(background);
    node.style.setProperty('--ball-opacity',String(light.opacity));document.documentElement.style.setProperty('--shared-ball-opacity',String(light.opacity));
@@ -87,7 +89,7 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
   baselineReady=false;schedule();
   const scene=new MutationObserver(()=>{lastY=Math.max(0,scrollY);schedule();});scene.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene','data-ball-summon','data-route-transition','data-theme','lang']});
   const resize=new ResizeObserver(schedule);resize.observe(node);resize.observe(document.body);const chatScroll=ai?document.querySelector('.ai-page .chat-scroll'):null;if(chatScroll)resize.observe(chatScroll);const intro=home?document.querySelector('.home .intro-copy'):null;if(intro)resize.observe(intro);const header=document.querySelector('.site-header');if(header)resize.observe(header);const slot=home?document.querySelector('.home .ball-slot'):chatScroll?.querySelector('.ball-slot');if(slot)resize.observe(slot);
-  const content=new MutationObserver(()=>{if(ai)schedule();else if(motion.current.decorative)scheduleMask();});
+  const content=new MutationObserver(()=>{if(ai||view==='weekly')schedule();else if(motion.current.decorative)scheduleMask();});
   const main=document.querySelector('main:not([hidden] main)');if(main)content.observe(main,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open','data-build-phase']});const footer=document.querySelector('.site-footer');if(footer)content.observe(footer,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','open','aria-expanded']});
   // Page motion (rows, panels) moves real text. Re-cut the ball every frame until the motion settles.
   let followUntil=0,following=false;

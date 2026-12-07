@@ -15,7 +15,7 @@ import {rememberSurface} from './ascii-snapshot.js';
 import {surfaceTravel,stepRail,spinKnown,rememberSpin,RAIL_REST,RAIL_PERIOD} from './spin-cue.js';
 import {stepAIOrientation,AI_WINDOW,type AngularVelocity} from './ai-ball-motion.js';
 import {ballBacking,publishBallFrame,type TrailGuard} from './ball-composite.js';
-import {wantedTopic,newTopicState,stepTopic,topicHeld,reportSealed,type Topic,type TopicState} from './ball-topic.js';
+import {wantedTopic,wantedLevel,newTopicState,stepTopic,topicHeld,reportSealed,type Topic,type TopicState} from './ball-topic.js';
 import {bowlLayout,makeBowls,keepForBowl,fillOpenBall,bowlFacing,objectPose,ease as openEase,type OpenCell} from './open-ball.js';
 import {sculptureFor,prepareSculpture} from './topic-objects.js';
 import {advanceOracle,answerPair,seasonNote,recordReading,tapeHead,drainHead,tapePosition,visibleTapeCell,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,tokenFlowOwnsSurface,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
@@ -34,7 +34,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
  // Start phase: until anything but scrolling has turned the ball, its pose follows the screen's upright-eight phase (see ballPhasePose).
  const phase=useRef<{untouched:boolean;last:Q|null}>({untouched:true,last:null});
  // What is inside the ball (reading pages only). The shell pose is frozen while it is open; the sculpture takes the scroll.
- const topicRef=useRef<{s:TopicState;latchAt:number;wasOpen:boolean;sculpture:Topic;presentation:Q|null;vertical:boolean|null}>({s:newTopicState(),latchAt:-1e9,wasOpen:false,sculpture:'ouroboros',presentation:null,vertical:null});
+ const topicRef=useRef<{s:TopicState;latchAt:number;wasOpen:boolean;sculpture:Topic;presentation:Q|null;vertical:boolean|null;vel:number}>({s:newTopicState(),latchAt:-1e9,wasOpen:false,sculpture:'ouroboros',presentation:null,vertical:null,vel:0});
  const suppressAim=useRef(false),manualUntil=useRef(0),tap=useRef<{at:number;x:number;y:number}|null>(null);
  const displayCenter=useRef<{x:number;y:number}|null>(null);
  const contact=useRef({x:0,y:0,target:0,light:0,px:0,py:0,pressure:.5});
@@ -132,12 +132,20 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     if(topic.presentation){const goal=topic.presentation;position.q=pausedNow?goal:slerp(position.q,goal,1-Math.exp(-dt*12));if(Math.abs(position.q.reduce((s,v,i)=>s+v*goal[i],0))>.99998){position.q=goal;topic.presentation=null;}}
    }else{topic.presentation=null;topic.vertical=null;}
    if(owner){
-    topic.s=stepTopic(topic.s,topicTarget,waitForSeam?0:dt,{fast:handedOver||topicHeld()||!!roots.routeTransition,instant:reduced.matches});
+    topic.s=stepTopic(topic.s,topicTarget,waitForSeam?0:dt,{fast:handedOver||topicHeld()||!!roots.routeTransition,instant:reduced.matches,level:wantedLevel()});
     if(topic.s.shown)topic.sculpture=topic.s.shown;
-    const now0=topic.s.open>0;if(topic.wasOpen&&!now0&&!handedOver&&!topicHeld()&&!reduced.matches)topic.latchAt=now;topic.wasOpen=now0;
+    const now0=topic.s.open>0;if(topic.wasOpen&&!now0&&!handedOver&&!topicHeld()&&!reduced.matches)topic.latchAt=now;
+    // Shut, the sculpture waits at the angle the page's scroll gives it; opening starts from there and the scroll goes on turning it.
+    if(!now0||!topic.wasOpen){const showAt=scrollMotion?.showAt,y=scrollMotion?.y;topic.s.turn=showAt!==undefined&&y!==undefined?(y-showAt)/SCROLL_REVOLUTION*Math.PI*2:0;topic.vel=0;}
+    topic.wasOpen=now0;
    }
    const openNow=owner?openEase(topic.s.open):0,shellLocked=preparing||openNow>0;
    if(openNow>0){const d=Math.exp(-dt*9);position.vx*=d;position.vy*=d;position.vz*=d;}
+   if(owner&&topic.vel){
+    // a released drag keeps turning the sculpture a moment, like the ball does
+    if(position.active||openNow<.05||pausedNow)topic.vel=position.active?topic.vel:0;
+    else{const dTurn=topic.vel*dt;topic.vel*=Math.exp(-dt*3.2);if(Math.abs(topic.vel)<.01)topic.vel=0;topic.s.turn+=dTurn;}
+   }
    if(persistent){const goal=reduced.matches?Math.round(spinTurns):spinGoal;spinTurns=Math.abs(goal-spinTurns)<1e-4||reduced.matches?goal:spinTurns+(goal-spinTurns)*(1-Math.exp(-dt/.045));setRouteSpinAngle(spinTurns);c!.dataset.routeSpin=spinTurns.toFixed(4);}
    const turned=spinTurns!==Math.round(spinTurns);
    const startPhase=phase.current;
@@ -376,7 +384,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    c!.dataset.oraclePhase=oracle.current.gate.revealed?'revealed':oracle.current.gate.since!==null?'aiming':'idle';
    if(owner){
     reportSealed(!bowl);
-    c!.dataset.topic=bowl||topic.s.shown?topic.s.shown??'':'';c!.dataset.topicOpen=openNow.toFixed(3);c!.dataset.topicTurn=topic.s.turn.toFixed(4);c!.dataset.topicLatch=latch.toFixed(2);
+    c!.dataset.topic=bowl||topic.s.shown?topic.s.shown??'':'';c!.dataset.topicOpen=openNow.toFixed(3);c!.dataset.topicRest=openEase(wantedLevel()).toFixed(3);c!.dataset.topicTurn=topic.s.turn.toFixed(4);c!.dataset.topicLatch=latch.toFixed(2);
     // The opened ball is lit: the page's backdrop ball rises toward full strength with the bowls, so what is inside can be read through the lines of text.
     const lift=(openNow*.55).toFixed(2),holder=c!.closest<HTMLElement>('.persistent-ball');if(holder&&holder.style.getPropertyValue('--topic-lift')!==lift)holder.style.setProperty('--topic-lift',lift);
     c!.dataset.seamNormal=shellSeamNormal(drawn).map(v=>v.toFixed(6)).join(',');
@@ -404,7 +412,14 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     const native=e.nativeEvent,samples=native.getCoalescedEvents?.()??[],points=samples.length?samples:[native],now=performance.now(),end=points[points.length-1].timeStamp;
     const rect=e.currentTarget.getBoundingClientRect(),cx=rect.left+(displayCenter.current?.x??rect.width/2+p.x),cy=rect.top+(displayCenter.current?.y??rect.height*.49+p.y);
     for(const point of points){const at=Math.max(p.lastT+.1,Math.min(now,now+point.timeStamp-end)),dx=point.clientX-p.lastX,dy=point.clientY-p.lastY,dt=(at-p.lastT)/1000;
-     const delta=trackballDelta((p.lastX-cx)/p.r,(p.lastY-cy)/p.r,(point.clientX-cx)/p.r,(point.clientY-cy)/p.r);p.q=applyAngular(p.q,delta);[p.vx,p.vy,p.vz]=sampleAngular([p.vx,p.vy,p.vz],delta,dt);p.dx+=dx;p.dy+=dy;p.lastX=point.clientX;p.lastY=point.clientY;p.lastT=at;}
+     const tp=topicRef.current;
+     if(persistent&&tp.s.open>.05){
+      // An open ball keeps its shell still and turns the sculpture: a drag gives it the same turn a scroll would.
+      const rs=Math.max(40,Number(e.currentTarget.dataset.topicRadius)||p.r),dTurn=(.866*dx-.5*dy)/rs;
+      tp.s.turn+=dTurn;
+      tp.vel=tp.vel*.6+dTurn/Math.max(dt,.004)*.4;
+     }else{
+     const delta=trackballDelta((p.lastX-cx)/p.r,(p.lastY-cy)/p.r,(point.clientX-cx)/p.r,(point.clientY-cy)/p.r);p.q=applyAngular(p.q,delta);[p.vx,p.vy,p.vz]=sampleAngular([p.vx,p.vy,p.vz],delta,dt);}p.dx+=dx;p.dy+=dy;p.lastX=point.clientX;p.lastY=point.clientY;p.lastT=at;}
    }}
    onPointerUp={e=>{const p=pose.current;if(e.pointerId===p.id){const short=p.active&&Math.hypot(p.dx,p.dy)<9;finish();e.currentTarget.style.cursor='grab';if(e.pointerType==='touch'&&short){const now=performance.now(),previous=tap.current;if(previous&&now-previous.at<380&&Math.hypot(e.clientX-previous.x,e.clientY-previous.y)<35){alignFace();tap.current={at:now,x:Infinity,y:Infinity};}else tap.current={at:now,x:e.clientX,y:e.clientY};}}}} onPointerCancel={e=>{if(e.pointerId===pose.current.id)finish(true);}} onLostPointerCapture={e=>{if(e.pointerId===pose.current.id)finish(true);}}/>
   <span className="sr-only" role="status">{instrument?modelLabel:fortune!==null?answerPair(fortune)[lang==='zh'?1:0]:''}</span>

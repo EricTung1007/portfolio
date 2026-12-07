@@ -27,11 +27,20 @@ export function topicOfPost(post:{category:string;tags:readonly string[]}):Topic
  for(const topic of ['novel','ouroboros','minerva'] as const)if(labels.some(l=>has(l,topic)))return topic;
  return null;
 }
-/** The topic a search line names, when the whole line is that word. Typing `ouro` does nothing; `ouroboros` opens the ball. */
+/** The topic a search line names. Any word of the line may be the name: `ouroboros` opens the ball, `minerva linux` opens it on Minerva
+ * and the other word filters the posts, and `ouro` does nothing. A leading dash is ignored (`minerva --docs`). */
 export function topicOfSearch(term:string):Topic|null{
- const text=norm(term).trim();if(!text)return null;
- for(const topic of TOPICS)if(WORDS[topic].includes(text))return topic;
+ for(const word of norm(term).split(/\s+/)){
+  const text=word.replace(/^-+/,'');if(!text)continue;
+  for(const topic of TOPICS)if(WORDS[topic].includes(text))return topic;
+ }
  return null;
+}
+/** What is left of a typed line once the topic name and the dashes are taken away: the words that pick the related posts. */
+export function topicRest(term:string):string{
+ const words=norm(term).split(/\s+/).map(w=>w.replace(/^-+/,'')).filter(Boolean);
+ const at=words.findIndex(w=>TOPICS.some(t=>WORDS[t].includes(w)));
+ return words.filter((_,i)=>i!==at).join(' ');
 }
 /** A typed name (`topic ouroboros`, `?topic=quill`) to a topic, or `off` for a ball kept shut. Anything else is null. */
 export function parseTopic(value:string|null|undefined):Topic|'off'|null{
@@ -50,25 +59,31 @@ export type TopicState={shown:Topic|null;open:number;turn:number};
 export const newTopicState=():TopicState=>({shown:null,open:0,turn:0});
 /** Advance the one open/close clock. `open` is the linear progress 0..1 (the ball applies its own ease).
  * The contents change only while the ball is shut: a new topic first closes the ball, then opens it on the new object. */
-export function stepTopic(s:TopicState,target:Topic|null,dt:number,opts:{fast?:boolean;instant?:boolean}={}):TopicState{
+export function stepTopic(s:TopicState,target:Topic|null,dt:number,opts:{fast?:boolean;instant?:boolean;level?:number}={}):TopicState{
  let {shown,open}=s;
- if(opts.instant){shown=target;open=target?1:0;return {shown,open,turn:s.turn};}
+ const level=clamp(opts.level??1);
+ if(opts.instant){shown=target;open=target?level:0;return {shown,open,turn:s.turn};}
  const closing=shown!==target;
  if(closing){
   open=clamp(open-dt/(opts.fast?FAST_CLOSE_SECONDS:CLOSE_SECONDS));
   if(open<=0){shown=target;open=0;}
  }else if(shown){
-  open=clamp(open+dt/OPEN_SECONDS);
+  // Settles at the page's level of openness: ajar while reading, wide open on a stage. A change of level moves from where the bowls are.
+  open=open<level?Math.min(level,open+dt/OPEN_SECONDS):Math.max(level,open-dt/CLOSE_SECONDS);
  }
  return {shown,open,turn:s.turn};
 }
 
 // --- The route says what the page is about; the terminal and `?topic=` can preview any topic. ---
-let routeTopic:Topic|null=null,preview:Topic|'off'|null=null;
+let routeTopic:Topic|null=null,routeLevel=1,preview:Topic|'off'|null=null;
+/** How far the ball opens for what is being read: ajar behind an article's text, so the page stays a page; wide open on a stage that leaves room. */
+export const READING_LEVEL=.42;
 const listeners=new Set<()=>void>();
 const emit=()=>{listeners.forEach(f=>f());if(typeof window!=='undefined')window.dispatchEvent(new Event('portfolio-topic'));};
 if(typeof location!=='undefined'){const p=parseTopic(new URLSearchParams(location.search).get('topic'));if(p)preview=p;}
-export function setRouteTopic(topic:Topic|null){if(topic===routeTopic)return;routeTopic=topic;emit();}
+export function setRouteTopic(topic:Topic|null,level=1){if(topic===routeTopic&&level===routeLevel)return;routeTopic=topic;routeLevel=level;emit();}
+/** The level the ball settles at: a preview is always wide open. */
+export const wantedLevel=():number=>preview&&preview!=='off'?1:routeLevel;
 /** A preview wins over the page until `off`. Nothing is saved: a new visit starts from the page itself. */
 export function setTopicPreview(value:Topic|'off'|null){preview=value;emit();}
 export const currentTopicPreview=()=>preview;

@@ -33,6 +33,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   s=await read();assert.equal(s.topic,'ouroboros');assert(s.open>=.999);
   assert(s.radius<=plainDiameter/2+.5,tag+'the open ball is never larger than the closed one');
   assert.equal(s.split,phone?'vertical':'horizontal',tag+'the opening follows viewport orientation');
+  const facing=(await page.locator('.persistent-ball canvas').getAttribute('data-bowl-facing')).split(',').map(Number);assert(facing.length===2&&facing.every(v=>v>.99),tag+'both concave openings face the visitor');
   const opening=await page.evaluate(()=>window.__rec.filter(r=>r[1]==='ouroboros').map(r=>r[0]));
   for(let i=1;i<opening.length;i++)assert(opening[i]>=opening[i-1]-1e-9,tag+'the ball only opens, it never flickers back (frame '+i+')');
   assert(opening.some(v=>v>0&&v<.5)&&opening.some(v=>v>=.5&&v<1),tag+'the opening is animated through the middle');

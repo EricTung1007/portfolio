@@ -16,7 +16,7 @@ import {surfaceTravel,stepRail,spinKnown,rememberSpin,RAIL_REST,RAIL_PERIOD} fro
 import {stepAIOrientation,AI_WINDOW,type AngularVelocity} from './ai-ball-motion.js';
 import {ballBacking,publishBallFrame,type TrailGuard} from './ball-composite.js';
 import {wantedTopic,newTopicState,stepTopic,topicHeld,reportSealed,type Topic,type TopicState} from './ball-topic.js';
-import {bowlLayout,makeBowls,keepForBowl,fillOpenBall,objectPose,ease as openEase,type OpenCell} from './open-ball.js';
+import {bowlLayout,makeBowls,keepForBowl,fillOpenBall,bowlFacing,objectPose,ease as openEase,type OpenCell} from './open-ball.js';
 import {sculptureFor,prepareSculpture} from './topic-objects.js';
 import {advanceOracle,answerPair,seasonNote,recordReading,tapeHead,drainHead,tapePosition,visibleTapeCell,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,tokenFlowOwnsSurface,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
@@ -380,7 +380,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     // The opened ball is lit: the page's backdrop ball rises toward full strength with the bowls, so what is inside can be read through the lines of text.
     const lift=(openNow*.55).toFixed(2),holder=c!.closest<HTMLElement>('.persistent-ball');if(holder&&holder.style.getPropertyValue('--topic-lift')!==lift)holder.style.setProperty('--topic-lift',lift);
     c!.dataset.seamNormal=shellSeamNormal(drawn).map(v=>v.toFixed(6)).join(',');
-    c!.dataset.topicRadius=Re.toFixed(1);c!.dataset.topicSplit=bowl?(bowl.vertical?'vertical':'horizontal'):'';
+    c!.dataset.bowlFacing=bowl?bowlFacing(bowls):'';c!.dataset.topicRadius=Re.toFixed(1);c!.dataset.topicSplit=bowl?(bowl.vertical?'vertical':'horizontal'):'';
    }
    if(persistent){const reach=Math.max(R*1.25,(Number(c!.dataset.ringExtent)||0)+24);publishBallFrame(c!,guard,bowl?{x:0,y:0,w,h}:{x:cx-reach,y:cy-reach,w:reach*2,h:reach*2});}
    cost=cost*.75+(performance.now()-drawStart)*.25;c!.dataset.drawCost=cost.toFixed(1);

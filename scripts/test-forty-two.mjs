@@ -51,6 +51,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   await jump(2);await page.waitForTimeout(500);
   a=await read();assert.equal(a.open,1);assert.equal(a.target,'machine');
   const seam=quat(await canvas.getAttribute('data-seam-normal'));assert(Math.abs(seam[height>width?1:0])>.99,name+': opening axis follows orientation');
+  assert(quat(await canvas.getAttribute('data-bowl-facing')).every(v=>v>.99),name+': both open bowls face the viewer');
   await page.mouse.move(cx,cy);await page.mouse.down();for(let i=1;i<=10;i++){await page.mouse.move(cx+i*12,cy-i*3);await page.waitForTimeout(16);}
   await page.waitForTimeout(40);b=await read();assert(angle(a.machine,b.machine)>.2,name+': dragging the open ball turns Deep Thought');assert.equal(b.shell,a.shell,name+': the open bowls stay put');
   await page.mouse.up();

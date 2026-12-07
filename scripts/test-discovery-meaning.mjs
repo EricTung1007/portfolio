@@ -25,6 +25,7 @@ try{
    assert.equal(await page.locator('.persistent-ball').getAttribute('data-background'),'true',name+': the ball starts behind the text');
    await page.evaluate(()=>window.dispatchEvent(new Event('portfolio-instrument')));
    await page.locator('.ball-readout').waitFor();await page.locator('.ball-probe .probe-ring').waitFor({state:'attached'});
+   await page.waitForFunction(()=>(document.querySelector('.ball-readout')?.textContent??'').includes('dial'),null,{timeout:10000});
    assert.match(await page.locator('.ball-readout').textContent(),/INSTRUMENT[\s\S]*θ [\d.]+°[\s\S]*ω [\d.]+ rad\/s[\s\S]*dial [+-][\d.]+ rev/,name+': reading from the real ball');
    const box=await page.locator('.ball-readout').boundingBox();
    assert(box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height,name+': the readout stays on screen');

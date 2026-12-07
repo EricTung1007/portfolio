@@ -871,3 +871,5 @@ html[data-gravity] .terminal-panel-close,.ai-terminal .terminal-panel-close{disp
 .persistent-ball .ball-accessory{position:absolute;height:auto;display:none;pointer-events:none;user-select:none;z-index:1;image-rendering:pixelated}
 .persistent-ball[data-background=false] .ball-accessory[data-positioned=true]{display:block}
 html:is([data-gravity],[data-secret-scene],[data-ball-summon],[data-split-live],[data-pool-pending],[data-route-transition],[data-boot]) .persistent-ball .ball-accessory{display:none!important}
+
+@media(max-width:480px){html:not([data-gravity]) .site-footer>.footer-details{margin-left:auto;align-items:flex-end}}

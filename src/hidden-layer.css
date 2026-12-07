@@ -99,3 +99,7 @@
 /* Preserve the visible portrait's height and native 3:4 frame, rather than letterbox it in a square. All three assets share this frame. */
 .portrait-wrap .portrait{width:auto;aspect-ratio:3/4;max-width:none}
 .portrait-wrap .portrait-son,.portrait-wrap .portrait-selected{width:100%;height:100%}
+
+.footer-credit{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;max-width:100%}
+.footer-commit{font:inherit;color:inherit;text-decoration:none;font-variant-numeric:tabular-nums}
+a.footer-commit:is(:hover,:focus-visible){color:var(--accent);text-decoration:underline}

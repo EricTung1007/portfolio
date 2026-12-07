@@ -2,8 +2,10 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {readSurface,drawSurface,drawTransitionSphere,type AsciiSurface} from './ascii-snapshot.js';
 import {canvasBallState} from './ball-state.js';
-import {normalized,roll,forwardRotate,inverseRotate,slerp,type Q} from './ball-geometry.js';
+import {normalized,roll,forwardRotate,slerp,shellSeamNormal,seamPresentationPose,prefersVerticalOpening,type Q} from './ball-geometry.js';
 import {prepareBallReturn,unmaskedBall} from './ball-composite.js';
+import {makeBowls,castShell,newShellHit,shellGlyph,keepForBowl,type Layout} from './open-ball.js';
+import {drawBallWindow} from './ball-material.js';
 import {protectedRects} from './trace-protection.js';
 import {captureSceneAssembly} from './route-assembly.js';
 import {borrowRouteBuilders} from './build-agents.js';
@@ -89,17 +91,8 @@ function drawThinker(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,ink
  ctx.globalAlpha=1;ctx.fillStyle=hot;ctx.fillText('THE THINKER',x,y+7.2*s);ctx.restore();
 }
 type Focus='all'|'core';
-type ShellCell={v:Vec;glyph:string;alpha:number;color:string;side:number};
-/** Reconstruct the captured visible hemisphere in object space. The seam is
- * fixed in the saved ball frame, not the screen plane. */
-function shellCells(surface:AsciiSurface,saved:Q):ShellCell[]{
- return surface.cells.flatMap(c=>{const x=c.x/surface.radius,y=c.y/surface.radius,rr=x*x+y*y;if(rr>1||c.glyph===' ')return [];
-  const v=inverseRotate(saved,x,y,Math.sqrt(1-rr)),local:Vec=[v[0],v[1],v[2]];
-  return [{v:local,glyph:c.glyph,alpha:c.alpha,color:c.color,side:local[0]>=0?1:-1}];
- });
-}
-function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurface,shell:ShellCell[],x:number,y:number,r:number,saved:Q,camera:Q,p:number,ink:string,accent:string,paper:string,w:number,h:number,mode:MachineScene,t:number,focus:Focus){
- const open=ease(clamp((p-.08)/.68)),view=slerp(saved,camera,ease(clamp((p-.06)/.85)));
+function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurface,x:number,y:number,r:number,saved:Q,camera:Q,shellView:Q,p:number,ink:string,accent:string,paper:string,w:number,h:number,mode:MachineScene,t:number,focus:Focus){
+ const open=ease(clamp((p-.20)/.56)),view=slerp(saved,camera,ease(clamp((p-.06)/.85)));
  const size=clamp(r*.023,4.2,11),cw=size*.63,ch=size*1.1;
  const cells=new Map<string,{x:number;y:number;z:number;g:string;a:number;hot:boolean;color?:string}>();
  const put=(vx:number,vy:number,z:number,g:string,a:number,hot:boolean,color?:string)=>{if(a<.025)return;const kx=Math.round(vx/cw),ky=Math.round(vy/ch),key=kx+','+ky;const old=cells.get(key);if(!old||old.z<z)cells.set(key,{x:kx*cw,y:ky*ch,z,g,a,hot,color});};
@@ -108,14 +101,25 @@ function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurfa
  for(const d of dots){const v=forwardRotate(view,...d.v),z=v[2],persp=1/(1-z*.22),core=!!d.core;
   const detail=focus==='core'?(mode==='minerva'?.11:core?1:.12):mode==='ouroboros'?(core?1:.53):.86;
   put(v[0]*r*persp*open,v[1]*r*persp*open,z,d.g,internal*d.alpha*detail*(.58+.42*clamp((z+1)/2)),!!d.hot);}
- // Both halves split along their local meridian and rotate with the same view as the internal machine.
- // At full opening they move beyond the assembly instead of cluttering the art.
- const shellOpacity=1-ease(clamp((open-.50)/.50)),shellScale=mix(1,.82,open);
- for(const c of shell){const v=forwardRotate(view,c.v[0]*shellScale+c.side*open*1.65,c.v[1]*shellScale,c.v[2]*shellScale);
-  put(v[0]*r,v[1]*r,v[2],c.glyph,c.alpha*shellOpacity,false,c.color);}
+ // Draw the whole physical shell, not just the hemisphere captured on entry.
+ // Both cut membership and displacement use the same quaternion as the art.
+ const shellOpacity=1-ease(clamp((open-.50)/.50)),shellScale=mix(1,.82,open),shellRadius=r*shellScale;
+ const normal=shellSeamNormal(shellView),spread=r*open*1.65;
+ const layout:Layout={radius:shellRadius,vertical:Math.abs(normal[1])>Math.abs(normal[0]),spread,swing:.5*ease(open),reachX:Math.abs(normal[0])*spread,reachY:Math.abs(normal[1])*spread};
+ const bowls=makeBowls(layout,shellView),hit=newShellHit();
+ if(shellOpacity>.025&&shellRadius>0){
+  const nx=Math.ceil((shellRadius+layout.reachX)/cw),ny=Math.ceil((shellRadius+layout.reachY)/ch);
+  const light=document.documentElement.dataset.theme==='dark'?1:0;
+  for(let j=-ny;j<=ny;j++)for(let i=-nx;i<=nx;i++){
+   const xx=i*cw,yy=j*ch;if(x+xx<0||x+xx>w||y+yy<0||y+yy>h||!castShell(bowls,xx/shellRadius,yy/shellRadius,hit))continue;
+   const m=shellGlyph(hit,light,clamp(open*14),!!surface.hasFortune,!!surface.instrument);
+   if(m.glyph!==' ')put(xx,yy,hit.z*shellScale,m.glyph,m.alpha*shellOpacity,m.accent);
+  }
+ }
  ctx.save();ctx.font='600 '+size+'px '+font;ctx.textAlign='center';ctx.textBaseline='middle';
  for(const c of cells.values()){if(x+c.x<0||x+c.x>w||y+c.y<0||y+c.y>h)continue;ctx.globalAlpha=c.a;ctx.fillStyle=c.color??(c.hot?accent:ink);ctx.fillText(c.g,x+c.x,y+c.y);}
  ctx.restore();
+ if(surface.window&&shellOpacity>.025)for(const H of bowls){const keep=keepForBowl(layout,H,shellView);drawBallWindow(ctx,surface.window,H.wq,x+H.ux*shellRadius,y+H.uy*shellRadius,shellRadius,accent,1,1,shellOpacity,(u,v,d)=>{if(!keep(u,v,d))return false;const world=forwardRotate(H.wq,-u,v,-d),xx=(world[0]+H.ux)*shellRadius,yy=(world[1]+H.uy)*shellRadius,cell=cells.get(Math.round(xx/cw)+','+Math.round(yy/ch));return !cell||cell.z<=(world[2]+H.uz)*shellScale+.05;});}
  if(mode==='minerva'&&internal>.15){ctx.save();ctx.globalAlpha=internal;drawThinker(ctx,x,y,r*(focus==='core'?1.55:1),ink,accent,paper,t);ctx.restore();}
  // Exact sealed surface is blended only during the first small phase; this also preserves its answer texture.
  if(p<.12){const alpha=1-ease(p/.12);drawSurface(ctx,surface,x,y,r,alpha,w,h);}
@@ -142,9 +146,10 @@ export function OracleMachines({mode,lang,source,initialGravity,documents,onDocu
   const saved=canvasBallState(source),savedQ=normalized(saved.q),ballQ={current:savedQ},assembly=captureSceneAssembly(scene),lease=borrowRouteBuilders('in'),origins=agents.map(a=>lease.position(a));
   const rect0=source.getBoundingClientRect(),r0=Number(source.dataset.ballDiameter)/2||Math.min(rect0.width,rect0.height)*.46;
   const fallback:AsciiSurface={radius:r0,size:Math.max(5,r0*.04),cellWidth:Math.max(5,r0*.04)*.61,cells:[],font};
-  const surface=readSurface(source)??fallback,shell=shellCells(surface,savedQ);
+  const surface=readSurface(source)??fallback;
   camera.current=mode==='ouroboros'?[0,0,0,1]:savedQ;
   let stageX=0,stageY=0,stageR=0;
+  let vertical=prefersVerticalOpening(window.innerWidth,window.innerHeight),presented=seamPresentationPose(savedQ,vertical),shellTarget=presented;
   const raw=document.createElement('canvas');raw.width=source.width;raw.height=source.height;raw.getContext('2d')?.drawImage(unmaskedBall(source),0,0);
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,last=0,progress=0,acc=0,report=0,sample=0,done=false,paintAt=0;
@@ -213,10 +218,14 @@ export function OracleMachines({mode,lang,source,initialGravity,documents,onDocu
     const bw=bounds?.width??w,bh=bounds?.height??space,bx=bounds?bounds.left-rect.left:0,by=bounds?bounds.top-rect.top:top;
     const targetX=bx+bw/2,targetY=by+bh/2,targetR=Math.max(22,Math.min(bw*.48,bh*.48)*zoom.current);
     const k=motion.matches||!stageR?1:1-Math.exp(-dt*12);stageX=mix(stageX,targetX,k);stageY=mix(stageY,targetY,k);stageR=mix(stageR,targetR,k);
+    const nextVertical=prefersVerticalOpening(window.innerWidth,window.innerHeight);if(vertical!==nextVertical){vertical=nextVertical;shellTarget=seamPresentationPose(presented,vertical);}
+    presented=motion.matches?shellTarget:slerp(presented,shellTarget,1-Math.exp(-dt*12));
+    const shellView=slerp(savedQ,presented,ease(clamp(q/.20)));
     const R=stageR,X=mix(sx,stageX,q),Y=mix(sy,stageY,q),radius=mix(r0,R,q);layout.current={x:stageX,y:stageY,scale:1,r:R,top, length:1};
     ctx.save();if(progress===1&&bounds){ctx.beginPath();ctx.rect(bx,by,bw,bh);ctx.clip();}
-    if(progress===0){drawBall(stageX,stageY,R,savedQ);}else {const dots=mode==='minerva'?minervaDots(min.current):ouroDots(ouro.current);drawResearch(ctx,dots,surface,shell,X,Y,radius,savedQ,camera.current,q,ink,accent,paper,w,h,mode,mode==='minerva'?min.current.clock:ouro.current.clock,focusRef.current);}
+    if(progress===0){drawBall(stageX,stageY,R,savedQ);}else {const dots=mode==='minerva'?minervaDots(min.current):ouroDots(ouro.current);drawResearch(ctx,dots,surface,X,Y,radius,savedQ,camera.current,shellView,q,ink,accent,paper,w,h,mode,mode==='minerva'?min.current.clock:ouro.current.clock,focusRef.current);}
     ctx.restore();
+    c.dataset.seamNormal=shellSeamNormal(shellView).map(v=>v.toFixed(6)).join(',');c.dataset.shellPose=shellView.map(v=>v.toFixed(6)).join(',');c.dataset.splitAxis=vertical?'y':'x';
     c.dataset.artRadius=R.toFixed(1);c.dataset.artCenter=[stageX,stageY].map(v=>v.toFixed(1)).join(',');
     const clock=mode==='minerva'?min.current.clock:ouro.current.clock;
     builderTargets=agents.map((_,i)=>{const a=i*TAU/4+clock*.15;return {x:stageX+Math.cos(a)*R*.91,y:stageY+Math.sin(a)*R*.91};});

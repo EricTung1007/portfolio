@@ -367,3 +367,13 @@ The two research machines now have an art-first stage, compact controls, core is
 ## Footer build revision
 
 The existing `__BUILD_COMMIT__` build constant is shown beside the copyright in `FooterDetails`. Valid Git revisions link to GitHub, while `dev` is plain text. The copyright button retains its diagnostics/discovery behavior. Historical builds already supply their own `GITHUB_SHA`. Hidden-polish checks cover the revision and diagnostics; browser/CI verification pending.
+
+## Material-space shell seam
+
+The two physical hemispheres now share one immutable local plane (`x=0` in `ball-geometry.ts`). The topic opening and 42 use the same `makeBowls` transforms and local half tests, including projected depth and answer-window membership. The normal sphere renders its transient latch glint using inverse-rotated material coordinates; the sealed source is captured normally. Before a reading-topic opening, the actual ball smoothly aligns its seam to the available viewport axis, then holds its pose; the sculpture retains scroll ownership. The 42 narrative rotates the actual shell before a narrow-screen vertical opening and reverses that roll before Earth. Added geometry assertions to `test-ball-topic.mjs`; CI and physical-phone visual review pending.
+
+### Remaining seam animations
+
+Disassemble now ray-casts the original material in the live source canvas instead of clipping its 2D screenshot. It briefly presents the physical seam before separating, preserving the original source radius, die, face selection, separation slider and exact sealed return. Minerva and Ouroboros ray-cast both complete hemispheres with the gallery camera, depth-test them against the existing machinery, and retain the existing fade, simulation and document controls. All four shell renderers (topic, 42, disassembly, galleries) use `castShell`/`makeBowls`; 42 keeps its authored interior and Earth shaders. Pong, pendulum, billiards, gravity and instrument have no physical seam and are unchanged. Added geometry regression and adapted existing browser coverage to the gallery controls. CI/real-phone acceptance pending.
+
+Portrait opening: viewport orientation, rather than canvas aspect ratio, determines the presentation axis for reading topics, 42, disassembly and both research galleries. The phone reading canvas uses available vertical space; its sealed sphere remains width-limited. A reading-topic orientation change eases the actual shell pose toward the new presentation; the sculpture keeps its turntable. Gallery shell presentation completes before separation, then the internal artwork retains its independent camera and front view. Added orientation checks to the existing unit and browser tests. Real iPhone visual review pending.

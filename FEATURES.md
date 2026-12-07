@@ -33,7 +33,7 @@ Updated 2026-12-07. This is a maintainer-facing inventory, not the public easter
 | C25 | RSS 2.0 feeds `feed.xml` (English) and `feed.zh.xml`, generated at build from the same Markdown and release rules (`isReleased`) as the Weekly page; `<link rel=alternate>` in index.html; `rss` shell command | vite-feed, post-parse, easter-eggs | test-feed (release rules, escaping, translation fallback); build output parsed as XML |
 | C27 | Seasonal greetings on the visitor's local date: Christmas Eve and Day, New Year (1/1), Lunar New Year (eve and days 1-5, from a 2000-2100 date table), Pi Day (3/14). Each is an authored `eric@local` message in the footer log, the first oracle reading of the visit (outside the 20-face die), a seasonal cursor trail (`* + .`, year digits, `8 * .`, `3 1 4`) and one `CALENDAR` boot line. Preview on any day: `?season=<name>` or the secret shell command `season <name>` / `season off`; a preview is never saved and finds no discovery | seasons, season-state, terminal-notices, terminal-transmission, ball-behavior, eight-ball, cursor-trace, boot-screen, easter-eggs | test-seasons (every day of 2026-2027, all years 2000-2100, table vs published dates, previews, notices, reading, glyphs, shell); browser spot check desktop; phone and real calendar days pending |
 
-## Discovery index (30 registered entries)
+## Discovery index (31 registered entries)
 
 | Egg | Name | Trigger / feature | Source and verification |
 |---|---|---|---|

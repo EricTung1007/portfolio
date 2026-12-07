@@ -7,6 +7,7 @@ import {ORACLE_ANSWERS,answerPair,currentReading,oracleLines,recordReading} from
 import {nextReading} from './season-state.js';
 import {discover} from './visitor-memory.js';
 import {buzz} from './haptics.js';
+import {SCROLL_REVOLUTION} from './ball-scroll.js';
 
 type Lang='en'|'zh';
 type Vec=[number,number,number];
@@ -123,6 +124,13 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
   }
   frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);assembly.restore();root.style.removeProperty('--split-source');if(savedStyle===null)source.removeAttribute('style');else source.setAttribute('style',savedStyle);source.width=originalWidth;source.height=originalHeight;source.getContext('2d')?.drawImage(original,0,0);const holder=source.closest<HTMLElement>('.persistent-ball'),rect=source.getBoundingClientRect(),cuts=holder?.dataset.background==='true'?protectedRects(false,true).map(b=>({x:b.left-rect.left-3,y:b.top-rect.top-2,width:b.width+6,height:b.height+4})):[];prepareBallReturn(source,cuts);delete source.dataset.splitAmount;delete source.dataset.splitSpread;delete source.dataset.splitFacing;delete source.dataset.splitCenter;delete source.dataset.splitAxis;delete root.dataset.splitLive;};
  },[source]);
+ // Scrolling turns the die the way it turns the ball: one revolution per SCROLL_REVOLUTION px about the same tilted axis
+ // (scrollRotate). Scrolling down moves the near surface right and up. The page itself cannot scroll while the scene is open.
+ useEffect(()=>{const scene=canvas.current?.closest<HTMLElement>('.secret-scene');if(!scene)return;
+  const wheel=(e:WheelEvent)=>{if(closed.current||e.ctrlKey)return;e.preventDefault();if(pending.current!==null)land(pending.current);alignFace.current=null;spin.current={x:0,y:0};
+   const px=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1),a=px/SCROLL_REVOLUTION*Math.PI*2;
+   angle.current.y+=Math.sqrt(3)/2*a;angle.current.x+=.5*a;};
+  scene.addEventListener('wheel',wheel,{passive:false});return()=>scene.removeEventListener('wheel',wheel);},[]);
  // Opening the ball turns the die to the answer it last gave.
  useEffect(()=>{if(opened!==null&&opened<20){seen.add(opened);setSeenN(seen.size);alignFace.current=faceTarget(opened);}},[]);
  const select=(n:number)=>{if(closed.current||pending.current!==null)return;const i=(n+20)%20;setFace(i);faceRef.current=i;offTarget.current=0;setStatus(readingRef.current===i?'landed':'inspect');alignFace.current=faceTarget(i);};

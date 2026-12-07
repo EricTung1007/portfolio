@@ -140,6 +140,19 @@ try{
     d=await move(()=>page.keyboard.press('ArrowUp'));assert(d[1]<0,name+': ArrowUp moves it up');
     d=await move(()=>page.keyboard.press('ArrowRight'));assert(d[0]>0,name+': ArrowRight moves it right');
    }
+   // Scrolling turns the die the way scrolling turns the ball. Measure the real ball's surface motion first.
+   await page.keyboard.press('Escape');await page.locator('.split-canvas').waitFor({state:'detached'});
+   const q=()=>page.locator('.persistent-ball .ball-canvas').evaluate(c=>c.dataset.q.split(',').map(Number));
+   const mul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+   const faceMotion=(q0,q1)=>{const d=mul(q1,[-q0[0],-q0[1],-q0[2],q0[3]]),sg=d[3]<0?-1:1,sn=Math.hypot(d[0],d[1],d[2]),an=2*Math.acos(Math.min(1,Math.abs(d[3])));return [sg*d[1]/sn*an,-sg*d[0]/sn*an];};
+   await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(500);const q0=await q();await page.evaluate(()=>scrollTo(0,160));await page.waitForTimeout(500);
+   const ballMove=faceMotion(q0,await q());
+   assert(Math.hypot(...ballMove)>.1,name+': the ball turns with the page');
+   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'disassemble'})));await page.locator('.split-canvas').waitFor();
+   await page.waitForFunction(()=>+document.querySelector('.split-canvas').dataset.splitAmount>.9,null,{timeout:8000});
+   await page.mouse.move(cx,cy);
+   const dieMove=await move(async()=>{for(let i=0;i<4;i++){await page.mouse.wheel(0,40);await page.waitForTimeout(16);}});
+   assert(Math.sign(dieMove[0])===Math.sign(ballMove[0])&&Math.sign(dieMove[1])===Math.sign(ballMove[1])&&Math.abs(dieMove[0])+Math.abs(dieMove[1])>1,name+': scrolling turns the die the way it turns the ball (ball '+ballMove.map(v=>v.toFixed(2))+', die '+dieMove.map(v=>v.toFixed(1))+')');
    await page.close();
   }
   // ---- reduced motion: the roll lands at once.

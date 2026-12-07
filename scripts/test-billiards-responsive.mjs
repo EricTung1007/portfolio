@@ -9,7 +9,16 @@ async function open(page){
  await page.goto(base);await page.locator('.portrait').waitFor();await page.locator('.footer-prompt').click();
  const cmd=page.locator('.hidden-shell input');await cmd.fill('billiards');await cmd.press('Enter');
  const canvas=page.locator('.pool-table');await canvas.waitFor();await page.waitForFunction(()=>document.querySelector('.pool-table')?.dataset.ready==='true');
+ await assertSceneBackdrop(page);
  return canvas;
+}
+async function assertSceneBackdrop(page){
+ const backdrop=await page.locator('.billiards-scene').evaluate(el=>{
+  const r=el.getBoundingClientRect(),style=getComputedStyle(el),paper=getComputedStyle(el.querySelector('.scene-bar')).backgroundColor;
+  return {background:style.backgroundColor,paper,opaque:style.backgroundColor!=='rgba(0, 0, 0, 0)',covers:r.left<=1&&r.top<=1&&r.right>=innerWidth-1&&r.bottom>=innerHeight-1};
+ });
+ assert.ok(backdrop.opaque&&backdrop.covers,'settled billiards must cover the entire viewport: '+JSON.stringify(backdrop));
+ assert.equal(backdrop.background,backdrop.paper,'scene backdrop matches the active theme');
 }
 async function geometry(canvas){
  return canvas.evaluate(el=>{const r=el.getBoundingClientRect(),d=el.dataset;return {left:r.left,top:r.top,width:r.width,height:r.height,scale:Number(d.tableScale),x:Number(d.tableX),y:Number(d.tableY),vertical:d.orientation==='portrait',diameter:Number(d.ballDiameter),angle:Number(d.aimAngle),shots:Number(d.shots),cue:d.cue.split(',').map(Number)};});
@@ -59,6 +68,13 @@ try{
  }
  const desktop=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});
  const canvas=await open(desktop);const g=await geometry(canvas);assert.equal(g.vertical,false);assert.equal(await desktop.locator('.pool-fine-aim').isVisible(),false);
+ // Check both palettes without changing the saved theme preference.
+ const originalTheme=await desktop.evaluate(()=>document.documentElement.getAttribute('data-theme'));
+ for(const theme of ['light','dark']){
+  await desktop.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+  await assertSceneBackdrop(desktop);
+ }
+ await desktop.evaluate(theme=>{if(theme===null)delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=theme;},originalTheme);
  const target=screen(g,680,250);await desktop.mouse.move(target.x,target.y);await desktop.mouse.down();await desktop.mouse.move(target.x-80,target.y,{steps:5});await desktop.mouse.up();
  await desktop.waitForFunction(()=>Number(document.querySelector('.pool-table')?.dataset.shots)===1);await desktop.keyboard.press('Escape');await canvas.waitFor({state:'detached'});
  // Test the actual painted glyph and play a legal final-ball shot.

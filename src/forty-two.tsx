@@ -177,6 +177,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const bar=scene.querySelector<HTMLElement>('.scene-bar'),narrative=scene.querySelector<HTMLElement>('.forty-two-narrative');
   const v:number[]=[0,0,0],mo:Vec=[0,0,0],md:Vec=[0,0,0];
+  const agentAt=agents.map(()=>({x:0,y:0}));
   let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false,lastTarget:Target|'' ='',prevOpen=0,latchAt=-1e9,work=0;
   function draw(now:number){
    if(!c||!ctx||!source)return;raf=requestAnimationFrame(draw);
@@ -312,13 +313,16 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
     }
    }
    // The four builders hold the ball while it opens and closes, and the Earth while it turns.
+   // With nothing to hold (Deep Thought thinking, the finished Earth) they walk back to their rest spots.
    const workTarget=visual>=OPEN_AT&&visual<11.5||visual>=CLOSE_AT&&visual<STORY_END?1:0;
    work=motion.matches?workTarget:work+(workTarget-work)*(1-Math.exp(-dt*2.6));
    agents.forEach((agent,i)=>{
     const angle=(i/4)*Math.PI*2+.7,f=mix(1.13,.85,work*(1-open)),ex=R*f+(vertical?0:spread),ey=R*f+(vertical?spread:0);
-    const to={x:rect.left+clamp(x+Math.cos(angle)*ex,18,w-18),y:rect.top+clamp(y+Math.sin(angle)*ey,18,h-18)};
-    const home=origins[i],p=ease(s/2);
-    lease.move(agent,{x:mix(home.x,to.x,p),y:mix(home.y,to.y,p)},work>.1?'carry':'travel',work>.05||s>1);
+    const hold={x:rect.left+clamp(x+Math.cos(angle)*ex,18,w-18),y:rect.top+clamp(y+Math.sin(angle)*ey,18,h-18)};
+    const dock=lease.dock(agent),home=origins[i],leave=ease(s/1.5);
+    const rest={x:mix(home.x,dock.x,leave),y:mix(home.y,dock.y,leave)},at={x:mix(rest.x,hold.x,work),y:mix(rest.y,hold.y,work)};
+    const moving=Math.hypot(at.x-agentAt[i].x,at.y-agentAt[i].y)>.4;agentAt[i]=at;
+    lease.move(agent,at,work>.1?'carry':'travel',work>.02||moving);
    });
    c.dataset.storyTime=s.toFixed(2);c.dataset.storyChapter=String(stage);c.dataset.open=open.toFixed(3);c.dataset.earth=conv.toFixed(3);c.dataset.spinTarget=tgt;
    c.dataset.shellPose=shellQ.map(n=>n.toFixed(3)).join(',');c.dataset.machinePose=mb.q.map(n=>n.toFixed(3)).join(',');
@@ -342,7 +346,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    onPointerMove={e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;turn(e.clientX-d.x,e.clientY-d.y,(e.timeStamp-d.at)/1000);drag.current={id:d.id,x:e.clientX,y:e.clientY,at:e.timeStamp};}}
    onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
    onKeyDown={e=>{if(closing.current||!e.key.startsWith('Arrow'))return;e.preventDefault();const k=.12*(turnTarget()==='machine'?MACHINE_SCALE:1)*geo.current.R;turn(e.key==='ArrowLeft'?-k:e.key==='ArrowRight'?k:0,e.key==='ArrowUp'?-k:e.key==='ArrowDown'?k:0,.35);}}/>
-  <div className="scene-bar"><span>42 / {t('The Ultimate Question','終極問題')}</span><button ref={exit} onClick={close} disabled={exiting}>[esc]</button></div>
+  <div className="scene-bar"><span>42<span className="scene-title-long"> / {t('The Ultimate Question','終極問題')}</span></span><button ref={exit} onClick={close} disabled={exiting}>[esc]</button></div>
   <div className="forty-two-narrative" aria-live="polite">
    <div className="forty-two-chapter">{String(chapter).padStart(2,'0')} / 07{chapter===3&&<span aria-hidden="true"> · {year.toLocaleString('en-US')} {t('years','年')}</span>}{!exiting&&<span aria-hidden="true"> · {t('drag to turn ','拖曳轉動')}{name}</span>}</div>
    <p><span className="prompt">eric@local &gt; </span>{exiting?t('Restoring the oracle…','正在復原八號球…'):narration}</p>

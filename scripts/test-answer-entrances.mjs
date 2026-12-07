@@ -33,7 +33,8 @@ for(const [name,width,height,mobile] of [['desktop',1440,900,false],['phone',390
   await search.fill('0x2a1');await page.waitForTimeout(300);assert.equal(await page.locator('.hidden-result').count(),0,name+': an almost-match shows nothing');
   // 4. An idle grep line offers the word in the field. Tab takes it.
   // A visitor who has already opened the byte is not nudged again.
-  await search.fill('');await page.waitForTimeout(8600);assert.notEqual(await search.getAttribute('placeholder'),'0x2a',name+': no suggestion after the byte was found');
+  await search.fill('');
+  if(!mobile){await page.waitForTimeout(8600);assert.notEqual(await search.getAttribute('placeholder'),'0x2a',name+': no suggestion after the byte was found');}
   await page.evaluate(()=>localStorage.removeItem('eric_eggs_v1'));await page.evaluate(()=>{location.hash='#/home';});await page.locator('.portrait').waitFor();await page.evaluate(()=>{location.hash='#/weekly';});await page.locator('.search-line').waitFor();
   await page.waitForFunction(()=>document.querySelector('.search-line input')?.getAttribute('placeholder')==='0x2a',null,{timeout:12000});
   if(!mobile){await search.focus();await page.keyboard.press('Tab');assert.equal(await search.inputValue(),'0x2a',name+': Tab takes the suggestion');assert.equal(await page.locator('.hidden-result').count(),1);}

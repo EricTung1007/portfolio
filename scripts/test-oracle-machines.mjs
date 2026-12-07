@@ -29,6 +29,10 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   }
   // Keys steer the scene from the first frame, with focus on [esc]. Space pauses and the readout stops.
   await open('minerva');
+  const thinker=page.locator('.oracle-machine-canvas');await page.waitForFunction(()=>+document.querySelector('.oracle-machine-canvas').dataset.sculptureCells>150);
+  assert.equal(await thinker.getAttribute('data-sculpture-renderer'),'shared-3d-sdf');
+  const initialThinkerPose=await thinker.getAttribute('data-sculpture-pose');await thinker.focus();await page.keyboard.press('ArrowRight');await page.waitForFunction(q=>document.querySelector('.oracle-machine-canvas').dataset.sculpturePose!==q,initialThinkerPose);
+  assert(+await thinker.getAttribute('data-sculpture-cells')>100,'the same 3D sculpture remains visible when rotated');
   // Space on a focused button is that button's own click, handled once (not also as the scene's pause key).
   await page.locator('.research-toolbar button').nth(1).focus();await page.keyboard.press(' ');await page.waitForTimeout(250);
   assert.match(await page.locator('.research-toolbar button').nth(1).innerText(),/resume|play|繼續|播放/,name+': Space on [pause] pauses once');
@@ -48,6 +52,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   const [x,y,z,w]=q,expected=[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)];
   assert(expected.every((v,i)=>Math.abs(v-n[i])<1e-4),'material seam uses the actual rendered quaternion');
   assert.equal(split.axis,phone?'y':'x');assert(Math.abs(n[split.axis==='y'?1:0])>.99,'presentation aligns the seam to available space');
+  assert((await page.locator('.persistent-ball canvas').getAttribute('data-bowl-facing')).split(',').map(Number).every(v=>v>.99),'both disassembly bowls face the viewer');
   await page.keyboard.press('Escape');await gone();
   assert.equal(await page.locator('.persistent-ball canvas').getAttribute('data-split-pose'),null,'split ownership released');
   // Pong: the paddle follows a drag; keys move it; the ball is returned or scored.

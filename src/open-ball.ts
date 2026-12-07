@@ -1,9 +1,9 @@
 // The ball opened. Two real bowls, ray-cast cell by cell on the ball's own glyph lattice, exactly as the 42 scene draws them
-// (forty-two.tsx): they slide apart and swing open about 29 degrees, the outside is the ball's own material, the inside shows
+// (forty-two.tsx): they slide apart and swing until the concave openings face the visitor, the outside is the ball's own material, the inside shows
 // the ribs of a mold, and the sculpture that was inside all along is uncovered, never assembled.
 // This module only fills a cell list. eight-ball.tsx keeps ownership of the canvas, the pose and the paint, so the ball
 // stays one object: same canvas, same shell pose, same lattice, same text cuts.
-import {normalized,mul,rotation,inverseMatrix,applyMatrix,forwardRotate,shellSeamNormal,SHELL_SEAM_WIDTH,type Q} from './ball-geometry.js';
+import {normalized,mul,rotation,inverseMatrix,applyMatrix,forwardRotate,inverseRotate,shellSeamNormal,SHELL_SEAM_WIDTH,type Q} from './ball-geometry.js';
 import {sampleBallMaterial,windowGlyph} from './ball-material.js';
 import {march,marched,type Sculpture,type Shade} from './topic-objects.js';
 
@@ -12,6 +12,9 @@ const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 /** The same smootherstep the 42 timeline uses. */
 export const ease=(n:number)=>{const t=clamp(n);return t*t*t*(t*(t*6-15)+10);};
 const inner=' .,:;';
+/** Full presentation: the two apertures face the orthographic camera (+z). */
+export const BOWL_OPEN_ANGLE=Math.PI/2;
+export const bowlSwing=(open:number)=>BOWL_OPEN_ANGLE*ease((open-.15)/.85);
 
 export type Layout={
  /** Radius of the shell while open (the ball gives up a little size when the screen has no room to split it). */
@@ -42,7 +45,7 @@ export function bowlLayout(w:number,h:number,R:number,open:number,shell?:Q):Layo
  const k=mix(1,fullFit,open),radius=R*k;
  const roomX=nx>1e-6?(w/2-radius-8)/nx:Infinity,roomY=ny>1e-6?(h/2-radius-4)/ny:Infinity;
  const spread=Math.max(0,Math.min(radius*gapAt(fullFit),roomX,roomY))*open;
- const swing=.5*ease((open-.15)/.85);
+ const swing=bowlSwing(open);
  return {radius,vertical,spread,swing,reachX:spread*nx,reachY:spread*ny};
 }
 
@@ -55,13 +58,21 @@ export type Bowls={
 export function makeBowls(layout:Layout,shell:Q):Bowls[]{
  const du=layout.spread/layout.radius;
  return [-1,1].map(sd=>{
-  // Swing about a local hinge and separate along the rotated local normal.
-  // Quaternion multiplication order is material -> hinge -> shell pose.
-  const hq=rotation(0,1,0,sd*layout.swing),wq=normalized(mul(shell,hq));
+  // The aperture normal points out of the concave half, opposite its material
+  // hemisphere. Rotate that normal toward +z (the viewer), independent of
+  // the captured ball's roll, which half is upper, or which face is visible.
+  // Derive the hinge in camera space, then convert to the material frame.
+  const n=shellSeamNormal(shell),ax=-sd*n[1],ay=sd*n[0],len=Math.hypot(ax,ay);
+  const angle=Math.atan2(len,-sd*n[2])*clamp(layout.swing/BOWL_OPEN_ANGLE);
+  const axis=len>1e-9?inverseRotate(shell,ax/len,ay/len,0):[0,1,0,0];
+  const hq=rotation(axis[0],axis[1],axis[2],angle),wq=normalized(mul(shell,hq));
   const [ux,uy,uz]=forwardRotate(shell,sd*du,0,0);
   return {hq,wq,sd,ux,uy,uz,invBody:inverseMatrix(wq)};
  });
 }
+/** World-space direction of the physical mouth, not a screen-space overlay. */
+export function bowlMouthNormal(bowl:Bowls){return forwardRotate(bowl.wq,-bowl.sd,0,0).slice(0,3);}
+export function bowlFacing(bowls:readonly Bowls[]){return bowls.map(b=>bowlMouthNormal(b)[2].toFixed(6)).join(',');}
 /** The keep test for the answer window's letters: each bowl carries only its own half of the text. */
 export function keepForBowl(_layout:Layout,bowl:Bowls,_shell:Q){
  // Answer-window coordinates are already local: its x coordinate is -u.

@@ -47,7 +47,8 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
     const ball=document.querySelector<HTMLCanvasElement>('.persistent-ball .ball-canvas');
     if(!ball){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else{pending.current=null;clearHandoff();}return;}
     const r=ball.getBoundingClientRect(),cy=r.top+(Number(ball.dataset.ballCenterY)||r.height*.49),radius=Number(ball.dataset.ballDiameter)/2||r.height*.4,key=[r.left,r.top,r.width,r.height,window.visualViewport?.height].map(n=>Math.round(Number(n)||0)).join(',');if(key===lastRect)stable++;else stable=0;lastRect=key;
-    const viewportReady=cy-radius>=0&&cy+radius<=innerHeight&&ball.width>0&&Number(ball.dataset.ballDiameter)>0;
+    // An open ball closes first (the topic bowls), so the scene always captures the whole ball.
+    const viewportReady=cy-radius>=0&&cy+radius<=innerHeight&&ball.width>0&&Number(ball.dataset.ballDiameter)>0&&!Number(ball.dataset.topicOpen);
     const repairedFrame=!handoff||Number(ball.dataset.paintCount)>beforeRepairPaint;
     if(mode==='forty-two'?!storyModule:!sceneModules){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else{pending.current=null;clearHandoff();}return;}
     if((viewportReady&&repairedFrame&&stable>=(mode==='billiards'?1:3))||(ball.width>0&&Number(ball.dataset.ballDiameter)>0&&(now-start>1100||matchMedia('(prefers-reduced-motion: reduce)').matches))){

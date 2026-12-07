@@ -34,7 +34,7 @@ Updated 2026-12-07. This is a maintainer-facing inventory, not the public easter
 | C26 | Tab identity and safe-dial haptics. The favicon is the live ball (same material and pose as the page, theme palette, load ring while the local model loads, answer window while the tab is hidden). The tab title is written like a terminal line (backspace to the shared prefix, type the rest, underline caret) when visible; hidden tabs and reduced motion set it at once. Scroll, drag, coast and arrow keys turn one dial: click every 60 px of scroll, mark every 300, zero every 1800, a stop at the page ends. `navigator.vibrate` plays it on Android; every device sees the rail needle click. `haptics [on\|off]`, `man haptics` | dynamic-favicon, tab-title, haptics, eight-ball, persistent-ball, hidden-layer | test-haptics (unit), test-tab-identity (Chromium). Not verified on a physical phone. iOS Safari and desktop browsers have no web haptics |
 | C27 | Seasonal greetings on the visitor's local date: Christmas Eve and Day, New Year (1/1), Lunar New Year (eve and days 1-5, from a 2000-2100 date table), Pi Day (3/14). Each is an authored `eric@local` message in the footer log, the first oracle reading of the visit (outside the 20-face die), a seasonal cursor trail (`* + .`, year digits, `8 * .`, `3 1 4`) and one `CALENDAR` boot line. Preview on any day: `?season=<name>` or the secret shell command `season <name>` / `season off`; a preview is never saved and finds no discovery | seasons, season-state, terminal-notices, terminal-transmission, ball-behavior, eight-ball, cursor-trace, boot-screen, easter-eggs | test-seasons (every day of 2026-2027, all years 2000-2100, table vs published dates, previews, notices, reading, glyphs, shell); browser spot check desktop; phone and real calendar days pending |
 
-## Discovery index (30 registered entries)
+## Discovery index (31 registered entries)
 
 | Egg | Name | Trigger / feature | Source and verification |
 |---|---|---|---|
@@ -66,6 +66,7 @@ Updated 2026-12-07. This is a maintainer-facing inventory, not the public easter
 | 27 | shell | footer or : | C08-C09 |
 | 28 | resume | return to partly read article | hidden-layer; browser/manual |
 | 29 | not-found | nonexistent route, terminal-like error and suggestion | hidden-layer, hidden-helpers; smoke/unit |
+| 31 | forty-two | `42`, `42 --replay`; narrated ASCII Deep Thought and interactive geographic Earth, discovery on completion | forty-two, secret-scenes; command assertions added, browser review pending |
 | 30 | print | browser print -> A4 SBAR handover sheet | hidden-layer/print CSS; automated Chromium PDF check; printer/device pending |
 | 32 | season | Visit on Dec 24-25, Jan 1, Lunar New Year (eve to day 5) or Mar 14; the greeting arrives in the log and as the first oracle reading. `season <name>` previews without a discovery | C27; seasons, season-state; unit |
 

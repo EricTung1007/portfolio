@@ -4,6 +4,12 @@ const base='http://127.0.0.1:4173/portfolio/';
 for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
  const browser=await engine.launch({headless:true});
  try{
+  // English names are wider than Chinese ones. On a desktop header they must still fit, so the dock shows names, not bare arrows.
+  const wide=await browser.newPage({viewport:{width:1440,height:800}});await wide.goto(base);
+  await wide.waitForFunction(()=>document.querySelectorAll('.build-agent-cursor').length===4);
+  await wide.waitForFunction(()=>document.documentElement.lang==='en'&&[...document.querySelectorAll('.build-agent-cursor')].every(c=>c.dataset.compact==='false'),null,{timeout:8000});
+  assert.deepEqual(await wide.evaluate(()=>[...document.querySelectorAll('.build-agent-cursor b')].map(b=>b.textContent)),['eric','engineering','nursing','academia'],name+': English dock shows every name at 1440 px');
+  await wide.close();
   const page=await browser.newPage({viewport:{width:1080,height:650},reducedMotion:'no-preference'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);
   await page.waitForFunction(()=>document.querySelectorAll('.build-agent-cursor').length===4);

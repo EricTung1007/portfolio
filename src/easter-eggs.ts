@@ -10,7 +10,7 @@ import {answerPair,currentReading,recordReading} from './ball-behavior.js';
 import {GREETING_IDS,parsePreview} from './seasons.js';
 import {activeGreeting,nextReading,setPreview} from './season-state.js';
 type Lang='en'|'zh';
-export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument'|'reboot';cwd?:string;href?:string;label?:string};
+export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument' |'reboot'|'forty-two';cwd?:string;href?:string;label?:string};
 export function publicChecksum(){
  // FNV-1a of the actual public record JSON, a checksum rather than a security claim.
  let h=2166136261;for(const byte of new TextEncoder().encode(JSON.stringify(knowledge))){h=Math.imul(h^byte,16777619);}
@@ -25,6 +25,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  const t=(en:string,cn:string)=>zh?cn:en;
  // The AI's factual questions are not a shell. Only exact, distinctive commands
  // or an explicit shell prompt are intercepted there.
+ if(q==='42'||q==='42 --replay')return {text:'',action:'forty-two'};
  const virtual=virtualCommand(input,lang,cwd);if(virtual)return virtual;
  // On the AI page "man ..." is a command only when the page exists. Otherwise it stays a question.
  const man=q.match(/^man(?: (.+))?$/);
@@ -56,7 +57,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  case 'ls':return {text:'projects/  experience/  research/  weekly/  CV.pdf'};
  case 'ls -a':return {text:'.  ..   .answer  .plan   .sig  .gravity  .dream  .morse  .history\nprojects/  experience/  research/  weekly/  CV.pdf'};
  case 'tree':return {text:'~\n├── work\n│   ├── projects ('+knowledge.projects.length+')\n│   ├── experience ('+knowledge.experience.length+')\n│   └── research\n├── chat\n└── weekly'};
- case 'cat .answer':case '42':case '0x2a':return {text:t('42 = 0x2A = 101010₂\ntry grep 0x2a in weekly.','42 = 0x2A = 101010₂\n試著在週刊搜尋 0x2a。'),href:'#/writing/.answer',label:'0x2A'};
+ case 'cat .answer':case '0x2a':return {text:t('42 = 0x2A = 101010₂\ntry grep 0x2a in weekly.','42 = 0x2A = 101010₂\n試著在週刊搜尋 0x2a。'),href:'#/writing/.answer',label:'0x2A'};
  case 'cat .plan':return {text:t('Local first. Evidence before inference.\nMake the interface respond to the hand, not a timer.\nLeave room for discovery.','本地優先。先有證據，再作推論。\n讓介面回應操作，而非計時器。\n保留探索的空間。')};
  case 'cat .sig':return {text:'FNV-1a / public profile\n'+publicChecksum()+'\n'+knowledge.projects.length+' projects · '+knowledge.experience.length+' experience records'};
  case 'cat .gravity':return {text:'g = 9.81 m/s²\ngravity enabled\ngravity moon\ngravity zero (space)\ngravity australia (aus / reverse)\ngravity reset'};
@@ -85,7 +86,7 @@ export function applyShellEffect(action:ShellResult['action']){
  if(action==='reboot'){setTimeout(()=>window.dispatchEvent(new Event('portfolio-reboot')),450);return false;}
  if(action==='gravity-reset'){window.dispatchEvent(new Event('portfolio-gravity-restore'));return true;}
  if(action==='sbar'||action==='instrument'){window.dispatchEvent(new CustomEvent('portfolio-'+action));return true;}
- if(action==='billiards'||action==='disassemble'||action==='blame'){window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:action}));return true;}
+ if(action==='billiards'||action==='disassemble'||action==='blame'||action==='forty-two'){window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:action}));return true;}
  if(action==='morse'){window.dispatchEvent(new Event('portfolio-morse'));return false;}
  if(action==='gravity'||action==='moon'||action==='zero'||action==='reverse'){discover('gravity');window.dispatchEvent(new CustomEvent('portfolio-gravity',{detail:action==='gravity'?'earth':action}));return true;}return false;
 }

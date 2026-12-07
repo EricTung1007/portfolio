@@ -10,6 +10,12 @@ export function ballSnapshot(q:number[],spin:number[]=[0,0,0],answer:number|null
 export const readBallState=()=>shared&&ballSnapshot(shared.q,shared.spin,shared.answer);
 export function writeBallState(value:BallSnapshot){shared=ballSnapshot(value.q,value.spin,value.answer);}
 export function clearBallState(){shared=null;}
+/** The pose of the last frame a ball really painted, with the page-change turn and the boot pose included.
+ * The stored pose above leaves those out on purpose (they are never the visitor's). Anything that mirrors the ball
+ * on screen, such as the favicon, reads this one, so there is a single source of what the ball looks like now. */
+let drawn:number[]|null=null;
+export const writeDrawnPose=(q:readonly number[])=>{drawn=q.slice();};
+export const readDrawnPose=()=>drawn;
 export function canvasBallState(canvas:HTMLCanvasElement|null):BallSnapshot{
  if(!canvas?.dataset.q)return readBallState()??ballSnapshot([0,0,0,1]);
  const q=canvas.dataset.q.split(',').map(Number),v=canvas.dataset.spinVector?.split(',').map(Number),answer=canvas.dataset.answer;

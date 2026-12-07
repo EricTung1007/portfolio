@@ -67,6 +67,18 @@ try{
   assert.notEqual(await page.evaluate(()=>document.documentElement.dataset.faviconKey.split('|').slice(1,4).join('|')),palette,'theme change recolours the icon');
   assert.deepEqual(errors,[]);await ctx.close();
  }
+ // ---- The icon mirrors what the ball paints, not only its stored pose: a page change turns the ball once round on screen.
+ {
+  const {ctx,page,errors}=await open('',true);await settled(page);await page.waitForTimeout(500);
+  const sample=()=>page.evaluate(()=>{const c=document.querySelector('.persistent-ball canvas');return {k:(document.documentElement.dataset.faviconKey||'').split('|')[0].split(',').map(Number),q:c.dataset.q.split(',').map(Number),spin:Number(c.dataset.routeSpin||0)};});
+  await page.locator('.header-inner nav a[href="#/chat"]').click();
+  const seen=[];for(let i=0;i<40;i++){seen.push(await sample());await page.waitForTimeout(30);}
+  const turning=seen.filter(o=>o.spin>.15&&o.spin<.85);
+  assert(turning.length>=3,'the page-change turn was sampled: '+turning.length);
+  assert(new Set(turning.map(o=>o.k.join(','))).size>=3,'the icon turns with the ball during the page change');
+  assert(turning.some(o=>dot(o.k,o.q)<.9),'the icon shows the painted pose, which differs from the stored pose while the ball turns');
+  assert.deepEqual(errors,[]);await ctx.close();
+ }
  // ---- Dial. Before any tap Chrome blocks vibration: nothing is played. After a tap the dial clicks.
  {
   const {ctx,page,errors}=await open();await settled(page);await page.waitForTimeout(300);

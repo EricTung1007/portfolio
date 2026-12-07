@@ -27,6 +27,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
  const instrument=stream!==undefined;
  const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled,loadProgress,decorative,aiContext});
  live.current={state,stream,onRolled,loadProgress,decorative,aiContext};
+ const guide=useRef<{armed:boolean;free:Q;out:Q|null}>({armed:true,free:identity,out:null});
  const suppressAim=useRef(false),manualUntil=useRef(0),tap=useRef<{at:number;x:number;y:number}|null>(null);
  const displayCenter=useRef<{x:number;y:number}|null>(null);
  const contact=useRef({x:0,y:0,target:0,light:0,px:0,py:0,pressure:.5});
@@ -99,7 +100,21 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const model=live.current,position=pose.current,pausedNow=stop.current||reduced.matches,glow=contact.current;
    if(persistent){const goal=reduced.matches?Math.round(spinTurns):spinGoal;spinTurns=Math.abs(goal-spinTurns)<1e-4||reduced.matches?goal:spinTurns+(goal-spinTurns)*(1-Math.exp(-dt/.045));setRouteSpinAngle(spinTurns);c!.dataset.routeSpin=spinTurns.toFixed(4);}
    const turned=spinTurns!==Math.round(spinTurns);
-   if(scrollDelta){const step=pausedNow||position.active?scrollDelta:Math.abs(scrollDelta)<.2?scrollDelta:scrollDelta*(1-Math.exp(-dt*22));scrollApplied+=step;if(!pausedNow&&!position.active){position.q=scrollRotate(position.q,step);clickDial(step/SCROLL_REVOLUTION*Math.PI*2);suppressAim.current=true;interruptAim();}}
+   // Upright guide: while armed, `free` is the pose scrolling alone would give and the stored pose is that pose pulled toward the
+   // upright eight. Anything else that writes the pose (drag, roll, alignment, a scene) takes the ball over: the guide lets go of it.
+   const gd=guide.current;
+   if(gd.out&&position.q!==gd.out){gd.armed=false;gd.out=null;}
+   if(scrollDelta){const step=pausedNow||position.active?scrollDelta:Math.abs(scrollDelta)<.2?scrollDelta:scrollDelta*(1-Math.exp(-dt*22));scrollApplied+=step;if(!pausedNow&&!position.active){if(gd.out)gd.free=scrollRotate(gd.free,step);else position.q=scrollRotate(position.q,step);
+    // The wheel clicks only as far as the ball is seen to turn: while the upright guide holds the eight, the dial rests too.
+    clickDial(step/SCROLL_REVOLUTION*Math.PI*2*(gd.out?1-Math.max(0,Math.min(1,scrollMotion?.guide??0)):1));suppressAim.current=true;interruptAim();}}
+   {const weight=persistent&&!pausedNow&&!position.active?scrollMotion?.guide:undefined;
+    if(weight===undefined){gd.out=null;}
+    else if(weight<=0){if(gd.out)position.q=gd.free;gd.out=null;gd.armed=true;}
+    else if(gd.out||(gd.armed||Math.abs(position.q[3])>.99999&&weight>=1)){
+     if(!gd.out){gd.free=position.q;gd.armed=true;}
+     gd.out=slerp(gd.free,identity,weight);position.q=gd.out;
+    }
+    c!.dataset.guide=gd.out?'on':gd.armed?'armed':'released';}
    const box={x:rect.left+w/2,y:rect.top+h*(persistent?.5:.49),w,h,vw:innerWidth,vh:innerHeight};
    if(lastBox&&!persistent&&!live.current.stream&&!orbital&&!pausedNow&&!position.active&&!document.documentElement.dataset.secretScene&&(box.vw!==lastBox.vw||(!matchMedia('(pointer: coarse)').matches&&box.vh!==lastBox.vh))){
     const dx=lastBox.x-box.x,dy=lastBox.y-box.y;rx+=dx;ry+=dy;rvx+=dx*.8;rvy+=dy*.8;

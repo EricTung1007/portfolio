@@ -77,15 +77,20 @@ export function startFavicon(){
  const link=document.querySelector<HTMLLinkElement>('link[rel~=icon]');if(!link)return;
  const canvas=document.createElement('canvas');canvas.width=canvas.height=SIZE;
  const ctx=canvas.getContext('2d');if(!ctx)return;
- let key='';
+ let key='',seen='',seenAt=0,lastRest='';
+ const coarse=matchMedia('(pointer: coarse)');
  const draw=()=>{
   const palette=readPalette();if(!palette)return;
   const hidden=document.hidden,state=readBallState(),q=faceFor(hidden,state?state.q as Q:null);
   const dark=document.documentElement.dataset.theme==='dark'?1:0;
   const progress=live.progress===null?null:Math.round(live.progress*64)/64;
-  const next=[q.map(v=>v.toFixed(3)).join(','),palette.paper,palette.ink,palette.accent,dark,progress].join('|');
-  if(next===key)return;
-  key=next;
+  const pose=q.map(v=>v.toFixed(3)).join(','),rest=[palette.paper,palette.ink,palette.accent,dark,progress,hidden].join('|'),next=pose+'|'+rest;
+  if(next===key){seen=pose;return;}
+  // A touch-only device shows no tab strip, so the icon need not follow a scroll frame by frame.
+  // When only the pose moved, it redraws once the pose has held still for 300 ms. A change of palette, progress or
+  // visibility draws at once. This also keeps the main thread free while the page scrolls.
+  if(coarse.matches&&rest===lastRest){const now=performance.now();if(pose!==seen){seen=pose;seenAt=now;return;}if(now-seenAt<300)return;}
+  seen=pose;lastRest=rest;key=next;
   const image=ctx.createImageData(SIZE,SIZE);image.data.set(renderBall(q,palette,{lightShift:dark,progress}));
   ctx.putImageData(image,0,0);
   link.type='image/png';link.href=canvas.toDataURL('image/png');

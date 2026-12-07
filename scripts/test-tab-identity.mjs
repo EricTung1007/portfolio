@@ -75,14 +75,17 @@ try{
   assert.equal((await page.evaluate(()=>window.__v)).length,0,'no vibration before the first tap');
   await page.evaluate(()=>{window.__ua.hasBeenActive=true;});await page.evaluate(()=>{window.__v.length=0;scrollTo(0,0);});await page.waitForTimeout(500);
   await page.evaluate(()=>{window.__v.length=0;});
-  await step(1980,60);// 33 slots: one zero at 30
+  const slotNow=()=>page.evaluate(()=>+document.querySelector('.persistent-ball canvas').dataset.dialSlot||0);
+  const slot0=await slotNow();
+  await step(2700,60);// 45 slots of free travel; the upright guide holds the eight for part of it, so the dial rests there
   const v=await page.evaluate(()=>window.__v);
   const flat=v.map(p=>JSON.stringify(p));
   const clicks=flat.filter(p=>p==='7').length,marks=flat.filter(p=>p==='12').length,zeros=flat.filter(p=>p==='[22,36,10]').length;
-  assert(clicks>=15,'light clicks while scrolling: '+clicks);assert(marks>=4,'a mark every 300 px: '+marks);assert.equal(zeros,1,'one zero in 1800 px: '+flat.join(' '));
+  const slot1=await slotNow(),zerosDue=Math.floor(slot1/30)-Math.floor(slot0/30);
+  assert(clicks>=15,'light clicks while scrolling: '+clicks);assert(marks>=3,'a mark every 300 px: '+marks);assert.equal(zeros,zerosDue,'one zero per 30 slots crossed ('+slot0+' to '+slot1+'): '+flat.join(' '));assert(zerosDue>=1,'the run crosses a zero');
   assert(flat.every(p=>['7','12','[22,36,10]'].includes(p)),'only dial patterns: '+[...new Set(flat)]);
-  const dial=await page.evaluate(()=>{const c=document.querySelector('.persistent-ball canvas');return {slot:+c.dataset.dialSlot,clicks:+c.dataset.dialClicks};});
-  assert.equal(dial.slot,33,'1980 px = 33 slots of 60 px');assert(dial.clicks>=clicks);
+  const dial=await page.evaluate(()=>{const c=document.querySelector('.persistent-ball canvas');return {clicks:+c.dataset.dialClicks};});
+  assert(slot1-slot0<=45&&slot1-slot0>=25,'at most 45 slots of 60 px, fewer while the guide holds the eight: '+(slot1-slot0));assert(dial.clicks>=clicks);
   // End stop: scrolling to the bottom after a long run plays the stop once.
   await page.evaluate(()=>{window.__v.length=0;});
   await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));await page.waitForTimeout(800);

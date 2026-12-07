@@ -47,7 +47,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   // 5. Escape from the Earth: the ball un-turns, is already sealed, and flies home. Nothing is left behind.
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!document.querySelector('.secret-scene'),null,{timeout:8000});
-  assert(await page.evaluate(()=>!document.documentElement.dataset.secretScene&&!document.getElementById('root').hasAttribute('inert')&&!document.querySelector('.forty-two-canvas')));
+  assert(await page.evaluate(()=>!document.documentElement.dataset.secretScene&&!document.querySelector('main')?.closest('[inert]')&&!document.querySelector('.forty-two-canvas')));
   // 6. Escape from the open ball: the bowls close on the way out.
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'forty-two'})));
   await canvas.waitFor();await jump(2);await page.waitForTimeout(400);

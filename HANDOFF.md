@@ -2,6 +2,19 @@
 
 Updated 2026-12-04. PR #64 merged; active work: PR #65, branch `feat/bidirectional-billiards-pose`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
+## Terminal inside scenes (2026-12-07)
+
+The footer terminal stays live under billiards, disassemble and 42. It is the same footer, input, draft and history, not a second terminal. `SecretScenes` (`secret-scenes.tsx`) seals the rest of `#root` with `inert` (every child except `.site-footer` and the spacer, plus anything added meanwhile) and no longer seals the whole root. CSS raises the footer to `z-index:1002` and the scene reserves `--terminal-footer-height` at the bottom (`secret-scenes.css`). The footer folds to its prompt in a scene (links and build line stay with the page); the prompt slides to its place in 280 ms on entry and back on exit (Web Animations, skipped for reduced motion).
+
+Rules, all in `hidden-terminal.tsx` unless noted:
+- Text commands (`whoami`, `man`, `date`, `cat .plan`, ...) answer in the floating log, which opens upward over the scene and never resizes it. Log links close the scene through its own exit first (existing hash handling in `App.tsx`).
+- Commands that act on the page (`billiards`, `disassemble`, `42`, `gravity ...`, `sbar`, `instrument`, `git blame`, `morse`) print "leaving the scene first, then running", let the scene leave through its own exit, then run on `portfolio-scene-closed`. The scene you are already in prints "already open".
+- Escape typed in the terminal puts the terminal away (log closed, caret out) through `portfolio-terminal-dismiss`. The next Escape leaves the scene. The capture listener is the one in `SecretScenes` that exists before any scene mounts, so it runs before a scene's own Escape. `:` focuses the terminal in a scene (`hidden-layer.tsx`). Tab loops through the scene and the terminal.
+- On the AI page the prompt is the local shell for as long as a scene is open (`App.tsx` `scene` state), because the AI conversation is hidden behind the scene. Draft and AI history come back after.
+- `replaceInput` only restores the caret in the next frame if the text is still the same. A slow frame (a scene drawing) used to move the caret of text typed in that gap.
+
+Cost: the smallest phone gives about 50 px to the prompt. Billiards balls are about 8% smaller. `test-billiards-responsive` allows 5 px on 320x568 (6 elsewhere). The Sbar and help dialogs are modal on purpose and still cover the terminal. Test: `scripts/test-scene-terminal.mjs` (Chromium; WebKit not run locally).
+
 ## Tab identity and safe-dial haptics (2026-12-07)
 
 Intention: the tab is the site's smallest face, and the oracle should live there too; a scroll should feel like turning a safe's combination wheel. Three modules, no new dependency.

@@ -367,3 +367,7 @@ The two research machines now have an art-first stage, compact controls, core is
 ## Footer build revision
 
 The existing `__BUILD_COMMIT__` build constant is shown beside the copyright in `FooterDetails`. Valid Git revisions link to GitHub, while `dev` is plain text. The copyright button retains its diagnostics/discovery behavior. Historical builds already supply their own `GITHUB_SHA`. Hidden-polish checks cover the revision and diagnostics; browser/CI verification pending.
+
+## Material-space shell seam
+
+The two physical hemispheres now share one immutable local plane (`x=0` in `ball-geometry.ts`). The topic opening and 42 use the same `makeBowls` transforms and local half tests, including projected depth and answer-window membership. The normal sphere renders its transient latch glint using inverse-rotated material coordinates; the sealed source is captured normally. Before a reading-topic opening, the actual ball smoothly aligns its seam to the available viewport axis, then holds its pose; the sculpture retains scroll ownership. The 42 narrative rotates the actual shell before a narrow-screen vertical opening and reverses that roll before Earth. Added geometry assertions to `test-ball-topic.mjs`; CI and physical-phone visual review pending.

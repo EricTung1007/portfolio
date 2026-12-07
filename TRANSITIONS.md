@@ -120,3 +120,5 @@ One more state on the persistent ball: `topic.shown` and its openness (0 closed,
 | any | reduced motion | instant | same states, no animation, no glint |
 
 Hard cut: none. Every change of the ball's contents passes through openness 0.
+
+Shell seam correction: the cut plane belongs to the material quaternion (`x=0`), not the viewport. A topic opens after a short real pose alignment; scene handoff still closes the bowls first. The closing glint rotates and can be occluded as a real great circle. 42's vertical opening rolls the actual shell rather than moving its seam. Geometry regression added; live visual review pending.

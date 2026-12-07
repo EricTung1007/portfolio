@@ -46,7 +46,21 @@ try{
  assert.equal(stepTopic({shown:'novel',open:.4,turn:2},'novel',.01).turn,2,'turning is kept across opening and closing');
 
  // The bowls: never larger than the closed ball, never off the canvas, vertical only when the width really lacks room.
- const {bowlLayout}=open;
+ const {bowlLayout,makeBowls,keepForBowl}=open;
+ const geom=await build('src/ball-geometry.ts');
+ const near=(a,b,eps=1e-8)=>assert(Math.abs(a-b)<eps,`${a} != ${b}`);
+ const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
+ // A fixed material point on the seam remains on the seam at every orientation.
+ // The previous screen-axis test failed as soon as the shell rolled by 90°.
+ for(const axis of [[1,0,0],[0,1,0],[0,0,1],[Math.SQRT1_2,Math.SQRT1_2,0]])for(const angle of [0,.4,Math.PI/2,Math.PI,5]){
+  const q=geom.rotation(...axis,angle),n=geom.shellSeamNormal(q);
+  const point=geom.forwardRotate(q,0,.6,.8);near(geom.shellSeamDistance(q,...point.slice(0,3)),0);
+  near(geom.shellSeamDistance(q,...geom.forwardRotate(q,.5,0,Math.sqrt(.75)).slice(0,3)),.5);
+  for(const vertical of [false,true]){const aligned=geom.seamPresentationPose(q,vertical),m=geom.shellSeamNormal(aligned);near(Math.abs(m[vertical?1:0]),1);near(m[2],0);assert(Math.abs(dot(q,aligned))>=Math.SQRT1_2-1e-8);}
+  const layout=bowlLayout(390,740,185,1,q),halves=makeBowls(layout,q);
+  for(const h of halves){near(h.ux,n[0]*h.sd*layout.spread/layout.radius);near(h.uy,n[1]*h.sd*layout.spread/layout.radius);near(h.uz,n[2]*h.sd*layout.spread/layout.radius);const seam=geom.forwardRotate(h.wq,0,0,1),local=geom.inverseRotate(h.wq,...seam.slice(0,3));near(local[0],0);assert.equal(keepForBowl(layout,h,q)(.2,0,.9),h.sd<0);}
+ }
+ const rotated=geom.rotation(0,0,1,Math.PI/2);near(geom.shellSeamDistance(rotated,.5,0,Math.sqrt(.75)),0);near(geom.shellSeamDistance(rotated,0,.5,Math.sqrt(.75)),.5);
  for(const [w,h,R] of [[1200,760,311],[384,403,188],[814,760,365],[838,138,66],[300,900,140],[1920,1080,365]]){
   const closed=bowlLayout(w,h,R,0);assert.equal(closed.radius,R);assert.equal(closed.spread,0);
   const full=bowlLayout(w,h,R,1);

@@ -18,3 +18,19 @@ export function applyMatrix(m:number[],x:number,y:number,z:number,out:number[]){
 export function slerp(a:Q,b:Q,t:number):Q{let d=a.reduce((v,x,i)=>v+x*b[i],0);let target=b;if(d<0){target=b.map(x=>-x) as Q;d=-d;}if(d>.9995)return normalized(a.map((x,i)=>x+(target[i]-x)*t) as Q);const ang=Math.acos(clamp(d,-1,1)),s=Math.sin(ang);return a.map((x,i)=>(Math.sin((1-t)*ang)*x+Math.sin(t*ang)*target[i])/s) as Q;}
 export function roll(q:Q,dx:number,dy:number):Q{const length=Math.hypot(dx,dy);return length?normalized(mul(rotation(-dy/length,dx/length,0,length),q)):q;}
 export function applyAngular(q:Q,v:[number,number,number]):Q{const a=Math.hypot(...v);return a?normalized(mul(rotation(v[0]/a,v[1]/a,v[2]/a,a),q)):q;}
+
+/** The oracle consists of two material hemispheres: the immutable seam is local x=0.
+ * This normal belongs to the same quaternion as the eight and the answer window. */
+export const SHELL_SEAM_WIDTH=.05;
+export function shellSeamNormal(q:Q):[number,number,number]{const n=forwardRotate(q,1,0,0);return [n[0],n[1],n[2]];}
+export function shellSeamDistance(q:Q,x:number,y:number,z:number){const n=shellSeamNormal(q);return n[0]*x+n[1]*y+n[2]*z;}
+/** Before opening, turn the same ball so its physical seam can separate in the
+ * available screen direction. Use the nearest sign of the axis (<=90 degrees).
+ * This changes the actual pose, never the seam's coordinates. */
+export function seamPresentationPose(q:Q,vertical:boolean):Q{
+ const n=shellSeamNormal(q),axis:[number,number,number]=vertical?[0,1,0]:[1,0,0];
+ const d=n[0]*axis[0]+n[1]*axis[1]+n[2]*axis[2],sign=d<0?-1:1;
+ const x=axis[0]*sign,y=axis[1]*sign,z=axis[2]*sign;
+ const cross:[number,number,number]=[n[1]*z-n[2]*y,n[2]*x-n[0]*z,n[0]*y-n[1]*x],len=Math.hypot(...cross);
+ return len<1e-9?q:normalized(mul(rotation(cross[0]/len,cross[1]/len,cross[2]/len,Math.atan2(len,Math.abs(d))),q));
+}

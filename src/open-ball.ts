@@ -3,7 +3,7 @@
 // the ribs of a mold, and the sculpture that was inside all along is uncovered, never assembled.
 // This module only fills a cell list. eight-ball.tsx keeps ownership of the canvas, the pose and the paint, so the ball
 // stays one object: same canvas, same shell pose, same lattice, same text cuts.
-import {normalized,mul,rotation,inverseMatrix,applyMatrix,forwardRotate,type Q} from './ball-geometry.js';
+import {normalized,mul,rotation,inverseMatrix,applyMatrix,forwardRotate,shellSeamNormal,SHELL_SEAM_WIDTH,type Q} from './ball-geometry.js';
 import {sampleBallMaterial,windowGlyph} from './ball-material.js';
 import {march,marched,type Sculpture,type Shade} from './topic-objects.js';
 
@@ -26,38 +26,46 @@ export type Layout={
 /** How the open ball sits in a canvas of w x h whose closed ball has radius R. `open` is the eased openness 0..1.
  * The pair splits left and right when the width allows, otherwise top and bottom; the ball shrinks only as much as it must
  * to keep both bowls on screen, and shrinks and grows with the same clock as the swing. */
-export function bowlLayout(w:number,h:number,R:number,open:number):Layout{
+export function bowlLayout(w:number,h:number,R:number,open:number,shell?:Q):Layout{
  // Each bowl's centre moves `gap` radii from the ball's centre. A wide screen gives the full 1.3; a small one lets the pair sit closer
  // (the sculpture is then partly behind the bowls, like looking into a clam) rather than shrinking the ball to nothing.
  const gapAt=(k:number)=>mix(.85,1.3,clamp((k-.5)/.35));
  const fit=(avail:number)=>{for(let k=1;k>.5;k-=.02)if(k*R*(1+gapAt(k))<=avail)return k;return .5;};
  const fitH=fit(w/2-8),fitV=fit(h/2-4);
- const vertical=fitV>fitH+.08;
- const k=mix(1,vertical?fitV:fitH,open),radius=R*k;
- const room=vertical?h/2-radius-4:w/2-radius-8;
- const spread=Math.max(0,Math.min(radius*gapAt(vertical?fitV:fitH),room))*open;
+
+ // When a shell pose is supplied, fit its actual projected separation axis.
+ // The old layout preference is only used to choose the pre-opening pose.
+ const n=shell?shellSeamNormal(shell):fitV>fitH+.08?[0,1,0]:[1,0,0];
+ const nx=Math.abs(n[0]),ny=Math.abs(n[1]),vertical=ny>nx;
+ let fullFit=vertical?fitV:fitH;
+ if(shell){fullFit=.5;for(let k=1;k>.5;k-=.02){const r=R*k,spread=r*gapAt(k);if(r+spread*nx<=w/2-8&&r+spread*ny<=h/2-4){fullFit=k;break;}}}
+ const k=mix(1,fullFit,open),radius=R*k;
+ const roomX=nx>1e-6?(w/2-radius-8)/nx:Infinity,roomY=ny>1e-6?(h/2-radius-4)/ny:Infinity;
+ const spread=Math.max(0,Math.min(radius*gapAt(fullFit),roomX,roomY))*open;
  const swing=.5*ease((open-.15)/.85);
- return {radius,vertical,spread,swing,reachX:vertical?0:spread,reachY:vertical?spread:0};
+ return {radius,vertical,spread,swing,reachX:spread*nx,reachY:spread*ny};
 }
 
 export type OpenCell={x:number;y:number;glyph:string;alpha:number;color:string;slot:number;r:number;c:number};
 export type Bowls={
- wq:Q;hq:Q;sd:number;ux:number;uy:number;inv0:number[];invBody:number[];
+ wq:Q;hq:Q;sd:number;ux:number;uy:number;uz:number;invBody:number[];
 };
 /** The two bowls for a layout and a shell pose. `shell` is the ball's own pose: it is frozen while open, so the pattern on the
  * bowls is the pattern the ball had when it began to open. */
 export function makeBowls(layout:Layout,shell:Q):Bowls[]{
- const du=layout.spread/layout.radius,ax=layout.vertical?0:1,ay=layout.vertical?1:0;
+ const du=layout.spread/layout.radius;
  return [-1,1].map(sd=>{
-  const hq=layout.vertical?rotation(1,0,0,-sd*layout.swing):rotation(0,1,0,sd*layout.swing);
-  const wq=normalized(mul(hq,shell));
-  return {hq,wq,sd,ux:sd*du*ax,uy:sd*du*ay,inv0:inverseMatrix(hq),invBody:inverseMatrix(wq)};
+  // Swing about a local hinge and separate along the rotated local normal.
+  // Quaternion multiplication order is material -> hinge -> shell pose.
+  const hq=rotation(0,1,0,sd*layout.swing),wq=normalized(mul(shell,hq));
+  const [ux,uy,uz]=forwardRotate(shell,sd*du,0,0);
+  return {hq,wq,sd,ux,uy,uz,invBody:inverseMatrix(wq)};
  });
 }
 /** The keep test for the answer window's letters: each bowl carries only its own half of the text. */
-export function keepForBowl(layout:Layout,bowl:Bowls,shell:Q){
- const ax=layout.vertical?0:1,ay=layout.vertical?1:0;
- return (u:number,v:number,depth:number)=>{const n=forwardRotate(shell,-u,v,-depth),side=bowl.sd*(ax*n[0]+ay*n[1]);return bowl.sd<0?side>=0:side>0;};
+export function keepForBowl(_layout:Layout,bowl:Bowls,_shell:Q){
+ // Answer-window coordinates are already local: its x coordinate is -u.
+ return (u:number,_v:number,_depth:number)=>bowl.sd<0?u>=0:u<0;
 }
 
 export type OpenInput={
@@ -72,12 +80,12 @@ export type OpenInput={
  /** The answer window is lit (an oracle reading is on the ball). */
  hasFortune:boolean;
 };
-const RIM=.05;
+const RIM=SHELL_SEAM_WIDTH;
 const v:number[]=[0,0,0],mo=[0,0,0],md=[0,0,0],shade:Shade={glyph:' ',accent:false,alpha:1};
 /** Fill `cells` with the open ball. Cells are on the ball's lattice (rows and columns counted from startX and startY, as in the closed ball). */
 export function fillOpenBall(cells:OpenCell[],a:OpenInput){
  const {cx,cy,cw,ch,layout,bowls,sculpture,clock,lightShift,ink,accent,rimAlpha,open}=a,R=layout.radius;
- const ax=layout.vertical?0:1,ay=layout.vertical?1:0,du=layout.spread/R;
+ const du=layout.spread/R,guideX=du?bowls[1].ux/du:0,guideY=du?bowls[1].uy/du:0,guideLength=Math.hypot(guideX,guideY);
  // the sculpture, in the ball's own units: it fits inside the closed shell
  const ms=.8/sculpture.bound,mInv=inverseMatrix(a.object);
  applyMatrix(mInv,0,0,-1,v);md[0]=v[0]/ms;md[1]=-v[1]/ms;md[2]=v[2]/ms;
@@ -95,9 +103,9 @@ export function fillOpenBall(cells:OpenCell[],a:OpenInput){
   for(let hi=0;hi<2;hi++){
    const H=bowls[hi],dx=X-H.ux,dy=Y-H.uy,rr=dx*dx+dy*dy;if(rr>=1)continue;
    const zc=Math.sqrt(1-rr);
-   applyMatrix(H.inv0,dx,dy,zc,v);let side=H.sd*(ax*v[0]+ay*v[1]);
-   if(side>=0){if(zc>bz){bz=zc;kind=1;bh=hi;rim=side<RIM;p0=dx;p1=dy;p2=zc;}}
-   else{applyMatrix(H.inv0,dx,dy,-zc,v);side=H.sd*(ax*v[0]+ay*v[1]);if(side>=0&&-zc>bz){bz=-zc;kind=2;bh=hi;rim=side<RIM;p0=dx;p1=dy;p2=-zc;}}
+   applyMatrix(H.invBody,dx,dy,zc,v);let side=H.sd*v[0];
+   if(side>=0){if(zc+H.uz>bz){bz=zc+H.uz;kind=1;bh=hi;rim=side<RIM;p0=dx;p1=dy;p2=zc;}}
+   else{applyMatrix(H.invBody,dx,dy,-zc,v);side=H.sd*v[0];if(side>=0&&-zc+H.uz>bz){bz=-zc+H.uz;kind=2;bh=hi;rim=side<RIM;p0=dx;p1=dy;p2=-zc;}}
   }
   let sculpted=false;
   if(open>.002&&X*X+Y*Y<boundSq){
@@ -108,7 +116,7 @@ export function fillOpenBall(cells:OpenCell[],a:OpenInput){
   const spark=sparkAt.get(ri*4096+ci);if(spark&&spark.z>bz){push('*',accent,spark.a);continue;}
   if(kind===0){
    // exploded-view guide through the centres of both bowls
-   if(open>.25&&(layout.vertical?Math.abs(X)<cw*.5/R&&Math.round((gy-cy)/ch)%2===0&&Math.abs(Y)<du+1:Math.abs(Y)<ch*.5/R&&Math.round((gx-cx)/cw)%2===0&&Math.abs(X)<du+1))push('.',accent,.34*open);
+   if(open>.25&&guideLength>.1&&Math.abs(X*guideY-Y*guideX)/guideLength<Math.min(cw,ch)*.5/R&&Math.abs(X*guideX+Y*guideY)/guideLength<du*guideLength+1&&(ri+ci)%2===0)push('.',accent,.34*open);
    continue;
   }
   if(sculpted&&kind===4){

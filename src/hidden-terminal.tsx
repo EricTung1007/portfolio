@@ -9,6 +9,8 @@ import {postsReady,postsLoaded} from './posts.js';
 import {discover} from './visitor-memory.js';
 import {shellCommand,applyShellEffect,type ShellResult} from './easter-eggs.js';
 
+// Results that act on the page itself. Inside a scene these wait for the scene to leave; all other results print where they are.
+const SCENE_PAGE_ACTIONS=['gravity','moon','zero','reverse','gravity-reset','sbar','instrument','blame','billiards','disassemble','forty-two','morse'];
 export type TerminalAIBridge={send:(question:string)=>Promise<void>;recall:(direction:-1|1,draft:string)=>string|null;resetRecall:()=>void};
 export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiHost,aiMessages}:{aiMessages:TerminalMessage[];lang:'en'|'zh';aiMode:boolean;aiDraft:string;setAIDraft:(value:string)=>void;aiBridge:MutableRefObject<TerminalAIBridge|null>;aiBusy:boolean;aiHost:HTMLDivElement|null}){
  const [cwd,setCwd]=useState('~'),cwdRef=useRef('~');const [localInput,setLocalInput]=useState(''),[output,setOutput]=useState<ShellResult|null>(null);
@@ -21,22 +23,32 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
  const aiEntries=useRef(aiMessages);aiEntries.current=aiMessages;
  const entries=useRef(transcript);entries.current=transcript;const queue=useRef<string[]>([]),executeRef=useRef<(cmd:string)=>void>(()=>{});
  useEffect(()=>{const start=()=>{setFrozen(entries.current.slice());setFrozenAI(aiEntries.current.slice());},repair=()=>setRepairing(true),restored=()=>{setFrozen(null);setFrozenAI(null);setRepairing(false);const pending=queue.current.splice(0);for(const cmd of pending)executeRef.current(cmd);};window.addEventListener('portfolio-gravity-started',start);window.addEventListener('portfolio-gravity-repairing',repair);window.addEventListener('portfolio-gravity-restored',restored);return()=>{window.removeEventListener('portfolio-gravity-started',start);window.removeEventListener('portfolio-gravity-repairing',repair);window.removeEventListener('portfolio-gravity-restored',restored);};},[]);
+ useEffect(()=>{const away=()=>{setPanel(false);field.current?.blur();};window.addEventListener('portfolio-terminal-dismiss',away);return()=>window.removeEventListener('portfolio-terminal-dismiss',away);},[]);
  const syncSelection=()=>{const el=field.current;if(el)setSelection({start:el.selectionStart??el.value.length,end:el.selectionEnd??el.value.length});};
  // The original prompt is always the input. No expanding panel or second cursor.
  const focus=()=>field.current?.focus({preventScroll:true});
  useEffect(()=>{const h=()=>{if(!document.documentElement.dataset.gravity)form.current?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});focus();};window.addEventListener('portfolio-shell-open',h);return()=>window.removeEventListener('portfolio-shell-open',h);},[]);
  useTerminalCaret(input,selection.start,field,mirror,caret);
  useLayoutEffect(()=>{composing.current=false;syncSelection();if(aiMode&&!document.documentElement.dataset.secretScene&&!document.documentElement.dataset.sceneHandoff){focus();const el=field.current;if(el){el.setSelectionRange(el.value.length,el.value.length);syncSelection();}}},[aiMode]);
- const replaceInput=(value:string)=>{setInput(value);setSelection({start:value.length,end:value.length});requestAnimationFrame(()=>{field.current?.setSelectionRange(value.length,value.length);syncSelection();});};
+ const replaceInput=(value:string)=>{setInput(value);setSelection({start:value.length,end:value.length});requestAnimationFrame(()=>{const el=field.current;// A slow frame (a scene is drawing) must not move the caret of text typed since.
+   if(el&&el.value===value)el.setSelectionRange(value.length,value.length);syncSelection();});};
  const clear=()=>{setInput('');setSelection({start:0,end:0});setOutput(null);setTranscript([]);historyIndex.current=commands.current.length;draft.current='';};
  const status=(message:string)=>window.dispatchEvent(new CustomEvent('portfolio-gravity-output',{detail:message}));
  const execute=(cmd:string)=>{
    // Article files arrive in their own chunk at boot. A file-reading command typed
    // before it lands runs the moment it does, instead of printing an empty file.
    if(!postsLoaded()&&/\b(cat|grep|head|tail|less|more|wc|find)\b|weekly|\.md\b/.test(cmd+' '+cwdRef.current)){postsReady.then(()=>execute(cmd));return;}
-   const active=Boolean(document.documentElement.dataset.gravity),dir=cwdRef.current;
+   const active=Boolean(document.documentElement.dataset.gravity),dir=cwdRef.current,scene=document.documentElement.dataset.secretScene;
    const result=shellCommand(cmd,lang,false,performance.now(),new Date(),dir);
    if(result?.cwd){cwdRef.current=result.cwd;setCwd(result.cwd);}
+   // A physical scene owns the page, not the terminal. Text commands answer in place. A command that needs the page
+   // (another scene, gravity, SBAR...) lets the scene leave through its own exit first, then runs. The same scene answers "already open".
+   if(scene&&result?.action&&SCENE_PAGE_ACTIONS.includes(result.action)){
+    const same=result.action===scene,sequence=nextTerminalSequence();
+    setTranscript(v=>[...v.slice(-99),{sequence,command:cmd,result:{text:same?(zh?'已開啟 · [esc] 離開':'already open · [esc] leaves'):(zh?'先離開場景，再執行':'leaving the scene first, then running')},cwd:dir}]);
+    if(!same){window.addEventListener('portfolio-scene-closed',()=>executeRef.current(cmd),{once:true});window.dispatchEvent(new Event('portfolio-scene-close'));}
+    return;
+   }
    if(result?.action==='clear'){clear();if(active){setFrozen([]);status(zh?'已清除輸出':'Output cleared');}return;}
    if(result?.action==='exit'){clear();cwdRef.current='~';setCwd('~');field.current?.blur();return;}
    const gravityAction=['gravity','moon','zero','reverse','gravity-reset'].includes(result?.action??'');

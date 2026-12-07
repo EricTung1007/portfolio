@@ -186,6 +186,8 @@ jobs:
           node scripts/run-with-retry.mjs scripts/test-gravity-portrait.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-permission.mjs
           node scripts/run-with-retry.mjs scripts/test-billiards-responsive.mjs
+          node scripts/run-with-retry.mjs scripts/test-theme-shift.mjs
+          node scripts/run-with-retry.mjs scripts/test-language-anchor.mjs
           node scripts/run-with-retry.mjs scripts/test-terminal-transmission.mjs
           node scripts/run-with-retry.mjs scripts/test-route-builders.mjs
           node scripts/run-with-retry.mjs scripts/test-build-agents.mjs

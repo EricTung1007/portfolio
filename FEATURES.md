@@ -32,7 +32,7 @@ Updated 2026-12-07. This is a maintainer-facing inventory, not the public easter
 | C24 | Manual pages: `man`, `man portfolio` index, 30 bilingual pages for the shell, its keys and every Tab-completed command; hidden files and secret commands have no page; on the AI page `man` runs only when the page exists; long output keeps the log open longer | man-pages, easter-eggs, virtual-shell, hidden-terminal | pure checks in test-easter-eggs; browser spot check desktop and phone |
 | C25 | RSS 2.0 feeds `feed.xml` (English) and `feed.zh.xml`, generated at build from the same Markdown and release rules (`isReleased`) as the Weekly page; `<link rel=alternate>` in index.html; `rss` shell command | vite-feed, post-parse, easter-eggs | test-feed (release rules, escaping, translation fallback); build output parsed as XML |
 
-## Discovery index (29 registered entries)
+## Discovery index (30 registered entries)
 
 | Egg | Name | Trigger / feature | Source and verification |
 |---|---|---|---|
@@ -64,6 +64,7 @@ Updated 2026-12-07. This is a maintainer-facing inventory, not the public easter
 | 27 | shell | footer or : | C08-C09 |
 | 28 | resume | return to partly read article | hidden-layer; browser/manual |
 | 29 | not-found | nonexistent route, terminal-like error and suggestion | hidden-layer, hidden-helpers; smoke/unit |
+| 31 | forty-two | `42`, `42 --replay`; narrated ASCII Deep Thought and interactive geographic Earth, discovery on completion | forty-two, secret-scenes; command assertions added, browser review pending |
 | 30 | print | browser print -> A4 SBAR handover sheet | hidden-layer/print CSS; automated Chromium PDF check; printer/device pending |
 
 ID 18 is not registered. Never silently renumber existing eggs or count historical unmounted experiments as active features. `ls .eggs`, `cat .eggs/<id>`, and `--spoiler` are themselves part of C09; reading spoilers does not mark discoveries as completed. Additional public context includes `/humans.txt`, email/time-zone overlap, actual CV links, resource-size disclosure and source-grounded profile responses. The function register must be updated with the implementation and verification status, not used as a marketing list.

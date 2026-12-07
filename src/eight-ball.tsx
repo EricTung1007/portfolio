@@ -9,7 +9,7 @@ import {armPortrait} from './portrait-memory.js';
 import type {OrbitGeometry} from './orbit-transition.js';
 import {nextReading} from './season-state.js';
 import {ballSnapshot,readBallState,writeBallState,type BallSnapshot} from './ball-state.js';
-import {scrollRotate,SCROLL_REVOLUTION,type BallScroll} from './ball-scroll.js';
+import {scrollRotate,ballPhasePose,SCROLL_REVOLUTION,type BallScroll} from './ball-scroll.js';
 import {newDial,turnDial,buzz} from './haptics.js';
 import {rememberSurface} from './ascii-snapshot.js';
 import {surfaceTravel,stepRail,spinKnown,rememberSpin,RAIL_REST,RAIL_PERIOD} from './spin-cue.js';
@@ -28,7 +28,8 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
  const instrument=stream!==undefined;
  const canvas=useRef<HTMLCanvasElement>(null),live=useRef({state,stream,onRolled,loadProgress,decorative,aiContext});
  live.current={state,stream,onRolled,loadProgress,decorative,aiContext};
- const guide=useRef<{armed:boolean;free:Q;out:Q|null}>({armed:true,free:identity,out:null});
+ // Start phase: until anything but scrolling has turned the ball, its pose follows the screen's upright-eight phase (see ballPhasePose).
+ const phase=useRef<{untouched:boolean;last:Q|null}>({untouched:true,last:null});
  const suppressAim=useRef(false),manualUntil=useRef(0),tap=useRef<{at:number;x:number;y:number}|null>(null);
  const displayCenter=useRef<{x:number;y:number}|null>(null);
  const contact=useRef({x:0,y:0,target:0,light:0,px:0,py:0,pressure:.5});
@@ -101,21 +102,18 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const model=live.current,position=pose.current,pausedNow=stop.current||reduced.matches,glow=contact.current;
    if(persistent){const goal=reduced.matches?Math.round(spinTurns):spinGoal;spinTurns=Math.abs(goal-spinTurns)<1e-4||reduced.matches?goal:spinTurns+(goal-spinTurns)*(1-Math.exp(-dt/.045));setRouteSpinAngle(spinTurns);c!.dataset.routeSpin=spinTurns.toFixed(4);}
    const turned=spinTurns!==Math.round(spinTurns);
-   // Upright guide: while armed, `free` is the pose scrolling alone would give and the stored pose is that pose pulled toward the
-   // upright eight. Anything else that writes the pose (drag, roll, alignment, a scene) takes the ball over: the guide lets go of it.
-   const gd=guide.current;
-   if(gd.out&&position.q!==gd.out){gd.armed=false;gd.out=null;}
-   if(scrollDelta){const step=pausedNow||position.active?scrollDelta:Math.abs(scrollDelta)<.2?scrollDelta:scrollDelta*(1-Math.exp(-dt*22));scrollApplied+=step;if(!pausedNow&&!position.active){if(gd.out)gd.free=scrollRotate(gd.free,step);else position.q=scrollRotate(position.q,step);
-    // The wheel clicks only as far as the ball is seen to turn: while the upright guide holds the eight, the dial rests too.
-    clickDial(step/SCROLL_REVOLUTION*Math.PI*2*(gd.out?1-Math.max(0,Math.min(1,scrollMotion?.guide??0)):1));suppressAim.current=true;interruptAim();}}
-   {const weight=persistent&&!pausedNow&&!position.active?scrollMotion?.guide:undefined;
-    if(weight===undefined){gd.out=null;}
-    else if(weight<=0){if(gd.out)position.q=gd.free;gd.out=null;gd.armed=true;}
-    else if(gd.out||(gd.armed||Math.abs(position.q[3])>.99999&&weight>=1)){
-     if(!gd.out){gd.free=position.q;gd.armed=true;}
-     gd.out=slerp(gd.free,identity,weight);position.q=gd.out;
-    }
-    c!.dataset.guide=gd.out?'on':gd.armed?'armed':'released';}
+   const startPhase=phase.current;
+   if(startPhase.last&&position.q!==startPhase.last)startPhase.untouched=false; // a drag, roll, alignment, motor or scene wrote the pose: it is the visitor's now
+   if(scrollDelta){const step=pausedNow||position.active?scrollDelta:Math.abs(scrollDelta)<.2?scrollDelta:scrollDelta*(1-Math.exp(-dt*22));scrollApplied+=step;if(!pausedNow&&!position.active){position.q=scrollRotate(position.q,step);clickDial(step/SCROLL_REVOLUTION*Math.PI*2);suppressAim.current=true;interruptAim();}}
+   {const at=persistent&&startPhase.untouched&&!stop.current&&!position.active&&!routeFrozen&&!sceneHandoff&&!document.documentElement.dataset.gravity&&!document.documentElement.dataset.secretScene?scrollMotion?.uprightAt:undefined,y=scrollMotion?.y;
+    if(at!==undefined&&y!==undefined){
+     // Where the pose must be now so that, once the pending scroll has been applied, it is the phase pose for this scroll position.
+     const target=reduced.matches?identity:ballPhasePose(y-((scrollMotion?.distance??scrollApplied)-scrollApplied),at);
+     const near=Math.abs(position.q.reduce((sum,v,i)=>sum+v*target[i],0))>.99999;
+     if(!near)position.q=slerp(position.q,target,1-Math.exp(-dt/.14));else if(position.q!==target&&Math.abs(position.q.reduce((sum,v,i)=>sum+v*target[i],0))<1-1e-12)position.q=target;
+     c!.dataset.phase='on';
+    }else c!.dataset.phase=startPhase.untouched?'idle':'released';
+    startPhase.last=position.q;}
    const box={x:rect.left+w/2,y:rect.top+h*(persistent?.5:.49),w,h,vw:innerWidth,vh:innerHeight};
    if(lastBox&&!persistent&&!live.current.stream&&!orbital&&!pausedNow&&!position.active&&!document.documentElement.dataset.secretScene&&(box.vw!==lastBox.vw||(!matchMedia('(pointer: coarse)').matches&&box.vh!==lastBox.vh))){
     const dx=lastBox.x-box.x,dy=lastBox.y-box.y;rx+=dx;ry+=dy;rvx+=dx*.8;rvy+=dy*.8;

@@ -10,7 +10,7 @@ import {discover} from './visitor-memory.js';
 import {shellCommand,applyShellEffect,type ShellResult} from './easter-eggs.js';
 
 // Results that act on the page itself. Inside a scene these wait for the scene to leave; all other results print where they are.
-const SCENE_PAGE_ACTIONS=['gravity','moon','zero','reverse','gravity-reset','sbar','instrument','blame','billiards','disassemble','forty-two','pong','pendulum','minerva','ouroboros','minerva-documents','ouroboros-documents','morse'];
+const SCENE_PAGE_ACTIONS=['topic','gravity','moon','zero','reverse','gravity-reset','sbar','instrument','blame','billiards','disassemble','forty-two','pong','pendulum','minerva','ouroboros','minerva-documents','ouroboros-documents','morse'];
 export type TerminalAIBridge={send:(question:string)=>Promise<void>;recall:(direction:-1|1,draft:string)=>string|null;resetRecall:()=>void};
 export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiHost,aiMessages}:{aiMessages:TerminalMessage[];lang:'en'|'zh';aiMode:boolean;aiDraft:string;setAIDraft:(value:string)=>void;aiBridge:MutableRefObject<TerminalAIBridge|null>;aiBusy:boolean;aiHost:HTMLDivElement|null}){
  const [cwd,setCwd]=useState('~'),cwdRef=useRef('~');const [localInput,setLocalInput]=useState(''),[output,setOutput]=useState<ShellResult|null>(null);
@@ -45,17 +45,25 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
    // (another scene, gravity, SBAR...) lets the scene leave through its own exit first, then runs. The same scene answers "already open".
    if(scene&&result?.action&&SCENE_PAGE_ACTIONS.includes(result.action)){
     const topic=result.action==='minerva'||result.action==='ouroboros'||result.action==='minerva-documents'||result.action==='ouroboros-documents';
-    if(topic&&result.action.replace(/-documents$/,'')===scene){applyShellEffect(result.action);if(matchMedia('(pointer: coarse)').matches)field.current?.blur();return;}
+    if(topic&&result.action.replace(/-documents$/,'')===scene){
+     // The same machine again: the documents view follows the command (as before), and the terminal answers like it does for every other scene. The field keeps the caret.
+     applyShellEffect(result.action);
+     const docs=result.action.endsWith('-documents'),sequence=nextTerminalSequence();
+     setTranscript(v=>[...v.slice(-99),{sequence,command:cmd,result:{text:docs?(zh?'顯示相關文件 · [esc] 離開':'showing the related documents · [esc] leaves'):(zh?'已開啟 · [esc] 離開':'already open · [esc] leaves')},cwd:dir}]);
+     return;
+    }
     const same=result.action===scene,sequence=nextTerminalSequence();
     setTranscript(v=>[...v.slice(-99),{sequence,command:cmd,result:{text:same?(zh?'已開啟 · [esc] 離開':'already open · [esc] leaves'):(zh?'先離開場景，再執行':'leaving the scene first, then running')},cwd:dir}]);
-    if(!same){window.addEventListener('portfolio-scene-closed',()=>executeRef.current(cmd),{once:true});window.dispatchEvent(new Event('portfolio-scene-close'));}
+    if(!same){
+     // The scene reports closed one frame before React removes it. Run the command once the page really is free (at most 40 frames), or it would find the scene still open and ask it to leave again.
+     window.addEventListener('portfolio-scene-closed',()=>{let n=0;const tick=()=>{if(!document.documentElement.dataset.secretScene||n++>40)executeRef.current(cmd);else requestAnimationFrame(tick);};requestAnimationFrame(tick);},{once:true});window.dispatchEvent(new Event('portfolio-scene-close'));}
     return;
    }
    if(result?.action==='clear'){clear();if(active){setFrozen([]);status(zh?'已清除輸出':'Output cleared');}return;}
    if(result?.action==='exit'){clear();cwdRef.current='~';setCwd('~');field.current?.blur();return;}
    const gravityAction=['gravity','moon','zero','reverse','gravity-reset'].includes(result?.action??'');
-   if(active&&['sbar','instrument','blame'].includes(result?.action??'')){queue.current.push(cmd);window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
-   if(applyShellEffect(result?.action)){if(gravityAction&&matchMedia('(pointer: coarse)').matches)field.current?.blur();return;}
+   if(active&&['sbar','instrument','blame','topic'].includes(result?.action??'')){queue.current.push(cmd);window.dispatchEvent(new Event('portfolio-gravity-restore'));return;}
+   if(applyShellEffect(result?.action,result?.query)){if(gravityAction&&matchMedia('(pointer: coarse)').matches)field.current?.blur();return;}
    const sequence=nextTerminalSequence();setTranscript(v=>[...v.slice(-99),{sequence,command:cmd,result,cwd:dir}]);
    if(active){status(result?.text??'');if(result?.href)window.dispatchEvent(new Event('portfolio-gravity-restore'));}
    else requestAnimationFrame(()=>field.current?.scrollIntoView({block:'nearest',behavior:'instant'}));

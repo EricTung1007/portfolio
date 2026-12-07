@@ -16,9 +16,9 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   await page.addInitScript(()=>{Object.defineProperty(navigator,'webdriver',{get:()=>false});});
   await page.addInitScript(()=>{window.__rec=[];const tick=()=>{requestAnimationFrame(tick);const c=document.querySelector('.persistent-ball canvas');if(c&&c.dataset.topicOpen!==undefined)window.__rec.push([+c.dataset.topicOpen,c.dataset.topic,c.dataset.q,+c.dataset.topicTurn,document.documentElement.dataset.routeTransition||'',document.documentElement.dataset.secretScene||document.documentElement.dataset.gravity||'']);};tick();});
   await page.goto(base);await page.locator('.portrait').waitFor();await page.evaluate(()=>document.fonts.ready);
-  const read=()=>page.evaluate(()=>{const c=document.querySelector('.persistent-ball canvas');return {topic:c.dataset.topic,open:+c.dataset.topicOpen,turn:+c.dataset.topicTurn,q:c.dataset.q,radius:+c.dataset.topicRadius,split:c.dataset.topicSplit,latch:+c.dataset.topicLatch,diameter:+c.dataset.ballDiameter};});
+  const read=()=>page.evaluate(()=>{const c=document.querySelector('.persistent-ball canvas');return {topic:c.dataset.topic,open:+c.dataset.topicOpen,rest:+c.dataset.topicRest,turn:+c.dataset.topicTurn,q:c.dataset.q,radius:+c.dataset.topicRadius,split:c.dataset.topicSplit,latch:+c.dataset.topicLatch,diameter:+c.dataset.ballDiameter};});
   const go=async hash=>{await page.evaluate(h=>{location.hash=h;},hash);};
-  const settle=async(topic,open)=>page.waitForFunction(([t,o])=>{const c=document.querySelector('.persistent-ball canvas');return c&&c.dataset.topic===t&&(o===1?+c.dataset.topicOpen>=.999:+c.dataset.topicOpen===0);},[topic,open],{timeout:12000});
+  const settle=async(topic,open)=>page.waitForFunction(([t,o])=>{const c=document.querySelector('.persistent-ball canvas');return c&&c.dataset.topic===t&&(o===1?+c.dataset.topicOpen>=+c.dataset.topicRest-.002&&+c.dataset.topicRest>.2:+c.dataset.topicOpen===0);},[topic,open],{timeout:12000});
   // Record every frame's openness, topic and shell pose from now on.
 
   const tag=name+': ';
@@ -30,20 +30,20 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
 
   // 2. The Ouroboros article opens the ball on the serpent. It opens smoothly, shrinks only as much as the screen needs and splits left/right or top/bottom.
   await go(OURO);await settle('ouroboros',1);
-  s=await read();assert.equal(s.topic,'ouroboros');assert(s.open>=.999);
+  s=await read();assert.equal(s.topic,'ouroboros');assert(s.open>=s.rest-.002&&s.rest>.2&&s.rest<.5,tag+'an article opens the ball ajar, not wide ('+s.rest+')');
   assert(s.radius<=plainDiameter/2+.5,tag+'the open ball is never larger than the closed one');
   assert.equal(s.split,phone?'vertical':'horizontal',tag+'the opening follows viewport orientation');
-  const facing=(await page.locator('.persistent-ball canvas').getAttribute('data-bowl-facing')).split(',').map(Number);assert(facing.length===2&&facing.every(v=>v>.99),tag+'both concave openings face the visitor');
+  const facing=(await page.locator('.persistent-ball canvas').getAttribute('data-bowl-facing')).split(',').map(Number);assert(facing.length===2&&Math.abs(facing[0]-facing[1])<.01&&facing.every(v=>v>.02&&v<.6),tag+'ajar: the two bowls part a little and lean toward the visitor equally ('+facing+')');
   const opening=await page.evaluate(()=>window.__rec.filter(r=>r[1]==='ouroboros').map(r=>r[0]));
   for(let i=1;i<opening.length;i++)assert(opening[i]>=opening[i-1]-1e-9,tag+'the ball only opens, it never flickers back (frame '+i+')');
-  assert(opening.some(v=>v>0&&v<.5)&&opening.some(v=>v>=.5&&v<1),tag+'the opening is animated through the middle');
+  const top=Math.max(...opening);assert(opening.some(v=>v>0&&v<top*.5)&&opening.some(v=>v>=top*.5&&v<top-.001),tag+'the opening is animated through the middle');
   assert(await page.evaluate(()=>+getComputedStyle(document.querySelector('.persistent-ball')).opacity)>.43,tag+'the open ball is lit above the backdrop level');
 
   // 3. While open the shell is frozen and the sculpture takes the scroll, at the ball's own rate.
   const before=await read();
   await page.mouse.wheel(0,600);await page.waitForTimeout(800);
   const after=await read();
-  assert(after.open>=.999,tag+'scrolling does not close the ball');
+  assert(after.open>=after.rest-.002,tag+'scrolling does not close the ball');
   assert(angle(before.q,after.q)<.05,tag+'the open shell stays where it was ('+angle(before.q,after.q).toFixed(3)+' rad)');
   const turned=(after.turn-before.turn+2*Math.PI)%(2*Math.PI);
   assert(Math.abs(turned-600/1800*2*Math.PI)<.25,tag+'600 px of scroll turns the sculpture a third of a turn like the ball ('+turned.toFixed(2)+')');
@@ -54,17 +54,21 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   const input=page.locator('.site-footer .shell-input-line input');
   const run=async cmd=>{await input.click();await page.keyboard.press('Control+a');await page.keyboard.type(cmd);await page.keyboard.press('Enter');};
   await run('whoami');await page.waitForFunction(()=>/Eric Tung/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:5000});
-  assert((await read()).open>=.999,tag+'a text command leaves the open ball alone');
+  {const r=await read();assert(r.open>=r.rest-.002,tag+'a text command leaves the open ball alone');}
   await run('topic');await page.waitForFunction(()=>/open now: ouroboros/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:5000});
-  await run('topic minerva');await page.waitForFunction(()=>/preview: minerva/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:5000});
+  await run('topic minerva');await page.waitForFunction(()=>/showing minerva/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:5000});
   // the ball shuts, then opens on a different object: the topic name never changes while anything is open
   await settle('minerva',1);
   const swap=await page.evaluate(()=>window.__rec.filter(r=>r[1]==='ouroboros'||r[1]==='minerva'));
   const flip=swap.findIndex((r,i)=>i&&r[1]!==swap[i-1][1]);assert(flip>0,tag+'the contents changed');
   assert.equal(swap[flip][0],0,tag+'the contents change only while the ball is shut ('+swap[flip][0]+')');
   assert(swap.slice(Math.max(0,flip-6),flip).every((r,i,a)=>i===0||r[0]<=a[i-1][0]+1e-9),tag+'the ball closed before it changed');
+  // `topic minerva` opens the weekly list on the topic: the search line holds the word, the stage holds the ball's window.
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.routeView),'weekly',tag+'the command opened the weekly list');
+  assert.equal(await page.locator('.search-line input').inputValue(),'minerva',tag+'the search line holds the topic');
+  assert(await page.locator('.topic-stage').count()===1,tag+'the stage is there');
   await run('topic off');await page.waitForFunction(()=>/preview ended/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:5000});
-  await settle('ouroboros',1);
+  await settle('minerva',1);
 
   // 5. A page turn closes the ball and the ball still turns; a topic page opens it again; nothing else leaves it open.
   const pose0=(await read()).q;
@@ -77,7 +81,8 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   assert(angle(pose0,s.q)<2*Math.PI,tag+'the pose is a valid quaternion');
 
   // 6. Back to a topic page: the ball opens again; a topic word typed in the weekly search opens it too.
-  await go('#/weekly');await page.waitForTimeout(1500);assert.equal((await read()).open,0,tag+'the weekly list has no topic');
+  await go('#/weekly');await settle('minerva',1);// the search line keeps its word, so the stage returns with the page
+  await page.locator('.search-line input').fill('');await settle('',0);
   await page.locator('.search-line input').fill('ouro');await page.waitForTimeout(800);assert.equal((await read()).open,0,tag+'a half-typed word does nothing');
   await page.locator('.search-line input').fill('ouroboros');await settle('ouroboros',1);
   await page.locator('.search-line input').fill('minerva');await settle('minerva',1);

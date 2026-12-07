@@ -9,7 +9,7 @@ const dir=mkdtempSync(join(tmpdir(),'ball-topic-test-'));
 try{
  const build=async entry=>{const target=join(dir,entry.split('/').pop().replace(/\.ts$/,'.mjs'));execFileSync('./node_modules/.bin/esbuild',[entry,'--bundle','--platform=node','--format=esm','--outfile='+target,'--log-level=error']);return import(pathToFileURL(target).href);};
  const topic=await build('src/ball-topic.ts'),obj=await build('src/topic-objects.ts'),open=await build('src/open-ball.ts');
- const {topicOfPost,topicOfSearch,parseTopic,newTopicState,stepTopic,OPEN_SECONDS,CLOSE_SECONDS}=topic;
+ const {topicOfPost,topicOfSearch,topicRest,parseTopic,newTopicState,stepTopic,OPEN_SECONDS,CLOSE_SECONDS}=topic;
 
  // Which article holds which topic. Ouroboros is a project inside Minerva's Den and wins; a novel wins over both; plain articles hold nothing.
  const post=(category,tags=[])=>({category,tags});
@@ -24,9 +24,9 @@ try{
  // a word inside a title is not a topic: only category and tags are
  assert.equal(topicOfPost(post('Technology',['novelty'])),null,'novelty is not novel');
 
- // A search names a topic only when the whole line is the word.
+ // A search names a topic with any whole word of the line; the other words pick the related posts. A leading dash is ignored.
  assert.equal(topicOfSearch('ouroboros'),'ouroboros');assert.equal(topicOfSearch('  Minerva '),'minerva');assert.equal(topicOfSearch('銜尾蛇'),'ouroboros');
- assert.equal(topicOfSearch('ouro'),null);assert.equal(topicOfSearch(''),null);assert.equal(topicOfSearch('ouroboros memory'),null);
+ assert.equal(topicOfSearch('ouro'),null);assert.equal(topicOfSearch(''),null);assert.equal(topicOfSearch('ouroboros memory'),'ouroboros');assert.equal(topicOfSearch('linux --minerva'),'minerva');assert.equal(topicOfSearch('minervas den'),null);assert.equal(topicRest('Minerva --docs linux'),'docs linux');assert.equal(topicRest('ouroboros'),'');
  assert.equal(parseTopic('Thinker'),'minerva');assert.equal(parseTopic('quill'),'novel');assert.equal(parseTopic('none'),'off');assert.equal(parseTopic('banana'),null);assert.equal(parseTopic(''),null);
 
  // The clock. Contents change only at zero openness; a new target interrupts from the value on screen; reduced motion is instant.
@@ -43,6 +43,8 @@ try{
  const fast=stepTopic({shown:'minerva',open:1,turn:1},null,.2,{fast:true});assert(fast.open<.55&&fast.open>0,'a scene closes the ball fast');
  assert.deepEqual(stepTopic(newTopicState(),'novel',.001,{instant:true}),{shown:'novel',open:1,turn:0});
  assert.equal(stepTopic({shown:'novel',open:.4,turn:2},null,.001,{instant:true}).open,0);
+ // The level: ajar behind text, wide open on a stage. It settles there, from wherever the bowls are, and never jumps.
+ {let l=newTopicState();for(let t=0;t<3;t+=1/60)l=stepTopic(l,'minerva',1/60,{level:.42});assert(Math.abs(l.open-.42)<1e-9,'settles ajar');const a=l.open;l=stepTopic(l,'minerva',1/60,{level:1});assert(l.open>a&&l.open-a<.02,'a stage opens it further from where it is');for(let t=0;t<3;t+=1/60)l=stepTopic(l,'minerva',1/60,{level:1});assert.equal(l.open,1);for(let t=0;t<3;t+=1/60)l=stepTopic(l,'minerva',1/60,{level:.42});assert(Math.abs(l.open-.42)<1e-9,'and back to ajar');assert.equal(stepTopic(newTopicState(),'minerva',.001,{instant:true,level:.42}).open,.42);}
  assert.equal(stepTopic({shown:'novel',open:.4,turn:2},'novel',.01).turn,2,'turning is kept across opening and closing');
 
  // The bowls: never larger than the closed ball, never off the canvas, vertical only when the width really lacks room.
@@ -122,13 +124,13 @@ try{
  let worst=0;for(let i=0;i<400;i++){const x=Math.sin(i*1.3)*.9,y=Math.cos(i*2.1)*.9,z=Math.sin(i*.7)*.5,a=baked.distance(x,y,z),b=sculptures.minerva.distance(x,y,z);if(Math.abs(b)<.4)worst=Math.max(worst,Math.abs(a-b));}
  assert(worst<.03,'the baked field stays within 3 cm of the exact one near the surface ('+worst.toFixed(3)+')');
  assert(sculptureFor('ouroboros')&&sculptureFor('novel'),'analytic sculptures need no bake');
- // the Thinker's sparks and the Ouroboros' pulse are alive: they depend on the clock
+ // the Ouroboros' pulse is alive (it depends on the clock); the Thinker stands alone
  const {projectResearchSculpture,researchSparks}=await build('src/research-sculpture.ts');
  const sculptureFront=projectResearchSculpture(baked,geom.identity,180,3,5,.68),sculptureSide=projectResearchSculpture(baked,geom.rotation(0,1,0,Math.PI/2),180,3,5,.68);
  for(const frame of [sculptureFront,sculptureSide]){assert(frame.length>150,'gallery renders actual 3D sculpture cells');assert(frame.every(c=>Number.isFinite(c.z)&&Math.abs(c.z)<=.72),'finite model depths');assert(new Set(frame.map(c=>c.z.toFixed(3))).size>30,'real depth variation');assert(frame.some(c=>c.accent)&&frame.some(c=>!c.accent),'figure and stone are both present');}
  assert.notDeepEqual(sculptureFront.map(c=>[c.x,c.y,c.z]),sculptureSide.map(c=>[c.x,c.y,c.z]),'rotating changes the real projected sculpture');
  assert(projectResearchSculpture(baked,geom.identity,180,3,5,.94).length>sculptureFront.length,'focus enlarges the same model');
- assert.notDeepEqual(researchSparks(baked,geom.identity,180,.68,0),researchSparks(baked,geom.identity,180,.68,1));
- const sp0=sculptures.minerva.sparks(0),sp1=sculptures.minerva.sparks(1);assert.equal(sp0.length,3);assert(sp0.some((p,i)=>Math.abs(p.x-sp1[i].x)>.01));
+ // nothing floats around the statue: no sparks, on the page or in the gallery
+ assert.equal(sculptures.minerva.sparks,undefined);assert.deepEqual(researchSparks(baked,geom.identity,180,.68,1),[]);
  console.log('PASS ball topics: rules, open/close clock, bowl layout, three sculptures, baked field');
 }finally{rmSync(dir,{recursive:true,force:true});}

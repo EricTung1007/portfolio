@@ -5,6 +5,27 @@ import assert from 'node:assert/strict';
 const base='http://127.0.0.1:4173/portfolio/';
 const quat=s=>s.split(',').map(Number);
 const angle=(a,b)=>{const p=quat(a),q=quat(b);return 2*Math.acos(Math.min(1,Math.abs(p.reduce((s,v,i)=>s+v*q[i],0))));};
+// The ball and its bowls never run under the title bar or the narration, at any screen size, open or sealed.
+for(const [name,width,height] of [['laptop',1366,768],['short desktop',1280,600],['landscape phone',844,390],['tablet',768,1024],['small phone',360,640],['ultrawide',3440,1440]]){
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width,height},isMobile:width<800&&height<800,hasTouch:width<800&&height<800,reducedMotion:'no-preference'});
+  await page.addInitScript(()=>{Object.defineProperty(navigator,'webdriver',{get:()=>false});});
+  await page.goto(base);await page.locator('.portrait').waitFor();await page.evaluate(()=>document.fonts.ready);
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'forty-two'})));
+  const canvas=page.locator('.forty-two-canvas');await canvas.waitFor();
+  const measure=()=>page.evaluate(()=>{const c=document.querySelector('.forty-two-canvas'),[x,y,R,spread,top,bottom,w,h,axis]=c.dataset.ball.split(',').map((v,i)=>i<8?+v:v),vertical=axis==='y',rect=c.getBoundingClientRect(),n=document.querySelector('.forty-two-narrative').getBoundingClientRect(),b=document.querySelector('.scene-bar').getBoundingClientRect();
+   return {top:y-R-(vertical?spread:0),bottom:y+R+(vertical?spread:0),left:x-R-(vertical?0:spread),right:x+R+(vertical?0:spread),bar:b.bottom-rect.top,narration:n.left<rect.left+w*.5?n.top-rect.top:h,w,open:+c.dataset.open};});
+  for(const chapter of [0,2]){
+   if(chapter)await page.getByText('[next]').click();
+   await page.waitForFunction(c=>c===0?+document.querySelector('.forty-two-canvas').dataset.storyTime>2:+document.querySelector('.forty-two-canvas').dataset.open>.99,chapter,{timeout:20000});
+   const m=await measure();
+   assert(m.top>=m.bar-1,name+': ball clear of the title bar ('+m.top.toFixed(0)+' vs '+m.bar.toFixed(0)+')');assert(m.bottom<=m.narration+1,name+': ball clear of the narration ('+m.bottom.toFixed(0)+' vs '+m.narration.toFixed(0)+')');
+   assert(m.left>=-1&&m.right<=m.w+1,name+': ball inside the width');
+  }
+  console.log('PASS',name,'42 layout');
+ }finally{await browser.close();}
+}
 for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
  const browser=await chromium.launch({headless:true});
  try{
@@ -34,17 +55,16 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   await page.mouse.up();
   // arrow keys turn the same object
   await canvas.focus();a=await read();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowDown');await page.waitForTimeout(60);b=await read();assert(angle(a.machine,b.machine)>.1,name+': arrow keys turn Deep Thought');
-  // The page's work cursors do nothing here: they stay at their docks for the whole story.
-  const phases=()=>page.evaluate(()=>[...document.querySelectorAll('.build-agent-cursor')].map(c=>c.dataset.phase));
+  // 42 has no cursors at all: the page's work cursors take no part, and their layer is hidden.
   await jump(3);await page.waitForTimeout(1200);
-  assert((await phases()).every(p=>p==='waiting'),name+': cursors rest while Deep Thought thinks');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.builder-layer')).visibility),'hidden',name+': no cursors in 42');
   // 3. Closing comes first: the ball is sealed before any Earth appears.
   await jump(5);await page.waitForFunction(()=>+document.querySelector('.forty-two-canvas').dataset.storyTime>=35.2,null,{timeout:12000});
   a=await read();assert.equal(a.open,0,name+': sealed again by 35.2 s');assert.equal(a.earth,0,name+': no Earth before the bowls are closed');
   // 4. Earth grows slowly from the sealed ball and can be turned.
   await page.waitForFunction(()=>+document.querySelector('.forty-two-canvas').dataset.earth>.05,null,{timeout:12000});
   a=await read();assert.equal(a.open,0);assert.equal(a.target,'earth');
-  assert((await phases()).every(p=>p==='waiting'),name+': cursors stay docked while the ball turns into Earth');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.builder-layer')).visibility),'hidden',name+': still no cursors at Earth');
   await page.mouse.move(cx,cy);await page.mouse.down();for(let i=1;i<=10;i++){await page.mouse.move(cx-i*10,cy+i*4);await page.waitForTimeout(16);}
   await page.waitForTimeout(40);b=await read();assert(angle(a.shell,b.shell)>.12,name+': dragging the Earth turns it');await page.mouse.up();
   const rec=await page.evaluate(()=>window.__rec);

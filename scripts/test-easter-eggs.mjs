@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {shellCommand,publicChecksum} from '/tmp/easter-eggs.mjs';
 assert.match(shellCommand('ls -a','en').text,/\.answer.*\.plan.*\.sig/);
 assert.equal(shellCommand('cat .answer','zh').href,'#/writing/.answer');
+// 42 asked the hex way leads to the file; on the AI page only an explicit shell prompt does.
+assert.match(shellCommand('echo $((0x2A))','en').text,/^42/);assert.match(shellCommand('printf %x 42','en').text,/^2a/);assert.equal(shellCommand('echo 0x2A','en').href,'#/writing/.answer');
+assert.equal(shellCommand('echo 0x2A','en',true),null);assert.equal(shellCommand('$ echo 0x2A','en',true).href,'#/writing/.answer');assert.match(shellCommand('echo hello','en').text,/command not found/);
 assert.match(shellCommand('uptime','en',false,42000).text,/42s/);
 assert.match(publicChecksum(),/^[0-9a-f]{8}$/);
 assert.equal(shellCommand('What does Eric do?','en',true),null);

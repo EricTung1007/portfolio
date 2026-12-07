@@ -12,7 +12,6 @@ import {sampleBallMaterial,windowGlyph,drawBallWindow} from './ball-material.js'
 import {canvasBallState} from './ball-state.js';
 import {unmaskedBall,prepareBallReturn} from './ball-composite.js';
 import {protectedRects} from './trace-protection.js';
-import {borrowRouteBuilders} from './build-agents.js';
 import {discover} from './visitor-memory.js';
 import {captureSceneAssembly} from './route-assembly.js';
 import {makeBowls,keepForBowl,castShell,newShellHit,type Layout} from './open-ball.js';
@@ -34,7 +33,6 @@ export function openAt(t:number){return ease((t-OPEN_AT)/OPEN_FOR)*(1-ease((t-CL
 /** How much of the closed ball has become Earth. */
 export function earthAt(t:number){return ease((t-EARTH_AT)/EARTH_FOR);}
 const font='"Geist Mono", "SFMono-Regular", Consolas, monospace';
-const agents=['profile','eng','care','research'] as const;
 const DEG=Math.PI/180;
 /** Width, in radians, of the ring of digits that carries the ball into Earth. */
 const BAND=.3;
@@ -175,11 +173,10 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   const fallback:AsciiSurface={radius:originalR,size:Math.max(5,originalR*.04),cellWidth:Math.max(5,originalR*.04)*.61,cells:[],font};
   const material=surface??fallback,answer:AsciiSurface={...material,hasFortune:true,instrument:false,window:{text:'42',lang:'en',instrument:false,reveal:1,font:material.font}};
   const original=document.createElement('canvas');original.width=source.width;original.height=source.height;original.getContext('2d')?.drawImage(unmaskedBall(source),0,0);
-  const assembly=captureSceneAssembly(scene),lease=borrowRouteBuilders('in'),origins=agents.map(a=>lease.position(a));
+  const assembly=captureSceneAssembly(scene);
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const bar=scene.querySelector<HTMLElement>('.scene-bar'),narrative=scene.querySelector<HTMLElement>('.forty-two-narrative');
   const v:number[]=[0,0,0],mo:Vec=[0,0,0],md:Vec=[0,0,0];
-  const agentAt=agents.map(()=>({x:0,y:0}));
   let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false,lastTarget:Target|'' ='';
   function draw(now:number){
    if(!c||!ctx||!source)return;raf=requestAnimationFrame(draw);
@@ -198,12 +195,13 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const visual=motion.matches?(stage===0?1.6:stage===1?OPEN_AT+OPEN_FOR:stage===2?15.9:stage===3?24.9:stage===4?29.9:stage===5?35.9:stage===6?47.9:48):s;
    const openRaw=openAt(visual),open=closing.current?Math.min(openRaw,cap.current??1):openRaw,conv=earthAt(visual);
    // Layout. A narrow screen splits the ball top and bottom, between the title bar and the narration.
-   const Rend0=Math.min(w*.31,h*.28),vertical=prefersVerticalOpening(window.innerWidth,window.innerHeight);
-   const top=bar?bar.getBoundingClientRect().bottom-rect.top+8:56,bottom=narrative?narrative.getBoundingClientRect().top-rect.top-6:h*.72;
+   const top=bar?bar.getBoundingClientRect().bottom-rect.top+8:56,nr=narrative?.getBoundingClientRect();
+   const stacked=!!nr&&nr.left<rect.left+w*.5,bottom=stacked?nr!.top-rect.top-6:h*.72;
+   const Rend0=Math.max(20,Math.min(w*.31,h*.28,(bottom-top-10)/2.15)),vertical=prefersVerticalOpening(window.innerWidth,window.innerHeight);
    const Rend=vertical?Math.max(20,Math.min(Rend0,(bottom-top-8)/3.24)):Rend0;
    const current=source.getBoundingClientRect(),homeX=current.left+(Number(source.dataset.ballCenterX)||current.width/2)-rect.left,homeY=current.top+(Number(source.dataset.ballCenterY)||current.height/2)-rect.top;
    const approach=ease(visual/1.6),x=mix(homeX,w/2,approach),R=mix(originalR,Rend,approach);
-   let y=mix(homeY,h*.43,approach);if(vertical)y=mix(y,(top+bottom)/2,open);
+   const y=mix(homeY,(top+bottom)/2,approach);
    const swing=.5*ease((open-.15)/.85);
    assembly.update(1-ease(s/1.1),1);host.dataset.settled=String(s>=1.1);
    // Bodies. The sealed ball and the machine keep their own poses; only the one that is open to view turns.
@@ -282,10 +280,10 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
      applyMatrix(H.invBody,p0,p1,p2,v);
      if(kind===2){
       // inside of a bowl: a ribbed mold with a lip, dense enough to read as a real wall at any cell size
-      const light=clamp(.38-p2*.40+p0*.24+p1*.30),lat=Math.asin(clamp(v[1],-1,1))/DEG/15,lon=Math.atan2(v[0],v[2])/DEG/30;
+      const light=clamp(.38-p2*.40+p0*.24+p1*.30),lat=Math.asin(clamp(v[0],-1,1))/DEG/15,lon=Math.atan2(v[1],v[2])/DEG/30;
       if(bs<.16)put('=',gx,gy,ink,.78);
-      else if(Math.abs(lat-Math.round(lat))<.07)put('-',gx,gy,ink,.9);
-      else if(Math.abs(lon-Math.round(lon))<.05)put('|',gx,gy,ink,.8);
+      else if(Math.abs(lat-Math.round(lat))<.07)put(layout.vertical?'-':'|',gx,gy,ink,.9);
+      else if(Math.abs(lon-Math.round(lon))<.05)put(layout.vertical?'|':'-',gx,gy,ink,.8);
       else put(inner[Math.min(5,Math.round((1-light)*5))],gx,gy,ink,.78);
       continue;
      }
@@ -313,12 +311,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
      });ctx.restore();
     }
    }
-   // The page's work cursors do not work in this scene: they walk back to their docks and stay there.
-   agents.forEach((agent,i)=>{
-    const dock=lease.dock(agent),home=origins[i],leave=ease(s/1.5),at={x:mix(home.x,dock.x,leave),y:mix(home.y,dock.y,leave)};
-    const moving=Math.hypot(at.x-agentAt[i].x,at.y-agentAt[i].y)>.4;agentAt[i]=at;
-    lease.move(agent,at,'travel',moving);
-   });
+   c.dataset.ball=[x,y,R,spread,top,bottom,w,h,layout.vertical?'y':'x'].join(',');
    c.dataset.storyTime=s.toFixed(2);c.dataset.storyChapter=String(stage);c.dataset.open=open.toFixed(3);c.dataset.earth=conv.toFixed(3);c.dataset.spinTarget=tgt;
    c.dataset.seamNormal=normal.map(n=>n.toFixed(6)).join(',');c.dataset.shellPose=shellQ.map(n=>n.toFixed(3)).join(',');c.dataset.machinePose=mb.q.map(n=>n.toFixed(3)).join(',');
    c.dataset.answer=visual>=1.6&&visual<OPEN_AT?'42':'';c.dataset.earthReady=String(s>=STORY_END);
@@ -331,7 +324,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};
   window.addEventListener('keydown',key,true);window.addEventListener('portfolio-scene-close',close);
   draw(performance.now());exit.current?.focus({preventScroll:true});
-  return()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',key,true);window.removeEventListener('portfolio-scene-close',close);lease.release();assembly.restore();};
+  return()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',key,true);window.removeEventListener('portfolio-scene-close',close);assembly.restore();};
  },[]);
  const narration=chapter===0&&!revealed?'':lines[chapter][lang==='zh'?1:0];
  const name=names[target][lang==='zh'?1:0];

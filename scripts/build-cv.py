@@ -4,12 +4,14 @@ from tempfile import TemporaryDirectory
 from subprocess import run as subprocess_run
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
-from docx.enum.text import WD_TAB_ALIGNMENT
+from docx.enum.text import WD_TAB_ALIGNMENT, WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 
 OUT = Path(__file__).resolve().parents[1] / 'public'
+# Shared, cropped 4:5 portrait for both languages. Keep it in every CV revision.
+PORTRAIT = Path(__file__).resolve().parent / 'assets' / 'cv-portrait.jpg'
 NAVY, TEAL, SLATE, LIGHT, BLACK = '173247', '14708A', '526477', 'D9E3E8', '243745'
 
 def color(code):
@@ -34,8 +36,10 @@ def link(p, text, url, size=9):
     f.set(qn('w:hAnsi'),'Lato'); f.set(qn('w:eastAsia'),'Noto Sans CJK TC'); props.append(f)
     r.append(props); t=OxmlElement('w:t'); t.text=text; r.append(t); a.append(r); p._p.append(a)
 
-def para(d, before=0, after=0, line=1.13, keep=False):
-    p=d.add_paragraph(); pf=p.paragraph_format
+def para(d, before=0, after=0, line=1.13, keep=False, p=None):
+    if p is None:
+        p=d.add_paragraph()
+    pf=p.paragraph_format
     pf.space_before=Pt(before); pf.space_after=Pt(after)
     pf.line_spacing=line; pf.keep_with_next=keep
     return p
@@ -83,11 +87,30 @@ def make(zh):
     normal.font.name='Noto Sans CJK TC' if zh else 'Lato'
     normal.font.size=Pt(9.45 if zh else 9.2); normal.font.color.rgb=color(BLACK)
     normal.paragraph_format.space_after=Pt(0)
-    p=para(d,after=2.3,line=1.05)
+    # Reserve a narrow right column without reducing the width of the CV body.
+    header=d.add_table(rows=1,cols=2)
+    header.autofit=False
+    width=sec.page_width-sec.left_margin-sec.right_margin
+    photo_column=Inches(.86)
+    for column,cell_width in zip(header.columns,(width-photo_column,photo_column)):
+        column.width=cell_width
+    for cell,cell_width in zip(header.rows[0].cells,(width-photo_column,photo_column)):
+        cell.width=cell_width
+    margins=OxmlElement('w:tblCellMar')
+    for edge in ('top','left','bottom','right'):
+        margin=OxmlElement('w:'+edge); margin.set(qn('w:w'),'0')
+        margin.set(qn('w:type'),'dxa'); margins.append(margin)
+    header._tbl.tblPr.append(margins)
+    header_text,header_photo=header.rows[0].cells
+    photo=para(header_photo,line=1,p=header_photo.paragraphs[0])
+    photo.alignment=WD_ALIGN_PARAGRAPH.RIGHT
+    picture=photo.add_run().add_picture(str(PORTRAIT),width=Inches(.70))
+    picture._inline.docPr.set('descr','Portrait of the CV author')
+    p=para(header_text,after=2.3,line=1.05,p=header_text.paragraphs[0])
     run(p,'董哲豪  CHE-HAO TUNG' if zh else 'CHE-HAO TUNG',19.5 if zh else 22,True,NAVY,'Noto Sans CJK TC' if zh else 'Lato')
-    p=para(d,after=6,line=1.08)
+    p=para(header_text,after=6,line=1.08)
     run(p,'軟體工程師  /  後端與 AI 應用開發  /  護理師' if zh else 'SOFTWARE ENGINEER  /  BACKEND & AI  /  REGISTERED NURSE',9.55 if zh else 9.25,True,TEAL,'Noto Sans CJK TC' if zh else 'Lato')
-    p=para(d,after=4.4,line=1.1)
+    p=para(header_text,after=4.4,line=1.1)
     run(p,'臺灣臺北  ·  ' if zh else 'Taipei, Taiwan  ·  ',9,color_=SLATE)
     link(p,'erictung911007@gmail.com','mailto:erictung911007@gmail.com')
     run(p,'  ·  ',9,color_=SLATE)
@@ -176,5 +199,14 @@ if __name__=='__main__':
             output=OUT/f'CV_{code}.pdf'
             if result.returncode or not output.exists() or output.stat().st_size<1000:
                 raise RuntimeError(f'PDF conversion failed for {code}: {result.stdout} {result.stderr}')
+            # Prevent an accidental photo removal or multi-page CV from being published.
+            info=subprocess_run(['pdfinfo',str(output)],capture_output=True,text=True,check=True)
+            pages=next(line.split(':',1)[1].strip() for line in info.stdout.splitlines() if line.startswith('Pages:'))
+            if pages!='1':
+                raise RuntimeError(f'{code} CV must fit on one page; got {pages}')
+            images=subprocess_run(['pdfimages','-list',str(output)],capture_output=True,text=True,check=True)
+            rows=[line.split() for line in images.stdout.splitlines()[2:]]
+            if not any(len(row)>=5 and row[0]=='1' and row[2]=='image' and row[3:5]==['480','600'] for row in rows):
+                raise RuntimeError(f'{code} CV is missing its 4:5 portrait on page one')
             output.rename(OUT/('CV_zh_TW.pdf' if zh else 'CV.pdf'))
             print('Created', 'CV_zh_TW.pdf' if zh else 'CV.pdf')

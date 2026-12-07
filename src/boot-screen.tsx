@@ -46,6 +46,9 @@ export function BootScreen({lang,lead=0,onHandoff,onDone}:{lang:Lang;lead?:numbe
   ];
   const cw=meter.getBoundingClientRect().width||7.2,cols=Math.max(34,Math.min(64,Math.floor((host.clientWidth-56)/cw)));
   pre.style.width=cols+'ch';
+  // Wide line spacing lets the ball show between the lines. The spacing is the largest that still fits every line on this screen.
+  const LINES=19,fit=()=>{const cs=getComputedStyle(host),room=host.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-30;pre.style.lineHeight=Math.max(16,Math.min(44,Math.floor(room/LINES)))+'px';};
+  fit();window.addEventListener('resize',fit);
   const lines:string[]=[];let live='',cursor=true;
   const paint=()=>{pre.innerHTML=lines.concat([live]).join('\n')+(cursor&&!gone?tag('dim','_'):'');};
   const bar='+'+'-'.repeat(cols-2)+'+',title='ERIC.EXE FIRMWARE',rev='REV 2026.12',pad=' '.repeat(Math.max(1,cols-4-title.length-rev.length));
@@ -75,12 +78,15 @@ export function BootScreen({lang,lead=0,onHandoff,onDone}:{lang:Lang;lead?:numbe
    while(!bootSettled())await new Promise<void>(r=>setTimeout(r,30));
    await sleep(120);
    // Hand-off: the ball is at rest on its real pose; the text wipes upward, the page fades in and begins to build.
-   gone=true;cancelAnimationFrame(pump);bootEnd();delete document.documentElement.dataset.boot;host.dataset.wipe='1';onHandoff();
+   // The frame ticks keep running through the wipe: the ball's text cut follows the wiped text and is released with it.
+   gone=true;bootEnd();delete document.documentElement.dataset.boot;host.dataset.wipe='1';onHandoff();
    try{localStorage.setItem(BOOT_KEY,String(Date.now()));}catch{/* storage is optional */}
    done=window.setTimeout(onDone,520);
   };
   void run();
-  return()=>{events.forEach(e=>window.removeEventListener(e,skip,{capture:true}));cancelAnimationFrame(pump);window.clearTimeout(done);bootEnd();};
+  return()=>{events.forEach(e=>window.removeEventListener(e,skip,{capture:true}));window.removeEventListener('resize',fit);cancelAnimationFrame(pump);window.clearTimeout(done);bootEnd();
+   // The boot text is gone from the page; cut the ball once more so no stale text-shaped hole is left in it.
+   window.dispatchEvent(new Event('portfolio-route-frame'));};
  },[]);
  return <div ref={root} className="boot" aria-hidden="true"><span ref={probe} className="boot-probe">M</span><pre ref={screen}/><div className="boot-skip">{lang==='zh'?'按任意鍵略過':'PRESS ANY KEY TO SKIP'}</div></div>;
 }

@@ -9,8 +9,9 @@ import {setHaptics,hapticsStatus} from './haptics.js';
 import {answerPair,currentReading,recordReading} from './ball-behavior.js';
 import {GREETING_IDS,parsePreview} from './seasons.js';
 import {activeGreeting,nextReading,setPreview} from './season-state.js';
+import {parseTopic,setTopicPreview,currentTopicPreview,wantedTopic,LISTED_TOPICS} from './ball-topic.js';
 type Lang='en'|'zh';
-export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument' |'reboot'|'forty-two';cwd?:string;href?:string;label?:string};
+export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument' |'reboot'|'forty-two'|'pong'|'pendulum'|'minerva'|'ouroboros'|'minerva-documents'|'ouroboros-documents';cwd?:string;href?:string;label?:string};
 export function publicChecksum(){
  // FNV-1a of the actual public record JSON, a checksum rather than a security claim.
  let h=2166136261;for(const byte of new TextEncoder().encode(JSON.stringify(knowledge))){h=Math.imul(h^byte,16777619);}
@@ -25,6 +26,10 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  const t=(en:string,cn:string)=>zh?cn:en;
  // The AI's factual questions are not a shell. Only exact, distinctive commands
  // or an explicit shell prompt are intercepted there.
+ // Single words that are also topics a visitor may ask the AI about (Minerva, Ouroboros): a scene only from a shell prompt.
+ const topic=q.match(/^(minerva|ouroboros|oroboros)(?: (?:--documents|-documents|-d))?$/);
+ if(topic&&(!chat||explicit||q.includes(' '))){const name=topic[1]==='minerva'?'minerva':'ouroboros';return {text:'',action:q.includes(' ')?(name==='minerva'?'minerva-documents':'ouroboros-documents'):name};}
+ if((q==='pong'||q==='pendulum')&&(!chat||explicit))return {text:'',action:q};
  if(q==='42'||q==='42 --replay')return {text:'',action:'forty-two'};
  const virtual=virtualCommand(input,lang,cwd);if(virtual)return virtual;
  // On the AI page "man ..." is a command only when the page exists. Otherwise it stays a question.
@@ -46,6 +51,18 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
   if(id){setPreview(id);return {text:t('preview: ','預覽：')+id+'\n'+t('sent to the log · the next oracle reading is the greeting · nothing is saved\nseason off ends the preview','已送到紀錄 · 下一次八號球答案是祝福 · 不會儲存\nseason off 結束預覽')};}
   const today=activeGreeting(now);
   return {text:(arg?t('unknown season: ','不認得的節日：')+arg:today?t('today: ','今天：')+today.id:t('no festival today','今天不是節日'))+'\nseason '+['christmas','newyear','lny','pi'].join(' | ')+'\n'+t('also: ','還有：')+GREETING_IDS.filter(g=>!['christmas','newyear','lny','pi'].includes(g)).join(' ')+'\n'+t('URL: ?season=pi · season off ends a preview','網址：?season=pi · season off 結束預覽')};
+ }
+ // Secret: open the ball on a topic on any reading page. No manual page, no help line. Nothing is saved.
+ const topicCmd=q.match(/^topic(?: (.+))?$/);
+ if(topicCmd){
+  const arg=topicCmd[1]?.trim(),named=parseTopic(arg);
+  if(chat&&!explicit&&arg&&!named&&arg!=='off')return null;
+  const reading=/^(weekly|post:[^.])/.test(document.documentElement.dataset.routeView??'');
+  const where=reading?undefined:{href:'#/weekly',label:'weekly'};
+  if(arg==='off'){setTopicPreview(null);return {text:t('preview ended · the page decides again','預覽結束 · 回到由頁面決定')};}
+  if(named){setTopicPreview(named);return {text:named==='off'?t('the ball stays shut · topic off ends this','球保持合上 · topic off 結束預覽'):t('preview: ','預覽：')+named+'\n'+t(reading?'the ball opens on this page · nothing is saved\ntopic off ends the preview':'the ball opens on reading pages · nothing is saved\ntopic off ends the preview',reading?'球在這一頁打開 · 不會儲存\ntopic off 結束預覽':'球在文章頁打開 · 不會儲存\ntopic off 結束預覽'),...where};}
+  const now0=wantedTopic(),preview=currentTopicPreview();
+  return {text:(arg?t('unknown topic: ','不認得的主題：')+arg:now0?t('open now: ','現在打開：')+now0+(preview?t(' (preview)','（預覽）'):''):t('the ball is shut','球是合上的'))+'\ntopic '+LISTED_TOPICS.join(' | ')+' | none\n'+t('URL: ?topic=minerva · topic off ends a preview','網址：?topic=minerva · topic off 結束預覽')};
  }
  const names:Record<string,string>={'cat .plan':'plan','cat .sig':'signature','cat .gravity':'gravity','cat .morse':'morse','morse':'morse','sudo':'sudo','uname':'platform'};if(names[q])discover(names[q]);
  switch(q){
@@ -86,7 +103,7 @@ export function applyShellEffect(action:ShellResult['action']){
  if(action==='reboot'){setTimeout(()=>window.dispatchEvent(new Event('portfolio-reboot')),450);return false;}
  if(action==='gravity-reset'){window.dispatchEvent(new Event('portfolio-gravity-restore'));return true;}
  if(action==='sbar'||action==='instrument'){window.dispatchEvent(new CustomEvent('portfolio-'+action));return true;}
- if(action==='billiards'||action==='disassemble'||action==='blame'||action==='forty-two'){window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:action}));return true;}
+ if(action==='billiards'||action==='disassemble'||action==='blame'||action==='forty-two'||action==='pong'||action==='pendulum'||action==='minerva'||action==='ouroboros'||action==='minerva-documents'||action==='ouroboros-documents'){window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:action}));return true;}
  if(action==='morse'){window.dispatchEvent(new Event('portfolio-morse'));return false;}
  if(action==='gravity'||action==='moon'||action==='zero'||action==='reverse'){discover('gravity');window.dispatchEvent(new CustomEvent('portfolio-gravity',{detail:action==='gravity'?'earth':action}));return true;}return false;
 }

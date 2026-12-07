@@ -501,7 +501,7 @@ html[data-gravity] .site-footer{flex-wrap:var(--gravity-footer-wrap,nowrap);alig
 /* The site is one stage. Only the information layer changes routes. */
 :root{--stage-viewport-height:100svh;--persistent-width:min(1200px,calc(100vw - 6px));--persistent-canvas-height:max(100px,min(760px,calc(var(--stage-viewport-height)*.82),calc(var(--stage-viewport-height) - 2*max(126px,calc(var(--site-header-height,66px) + 8px))),calc(var(--persistent-width)*1.05)));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px);--persistent-top:calc((var(--stage-viewport-height) - var(--persistent-canvas-height))/2);--stage-clearance:max(var(--persistent-slot-height),calc(var(--persistent-top) + var(--persistent-slot-height) - var(--site-header-height,66px) + 12px))}
 html{scrollbar-gutter:stable}
-.persistent-ball{position:fixed;top:var(--persistent-top);left:50%;right:auto;transform:translateX(-50%);width:var(--persistent-width);height:var(--persistent-slot-height);margin:0;max-width:none;z-index:2;opacity:calc(var(--ball-opacity,.43) + (1 - var(--ball-opacity,.43))*var(--route-open,0));pointer-events:none;transition:opacity .22s ease;contain:layout style}
+.persistent-ball{position:fixed;top:var(--persistent-top);left:50%;right:auto;transform:translateX(-50%);width:var(--persistent-width);height:var(--persistent-slot-height);margin:0;max-width:none;z-index:2;opacity:calc(var(--ball-opacity,.43) + (1 - var(--ball-opacity,.43))*max(var(--route-open,0),var(--topic-lift,0)));pointer-events:none;transition:opacity .22s ease;contain:layout style}
 html[data-route-transition] .persistent-ball{transition:opacity .16s ease-out}
 .persistent-ball .ball-canvas{height:var(--persistent-canvas-height);width:100%;mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-size:100% 100%;-webkit-mask-repeat:no-repeat}
 .persistent-ball .ball-controls{justify-content:center;gap:14px;flex-wrap:wrap}
@@ -867,7 +867,11 @@ html[data-gravity] .terminal-panel-close,.ai-terminal .terminal-panel-close{disp
 @media(min-width:1051px){.persistent-ball .spin-cue{position:absolute;left:50%;top:calc(var(--persistent-canvas-height) + 8px);margin:0;transform:translateX(-50%);width:max-content}}
 .persistent-ball[data-background=true] .spin-cue,html[data-ball-summon] .persistent-ball .spin-cue,html[data-split-live] .persistent-ball .spin-cue,html[data-secret-scene] .persistent-ball .spin-cue{opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s .25s}
 
-/* Seasonal artwork is a replaceable, non-interactive overlay; the live sphere remains the sole canvas. */
-.persistent-ball .ball-accessory{position:absolute;height:auto;display:none;pointer-events:none;user-select:none;z-index:1;image-rendering:pixelated}
-.persistent-ball[data-background=false] .ball-accessory[data-positioned=true]{display:block}
-html:is([data-gravity],[data-secret-scene],[data-ball-summon],[data-split-live],[data-pool-pending],[data-route-transition],[data-boot]) .persistent-ball .ball-accessory{display:none!important}
+
+@media(max-width:480px){html:not([data-gravity]) .site-footer>.footer-details{margin-left:auto;align-items:flex-end}}
+
+/* Portrait reading surfaces use vertical space for the opened physical ball.
+   Keep the closed radius width-limited and the canvas centered. */
+@media(orientation:portrait) and (max-width:800px){
+ :root:is([data-route-view="weekly"],[data-route-view^="post:"]){--persistent-canvas-height:max(100px,min(760px,calc(var(--stage-viewport-height)*.82),calc(var(--stage-viewport-height) - 2*max(82px,calc(var(--site-header-height,66px) + 8px)))))}
+}

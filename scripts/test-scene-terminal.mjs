@@ -1,9 +1,9 @@
-// The terminal stays live inside every physical scene (billiards, disassemble, 42).
+// The terminal stays live inside every physical scene (billiards, disassemble, 42, pong, pendulum, minerva, ouroboros).
 // It is the same footer, input and history: raised above the scene, which reserves its height.
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 const base='http://127.0.0.1:4173/portfolio/';
-const scenes=['billiards','disassemble','forty-two'];
+const scenes=['billiards','disassemble','forty-two','pong','pendulum','minerva','ouroboros'];
 const gone=page=>page.waitForFunction(()=>!document.querySelector('.secret-scene')&&!document.documentElement.dataset.secretScene,null,{timeout:25000});
 for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
  const browser=await chromium.launch({headless:true});
@@ -76,6 +76,6 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   await page.evaluate(()=>document.activeElement?.blur?.());await page.keyboard.press('Escape');await gone(page);await page.waitForTimeout(600);
   assert.equal(await page.evaluate(()=>document.querySelector('.site-footer').dataset.session),'ai',name+': the AI prompt returns when the scene leaves');
   assert.deepEqual(errors,[],name+': no page errors');
-  console.log('PASS '+name+': terminal live in billiards, disassemble and 42');
+  console.log('PASS '+name+': terminal live in every scene');
  }finally{await browser.close();}
 }

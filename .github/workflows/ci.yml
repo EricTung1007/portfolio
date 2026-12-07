@@ -65,6 +65,12 @@ jobs:
           ./node_modules/.bin/esbuild src/ball-behavior.ts --bundle --platform=node --format=esm --outfile=/tmp/ball-behavior.mjs
           node scripts/test-ball-behavior.mjs
       - if: steps.scope.outputs.scope != 'docs'
+        name: Test spin rail
+        run: |
+          ./node_modules/.bin/esbuild src/spin-cue.ts --bundle --platform=node --format=esm --outfile=/tmp/spin-cue.mjs
+          ./node_modules/.bin/esbuild src/ball-geometry.ts --bundle --platform=node --format=esm --outfile=/tmp/ball-geometry.mjs
+          node scripts/test-spin-cue.mjs
+      - if: steps.scope.outputs.scope != 'docs'
         name: Test structured cursor trace
         run: |
           ./node_modules/.bin/esbuild src/trace-field.ts --bundle --platform=node --format=esm --outfile=/tmp/trace-field.mjs

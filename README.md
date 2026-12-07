@@ -131,7 +131,8 @@ The compact terminal remains available in gravity mode. Switch modes with the co
 | `instrument` | Open the oracle instrument |
 | `sbar` | Open the SBAR (Situation, Background, Assessment, Recommendation) panel |
 | `moon` | Display the current lunar phase and illumination |
-| `cat .answer`, `42`, `0x2a` | Discover the hidden answer |
+| `cat .answer`, `0x2a` | Discover the hidden answer |
+| `42`, `42 --replay` | Play the Deep Thought and Earth narrative; Escape restores the oracle |
 | `cat .plan` | Read the design principles |
 | `cat .sig` | Display the public profile checksum and record counts |
 | `cat .dream` | Link to the hidden dream page |

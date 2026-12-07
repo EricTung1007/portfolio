@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {EightBall,type BallStream} from './eight-ball.js';
-import {ballStageLight,type BallScroll} from './ball-scroll.js';
+import {ballStageLight,ballInteractiveRange,ballUprightGuide,type BallScroll} from './ball-scroll.js';
 import {protectedRects} from './trace-protection.js';
 import {setBallCuts} from './ball-composite.js';
 type Lang='en'|'zh';
@@ -61,6 +61,10 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    if(baselineReady&&!locked&&!ai&&!reduced.matches&&!document.hidden)motion.current.distance+=y-lastY;
    lastY=y;baselineReady=true;
    if(motion.current.decorative!==background){motion.current.decorative=background;setDecorative(background);}
+   // Scrolling brings the ball to an upright eight exactly where the empty window makes it interactive, on every screen size.
+   const guideOn=home&&!locked&&!reduced.matches&&!document.hidden&&!document.documentElement.dataset.boot&&!!windowRect;
+   if(guideOn){const range=ballInteractiveRange({top:windowRect.top+y,bottom:windowRect.bottom+y},sphere,clip,document.documentElement.scrollHeight-innerHeight);motion.current.guide=ballUprightGuide(y,range);node.dataset.guide=motion.current.guide.toFixed(3);if(range)node.dataset.uprightAt=String(Math.round((range.from+range.to)/2));else delete node.dataset.uprightAt;}
+   else{motion.current.guide=undefined;delete node.dataset.guide;}
    node.dataset.background=String(background);
    node.style.setProperty('--ball-opacity',String(light.opacity));document.documentElement.style.setProperty('--shared-ball-opacity',String(light.opacity));
    node.dataset.depth=String(depth);node.dataset.coverage=light.coverage.toFixed(4);

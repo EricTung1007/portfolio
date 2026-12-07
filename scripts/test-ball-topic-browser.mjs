@@ -22,6 +22,8 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   // Record every frame's openness, topic and shell pose from now on.
 
   const tag=name+': ';
+  const input=page.locator('.site-footer .shell-input-line input');
+  const run=async cmd=>{await input.click();await page.keyboard.press('Control+a');await page.keyboard.type(cmd);await page.keyboard.press('Enter');};
 
   // 1. An article with no topic keeps the ball whole.
   await go(PLAIN);await page.waitForTimeout(1500);
@@ -53,6 +55,21 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   await page.mouse.wheel(0,-300);await page.waitForTimeout(800);
   const back=await read();assert(Math.abs(((back.turn-before.turn+Math.PI*3)%(Math.PI*2))-Math.PI)<.25,tag+'scrolling back turns it back');
 
+  // 3a. A drag on the open ball does nothing (the cursor stays a plain arrow): only scrolling turns the sculpture.
+  {const box=await page.locator('.persistent-ball canvas').boundingBox(),before2=await read();
+   assert.notEqual(await page.locator('.persistent-ball canvas').evaluate(c=>getComputedStyle(c).cursor),'grab',tag+'an open ball does not offer a grab cursor');
+   await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+160,box.y+box.height/2+40,{steps:8});await page.mouse.up();await page.waitForTimeout(700);
+   const after2=await read();assert(Math.abs(after2.turn-before2.turn)<.01,tag+'dragging does not turn the sculpture ('+before2.turn+' -> '+after2.turn+')');assert(angle(before2.q,after2.q)<.02,tag+'dragging does not turn the open shell');}
+
+  // 3a2. A topic typed in the terminal while a cover is open swaps the art in place: the ball shuts and opens again, the page keeps its words and its address.
+  {const heading=await page.locator('h1').first().textContent();await page.evaluate(()=>{window.__rec.length=0;});
+   await run('topic minerva');await settle('minerva',1);
+   assert.equal(await page.evaluate(()=>location.hash),OURO,tag+'the article stays');assert.equal(await page.locator('h1').first().textContent(),heading,tag+'the page words stay');
+   assert.equal(await page.locator('.topic-stage[data-cover]').getAttribute('data-topic'),'minerva',tag+'the cover follows the ball');
+   const swap=await page.evaluate(()=>window.__rec.map(r=>[r[0],r[1]]));
+   assert(swap.some(r=>r[0]<.02),tag+'the ball shut between the two arts');assert(swap.some(r=>r[1]==='ouroboros'&&r[0]>0)&&swap.some(r=>r[1]==='minerva'&&r[0]>.5),tag+'it closed on one art and opened on the other');
+   await run('topic ouroboros');await settle('ouroboros',1);}
+
   // 3b. The cover window stays over the ball for a runway of scrolling, then leaves; with it gone the ball shuts so the text never reads over an open shell.
   await page.evaluate(()=>window.scrollTo(0,document.querySelector('.stage-track').getBoundingClientRect().height+200));
   await page.waitForFunction(()=>+document.querySelector('.persistent-ball canvas').dataset.topicOpen===0,null,{timeout:6000}).catch(()=>{throw new Error(tag+'the ball did not shut after the cover scrolled away');});
@@ -61,8 +78,6 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   assert.equal((await read()).rest,1,tag+'back at the cover the ball opens again');
 
   // 4. The terminal answers while the ball is open, and the preview command works (and again after a reload: a new session).
-  const input=page.locator('.site-footer .shell-input-line input');
-  const run=async cmd=>{await input.click();await page.keyboard.press('Control+a');await page.keyboard.type(cmd);await page.keyboard.press('Enter');};
   await run('whoami');await page.waitForFunction(()=>/Eric Tung/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:5000});
   {const r=await read();assert(r.open>=r.rest-.002,tag+'a text command leaves the open ball alone');}
   await run('topic');await page.waitForFunction(()=>/open now: ouroboros/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:5000});
@@ -73,7 +88,8 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   const flip=swap.findIndex((r,i)=>i&&r[1]!==swap[i-1][1]);assert(flip>0,tag+'the contents changed');
   assert.equal(swap[flip][0],0,tag+'the contents change only while the ball is shut ('+swap[flip][0]+')');
   assert(swap.slice(Math.max(0,flip-6),flip).every((r,i,a)=>i===0||r[0]<=a[i-1][0]+1e-9),tag+'the ball closed before it changed');
-  // `topic minerva` opens the weekly list on the topic: the search line holds the word, the stage holds the ball's window.
+  // On the weekly list `topic minerva` puts the word in the search line and the stage holds the ball's window. (On an article cover it only swaps the art: step 3a2.)
+  await go('#/weekly');await settle('',0);await run('topic minerva');await settle('minerva',1);
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.routeView),'weekly',tag+'the command opened the weekly list');
   assert.equal(await page.locator('.search-line input').inputValue(),'minerva',tag+'the search line holds the topic');
   assert(await page.locator('.topic-stage').count()===1,tag+'the stage is there');

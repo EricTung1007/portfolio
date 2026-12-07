@@ -908,3 +908,7 @@ html[data-gravity] .terminal-panel-close,.ai-terminal .terminal-panel-close{disp
 @media(orientation:portrait) and (max-width:800px){
  :root:is([data-route-view="weekly"],[data-route-view^="post:"]){--persistent-canvas-height:max(100px,min(760px,calc(var(--stage-viewport-height)*.82),calc(var(--stage-viewport-height) - 2*max(82px,calc(var(--site-header-height,66px) + 8px)))))}
 }
+
+/* An open topic ball is still: no grab cursor, and no drag cue (only the page's scroll turns the art). */
+.persistent-ball .ball-canvas[data-topic-still]{cursor:default!important}
+.persistent-ball:has(.ball-canvas[data-topic-still]) .spin-cue{visibility:hidden}

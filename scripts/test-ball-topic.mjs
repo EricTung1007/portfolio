@@ -95,7 +95,9 @@ try{
  for(const [w,h,R] of [[1200,760,311],[384,403,188],[814,760,365],[838,138,66],[300,900,140],[1920,1080,365]]){
   const closed=bowlLayout(w,h,R,0);assert.equal(closed.radius,R);assert.equal(closed.spread,0);
   const full=bowlLayout(w,h,R,1);
-  assert(full.radius<=R+1e-9&&full.radius>=R*.5-1e-9,w+'x'+h+' radius '+full.radius);
+  assert(full.radius<=R+1e-9&&full.radius>=R*.3-1e-9,w+'x'+h+' radius '+full.radius);
+  // the 42's opening: each bowl sits 1.12 radii from the centre, so the two bowls never overlap, on every screen
+  assert(Math.abs(full.spread-1.12*full.radius)<1e-6||full.radius<=R*.3+1e-9,w+'x'+h+' gap '+full.spread/full.radius);
   const reach=full.vertical?full.radius+full.spread:full.radius+full.spread;
   assert(reach<=(full.vertical?h/2:w/2)+1,w+'x'+h+': both bowls stay on the canvas ('+reach+')');
   let last=0;for(let k=0;k<=20;k++){const l=bowlLayout(w,h,R,k/20);assert(l.spread>=last-1e-9,'spread grows monotonically');last=l.spread;}

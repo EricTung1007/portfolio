@@ -27,7 +27,7 @@ export function windowGlyph(material:ReturnType<typeof sampleBallMaterial>,instr
 }
 
 export type WindowTexture={text:string;lang:'en'|'zh';instrument:boolean;reveal:number;font:string};
-export function drawBallWindow(ctx:CanvasRenderingContext2D,texture:WindowTexture,q:Q,cx:number,cy:number,R:number,accent:string,stretchX=1,stretchY=1,opacity=1,keep?:(u:number,v:number,depth:number)=>boolean){
+export function drawBallWindow(ctx:CanvasRenderingContext2D,texture:WindowTexture,q:Q,cx:number,cy:number,R:number,accent:string,stretchX=1,stretchY=1,opacity=1,keep?:(u:number,v:number,depth:number)=>boolean,upright=false){
  if(!texture.text||opacity<=0)return 0;
  const {text,lang,instrument,reveal,font:textFont}=texture;
  const lines=oracleLines(text,lang==='zh');
@@ -42,6 +42,6 @@ export function drawBallWindow(ctx:CanvasRenderingContext2D,texture:WindowTextur
   const right=forwardRotate(q,-1,0,u/depth),down=forwardRotate(q,0,1,v/depth);
   if(right[0]*down[1]-right[1]*down[0]<=.04)continue;
   const alpha=opacity*clamp((reveal-row*.10-col*.014)*1.65,0,1)*clamp(world[2]*2,0,1);if(alpha<.01)continue;
-  ctx.save();ctx.translate(cx+world[0]*R*stretchX,cy+world[1]*R*stretchY);ctx.transform(right[0]*stretchX,right[1]*stretchY,down[0]*stretchX,down[1]*stretchY,0,0);ctx.globalAlpha=alpha;ctx.fillText(chars[col],0,0);ctx.restore();painted++;
+  ctx.save();ctx.translate(cx+world[0]*R*stretchX,cy+world[1]*R*stretchY);if(upright)ctx.transform(Math.hypot(right[0],right[1])*stretchX,0,0,Math.hypot(down[0],down[1])*stretchY,0,0);else ctx.transform(right[0]*stretchX,right[1]*stretchY,down[0]*stretchX,down[1]*stretchY,0,0);ctx.globalAlpha=alpha;ctx.fillText(chars[col],0,0);ctx.restore();painted++;
  }}ctx.restore();return painted;
 }

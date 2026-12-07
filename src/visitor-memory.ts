@@ -41,7 +41,7 @@ export const discovered=():string[]=>{const v=read<unknown>(foundKey,[]);return 
 export function discover(name:string){const egg=eggs.find(e=>e.name===name);if(!egg)return;const ids=discovered();if(!ids.includes(egg.id))write(foundKey,[...ids,egg.id]);}
 export function previousVisit():Visit|null{const v=read<Visit|null>(key,null);return v&&typeof v.route==='string'&&typeof v.commit==='string'&&Number.isFinite(v.at)&&Number.isFinite(v.scroll)&&Array.isArray(v.read)?{...v,read:v.read.filter(x=>typeof x==='string')}:null;}
 let prior=previousVisit();
-export function clearVisitMemory(){try{localStorage.removeItem(key);localStorage.removeItem(foundKey);for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('eric_read:'))localStorage.removeItem(k);}}catch{/* optional */}prior=null;resetPortraitEncounter();clearBallState();}
+export function clearVisitMemory(){try{localStorage.removeItem(key);localStorage.removeItem(foundKey);localStorage.removeItem('eric_spin_cue_v1');for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k?.startsWith('eric_read:'))localStorage.removeItem(k);}}catch{/* optional */}prior=null;resetPortraitEncounter();clearBallState();}
 export const lastVisit=()=>prior;
 export function saveVisit(route:string,scroll:number,commit:string){
  const v=previousVisit(),readIds=v?.read??[];if(route.startsWith('post:')&&!route.startsWith('post:.')&&!readIds.includes(route.slice(5)))readIds.push(route.slice(5));

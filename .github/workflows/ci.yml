@@ -138,6 +138,9 @@ jobs:
         name: Test seasonal greetings
         run: node scripts/test-seasons.mjs
       - if: steps.scope.outputs.scope != 'docs'
+        name: Test ball topics
+        run: node scripts/test-ball-topic.mjs
+      - if: steps.scope.outputs.scope != 'docs'
         name: Build once, including historical revisions
         env:
           PORTFOLIO_ARCHIVE: '1'
@@ -224,6 +227,7 @@ jobs:
           node scripts/run-with-retry.mjs scripts/test-upright-scroll.mjs
           node scripts/run-with-retry.mjs scripts/test-boot-mask.mjs
           node scripts/run-with-retry.mjs scripts/test-forty-two.mjs
+          node scripts/run-with-retry.mjs scripts/test-ball-topic-browser.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-repair.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-portrait.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-permission.mjs

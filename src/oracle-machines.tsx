@@ -6,6 +6,8 @@ import {normalized,roll,forwardRotate,slerp,shellSeamNormal,seamPresentationPose
 import {prepareBallReturn,unmaskedBall} from './ball-composite.js';
 import {makeBowls,castShell,newShellHit,shellGlyph,keepForBowl,bowlSwing,bowlFacing,type Layout} from './open-ball.js';
 import {drawBallWindow} from './ball-material.js';
+import {prepareSculpture,sculptureFor} from './topic-objects.js';
+import {projectResearchSculpture,researchSparks,type SculptureCell} from './research-sculpture.js';
 import {protectedRects} from './trace-protection.js';
 import {captureSceneAssembly} from './route-assembly.js';
 import {borrowRouteBuilders} from './build-agents.js';
@@ -27,7 +29,7 @@ function minervaDots(m:Minerva):Dot[]{
  const out:Dot[]=[],t=m.clock;
  // Twelve physically distinct bus rings, carrier heads, paired rails and gates.
  for(let j=0;j<12;j++){
-  const r=.34+j*.047,tilt=.25+j*.225,twist=j*.73+t*.025*(j%2?1:-1);
+  const r=.55+j*.029,tilt=.25+j*.225,twist=j*.73+t*.025*(j%2?1:-1);
   for(let k=0;k<112;k++){const a=k/112*TAU+t*(j%2?-.19:.21)*(1+j*.12);
    out.push({v:ring(a,r,tilt,twist),g:k%14===0?'╬':k%7===0?'┼':'·',alpha:k%14===0?.85:.38,hot:k%14===0});
    if(k%4===0){out.push({v:ring(a,r+.019,tilt,twist),g:'=',alpha:.45});out.push({v:ring(a,r-.019,tilt,twist),g:'-',alpha:.32});}
@@ -40,7 +42,7 @@ function minervaDots(m:Minerva):Dot[]{
  for(let lane=0;lane<4;lane++)for(let j=0;j<7;j++){const a=orbitPoint(j,lane),b=orbitPoint(j,(lane+1)%4);out.push(...line(a,b,9,':',.3));}
  // Memory drums and a switching matrix. Each address changes on the simulation clock.
  for(let bank=0;bank<6;bank++)for(let row=0;row<9;row++)for(let col=0;col<8;col++){
-  const a=bank*TAU/6+col*.031,r=.28+row*.022;const on=(row*11+col*7+bank+Math.floor(t*8))%17<3;
+  const a=bank*TAU/6+col*.031,r=.56+row*.022;const on=(row*11+col*7+bank+Math.floor(t*8))%17<3;
   out.push({v:[Math.cos(a)*r,Math.sin(a)*r,(col-3.5)*.04],g:on?'1':'0',alpha:on?.95:.28,hot:on});
  }
  for(const p of m.packets){const a=orbitPoint(p.stage,p.route),b=orbitPoint((p.stage+1)%7,p.route),f=clamp(p.age/(.38+(p.id%7)*.047+(p.stage===4?.42:0)));
@@ -83,24 +85,32 @@ function ouroDots(m:Ouroboros):Dot[]{
  m.records.slice(-48).forEach((c,i)=>{const a=i/48*TAU;out.push({v:ring(a,.88,.36,.2),g:c.accepted?'+':'×',alpha:.8,hot:!!c.accepted});});
  return out;
 }
-function drawThinker(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,ink:string,hot:string,paper:string,t:number){
- // Original miniature Art Deco mainframe: stepped metal housing, two tape drums, illuminated central aperture.
- const art=['       ╔═══╗       ','    ╔══╩═══╩══╗    ','  ╔═╩═════════╩═╗  ','  ║  ┌───────┐  ║  ','  ║  │ ▰▰▰▰▰ │  ║  ','  ║  └───────┘  ║  ','  ║ ╔══╗ ╔══╗  ║  ','  ║ ║◉ ║ ║ ◉║  ║  ','  ║ ╚══╝ ╚══╝  ║  ','  ║ ▤▤▤▤ ▤▤▤▤  ║  ','  ╚══╦══════╦══╝  ','     ╚══════╝     '];
- const s=Math.max(8,r*.061),cw=s*.62;ctx.save();ctx.font='600 '+s+'px '+font;ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.fillStyle=paper;ctx.fillRect(x-9.5*cw,y-6.3*s,19*cw,12.6*s);art.forEach((row,j)=>[...row].forEach((g,i)=>{if(g===' ')return;ctx.fillStyle=g==='▰'||g==='◉'?hot:ink;ctx.globalAlpha=g==='▰'?.65+.35*Math.sin(t*2+i):1;ctx.fillText(g,x+(i-9)*cw,y+(j-5.5)*s);}));
- ctx.globalAlpha=1;ctx.fillStyle=hot;ctx.fillText('THE THINKER',x,y+7.2*s);ctx.restore();
-}
 type Focus='all'|'core';
-function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurface,x:number,y:number,r:number,saved:Q,camera:Q,shellView:Q,p:number,ink:string,accent:string,paper:string,w:number,h:number,mode:MachineScene,t:number,focus:Focus){
+type ThinkerCache={key:string;cells:SculptureCell[]};
+function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurface,x:number,y:number,r:number,saved:Q,camera:Q,shellView:Q,p:number,ink:string,accent:string,paper:string,w:number,h:number,mode:MachineScene,t:number,focus:Focus,cache:ThinkerCache){
  const open=ease(clamp((p-.20)/.56)),view=slerp(saved,camera,ease(clamp((p-.06)/.85)));
  const size=clamp(r*.023,4.2,11),cw=size*.63,ch=size*1.1;
  const cells=new Map<string,{x:number;y:number;z:number;g:string;a:number;hot:boolean;color?:string}>();
  const put=(vx:number,vy:number,z:number,g:string,a:number,hot:boolean,color?:string)=>{if(a<.025)return;const kx=Math.round(vx/cw),ky=Math.round(vy/ch),key=kx+','+ky;const old=cells.get(key);if(!old||old.z<z)cells.set(key,{x:kx*cw,y:ky*ch,z,g,a,hot,color});};
  // Dense internal detail stays available; inspect mode dims the surrounding machinery.
  const internal=ease(clamp((open-.18)/.82));
- for(const d of dots){const v=forwardRotate(view,...d.v),z=v[2],persp=1/(1-z*.22),core=!!d.core;
-  const detail=focus==='core'?(mode==='minerva'?.11:core?1:.12):mode==='ouroboros'?(core?1:.53):.86;
+ for(const d of dots){const v=forwardRotate(view,...d.v),z=v[2],persp=mode==='minerva'?1:1/(1-z*.22),core=!!d.core;
+  const detail=focus==='core'?(mode==='minerva'?0:core?1:.12):mode==='ouroboros'?(core?1:.53):.86;
   put(v[0]*r*persp*open,v[1]*r*persp*open,z,d.g,internal*d.alpha*detail*(.58+.42*clamp((z+1)/2)),!!d.hot);}
+ // The centerpiece is the same signed-distance-field Thinker as Minerva's Den
+ // on the reading page. No bitmap, flat glyph panel or opaque backing.
+ if(mode==='minerva'){
+  const sculpture=sculptureFor('minerva'),extent=(focus==='core'?.94:.68)*open;
+  if(sculpture&&internal>.025&&extent>.02){
+   const key=[...view.map(v=>v.toFixed(5)),r.toFixed(2),cw.toFixed(3),ch.toFixed(3),extent.toFixed(4)].join('|');
+   if(cache.key!==key){cache.cells=projectResearchSculpture(sculpture,view,r,cw,ch,extent);cache.key=key;}
+   for(const c of cache.cells)put(c.x,c.y,c.z,c.glyph,c.alpha*internal,c.accent);
+   for(const sp of researchSparks(sculpture,view,r,extent,t))put(sp.x,sp.y,sp.z,'*',sp.alpha*internal,true);
+   ctx.canvas.dataset.sculptureCells=String(cache.cells.length);
+  }else ctx.canvas.dataset.sculptureCells='0';
+  ctx.canvas.dataset.sculptureRenderer='shared-3d-sdf';
+  ctx.canvas.dataset.sculpturePose=view.map(v=>v.toFixed(5)).join(',');
+ }
  // Draw the whole physical shell, not just the hemisphere captured on entry.
  // Both cut membership and displacement use the same quaternion as the art.
  const shellOpacity=1-ease(clamp((open-.50)/.50)),shellScale=mix(1,.82,open),shellRadius=r*shellScale;
@@ -121,7 +131,6 @@ function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurfa
  for(const c of cells.values()){if(x+c.x<0||x+c.x>w||y+c.y<0||y+c.y>h)continue;ctx.globalAlpha=c.a;ctx.fillStyle=c.color??(c.hot?accent:ink);ctx.fillText(c.g,x+c.x,y+c.y);}
  ctx.restore();
  if(surface.window&&shellOpacity>.025)for(const H of bowls){const keep=keepForBowl(layout,H,shellView);drawBallWindow(ctx,surface.window,H.wq,x+H.ux*shellRadius,y+H.uy*shellRadius,shellRadius,accent,1,1,shellOpacity,(u,v,d)=>{if(!keep(u,v,d))return false;const world=forwardRotate(H.wq,-u,v,-d),xx=(world[0]+H.ux)*shellRadius,yy=(world[1]+H.uy)*shellRadius,cell=cells.get(Math.round(xx/cw)+','+Math.round(yy/ch));return !cell||cell.z<=(world[2]+H.uz)*shellScale+.05;});}
- if(mode==='minerva'&&internal>.15){ctx.save();ctx.globalAlpha=internal;drawThinker(ctx,x,y,r*(focus==='core'?1.55:1),ink,accent,paper,t);ctx.restore();}
  // Exact sealed surface is blended only during the first small phase; this also preserves its answer texture.
  if(p<.12){const alpha=1-ease(p/.12);drawSurface(ctx,surface,x,y,r,alpha,w,h);}
 }
@@ -148,7 +157,8 @@ export function OracleMachines({mode,lang,source,initialGravity,documents,onDocu
   const rect0=source.getBoundingClientRect(),r0=Number(source.dataset.ballDiameter)/2||Math.min(rect0.width,rect0.height)*.46;
   const fallback:AsciiSurface={radius:r0,size:Math.max(5,r0*.04),cellWidth:Math.max(5,r0*.04)*.61,cells:[],font};
   const surface=readSurface(source)??fallback;
-  camera.current=mode==='ouroboros'?[0,0,0,1]:savedQ;
+  camera.current=research?[0,0,0,1]:savedQ;
+  const thinkerCache:ThinkerCache={key:'',cells:[]};
   let stageX=0,stageY=0,stageR=0;
   let vertical=prefersVerticalOpening(window.innerWidth,window.innerHeight),presented=seamPresentationPose(savedQ,vertical),shellTarget=presented;
   const raw=document.createElement('canvas');raw.width=source.width;raw.height=source.height;raw.getContext('2d')?.drawImage(unmaskedBall(source),0,0);
@@ -178,7 +188,11 @@ export function OracleMachines({mode,lang,source,initialGravity,documents,onDocu
   function draw(now:number){
    if(done)return;frame=requestAnimationFrame(draw);if(document.hidden){last=0;return;}
    const dt=Math.min(.05,last?(now-last)/1000:0);last=now;
-   progress=motion.matches?(closing.current?0:1):clamp(progress+(closing.current?-1:1)*dt/1.15);
+   // Slice the shared model's one-time field bake before opening. Keep the
+   // sealed ball visible until its actual sculpture is ready, including on mobile.
+   const ready=mode!=='minerva'||closing.current||prepareSculpture('minerva',4);
+   const nextProgress=motion.matches?(closing.current?0:1):clamp(progress+(closing.current?-1:1)*dt/1.15);
+   progress=ready?nextProgress:Math.min(nextProgress,.27);
    if(!closing.current&&progress>.85){if(!paused.current){acc+=dt*(research?speedRef.current:1);while(acc>=1/120){tick(1/120);acc-=1/120;}}else if(step.current){step.current--;for(let i=0;i<30;i++)tick(1/120);}}
    const q=ease(progress);assembly.update(1-q,q);scene.dataset.settled=String(progress===1);scene.dataset.closing=String(closing.current);
    const rect=c.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
@@ -224,7 +238,7 @@ export function OracleMachines({mode,lang,source,initialGravity,documents,onDocu
     const shellView=slerp(savedQ,presented,ease(clamp(q/.20)));
     const R=stageR,X=mix(sx,stageX,q),Y=mix(sy,stageY,q),radius=mix(r0,R,q);layout.current={x:stageX,y:stageY,scale:1,r:R,top, length:1};
     ctx.save();if(progress===1&&bounds){ctx.beginPath();ctx.rect(bx,by,bw,bh);ctx.clip();}
-    if(progress===0){drawBall(stageX,stageY,R,savedQ);}else {const dots=mode==='minerva'?minervaDots(min.current):ouroDots(ouro.current);drawResearch(ctx,dots,surface,X,Y,radius,savedQ,camera.current,shellView,q,ink,accent,paper,w,h,mode,mode==='minerva'?min.current.clock:ouro.current.clock,focusRef.current);}
+    if(progress===0){drawBall(stageX,stageY,R,savedQ);}else {const dots=mode==='minerva'?minervaDots(min.current):ouroDots(ouro.current);drawResearch(ctx,dots,surface,X,Y,radius,savedQ,camera.current,shellView,q,ink,accent,paper,w,h,mode,mode==='minerva'?min.current.clock:ouro.current.clock,focusRef.current,thinkerCache);}
     ctx.restore();
     c.dataset.seamNormal=shellSeamNormal(shellView).map(v=>v.toFixed(6)).join(',');c.dataset.shellPose=shellView.map(v=>v.toFixed(6)).join(',');c.dataset.splitAxis=vertical?'y':'x';
     c.dataset.artRadius=R.toFixed(1);c.dataset.artCenter=[stageX,stageY].map(v=>v.toFixed(1)).join(',');

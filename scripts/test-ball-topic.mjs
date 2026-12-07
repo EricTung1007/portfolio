@@ -123,6 +123,12 @@ try{
  assert(worst<.03,'the baked field stays within 3 cm of the exact one near the surface ('+worst.toFixed(3)+')');
  assert(sculptureFor('ouroboros')&&sculptureFor('novel'),'analytic sculptures need no bake');
  // the Thinker's sparks and the Ouroboros' pulse are alive: they depend on the clock
+ const {projectResearchSculpture,researchSparks}=await build('src/research-sculpture.ts');
+ const sculptureFront=projectResearchSculpture(baked,geom.identity,180,3,5,.68),sculptureSide=projectResearchSculpture(baked,geom.rotation(0,1,0,Math.PI/2),180,3,5,.68);
+ for(const frame of [sculptureFront,sculptureSide]){assert(frame.length>150,'gallery renders actual 3D sculpture cells');assert(frame.every(c=>Number.isFinite(c.z)&&Math.abs(c.z)<=.72),'finite model depths');assert(new Set(frame.map(c=>c.z.toFixed(3))).size>30,'real depth variation');assert(frame.some(c=>c.accent)&&frame.some(c=>!c.accent),'figure and stone are both present');}
+ assert.notDeepEqual(sculptureFront.map(c=>[c.x,c.y,c.z]),sculptureSide.map(c=>[c.x,c.y,c.z]),'rotating changes the real projected sculpture');
+ assert(projectResearchSculpture(baked,geom.identity,180,3,5,.94).length>sculptureFront.length,'focus enlarges the same model');
+ assert.notDeepEqual(researchSparks(baked,geom.identity,180,.68,0),researchSparks(baked,geom.identity,180,.68,1));
  const sp0=sculptures.minerva.sparks(0),sp1=sculptures.minerva.sparks(1);assert.equal(sp0.length,3);assert(sp0.some((p,i)=>Math.abs(p.x-sp1[i].x)>.01));
  console.log('PASS ball topics: rules, open/close clock, bowl layout, three sculptures, baked field');
 }finally{rmSync(dir,{recursive:true,force:true});}

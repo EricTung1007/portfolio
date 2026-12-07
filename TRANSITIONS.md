@@ -128,3 +128,5 @@ Disassembly: same canvas and radius, actual material pose aligns before the halv
 Portrait → vertical opening; landscape → horizontal opening. Both use the real material quaternion. Reading-topic rotation of the viewport eases the open shell toward the new orientation without restarting the sculpture. The exclusive disassembly scene captures its orientation at entry; the 42 and gallery layouts follow the viewport. Existing animation behavior and controls are preserved by design; CI verification pending.
 
 Viewer-facing aperture correction: the hinge rotates each half's actual concave normal toward the camera, not around a fixed local Y axis. Full opening exposes both interiors; closure reverses the same quaternion interpolation. Portrait/landscape separation remains independent of the aperture angle, and no internal sculpture or simulation state changes.
+
+Minerva gallery now uncovers the canonical 3D Thinker sculpture from the reading ball, not a flat overlay. The field bake gates the opening, while the shell and interior retain their original independent transforms. Camera rotation and focus redraw the same model; document toggles preserve the simulation.

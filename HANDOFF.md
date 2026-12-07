@@ -2,6 +2,10 @@
 
 Updated 2026-12-04. PR #64 merged; active work: PR #65, branch `feat/bidirectional-billiards-pose`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
+## 42: The Ultimate Question (standalone feature branch)
+
+`42` and `42 --replay` open a lazily loaded exclusive scene. The captured source quaternion is interpolated to the canonical back-facing window; the existing material/window renderer reveals 42. The scene borrows the actual builder cursors, assembles a movie-inspired 3D point-sampled machine, then projects a Natural Earth 5-degree land mask onto a rotating sphere. The ending is interactive; Escape restores the source frame and shared scene manager restores focus/route. `0x2a` and `cat .answer` retain their previous route. Discovery 31 is recorded on completion. Narration is authored, not LLM inference. This branch includes command regression assertions, but compilation, browser and perceptual review have not been executed locally (GitHub connector only). Review mobile fit, reduced motion, shell-to-scene handoff, builder lease cleanup, geographic legibility and interrupted return. Earth clouds/lighting are illustrative; no live geographic or weather service. The Deep Thought geometry is an original approximation, not a film asset. The story has its own minimal scene transcript, not entries in the shared terminal history. No separate `earth` shortcut is implemented.
+
 ## Boot warm-up (2026-12-07)
 
 The boot animation uses its idle time to fill caches (`src/warmup.ts`, started from `src/boot-screen.tsx`). Both fonts have `<link rel="preload">` in `index.html`. During boot, idle callbacks fetch and decode the three portrait images and load the gravity chunk. Billiards, oracle and article chunks already load by themselves. Rules: boot never waits for the warm-up; the PREFETCH boot line only reads its true state; data saver skips the chunk; WebLLM is never warmed (it loads only after START LOCAL AI).

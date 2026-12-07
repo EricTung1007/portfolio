@@ -98,6 +98,12 @@ A frame-by-frame probe (every animation frame, bounding boxes, colors and text o
 * **Phone rotation and window resize: intentional hard cut.** Layout reflows in one frame and the canvas ball re-fits. The OS owns the rotation animation, and a live window drag is continuous input. No FLIP layer was added: it would fight the ball's own resize physics (`window` discovery).
 * Under gravity the theme and language buttons are hidden by design, so those pairs are not reachable.
 
+## Four additional exclusive scenes
+
+Pong, Pendulum, Minerva and Ouroboros share the existing exclusive scene controller. Normal → scene summons the current canvas; gravity → scene repairs first and passes the originating gravity to Pendulum. Scene → Normal reverses the current camera and restores the saved source; other scenes/modes require closing first. Hash navigation and reboot use the existing `portfolio-scene-close` path. Reduced motion starts settled and paused. The four scenes are in the scene section of `scripts/test-transition-matrix.mjs` (every route × every scene, reduced motion), the gravity handoff (Pendulum inherits the gravity it came from) and the terminal test; `scripts/test-oracle-machines.mjs` covers early Escape, navigation out of a scene in normal motion, pause/step, held pendulum and the article link. Not verified: WebKit, a real phone, performance on a slow GPU.
+
+Research gallery art ↔ documents is now an in-scene layout change, not a physical scene exit. The canvas, simulator clock and camera remain mounted. Desktop side panel and phone stacked panel target a continuously eased art center/scale. Article navigation still closes through the normal source-ball return. Visual regression pending.
+
 ## Ball topics (2026-12-07)
 
 One more state on the persistent ball: `topic.shown` and its openness (0 closed, 1 open, `data-topic`, `data-topic-open`). Invariants: the canvas, the shell pose and the glyph lattice are the same objects as when shut; the shell pose does not change while open; the contents change only at openness 0.
@@ -108,7 +114,7 @@ One more state on the persistent ball: `topic.shown` and its openness (0 closed,
 | open | scroll | open | shell frozen; the sculpture turns at the ball's rate |
 | open / opening | a different topic is wanted | closing, then opening on the other sculpture | contents change at 0; an interrupted close or open continues from the value on screen |
 | open | page turn (route transition), boot, local AI generation | closing (0.8 s; 0.4 s for a scene) | the ball is whole for the turn; it still turns with the route spin |
-| open | scene (`billiards`, `disassemble`, `42`) | closing fast, then the scene starts | the scene's locate loop waits for `data-topic-open` = 0, so it captures the whole ball |
+| open | any exclusive scene | closing fast, then the scene starts | the scene's locate loop waits for `data-topic-open` = 0, so it captures the whole ball |
 | open | gravity | closing fast, then gravity starts | `sealBall()` awaited before `startGravity` (1.5 s fallback) |
 | closed after open | latch | seam glint 0.8 s | none with reduced motion or when a scene asked for the ball |
 | any | reduced motion | instant | same states, no animation, no glint |

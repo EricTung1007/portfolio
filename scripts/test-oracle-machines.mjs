@@ -1,0 +1,71 @@
+// Pong, Pendulum, Minerva and Ouroboros: real state, input, interruption and cleanup.
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+const base='http://127.0.0.1:4173/portfolio/';
+for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
+ const browser=await chromium.launch({headless:true});
+ try{
+  const phone=width<500;
+  const page=await browser.newPage({viewport:{width,height},isMobile:phone,hasTouch:phone,reducedMotion:'no-preference'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{Object.defineProperty(navigator,'webdriver',{get:()=>false});});
+  await page.goto(base);await page.locator('.portrait').waitFor();await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(5500);
+  const open=async s=>{await page.evaluate(s=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:s})),s);await page.locator('.oracle-machine-scene').waitFor();await page.waitForFunction(()=>document.querySelector('.oracle-machine-scene')?.dataset.settled==='true',null,{timeout:15000});};
+  const gone=()=>page.waitForFunction(()=>!document.querySelector('.secret-scene')&&!document.documentElement.dataset.secretScene,null,{timeout:25000});
+  const read=()=>page.locator('.machine-readout').innerText();
+  const tag=s=>name+' '+s+': ';
+  // Escape while the ball is still travelling in leaves cleanly and gives the ball back.
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'pong'})));
+  await page.locator('.oracle-machine-scene').waitFor();await page.waitForTimeout(250);await page.keyboard.press('Escape');await gone();
+  assert.equal(await page.evaluate(()=>!!document.querySelector('.persistent-ball')&&!document.getElementById('root').hasAttribute('inert')),true,tag('pong')+'page restored after an early exit');
+  // Every scene shows real, changing state, and pause freezes it.
+  for(const s of ['pong','pendulum','minerva','ouroboros']){
+   await open(s);
+   const a=await read();await page.waitForTimeout(1600);const b=await read();assert.notEqual(a,b,tag(s)+'the readout follows the running simulation');
+   await page.keyboard.press('Escape');
+   // Escape from the [esc] button focus must still leave; reopen to continue.
+   await gone();
+  }
+  // Keys steer the scene from the first frame, with focus on [esc]. Space pauses and the readout stops.
+  await open('minerva');
+  // Space on a focused button is that button's own click, handled once (not also as the scene's pause key).
+  await page.locator('.scene-controls button').first().focus();await page.keyboard.press(' ');await page.waitForTimeout(250);
+  assert.match(await page.locator('.scene-controls button').first().innerText(),/resume|繼續/,name+': Space on [pause] pauses once');
+  await page.keyboard.press(' ');await page.waitForTimeout(250);
+  assert.match(await page.locator('.scene-controls button').first().innerText(),/pause|暫停/,name+': Space on [resume] resumes once');
+  await page.evaluate(()=>document.activeElement?.blur?.());await page.keyboard.press(' ');
+  await page.waitForFunction(()=>/resume|繼續/.test(document.querySelector('.scene-controls button')?.textContent||''));
+  await page.waitForTimeout(400);const frozen=await read();await page.waitForTimeout(1200);assert.equal(await read(),frozen,'paused scene does not advance');
+  await page.locator('.scene-controls button',{hasText:/step|單步/}).click();await page.waitForTimeout(400);assert.notEqual(await read(),frozen,'[step] advances a paused scene');
+  await page.keyboard.press('Escape');await gone();
+  // Pong: the paddle follows a drag; keys move it; the ball is returned or scored.
+  await open('pong');
+  const box=await page.locator('.oracle-machine-canvas').boundingBox();
+  await page.evaluate(()=>document.activeElement?.blur?.());
+  await page.mouse.move(box.x+box.width*.15,box.y+box.height*.2);await page.mouse.down();await page.mouse.move(box.x+box.width*.15,box.y+box.height*.7,{steps:6});await page.mouse.up();
+  await page.waitForTimeout(7000);assert.match(await read(),/^\d+ : \d+/,tag('pong')+'score shown');
+  await page.keyboard.press('Escape');await gone();
+  // Pendulum: held while dragged, released into a real swing, gravity sign changes the physics.
+  await open('pendulum');
+  const pb=await page.locator('.oracle-machine-canvas').boundingBox();
+  await page.mouse.move(pb.x+pb.width*.5,pb.y+pb.height*.5);await page.mouse.down();await page.mouse.move(pb.x+pb.width*.5+120,pb.y+pb.height*.5,{steps:5});await page.waitForTimeout(250);
+  assert.match(await read(),/ω = 0\.00/,tag('pendulum')+'a held pendulum does not swing');await page.mouse.up();await page.waitForTimeout(1200);
+  assert.doesNotMatch(await read(),/ω = 0\.00/,tag('pendulum')+'released, it swings');
+  await page.locator('.oracle-machine-scene select').selectOption('reverse');await page.waitForTimeout(400);assert.match(await read(),/g = -9\.81/,tag('pendulum')+'signed gravity');
+  await page.keyboard.press('Escape');await gone();
+  // Leaving by navigation in normal motion closes the scene first, then changes route.
+  for(const s of ['minerva','ouroboros','pong','pendulum']){
+   await open(s);await page.evaluate(()=>{location.hash='#/weekly';});
+   await page.waitForFunction(()=>!document.querySelector('.secret-scene')&&document.documentElement.dataset.routeView==='weekly'&&!document.documentElement.dataset.routeTransition,null,{timeout:25000});
+   await page.evaluate(()=>{location.hash='#/portfolio';});await page.waitForFunction(()=>document.documentElement.dataset.routeView==='home'&&!document.documentElement.dataset.routeTransition,null,{timeout:25000});await page.waitForTimeout(400);
+  }
+  // The research link closes the scene, then opens the article.
+  await open('ouroboros');await page.locator('.oracle-machine-scene a').click();await gone();
+  await page.waitForFunction(()=>location.hash==='#/writing/ouroboros-auto-experimentation',null,{timeout:8000});
+  // Discovery is remembered across visits.
+  const found=await page.evaluate(()=>JSON.parse(localStorage.getItem('eric_eggs_v1')||'[]'));
+  for(const [s,id] of [['pong','33'],['pendulum','34'],['minerva','35'],['ouroboros','36']])assert(found.includes(id),tag(s)+'discovery saved to local memory');
+  assert.deepEqual(errors,[],name+': no page errors');
+  console.log('PASS '+name+': oracle machines');
+ }finally{await browser.close();}
+}

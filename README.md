@@ -133,6 +133,10 @@ The compact terminal remains available in gravity mode. Switch modes with the co
 | `moon` | Display the current lunar phase and illumination |
 | `cat .answer`, `0x2a` | Discover the hidden answer |
 | `42`, `42 --replay` | Play the Deep Thought and Earth narrative; Escape restores the oracle |
+| `pong` | ASCII Pong, computer or two players |
+| `pendulum` | Drag the suspended oracle; change gravity and length; inspect energy |
+| `minerva` | Explore a simulated local research mainframe, inspired by The Thinker |
+| `ouroboros` | Explore a simulated autonomous experiment loop with candidate inspection |
 | `cat .plan` | Read the design principles |
 | `cat .sig` | Display the public profile checksum and record counts |
 | `cat .dream` | Link to the hidden dream page |
@@ -233,3 +237,5 @@ The live gravity command row and AI composer share one visual-viewport bottom an
 The four builder cursors are application-owned. They start in a compact upper-right dock, depart for visible work, and return to their assigned berths when waiting or finished. The same nodes remain available across normal routes even when no construction tasks are registered. Gravity and secret scenes keep their existing exclusive visual ownership; reduced motion suppresses decorative cursors.
 
 Ordinary navigation uses the existing four builders to carry actual foreground blocks outside the viewport and bring the new route in. AI uses Eric and engineering; writing uses Eric, academia and engineering; home follows its four content owners. The shared ball stays at its current pose, and the same prompt/header survive. Model inference still loads only on request.
+
+Research galleries: `minerva` / `ouroboros` open the full art; `minerva --documents` / `ouroboros --documents` (also `-d` or `-documents`) open art alongside the live published topic index. Toggle the document panel without restarting the scene. Pause, focus on the centerpiece, or open inspect controls for speed/zoom/front view. On phones the documents are below the art; on larger screens they sit alongside it.

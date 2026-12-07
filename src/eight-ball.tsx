@@ -8,7 +8,8 @@ import {discover,loadPose,savePose} from './visitor-memory.js';
 import {armPortrait} from './portrait-memory.js';
 import type {OrbitGeometry} from './orbit-transition.js';
 import {ballSnapshot,readBallState,writeBallState,type BallSnapshot} from './ball-state.js';
-import {scrollRotate,type BallScroll} from './ball-scroll.js';
+import {scrollRotate,SCROLL_REVOLUTION,type BallScroll} from './ball-scroll.js';
+import {newDial,turnDial,buzz} from './haptics.js';
 import {rememberSurface} from './ascii-snapshot.js';
 import {surfaceTravel,stepRail,spinKnown,rememberSpin,RAIL_REST,RAIL_PERIOD} from './spin-cue.js';
 import {stepAIOrientation,AI_WINDOW,type AngularVelocity} from './ai-ball-motion.js';
@@ -38,6 +39,15 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
  // Spin rail: teaches the drag until the visitor has turned the ball once, then rests as a quiet instrument.
  const cueRef=useRef<HTMLDivElement>(null),cue=useRef({prev:null as Q|null,phase:0,lean:0,timer:0,written:''}),spunRef=useRef(spinKnown()),cueHelp=useId();
  const [spun,setSpun]=useState(spunRef.current),[keys,setKeys]=useState(false);
+ // The safe dial. Only a person's input feeds it (scroll, drag, coast, arrow keys); each click is felt and also seen on the rail needle.
+ const dial=useRef(newDial()),dialClicks=useRef(0);
+ function clickDial(delta:number){
+  const w=turnDial(dial.current,delta,performance.now());if(w===null)return;
+  buzz(w);const c=canvas.current;
+  if(c){c.dataset.dialSlot=String(dial.current.idx);c.dataset.dialClicks=String(++dialClicks.current);c.dataset.dialWeight=String(w);}
+  const needle=cueRef.current?.querySelector<HTMLElement>('.spin-cue-needle');
+  if(needle&&!matchMedia('(prefers-reduced-motion: reduce)').matches)needle.animate([{boxShadow:`0 0 ${4+4*w}px ${w}px var(--accent)`,opacity:1},{boxShadow:'0 0 0 0 transparent',opacity:.55}],{duration:120,easing:'ease-out'});
+ }
  function markSpun(){if(instrument||orbital||spunRef.current)return;spunRef.current=true;rememberSpin();setSpun(true);}
  useEffect(()=>{const forget=()=>{spunRef.current=false;setSpun(false);};window.addEventListener('portfolio-memory-cleared',forget);return()=>window.removeEventListener('portfolio-memory-cleared',forget);},[]);
  const [feedback,setFeedback]=useState('');
@@ -67,7 +77,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});io.observe(c);
   // The rail reads the real pose each frame; it has no motion of its own.
   const writeRail=()=>{const el=cueRef.current,k=cue.current;if(!el)return;const phase=(k.phase-RAIL_PERIOD).toFixed(2),lean=k.lean.toFixed(2),key=phase+'|'+lean;if(key===k.written)return;k.written=key;el.style.setProperty('--rail-phase',phase);el.style.setProperty('--rail-lean',lean);el.dataset.dir=k.lean>RAIL_REST?'r':k.lean<-RAIL_REST?'l':'';};
-  const paintRail=(dt:number,q:Q)=>{if(!cueRef.current)return;const k=cue.current,r=stepRail(k.phase,k.lean,k.prev?surfaceTravel(k.prev,q):0,dt);k.prev=q;k.phase=r.phase;k.lean=r.lean;writeRail();clearTimeout(k.timer);if(k.lean!==0)k.timer=window.setTimeout(()=>{k.lean=0;writeRail();},240);};
+  const paintRail=(dt:number,q:Q)=>{if(!cueRef.current)return;const k=cue.current,travel=k.prev?surfaceTravel(k.prev,q):0,r=stepRail(k.phase,k.lean,travel,dt);if(pose.current.active)clickDial(travel);k.prev=q;k.phase=r.phase;k.lean=r.lean;writeRail();clearTimeout(k.timer);if(k.lean!==0)k.timer=window.setTimeout(()=>{k.lean=0;writeRail();},240);};
   function draw(now:number){
    frame=requestAnimationFrame(draw);if(orbital&&document.documentElement.dataset.gravitySuspended){last=0;return;}if(!orbital&&(persistent||!live.current.stream)&&(document.documentElement.dataset.secretScene||document.documentElement.dataset.gravity||document.documentElement.dataset.splitLive)){last=0;paintKey='';return;}if((!visible&&paintCount>0)||document.hidden){interruptAim();last=0;paintKey='';pose.current.vx=0;pose.current.vy=0;pose.current.vz=0;contact.current.target=0;contact.current.light=0;return;}
    const sceneHandoff=!!document.documentElement.dataset.sceneHandoff&&!orbital&&persistent;
@@ -89,7 +99,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const model=live.current,position=pose.current,pausedNow=stop.current||reduced.matches,glow=contact.current;
    if(persistent){const goal=reduced.matches?Math.round(spinTurns):spinGoal;spinTurns=Math.abs(goal-spinTurns)<1e-4||reduced.matches?goal:spinTurns+(goal-spinTurns)*(1-Math.exp(-dt/.045));setRouteSpinAngle(spinTurns);c!.dataset.routeSpin=spinTurns.toFixed(4);}
    const turned=spinTurns!==Math.round(spinTurns);
-   if(scrollDelta){const step=pausedNow||position.active?scrollDelta:Math.abs(scrollDelta)<.2?scrollDelta:scrollDelta*(1-Math.exp(-dt*22));scrollApplied+=step;if(!pausedNow&&!position.active){position.q=scrollRotate(position.q,step);suppressAim.current=true;interruptAim();}}
+   if(scrollDelta){const step=pausedNow||position.active?scrollDelta:Math.abs(scrollDelta)<.2?scrollDelta:scrollDelta*(1-Math.exp(-dt*22));scrollApplied+=step;if(!pausedNow&&!position.active){position.q=scrollRotate(position.q,step);clickDial(step/SCROLL_REVOLUTION*Math.PI*2);suppressAim.current=true;interruptAim();}}
    const box={x:rect.left+w/2,y:rect.top+h*(persistent?.5:.49),w,h,vw:innerWidth,vh:innerHeight};
    if(lastBox&&!persistent&&!live.current.stream&&!orbital&&!pausedNow&&!position.active&&!document.documentElement.dataset.secretScene&&(box.vw!==lastBox.vw||(!matchMedia('(pointer: coarse)').matches&&box.vh!==lastBox.vh))){
     const dx=lastBox.x-box.x,dy=lastBox.y-box.y;rx+=dx;ry+=dy;rvx+=dx*.8;rvy+=dy*.8;
@@ -146,7 +156,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     else if(age<.68){p.q=roll(p.q,dt*(8-5*age),dt*2.4);}
     else{if(!p.rollSettling){p.rollFrom=p.q;p.rollSettling=true;}const f=clamp((age-.68)/.47,0,1);p.q=slerp(p.rollFrom,identity,1-(1-f)**3);}
    }else if(!p.active&&!p.reset&&!still){
-    const step=angularStep([p.vx,p.vy,p.vz],dt);[p.vx,p.vy,p.vz]=step.velocity;p.q=applyAngular(p.q,step.delta);
+    const step=angularStep([p.vx,p.vy,p.vz],dt);[p.vx,p.vy,p.vz]=step.velocity;p.q=applyAngular(p.q,step.delta);if(cueRef.current)clickDial((Math.abs(step.delta[1])>=Math.abs(step.delta[0])?Math.sign(step.delta[1]):-Math.sign(step.delta[0]))*Math.hypot(step.delta[0],step.delta[1]));
     if(automatic){
      // Manual inertia and the AI motor must not compete during alignment.
      if(alignAI){p.vx=p.vy=p.vz=0;}
@@ -305,7 +315,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
  },[lang,orbital]);
  function touchSurface(e:{clientX:number;clientY:number;pointerType:string;pressure:number},node:HTMLCanvasElement){const r=node.getBoundingClientRect(),p=pose.current,g=contact.current;const x=(e.clientX-r.left-(displayCenter.current?.x??r.width/2+p.x))/Math.max(1,p.r),y=(e.clientY-r.top-(displayCenter.current?.y??r.height*.49+p.y))/Math.max(1,p.r);g.x=clamp(x,-1,1);g.y=clamp(y,-1,1);g.pressure=e.pointerType==='mouse' ? .5:clamp(e.pressure||.5,0,1);g.target=contactGlow(x,y);return Math.hypot(x,y)<=(orbital?1.8:1.12);}
  function finish(cancelled=false){const p=pose.current;if(!p.active)return;if(!cancelled&&!instrument&&!orbital&&Math.hypot(p.dx,p.dy)>=8){armPortrait();markSpun();}p.active=false;manualUntil.current=performance.now()+1400;contact.current.target=0;const factor=cancelled||stop.current||matchMedia('(prefers-reduced-motion: reduce)').matches?0:releaseSpin(1,0,performance.now()-p.lastT).vx;p.vx*=factor;p.vy*=factor;p.vz*=factor;setDragging(false);setFeedback(lang==='zh'?'已釋放':'Released');}
- function rotateBy(x:number,y:number){if(decorative)return;markSpun();manualUntil.current=performance.now()+1600;suppressAim.current=false;if(!instrument&&!orbital)armPortrait();contact.current.target=0;interruptAim();const p=pose.current;p.reset=false;p.vx=0;p.vy=0;p.vz=0;p.q=roll(p.q,x,y);setFeedback(lang==='zh'?'已旋轉':'Rotated');}
+ function rotateBy(x:number,y:number){if(decorative)return;markSpun();manualUntil.current=performance.now()+1600;suppressAim.current=false;if(!instrument&&!orbital)armPortrait();contact.current.target=0;interruptAim();const p=pose.current;p.reset=false;p.vx=0;p.vy=0;p.vz=0;p.q=roll(p.q,x,y);clickDial((x||-y)>0?Math.hypot(x,y):-Math.hypot(x,y));setFeedback(lang==='zh'?'已旋轉':'Rotated');}
  function reset(){if(decorative)return;manualUntil.current=performance.now()+1600;suppressAim.current=false;clearOracle();const p=pose.current;p.turnBack=instrument;p.reset=true;p.vx=0;p.vy=0;p.vz=0;setFeedback(lang==='zh'?'已復位':'Reset');}
  function alignFace(){if(decorative||rolling||pose.current.active)return;const p=pose.current,dot=inverseRotate(p.q,0,0,1)[2];if(!instrument&&!orbital)armPortrait();suppressAim.current=false;interruptAim();clearOracle();p.turnBack=Math.abs(dot)>.985?dot>=0:dot<0;p.reset=true;p.vx=0;p.vy=0;p.vz=0;manualUntil.current=performance.now()+1600;setFeedback(lang==='zh'?'正在對準':'Aligning');}
  const modelLabel={idle:lang==='zh'?'未載入':'not loaded',loading:lang==='zh'?'載入中':'loading',thinking:lang==='zh'?'生成中':'generating',ready:lang==='zh'?'就緒':'ready',error:lang==='zh'?'載入失敗':'error'}[state];

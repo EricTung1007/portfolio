@@ -71,6 +71,13 @@ jobs:
           ./node_modules/.bin/esbuild src/ball-geometry.ts --bundle --platform=node --format=esm --outfile=/tmp/ball-geometry.mjs
           node scripts/test-spin-cue.mjs
       - if: steps.scope.outputs.scope != 'docs'
+        name: Test haptic dial, title writer and favicon renderer
+        run: |
+          for m in haptics tab-title dynamic-favicon ball-geometry easter-eggs; do
+            ./node_modules/.bin/esbuild src/$m.ts --bundle --platform=node --format=esm --outfile=/tmp/$m.mjs
+          done
+          node scripts/test-haptics.mjs
+      - if: steps.scope.outputs.scope != 'docs'
         name: Test structured cursor trace
         run: |
           ./node_modules/.bin/esbuild src/trace-field.ts --bundle --platform=node --format=esm --outfile=/tmp/trace-field.mjs
@@ -211,6 +218,7 @@ jobs:
           node scripts/run-with-retry.mjs scripts/test-gravity-permission.mjs
           node scripts/run-with-retry.mjs scripts/test-billiards-responsive.mjs
           node scripts/run-with-retry.mjs scripts/test-theme-shift.mjs
+          node scripts/run-with-retry.mjs scripts/test-tab-identity.mjs
           node scripts/run-with-retry.mjs scripts/test-language-anchor.mjs
           node scripts/run-with-retry.mjs scripts/test-terminal-transmission.mjs
           node scripts/run-with-retry.mjs scripts/test-route-builders.mjs

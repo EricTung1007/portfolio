@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode,type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {discover} from './visitor-memory.js';
+import {tabTitle,writeTabTitle} from './tab-title.js';
 import {BuildText} from './build-text.js';
 import {localizedKnowledge} from './localization.js';
 import {
@@ -136,8 +137,6 @@ function Dialog({title,onClose,children}:{title:string;onClose:()=>void;children
 
 type Toast={text:string;action?:{label:string;run:()=>void}};
 const typing=(target:EventTarget|null)=>target instanceof Element&&!!target.closest('input,textarea,select,[contenteditable="true"]');
-const FAVICON_DARK='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#20221f"/><g fill="#b3d4ae"><path d="M16 9h32v4h8v8h4v22h-4v8h-8v4H16v-4H8v-8H4V21h4v-8h8z"/><path fill="#20221f" d="M20 15h24v4h8v8h4v10h-4v8h-8v4H20v-4h-8v-8H8V27h4v-8h8z"/></g><g fill="#f1f0e8"><path d="M23 17h18v4h5v11h-5v4h5v11h-5v4H23v-4h-5V36h5v-4h-5V21h5zm3 5v8h12v-8zm0 16v8h12v-8z" fill-rule="evenodd"/><path d="M10 15h4v4h-4zm40 30h4v4h-4z"/></g><path d="M47 55h12v4H47z" fill="#b3d4ae"/></svg>';
-const FAVICON_LIGHT=FAVICON_DARK.replace(/#20221f/g,'#f8f7f3').replace('<rect width="64" height="64" rx="12" fill="#f8f7f3"/>','<rect x=".5" y=".5" width="63" height="63" rx="12" fill="#f8f7f3" stroke="#cecec4"/>').replace(/#b3d4ae/g,'#345c42').replace(/#f1f0e8/g,'#171917');
 
 export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;theme:'light'|'dark';filename:string}){
  const [help,setHelp]=useState(false),[sbar,setSbar]=useState(false),[toast,setToast]=useState<Toast|null>(null);
@@ -145,21 +144,16 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
  const toastTimer=useRef(0);
  const show=(next:Toast,ms=5200)=>{setToast(next);clearTimeout(toastTimer.current);toastTimer.current=window.setTimeout(()=>setToast(null),ms);};
 
- /* 5. Favicon follows the theme. */
+ /* 5. Tab title while the tab is hidden. The title is only typed while someone can see it:
+  hiding settles it at once and sets the line; coming back writes the real title again. */
  useEffect(()=>{
-  const link=document.querySelector<HTMLLinkElement>('link[rel~=icon]');if(!link)return;
-  link.type='image/svg+xml';link.href='data:image/svg+xml,'+encodeURIComponent(theme==='dark'?FAVICON_DARK:FAVICON_LIGHT);
- },[theme]);
-
- /* 5. Tab title while the tab is hidden. */
- useEffect(()=>{
-  let saved='';
+  const title=tabTitle();
   const change=()=>{
-   if(document.hidden){discover('tab');if(!saved)saved=document.documentElement.dataset.visibleTitle||document.title;document.title=t(live.current.lang,'ceci n’est pas un portfolio','這不是一個作品集');}
-   else if(saved){document.title=document.documentElement.dataset.visibleTitle||saved;saved='';}
+   if(document.hidden){discover('tab');title.set(t(live.current.lang,'ceci n’est pas un portfolio','這不是一個作品集'));}
+   else{const visible=document.documentElement.dataset.visibleTitle;if(visible)writeTabTitle(visible);}
   };
   document.addEventListener('visibilitychange',change);
-  return()=>{document.removeEventListener('visibilitychange',change);if(saved)document.title=saved;};
+  return()=>{document.removeEventListener('visibilitychange',change);title.settle();};
  },[]);
 
  /* 1, 8, 14, 15, 17. Keyboard and pointer details. */

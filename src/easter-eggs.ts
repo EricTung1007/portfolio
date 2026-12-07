@@ -5,6 +5,7 @@ import {knowledge} from './data.js';
 import {moonPhase,MOON_NAMES,suggestRoute} from './hidden-helpers.js';
 import {manPage,manPageNames,hasManPage} from './man-pages.js';
 import {deviceFilename} from './platform-filename.js';
+import {setHaptics,hapticsStatus} from './haptics.js';
 import {ORACLE_ANSWERS,shellReading} from './ball-behavior.js';
 type Lang='en'|'zh';
 export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument'|'reboot';cwd?:string;href?:string;label?:string};
@@ -37,6 +38,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  switch(q){
  case 'help':return {text:'whoami  pwd  cd  ls  tree  uptime  date  fortune\nls -a  cat <file>  grep  wc -l  diff  checksum  clear  exit\nls .eggs  cat .eggs/ID  [spoilers gated]\ncat experience | grep AI | wc -l\n'+t('man <command>  how a command works · man portfolio lists the pages\nrss  subscribe to the weekly articles','man <指令>  指令怎麼用 · man portfolio 列出所有頁面\nrss  訂閱週刊文章')};
  case 'rss':return {text:t('RSS feeds\nEnglish  ','RSS 摘要\nEnglish  ')+feedUrl('feed.xml')+'\n中文      '+feedUrl('feed.zh.xml')+'\n'+t('Copy an address into your feed reader.','把網址複製到你的摘要閱讀器。'),href:(import.meta.env?.BASE_URL??'./')+(zh?'feed.zh.xml':'feed.xml'),label:zh?'feed.zh.xml':'feed.xml'};
+ case 'haptics':case 'haptics on':case 'haptics off':{if(q!=='haptics')setHaptics(q==='haptics on');return {text:hapticsStatus(zh).text};}
  case 'whoami':return {text:knowledge.profile.name+'\n'+knowledge.profile.tagline};
  case 'pwd':return {text:'~/work'};
  case 'ls':return {text:'projects/  experience/  research/  weekly/  CV.pdf'};

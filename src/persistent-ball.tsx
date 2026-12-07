@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {EightBall,type BallStream} from './eight-ball.js';
 import {ballStageLight,type BallScroll} from './ball-scroll.js';
+import {newStops,stepStops,buzz} from './haptics.js';
 import {protectedRects} from './trace-protection.js';
 import {setBallCuts} from './ball-composite.js';
 type Lang='en'|'zh';
@@ -15,7 +16,7 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
  const home=view==='home',ai=view==='chat';
  useLayoutEffect(()=>{
   const node=holder.current;if(!node)return;
-  let frame=0,maskFrame=0,lastY=scrollY,baselineReady=false,disposed=false;
+  let frame=0,maskFrame=0,lastY=scrollY,baselineReady=false,disposed=false;const stops=newStops();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   
   const blocked=()=>!!(document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene||document.documentElement.dataset.ballSummon);
@@ -58,7 +59,8 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    const background=motion.current.decorative?!light.active:light.coverage<.94;
    const depth=ai?Math.max(0,chat?.scrollTop??0):y;
    const locked=blocked()||!!document.documentElement.dataset.routeTransition;
-   if(baselineReady&&!locked&&!ai&&!reduced.matches&&!document.hidden)motion.current.distance+=y-lastY;
+   // The dial meets its end stop when a real run of scrolling reaches the top or the bottom of the page.
+   if(baselineReady&&!locked&&!ai&&!reduced.matches&&!document.hidden){motion.current.distance+=y-lastY;if(stepStops(stops,y,Math.max(0,document.documentElement.scrollHeight-innerHeight)))buzz('stop');}else stops.y=null;
    lastY=y;baselineReady=true;
    if(motion.current.decorative!==background){motion.current.decorative=background;setDecorative(background);}
    node.dataset.background=String(background);

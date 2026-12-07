@@ -104,7 +104,7 @@ const lines=[
  ['Deep Thought began its calculations.','深思開始運算。'],
  ['“Forty-two.”','「四十二。」'],
  ['The answer was known. Nobody knew the question. A greater computer would be needed.','答案已經揭曉，卻沒有人知道問題是什麼。於是需要一部更強大的電腦。'],
- ['Life itself would be part of its computation. Its name was Earth.','生命本身將成為運算的一部分。它的名字是地球。'],
+ ['“Organic life itself shall form part of its operational matrix.”','「有機生命本身將成為其運算系統的一部分。」'],
  ['ANSWER: 42   /   QUESTION: UNKNOWN','答案：42　／　問題：未知'],
 ] as const;
 export function chapterAt(t:number){let n=0;for(let i=1;i<CHAPTERS.length;i++)if(t>=CHAPTERS[i])n=i;return n;}
@@ -112,7 +112,7 @@ export function chapterAt(t:number){let n=0;for(let i=1;i<CHAPTERS.length;i++)if
 export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElement|null;onClose:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),dialog=useRef<HTMLDivElement>(null),exit=useRef<HTMLButtonElement>(null);
  const time=useRef(0),paused=useRef(false),closing=useRef(false),done=useRef(false),spin=useRef<Q>([0,0,0,1]),drag=useRef<{id:number;x:number;y:number}|null>(null),callback=useRef(onClose);callback.current=onClose;
- const [chapter,setChapter]=useState(0),[stopped,setStopped]=useState(false),[year,setYear]=useState(0),[exiting,setExiting]=useState(false);
+ const [chapter,setChapter]=useState(0),[revealed,setRevealed]=useState(false),[stopped,setStopped]=useState(false),[year,setYear]=useState(0),[exiting,setExiting]=useState(false);
  const t=(en:string,zh:string)=>lang==='zh'?zh:en;
  const close=()=>{if(closing.current)return;closing.current=true;paused.current=false;setExiting(true);};
  const seek=(value:number)=>{if(closing.current)return;time.current=value;setChapter(chapterAt(value));if(value<STORY_END)spin.current=[0,0,0,1];};
@@ -126,14 +126,14 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   const original=document.createElement('canvas');original.width=source.width;original.height=source.height;original.getContext('2d')?.drawImage(unmaskedBall(source),0,0);
   const assembly=captureSceneAssembly(scene),lease=borrowRouteBuilders('in'),origins=agents.map(a=>lease.position(a));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let raf=0,last=0,lastChapter=-1,lastYear=-1;
+  let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false;
   function draw(now:number){
    if(!c||!ctx||!source)return;raf=requestAnimationFrame(draw);
    if(document.hidden){last=0;return;}
    const dt=Math.min(.05,last?(now-last)/1000:0);last=now;
    if(closing.current)time.current=Math.max(0,time.current-dt*15);
    else if(!paused.current)time.current=Math.min(STORY_END,time.current+dt);
-   const s=time.current,stage=chapterAt(s);if(stage!==lastChapter){lastChapter=stage;setChapter(stage);}
+   const s=time.current,stage=chapterAt(s);const showAnswer=s>=1.6||motion.matches;if(showAnswer!==lastRevealed){lastRevealed=showAnswer;setRevealed(showAnswer);}if(stage!==lastChapter){lastChapter=stage;setChapter(stage);}
    if(stage===3){const y=Math.min(7500000,Math.floor(7500000*Math.pow(clamp((s-16)/9),4)/100)*100);if(y!==lastYear){lastYear=y;setYear(y);}}
    if(s>=STORY_END&&!done.current){done.current=true;discover('forty-two');}
    if(s>=STORY_END&&!paused.current&&!motion.matches&&!drag.current)spin.current=normalized(mul(rotation(0,1,0,dt*.12),spin.current));
@@ -153,21 +153,21 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    }else if(visual<3.5){
     const pose=storyPose(saved,visual);drawTransitionSphere(ctx,visual<1.3?material:answer,pose,x,y,r,1,ink,accent,0,w,h);
    }else{
-    if(visual<44){
+    if(visual<48){
      for(const side of [-1,1]){
       ctx.save();ctx.beginPath();
       if(vertical)ctx.rect(0,side<0?0:y+dy,w,side<0?Math.max(0,y-dy):h-y-dy);
       else ctx.rect(side<0?0:x+dx,0,side<0?Math.max(0,x-dx):w-x-dx,h);
-      ctx.clip();drawTransitionSphere(ctx,answer,back,x+side*dx,y+side*dy,r,1,ink,accent,0,w,h);ctx.restore();
+      ctx.clip();if(visual>=36){const cutoff=y-r+2*r*earth;ctx.beginPath();ctx.rect(0,cutoff,w,Math.max(0,h-cutoff));ctx.clip();}drawTransitionSphere(ctx,answer,back,x+side*dx,y+side*dy,r,1,ink,accent,0,w,h);ctx.restore();
      }
     }
     const shrink=1-ease((visual-36)/5);
     if(shrink>.01)machine(ctx,x,y,r*.77*shrink,visual,build,ink,accent,material.font);
     if(visual>=30){
-     const p=visual<36?0:earth,planetR=r*mix(.12,1,ease((visual-30)/12)),planetY=y+mix(r*.82,0,ease((visual-30)/12));
+     const p=visual<36?0:earth,planetR=r*mix(.12,1,ease((visual-30)/6)),planetY=y+mix(r*.82,0,ease((visual-30)/6));
      // The original spherical boundary closes around the geographic material.
      const planetQ=normalized(mul(spin.current,rotation(0,1,0,-.65+Math.max(0,Math.min(visual,48)-36)*.075)));
-     globe(ctx,x,planetY,planetR,planetQ,p,ink,accent,material.font);
+     ctx.save();if(visual>=36&&visual<48){ctx.beginPath();ctx.rect(0,0,w,Math.max(0,y-r+2*r*earth));ctx.clip();}globe(ctx,x,planetY,planetR,planetQ,p,ink,accent,material.font);ctx.restore();
     }
    }
    const working=visual>=3.5&&visual<11||visual>=36&&visual<48;
@@ -175,11 +175,11 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
     const angle=(i/4)*Math.PI*2+.7,dist=r*(working?.85:1.13);
     const a=working?ease((visual<11?visual-3.5:visual-36)/1.5):0;
     const to={x:rect.left+x+Math.cos(angle)*dist,y:rect.top+y+Math.sin(angle)*dist};
-    const home=origins[i],p=closing.current?ease(s/2):ease(s/2);
+    const home=origins[i],p=ease(s/2);
     lease.move(agent,{x:mix(home.x,to.x,p),y:mix(home.y,to.y,p)},working&&a>.1?'carry':'travel',working||s>1);
    });
    c.dataset.storyTime=s.toFixed(2);c.dataset.storyChapter=String(stage);c.dataset.windowPose=storyPose(saved,visual).join(',');
-   c.dataset.answer=visual>=1.6&&visual<3.5?'42':'';
+   c.dataset.answer=visual>=1.6&&visual<3.5?'42':'';c.dataset.earthReady=String(s>=STORY_END);
    if(closing.current&&(s===0||motion.matches)){
     cancelAnimationFrame(raf);const holder=source.closest<HTMLElement>('.persistent-ball'),r=source.getBoundingClientRect();
     prepareBallReturn(source,holder?.dataset.background==='true'?protectedRects(false,true).map(b=>({x:b.left-r.left-3,y:b.top-r.top-2,width:b.width+6,height:b.height+4})):[]);
@@ -191,7 +191,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   draw(performance.now());exit.current?.focus({preventScroll:true});
   return()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',key,true);window.removeEventListener('portfolio-scene-close',close);lease.release();assembly.restore();};
  },[]);
- const narration=lines[chapter][lang==='zh'?1:0];
+ const narration=chapter===0&&!revealed?'':lines[chapter][lang==='zh'?1:0];
  return <div ref={dialog} className="secret-scene forty-two-scene" role="dialog" aria-modal="true" aria-label={t('42: The Ultimate Question','42：終極問題')}>
   <canvas ref={canvas} className="forty-two-canvas" tabIndex={0} aria-label={t('ASCII oracle, Deep Thought and interactive Earth','ASCII 八號球、深思及互動地球')}
    onPointerDown={e=>{if(time.current<STORY_END||closing.current)return;drag.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}}
@@ -202,7 +202,8 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   <div className="forty-two-narrative" aria-live="polite">
    <div className="forty-two-chapter">{String(chapter).padStart(2,'0')} / 07{chapter===3&&<span aria-hidden="true"> · {year.toLocaleString('en-US')} {t('years','年')}</span>}</div>
    <p><span className="prompt">eric@local &gt; </span>{exiting?t('Restoring the oracle…','正在復原八號球…'):narration}</p>
-   {chapter===0&&<p className="muted">{t('But what was the question?','但問題是什麼？')}</p>}
+   {chapter===0&&revealed&&<p className="muted">{t('But what was the question?','但問題是什麼？')}</p>}
+   {chapter===7&&<p>{t('Its name was Earth.','它的名字是地球。')}</p>}
    {chapter===7&&<p className="muted">{t('Perhaps computation is happening all around us. Drag or use the arrow keys to explore Earth.','也許運算無處不在。拖曳或使用方向鍵探索地球。')}</p>}
   </div>
   <div className="scene-controls"><button disabled={exiting} aria-pressed={stopped} onClick={()=>{paused.current=!paused.current;setStopped(paused.current);}}>{stopped?t('[resume]','[繼續]'):t('[pause]','[暫停]')}</button><button disabled={exiting||chapter===7} onClick={()=>seek(CHAPTERS[Math.min(7,chapter+1)])}>{t('[next]','[下一幕]')}</button><button disabled={exiting} onClick={()=>seek(0)}>{t('[replay]','[重播]')}</button><a href="#/writing/.answer" onClick={e=>{e.preventDefault();location.hash=e.currentTarget.hash;close();}}>0x2A ↗</a></div>

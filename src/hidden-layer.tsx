@@ -176,7 +176,9 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
    probe={stop:()=>{cancelAnimationFrame(frame);out.remove();}};
   };
   const keydown=(e:KeyboardEvent)=>{
-   if(document.querySelector('.hl-dialog')||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||typing(e.target)||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)return;
+   if(document.querySelector('.hl-dialog')||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||typing(e.target)||document.documentElement.dataset.gravity)return;
+   // A scene owns every other key; ':' still reaches the terminal, which stays live on top of it.
+   if(document.documentElement.dataset.secretScene){if(e.key===':'&&!e.repeat){e.preventDefault();dispatchEvent(new Event('portfolio-shell-open'));}return;}
    const now=performance.now(),k=e.key;
    if(k==='d'&&hoverBall&&!e.repeat&&!probe){startProbe(hoverBall);return;}
    if(e.repeat)return;

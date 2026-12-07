@@ -460,6 +460,11 @@ html[data-gravity] .site-footer{flex-wrap:var(--gravity-footer-wrap,nowrap);alig
 .provenance-note:focus-within{outline:1px solid var(--accent);outline-offset:3px}
 [data-provenance]:has(.provenance-note:hover){box-shadow:inset 2px 0 var(--accent)}
 .byte-lattice button[data-changed=true]{outline:1px solid var(--accent);outline-offset:2px}
+.byte-lattice button[data-wrong=true]{outline:1px dashed var(--sub);color:var(--sub)}
+@media(prefers-reduced-motion:no-preference){.byte-lattice button[data-wrong=true]{animation:byte-shake .18s}}
+@keyframes byte-shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.hidden-answer[data-solved=true] h1{color:var(--accent)}
+.hidden-answer .byte-replay{padding:5px 8px;border:1px solid var(--line);background:var(--paper);font:12px var(--mono)}
 
 /* One terminal vocabulary for authored messages, command output and AI. */
 .terminal-surface{--terminal-font-size:12px;font:400 var(--terminal-font-size)/1.55 var(--mono)}
@@ -861,3 +866,8 @@ html[data-gravity] .terminal-panel-close,.ai-terminal .terminal-panel-close{disp
 .persistent-ball .ball-help:empty{min-height:0}
 @media(min-width:1051px){.persistent-ball .spin-cue{position:absolute;left:50%;top:calc(var(--persistent-canvas-height) + 8px);margin:0;transform:translateX(-50%);width:max-content}}
 .persistent-ball[data-background=true] .spin-cue,html[data-ball-summon] .persistent-ball .spin-cue,html[data-split-live] .persistent-ball .spin-cue,html[data-secret-scene] .persistent-ball .spin-cue{opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s .25s}
+
+/* Seasonal artwork is a replaceable, non-interactive overlay; the live sphere remains the sole canvas. */
+.persistent-ball .ball-accessory{position:absolute;height:auto;display:none;pointer-events:none;user-select:none;z-index:1;image-rendering:pixelated}
+.persistent-ball[data-background=false] .ball-accessory[data-positioned=true]{display:block}
+html:is([data-gravity],[data-secret-scene],[data-ball-summon],[data-split-live],[data-pool-pending],[data-route-transition],[data-boot]) .persistent-ball .ball-accessory{display:none!important}

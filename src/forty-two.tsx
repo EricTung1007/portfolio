@@ -118,7 +118,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
  const seek=(value:number)=>{if(closing.current)return;time.current=value;setChapter(chapterAt(value));if(value<STORY_END)spin.current=[0,0,0,1];};
  useLayoutEffect(()=>{
   const c=canvas.current,scene=dialog.current;if(!c||!scene||!source){callback.current();return;}
-  const ctx=c.getContext('2d');if(!ctx){callback.current();return;}
+  const ctx=c.getContext('2d');if(!ctx){callback.current();return;}const host:HTMLElement=scene;
   const root=document.documentElement,old=canvasBallState(source),saved=normalized(old.q),surface=readSurface(source);
   const sr=source.getBoundingClientRect(),originalR=Number(source.dataset.ballDiameter)/2||Math.min(sr.width,sr.height)*.48;
   const fallback:AsciiSurface={radius:originalR,size:Math.max(5,originalR*.04),cellWidth:Math.max(5,originalR*.04)*.61,cells:[],font};
@@ -131,7 +131,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    if(!c||!ctx||!source)return;raf=requestAnimationFrame(draw);
    if(document.hidden){last=0;return;}
    const dt=Math.min(.05,last?(now-last)/1000:0);last=now;
-   if(closing.current)time.current=Math.max(0,time.current-dt*15);
+   if(closing.current)time.current=Math.max(0,time.current-dt*(time.current>1.6?15+time.current*.9:4.5));
    else if(!paused.current)time.current=Math.min(STORY_END,time.current+dt);
    const s=time.current,stage=chapterAt(s);const showAnswer=s>=1.6||motion.matches;if(showAnswer!==lastRevealed){lastRevealed=showAnswer;setRevealed(showAnswer);}if(stage!==lastChapter){lastChapter=stage;setChapter(stage);}
    if(stage===3){const y=Math.min(7500000,Math.floor(7500000*Math.pow(clamp((s-16)/9),4)/100)*100);if(y!==lastYear){lastYear=y;setYear(y);}}
@@ -144,7 +144,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const current=source.getBoundingClientRect(),homeX=current.left+(Number(source.dataset.ballCenterX)||current.width/2)-rect.left,homeY=current.top+(Number(source.dataset.ballCenterY)||current.height/2)-rect.top;
    const visual=motion.matches?(stage===0?1.6:stage===1?10.9:stage===2?15.9:stage===3?24.9:stage===4?29.9:stage===5?35.9:stage===6?47.9:48):s;
    const approach=ease(visual/1.6),x=mix(homeX,w/2,approach),y=mix(homeY,h*.43,approach),r=mix(originalR,Math.min(w*.31,h*.28),approach);
-   assembly.update(1-ease(s/1.1),1);
+   assembly.update(1-ease(s/1.1),1);host.dataset.settled=String(s>=1.1);
    const split=ease((visual-3.5)/4),build=ease((visual-5)/5.5),earth=ease((visual-36)/11.5);
    const closingShell=1-ease((visual-36)/8),spread=split*closingShell*Math.min(r*.8,Math.max(0,(w/2-r-8)));
    const vertical=w<r*4.5,dy=vertical?split*closingShell*Math.min(r*.55,Math.max(0,y-r-15)):0,dx=vertical?0:spread;

@@ -30,6 +30,7 @@ try{
 mkdirSync(dist,{recursive:true});writeFileSync(join(dist,'profile-provenance.json'),JSON.stringify(result));
 const manifest={snapshots:{}};
 if(archiveRequested){
+ try{execFileSync('node',['scripts/sync-fonts.mjs'],{cwd:root,stdio:'inherit',timeout:60000});}catch(e){console.warn('Pinned font download failed; older revisions fetch their own:',e.message);}
  for(const sha of commits){
   let temp;
   try{
@@ -40,7 +41,8 @@ if(archiveRequested){
    if(existsSync(lock)&&readFileSync(lock).equals(readFileSync(currentLock))&&existsSync(join(root,'node_modules')))symlinkSync(join(root,'node_modules'),join(work,'node_modules'),'dir');
    else execFileSync('npm',['ci','--no-audit','--no-fund'],{cwd:work,stdio:'inherit',timeout:120000});
    if(!existsSync(join(work,'public/CV.pdf'))&&existsSync(join(work,'scripts/build-cv.py')))execFileSync('python3',['scripts/build-cv.py'],{cwd:work,stdio:'inherit',timeout:120000});
-   if(existsSync(join(root,'public/fonts'))&&!existsSync(join(work,'public/fonts')))cpSync(join(root,'public/fonts'),join(work,'public/fonts'),{recursive:true});
+   // Older revisions serve the full pinned fonts from public/fonts. Seed them from the checked download, so those builds fetch nothing.
+   for(const name of ['Geist.woff2','GeistMono.woff2','OFL.txt']){const from=join(root,'scripts/.font-source',name),to=join(work,'public/fonts',name);if(existsSync(from)&&!existsSync(to)){mkdirSync(join(work,'public/fonts'),{recursive:true});cpSync(from,to);}}
    // Isolate the archive's local/session storage without rewriting its UI.
    const index=join(work,'index.html'),html=readFileSync(index,'utf8');
    const preamble='<script>(()=>{const prefix="archive:'+sha.slice(0,12)+':";for(const key of ["localStorage","sessionStorage"]){try{const s=window[key],keys=()=>Array.from({length:s.length},(_,i)=>s.key(i)).filter(k=>k&&k.startsWith(prefix));const facade={getItem:k=>s.getItem(prefix+k),setItem:(k,v)=>s.setItem(prefix+k,v),removeItem:k=>s.removeItem(prefix+k),clear:()=>keys().forEach(k=>s.removeItem(k)),key:i=>keys()[i]?.slice(prefix.length)??null,get length(){return keys().length}};Object.defineProperty(window,key,{value:facade,configurable:true});}catch{}}})();</script>';

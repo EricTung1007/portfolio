@@ -7,8 +7,8 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "prebuild": "node scripts/sync-fonts.mjs && node scripts/sync-resume.mjs",
-    "predev": "node scripts/sync-fonts.mjs && node scripts/sync-resume.mjs",
+    "prebuild": "node scripts/sync-resume.mjs",
+    "predev": "node scripts/sync-resume.mjs",
     "postbuild": "node scripts/verify-hidden-worlds.mjs && node scripts/build-history.mjs",
     "build:archive": "PORTFOLIO_ARCHIVE=1 npm run build"
   },

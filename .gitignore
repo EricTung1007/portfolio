@@ -3,7 +3,7 @@ dist
 .vite
 *.zip
 
-/public/fonts/
+/scripts/.font-source/
 
 .DS_Store
 

@@ -273,8 +273,9 @@ npm run dev      # http://localhost:5173/
 npm run build    # tsc + vite build -> dist/
 ```
 
-`predev` and `prebuild` run `scripts/sync-fonts.mjs` and `scripts/sync-resume.mjs`.
-The font script downloads pinned Geist files and checks their Git blob hashes.
+`predev` and `prebuild` run `scripts/sync-resume.mjs`.
+Fonts are committed in `public/fonts/`: each Geist family is a core file (all that pages paint) and a rest file (fetched only when text needs it).
+To rebuild them, run `node scripts/sync-fonts.mjs` (downloads the pinned originals and checks their Git blob hashes), then `python3 scripts/subset-fonts.py` (needs `fonttools` and `brotli`).
 The resume script rewrites `src/resume.generated.ts` from the CV PDF.
 That file can show as modified after a build. Commit it only when the CV changed.
 

@@ -25,14 +25,20 @@ interface SourcePost extends Omit<Post, 'translated'> {
 import postIndex from 'virtual:post-index';
 import {parseFrontmatter,isReleased,type PostIndexEntry} from './post-parse.js';
 
-// Bodies live in their own chunk. Loading starts as soon as this module runs,
-// so it is normally finished before any visitor can open an article.
+// Bodies live in their own chunk (about 150 kB gzip). The first screen does not need them, so
+// they must not compete with its fonts and images: the boot warm-up asks for them right after
+// the portraits, a deep link to an article asks at once, and a timer asks if nothing else did.
+// Whoever needs bodies first calls loadPosts(); the request is sent only once.
 const bodies = new Map<string, string>();
 let settled = false;
-/** Resolves once article bodies arrived, or once loading failed (bodies then stay empty). Never rejects. */
-export const postsReady: Promise<void> = import('./post-bodies.js').then(m => {
-  for (const files of [m.en, m.zh]) for (const [path, md] of Object.entries(files)) bodies.set(path, parseFrontmatter(md).body);
-}, () => { /* offline: routes still open with empty article bodies */ }).finally(() => { settled = true; });
+let loading: Promise<void> | null = null;
+/** Starts loading article bodies (once). Resolves when they arrived, or when loading failed (bodies then stay empty). Never rejects. */
+export function loadPosts(): Promise<void> {
+  return loading ??= import('./post-bodies.js').then(m => {
+    for (const files of [m.en, m.zh]) for (const [path, md] of Object.entries(files)) bodies.set(path, parseFrontmatter(md).body);
+  }, () => { /* offline: routes still open with empty article bodies */ }).finally(() => { settled = true; });
+}
+if (typeof window !== 'undefined') setTimeout(loadPosts, 4000);
 /** True once waiting for bodies can no longer help. */
 export const postsLoaded = () => settled;
 /** Views that render or search full article text. Hidden `.` pages do not. */

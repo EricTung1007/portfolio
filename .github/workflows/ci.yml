@@ -34,6 +34,21 @@ jobs:
         run: node scripts/ci-scope.mjs
       - name: Test CI planning and publication gate
         run: node --test scripts/test-ci-planning.mjs
+      - name: Verify bilingual CV PDFs when CV sources change
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ] && [ -n "$HEAD_SHA" ]; then
+            if ! git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -E '^(scripts/(build-cv\.py|audit-public-cv\.mjs|assets/cv-portrait\.jpg)|\.github/workflows/ci\.yml)$'; then
+              echo "No CV source changes"
+              exit 0
+            fi
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends poppler-utils libreoffice-writer fonts-lato fonts-noto-cjk python3-docx
+          /usr/bin/python3 scripts/build-cv.py
+          node scripts/audit-public-cv.mjs
       - if: steps.scope.outputs.scope != 'docs'
         name: Install build prerequisites
         run: sudo apt-get update && sudo apt-get install -y poppler-utils

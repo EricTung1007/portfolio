@@ -99,7 +99,7 @@ function castMachine(o:Vec,d:Vec){
 }
 
 const ramp='.:;-=+*#%@';
-const inner=' .,:;';
+const inner='.:-=+*';
 /** Glyph for the closed ball turned Earth: land, ocean, ice, drifting cloud and city lights. */
 function earthGlyph(lat:number,lon:number,light:number,progress:number,drift:number){
  const land=isLand(lon,lat),cloud=progress>.55&&Math.sin(lon*.11+Math.sin(lat*.15)*2+drift)+Math.cos(lat*.19-lon*.07-drift*.6)>1.67;
@@ -178,7 +178,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   const bar=scene.querySelector<HTMLElement>('.scene-bar'),narrative=scene.querySelector<HTMLElement>('.forty-two-narrative');
   const v:number[]=[0,0,0],mo:Vec=[0,0,0],md:Vec=[0,0,0];
   const agentAt=agents.map(()=>({x:0,y:0}));
-  let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false,lastTarget:Target|'' ='',prevOpen=0,latchAt=-1e9,work=0;
+  let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false,lastTarget:Target|'' ='',work=0;
   function draw(now:number){
    if(!c||!ctx||!source)return;raf=requestAnimationFrame(draw);
    if(document.hidden){last=0;return;}
@@ -220,8 +220,8 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const turnLon=mix(180,FINAL_LON,ease((visual-EARTH_AT)/12))+extraTurn.current;
    const tgt:Target=open>.02?'machine':conv>.02?'earth':'oracle';if(tgt!==lastTarget){lastTarget=tgt;setTarget(tgt);}
    geo.current.R=R;geo.current.open=open;geo.current.earth=conv;
-   if(prevOpen>0&&open===0&&!motion.matches)latchAt=now;prevOpen=open;
-   const latch=open===0?clamp(1-(now-latchAt)/800):0,rimAlpha=Math.max(clamp(open*14),latch);
+   // The seam exists only while there is a gap. A sealed ball is one object: no seam, no glint, before the Earth begins.
+   const rimAlpha=clamp((open-.02)*14);
    if(s===0){
     ctx.drawImage(original,current.left-rect.left,current.top-rect.top,current.width,current.height);
    }else{
@@ -242,13 +242,13 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
     const put=(g:string,gx:number,gy:number,color:string,a:number)=>{if(g===' ')return;if(color!==fill){fill=color;ctx.fillStyle=color;}if(a!==alpha){alpha=a;ctx.globalAlpha=a;}ctx.fillText(g,gx,gy,cw*1.02);};
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
      const X=i*cw/R,Y=j*ch/R,gx=x+i*cw,gy=y+j*ch;
-     let bz=-9,kind=0,bh=0,rim=false,p0=0,p1=0,p2=0;
+     let bz=-9,kind=0,bh=0,rim=false,bs=0,p0=0,p1=0,p2=0;
      for(let hi=0;hi<2;hi++){
       const H=halves[hi],dx=X-H.ux,dy=Y-H.uy,rr=dx*dx+dy*dy;if(rr>=1)continue;
       const zc=Math.sqrt(1-rr);
       applyMatrix(H.inv0,dx,dy,zc,v);let side=H.sd*(ax*v[0]+ay*v[1]);
-      if(side>=0){if(zc>bz){bz=zc;kind=1;bh=hi;rim=side<RIM;p0=dx;p1=dy;p2=zc;}}
-      else{applyMatrix(H.inv0,dx,dy,-zc,v);side=H.sd*(ax*v[0]+ay*v[1]);if(side>=0&&-zc>bz){bz=-zc;kind=2;bh=hi;rim=side<RIM;p0=dx;p1=dy;p2=-zc;}}
+      if(side>=0){if(zc>bz){bz=zc;kind=1;bh=hi;rim=side<RIM;bs=side;p0=dx;p1=dy;p2=zc;}}
+      else{applyMatrix(H.inv0,dx,dy,-zc,v);side=H.sd*(ax*v[0]+ay*v[1]);if(side>=0&&-zc>bz){bz=-zc;kind=2;bh=hi;rim=side<RIM;bs=side;p0=dx;p1=dy;p2=-zc;}}
      }
      let mz=0;
      if(open>.002&&X*X+Y*Y<.72){
@@ -281,11 +281,12 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
      if(rim&&rimAlpha>.01){put('=',gx,gy,accent,rimAlpha*.8);continue;}
      applyMatrix(H.invBody,p0,p1,p2,v);
      if(kind===2){
-      // inside of a bowl: sparse, with the ribs of a mold
-      const light=clamp(.38-p2*.40+p0*.24+p1*.30),lat=Math.abs(v[1]*6-Math.round(v[1]*6)),lon=Math.abs(Math.atan2(v[0],v[2])*6/Math.PI-Math.round(Math.atan2(v[0],v[2])*6/Math.PI));
-      if(lat<.05)put('-',gx,gy,ink,.55);
-      else if(lon<.035)put('|',gx,gy,ink,.45);
-      else put(inner[Math.min(4,Math.round((1-light)*4.2))],gx,gy,ink,.62);
+      // inside of a bowl: a ribbed mold with a lip, dense enough to read as a real wall at any cell size
+      const light=clamp(.38-p2*.40+p0*.24+p1*.30),lat=Math.asin(clamp(v[1],-1,1))/DEG/15,lon=Math.atan2(v[0],v[2])/DEG/30;
+      if(bs<.16)put('=',gx,gy,ink,.78);
+      else if(Math.abs(lat-Math.round(lat))<.07)put('-',gx,gy,ink,.9);
+      else if(Math.abs(lon-Math.round(lon))<.05)put('|',gx,gy,ink,.8);
+      else put(inner[Math.min(5,Math.round((1-light)*5))],gx,gy,ink,.78);
       continue;
      }
      // outer surface of a bowl: the ball itself, or the world it is turning into

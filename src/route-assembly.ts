@@ -30,7 +30,8 @@ function collect(main:HTMLElement,top=document.querySelector('.site-header')?.ge
  unit(main);out.sort((a,b)=>a.node.getBoundingClientRect().top-b.node.getBoundingClientRect().top||a.node.getBoundingClientRect().left-b.node.getBoundingClientRect().left);
  out.forEach((u,i)=>u.delay=Math.min(100,i*14));return out;
 }
-function paintUnit(u:Unit,open:number){const right=u.right*(1-open),bottom=u.bottom*(1-open);u.node.style.clipPath='inset(0px '+right+'px '+bottom+'px 0px)';u.node.dataset.routeCut=right.toFixed(2)+','+bottom.toFixed(2);}
+// A fully open unit is not clipped at all: inset(0) would still cut off a focus ring and the outer half-pixel of a border.
+function paintUnit(u:Unit,open:number){const right=u.right*(1-open),bottom=u.bottom*(1-open);u.node.style.clipPath=right===0&&bottom===0?u.prior:'inset(0px '+right+'px '+bottom+'px 0px)';u.node.dataset.routeCut=right.toFixed(2)+','+bottom.toFixed(2);}
 function restoreUnits(units:Unit[]){for(const u of units){u.node.style.clipPath=u.prior;delete u.node.dataset.routeCut;originalClip.delete(u.node);}frameEvent();}
 /** Page changes are typed, not slid. The outgoing page is backspaced by the four
  * cursors (each splits into hands when it has several blocks); the incoming page is

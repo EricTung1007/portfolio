@@ -22,6 +22,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   // 1. The sealed ball turns when dragged (and the machine does not exist yet).
   await page.waitForTimeout(1900);
   let a=await read();assert.equal(a.target,'oracle');assert.equal(a.open,0);
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.scene-bar,.scene-controls,.scene-note')].map(e=>getComputedStyle(e).clipPath)),['none','none','none'],name+': settled controls are not clipped (a clip cuts off the focus ring and border)');
   await page.mouse.move(cx,cy);await page.mouse.down();for(let i=1;i<=10;i++){await page.mouse.move(cx+i*10,cy+i*2);await page.waitForTimeout(16);}
   await page.waitForTimeout(40);let b=await read();assert(angle(a.shell,b.shell)>.15,name+': dragging the sealed ball turns it');assert.equal(b.machine,a.machine,name+': Deep Thought does not turn while sealed');
   await page.mouse.up();

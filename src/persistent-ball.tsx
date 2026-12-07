@@ -14,6 +14,7 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
  const [decorative,setDecorative]=useState(motion.current.decorative),[roll,setRoll]=useState(0);
  const route=useRef(view);route.current=view;
  const home=view==='home',ai=view==='chat';
+ const accessory=new Date().getMonth()===11?'christmas-hat':null;
  useLayoutEffect(()=>{
   const node=holder.current;if(!node)return;
   let frame=0,maskFrame=0,lastY=scrollY,baselineReady=false,disposed=false;const stops=newStops();
@@ -97,6 +98,26 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
   void document.fonts.ready.then(()=>{if(!disposed)schedule();});
   return()=>{disposed=true;node.removeEventListener('wheel',wheel);cancelAnimationFrame(frame);cancelAnimationFrame(maskFrame);scene.disconnect();resize.disconnect();content.disconnect();window.removeEventListener('portfolio-route-frame',scheduleMask);document.removeEventListener('animationstart',follow,true);document.removeEventListener('transitionrun',follow,true);window.removeEventListener('scroll',schedule,true);window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);document.removeEventListener('visibilitychange',schedule);reduced.removeEventListener('change',schedule);};
  },[view]);
+ useLayoutEffect(()=>{
+  const node=holder.current,canvas=node?.querySelector<HTMLCanvasElement>('canvas'),hat=node?.querySelector<HTMLImageElement>('.ball-accessory');
+  if(!node||!canvas||!hat)return;
+  let last='';
+  const position=()=>{
+   const d=Number(canvas.dataset.ballDiameter),x=Number(canvas.dataset.ballCenterX),y=Number(canvas.dataset.ballCenterY);
+   if(!(d>0)||!Number.isFinite(x)||!Number.isFinite(y))return;
+   const key=[d,x,y].join(':');if(key===last)return;last=key;
+   const width=d*.54;
+   // The fluffy brim occupies the left 78% of the sprite. Anchor its center to the sphere.
+   hat.style.width=width+'px';
+   hat.style.left=(canvas.offsetLeft+x-width*.39)+'px';
+   hat.style.top=(canvas.offsetTop+Math.max(0,y-d*.57))+'px';
+   hat.dataset.positioned='true';
+  };
+  const observer=new MutationObserver(position);
+  observer.observe(canvas,{attributes:true,attributeFilter:['data-ball-diameter','data-ball-center-x','data-ball-center-y']});
+  position();
+  return()=>observer.disconnect();
+ },[accessory]);
  useEffect(()=>{const handler=()=>{if(route.current==='home'&&!motion.current.decorative&&!document.documentElement.dataset.gravity&&!document.documentElement.dataset.secretScene)setRoll(r=>r+1);};window.addEventListener('portfolio-roll',handler);return()=>window.removeEventListener('portfolio-roll',handler);},[]);
- return <div ref={holder} className="persistent-ball hero-object" data-context={ai?'ai':home?'home':'reading'} data-background={decorative} aria-hidden={decorative||undefined}><EightBall persistent aiContext={ai} lang={lang} decorative={decorative} scrollMotion={motion.current} state={ai||state==='thinking'?state:'idle'} stream={ai||state==='thinking'?stream:undefined} loadProgress={ai?loadProgress:0} roll={roll}/></div>;
+ return <div ref={holder} className="persistent-ball hero-object" data-context={ai?'ai':home?'home':'reading'} data-background={decorative} aria-hidden={decorative||undefined}><EightBall persistent aiContext={ai} lang={lang} decorative={decorative} scrollMotion={motion.current} state={ai||state==='thinking'?state:'idle'} stream={ai||state==='thinking'?stream:undefined} loadProgress={ai?loadProgress:0} roll={roll}/>{accessory&&<img className="ball-accessory" data-accessory={accessory} src={`${import.meta.env.BASE_URL}accessories/${accessory}.png`} alt="" aria-hidden="true" draggable={false}/>}</div>;
 }

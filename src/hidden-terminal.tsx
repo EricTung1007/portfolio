@@ -9,6 +9,8 @@ import {postsReady,postsLoaded} from './posts.js';
 import {discover} from './visitor-memory.js';
 import {shellCommand,applyShellEffect,type ShellResult} from './easter-eggs.js';
 
+// Results that act on the page itself. Inside a scene these wait for the scene to leave; all other results print where they are.
+const SCENE_PAGE_ACTIONS=['gravity','moon','zero','reverse','gravity-reset','sbar','instrument','blame','billiards','disassemble','forty-two','pong','pendulum','minerva','ouroboros','morse'];
 export type TerminalAIBridge={send:(question:string)=>Promise<void>;recall:(direction:-1|1,draft:string)=>string|null;resetRecall:()=>void};
 export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiHost,aiMessages}:{aiMessages:TerminalMessage[];lang:'en'|'zh';aiMode:boolean;aiDraft:string;setAIDraft:(value:string)=>void;aiBridge:MutableRefObject<TerminalAIBridge|null>;aiBusy:boolean;aiHost:HTMLDivElement|null}){
  const [cwd,setCwd]=useState('~'),cwdRef=useRef('~');const [localInput,setLocalInput]=useState(''),[output,setOutput]=useState<ShellResult|null>(null);
@@ -21,22 +23,32 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
  const aiEntries=useRef(aiMessages);aiEntries.current=aiMessages;
  const entries=useRef(transcript);entries.current=transcript;const queue=useRef<string[]>([]),executeRef=useRef<(cmd:string)=>void>(()=>{});
  useEffect(()=>{const start=()=>{setFrozen(entries.current.slice());setFrozenAI(aiEntries.current.slice());},repair=()=>setRepairing(true),restored=()=>{setFrozen(null);setFrozenAI(null);setRepairing(false);const pending=queue.current.splice(0);for(const cmd of pending)executeRef.current(cmd);};window.addEventListener('portfolio-gravity-started',start);window.addEventListener('portfolio-gravity-repairing',repair);window.addEventListener('portfolio-gravity-restored',restored);return()=>{window.removeEventListener('portfolio-gravity-started',start);window.removeEventListener('portfolio-gravity-repairing',repair);window.removeEventListener('portfolio-gravity-restored',restored);};},[]);
+ useEffect(()=>{const away=()=>{setPanel(false);field.current?.blur();};window.addEventListener('portfolio-terminal-dismiss',away);return()=>window.removeEventListener('portfolio-terminal-dismiss',away);},[]);
  const syncSelection=()=>{const el=field.current;if(el)setSelection({start:el.selectionStart??el.value.length,end:el.selectionEnd??el.value.length});};
  // The original prompt is always the input. No expanding panel or second cursor.
  const focus=()=>field.current?.focus({preventScroll:true});
  useEffect(()=>{const h=()=>{if(!document.documentElement.dataset.gravity)form.current?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});focus();};window.addEventListener('portfolio-shell-open',h);return()=>window.removeEventListener('portfolio-shell-open',h);},[]);
  useTerminalCaret(input,selection.start,field,mirror,caret);
  useLayoutEffect(()=>{composing.current=false;syncSelection();if(aiMode&&!document.documentElement.dataset.secretScene&&!document.documentElement.dataset.sceneHandoff){focus();const el=field.current;if(el){el.setSelectionRange(el.value.length,el.value.length);syncSelection();}}},[aiMode]);
- const replaceInput=(value:string)=>{setInput(value);setSelection({start:value.length,end:value.length});requestAnimationFrame(()=>{field.current?.setSelectionRange(value.length,value.length);syncSelection();});};
+ const replaceInput=(value:string)=>{setInput(value);setSelection({start:value.length,end:value.length});requestAnimationFrame(()=>{const el=field.current;// A slow frame (a scene is drawing) must not move the caret of text typed since.
+   if(el&&el.value===value)el.setSelectionRange(value.length,value.length);syncSelection();});};
  const clear=()=>{setInput('');setSelection({start:0,end:0});setOutput(null);setTranscript([]);historyIndex.current=commands.current.length;draft.current='';};
  const status=(message:string)=>window.dispatchEvent(new CustomEvent('portfolio-gravity-output',{detail:message}));
  const execute=(cmd:string)=>{
    // Article files arrive in their own chunk at boot. A file-reading command typed
    // before it lands runs the moment it does, instead of printing an empty file.
    if(!postsLoaded()&&/\b(cat|grep|head|tail|less|more|wc|find)\b|weekly|\.md\b/.test(cmd+' '+cwdRef.current)){postsReady.then(()=>execute(cmd));return;}
-   const active=Boolean(document.documentElement.dataset.gravity),dir=cwdRef.current;
+   const active=Boolean(document.documentElement.dataset.gravity),dir=cwdRef.current,scene=document.documentElement.dataset.secretScene;
    const result=shellCommand(cmd,lang,false,performance.now(),new Date(),dir);
    if(result?.cwd){cwdRef.current=result.cwd;setCwd(result.cwd);}
+   // A physical scene owns the page, not the terminal. Text commands answer in place. A command that needs the page
+   // (another scene, gravity, SBAR...) lets the scene leave through its own exit first, then runs. The same scene answers "already open".
+   if(scene&&result?.action&&SCENE_PAGE_ACTIONS.includes(result.action)){
+    const same=result.action===scene,sequence=nextTerminalSequence();
+    setTranscript(v=>[...v.slice(-99),{sequence,command:cmd,result:{text:same?(zh?'已開啟 · [esc] 離開':'already open · [esc] leaves'):(zh?'先離開場景，再執行':'leaving the scene first, then running')},cwd:dir}]);
+    if(!same){window.addEventListener('portfolio-scene-closed',()=>executeRef.current(cmd),{once:true});window.dispatchEvent(new Event('portfolio-scene-close'));}
+    return;
+   }
    if(result?.action==='clear'){clear();if(active){setFrozen([]);status(zh?'已清除輸出':'Output cleared');}return;}
    if(result?.action==='exit'){clear();cwdRef.current='~';setCwd('~');field.current?.blur();return;}
    const gravityAction=['gravity','moon','zero','reverse','gravity-reset'].includes(result?.action??'');
@@ -103,17 +115,28 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
   </form>
  </section>;
 }
+const popcount=(n:number)=>{let c=0;for(let v=n;v;v>>=1)c+=v&1;return c;};
+/** How many bits separate a byte from the answer. */
+export const bitsFrom42=(value:number)=>popcount((value^42)&255);
+/** The page opens one wrong bit away from 42, and which bit is wrong changes each visit. */
+export const startingByte=(random=Math.random())=>42^(1<<Math.min(7,Math.floor(random*8)));
 export function HiddenAnswer({lang}:{lang:'en'|'zh'}){
- const [byte,setByte]=useState({value:42,delta:0,bit:-1}),value=byte.value,zh=lang==='zh';
- const setValue=(fn:(v:number)=>number)=>setByte(old=>{const next=fn(old.value),changed=old.value^next;return changed?{value:next,delta:next-old.value,bit:Math.round(Math.log2(changed))}:old;});
- return <main className="shell writing reading hidden-answer">
+ const [byte,setByte]=useState(()=>({value:startingByte(),delta:0,bit:-1,prev:1,clicks:0})),value=byte.value,zh=lang==='zh',solved=value===42;
+ const setValue=(fn:(v:number)=>number)=>setByte(old=>{const next=fn(old.value),changed=old.value^next;return changed?{value:next,delta:next-old.value,bit:Math.round(Math.log2(changed)),prev:bitsFrom42(old.value),clicks:old.clicks+1}:old;});
+ const play=()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'forty-two'}));
+ // The right byte is acknowledged on the lattice first, then the story starts. Another click in between cancels it.
+ useEffect(()=>{if(!solved||!byte.clicks)return;const id=window.setTimeout(play,750);return()=>window.clearTimeout(id);},[solved,byte.clicks]);
+ const hex='0x'+value.toString(16).toUpperCase().padStart(2,'0'),far=bitsFrom42(value);
+ const note=solved?(zh?'0x2A = 42。宇宙回答了。':'0x2A = 42. The universe answers.'):byte.bit<0?(zh?'有一個位元不對。點選應該改變的數字。':'One bit is wrong. Tap the digit that should change.'):(far<byte.prev?(zh?'更近 · ':'Closer · '):(zh?'更遠 · ':'Farther · '))+(zh?'距離 0x2A 還差 '+far+' 位元':far+(far===1?' bit':' bits')+' from 0x2A');
+ return <main className="shell writing reading hidden-answer" data-solved={solved}>
   <a className="prompt" href="#/weekly">&lt;- {zh?'cd 週刊':'cd weekly'}</a>
-  <h1>0x{value.toString(16).toUpperCase().padStart(2,'0')}</h1>
+  <h1>{hex}</h1>
   <div className="byte-lattice" onKeyDown={e=>{const buttons=Array.from(e.currentTarget.querySelectorAll('button')),i=buttons.indexOf(document.activeElement as HTMLButtonElement);if(i<0)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();buttons[(i+(e.key==='ArrowRight'?1:7))%8]?.focus();}if(e.key==='0'||e.key==='1'){e.preventDefault();const bit=1<<(7-i);setValue(v=>e.key==='1'?v|bit:v&~bit);}}} role="group" aria-label={zh?'八位元':'Eight-bit byte'}>
-   {Array.from({length:8},(_,i)=>{const bit=7-i,on=Boolean(value&(1<<bit));return <button key={bit} type="button" aria-label={(zh?'位元 ':'Bit ')+bit} aria-pressed={on} data-changed={byte.bit===bit} title={(zh?'權重 ':'weight ')+(1<<bit)} onClick={()=>setValue(v=>v^(1<<bit))}><small>{1<<bit}</small><span>{on?'1':'0'}</span></button>;})}
+   {Array.from({length:8},(_,i)=>{const bit=7-i,on=Boolean(value&(1<<bit));return <button key={bit} type="button" aria-label={(zh?'位元 ':'Bit ')+bit} aria-pressed={on} data-changed={byte.bit===bit} data-wrong={byte.bit===bit&&!solved&&far>byte.prev} title={(zh?'權重 ':'weight ')+(1<<bit)} onClick={()=>setValue(v=>v^(1<<bit))}><small>{1<<bit}</small><span>{on?'1':'0'}</span></button>;})}
   </div>
-  <p className="byte-result" aria-live="polite">DEC {value.toString().padStart(3,'0')} · HEX 0x{value.toString(16).toUpperCase().padStart(2,'0')} · BIN {value.toString(2).padStart(8,'0')} · ASCII {value>=32&&value<=126?String.fromCharCode(value):'--'}{byte.bit>=0?' · Δ '+(byte.delta>0?'+':'')+byte.delta:''}</p>
-  <p>{value===42?(zh?'二十一種答案，其中一個是宇宙的答案。':'Twenty-one possible answers. One for the universe.'):(zh?'改變一個位元，改變整個答案。':'One bit changes the answer.')}</p>
+  <p className="byte-result">DEC {value.toString().padStart(3,'0')} · HEX {hex} · BIN {value.toString(2).padStart(8,'0')} · ASCII {value>=32&&value<=126?String.fromCharCode(value):'--'}{byte.bit>=0?' · Δ '+(byte.delta>0?'+':'')+byte.delta:''}</p>
+  <p className="byte-note" aria-live="polite">{note}</p>
+  {solved&&byte.clicks>0&&<p><button type="button" className="byte-replay" onClick={play}>[{zh?'重播 42':'replay 42'}]</button></p>}
   <a className="prompt" href="#/portfolio">{zh?'返回八號球':'./8ball'} -&gt;</a>
  </main>;
 }

@@ -93,7 +93,8 @@ try{
    const original=CanvasRenderingContext2D.prototype.fillText;
    CanvasRenderingContext2D.prototype.fillText=function(text,x,y,...rest){if(this.canvas.classList.contains('pool-table')&&text==='8')this.canvas.dataset.testEightPaint=[x,y].join(',');return original.call(this,text,x,y,...rest);};
   });
-  const canvas=await open(page),g=await fits(page,canvas,height>width,6);
+  // The terminal now stays live under the scene, so the smallest phone gives a prompt row to it (about 50 px): 5 px balls there, 6 px elsewhere.
+  const canvas=await open(page),g=await fits(page,canvas,height>width,width<=320&&height<=568?5:6);
   const eight=screen(g,500,180),paint=(await canvas.getAttribute('data-test-eight-paint')).split(',').map(Number);
   assert(Math.hypot(paint[0]+g.left-eight.x,paint[1]+g.top-eight.y)<1,'actual eight glyph at correct physical center');
   assert(await page.locator('.pool-shoot').isDisabled(),'call a pocket before firing');

@@ -224,6 +224,8 @@ jobs:
           node scripts/run-with-retry.mjs scripts/test-upright-scroll.mjs
           node scripts/run-with-retry.mjs scripts/test-boot-mask.mjs
           node scripts/run-with-retry.mjs scripts/test-forty-two.mjs
+          node scripts/run-with-retry.mjs scripts/test-scene-terminal.mjs
+          node scripts/run-with-retry.mjs scripts/test-oracle-machines.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-repair.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-portrait.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-permission.mjs

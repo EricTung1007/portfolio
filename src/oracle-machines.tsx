@@ -52,7 +52,7 @@ function ouroDots(m:Ouroboros):Dot[]{
   const a=segment*TAU/24+t*.075,variant=m.topology[segment],r=.64+Math.sin(a*3+t*.22)*.035;
   const c:Vec=[r*Math.cos(a),r*Math.sin(a),.12*Math.sin(a*2)],width=.07+variant*.007;
   for(let rib=0;rib<5;rib++)for(let k=0;k<18;k++){const u=k/18*TAU+t*(segment%2?-.7:.6),along=(rib-2)*.018;
-   out.push({v:[c[0]+Math.cos(a)*Math.cos(u)*width-Math.sin(a)*along,c[1]+Math.sin(a)*Math.cos(u)*width+Math.cos(a)*along,c[2]+Math.sin(u)*width],g:k%6===0?'╬':rib===2?'#':'·',alpha:.55+variant*.04});
+   out.push({v:[c[0]+Math.cos(a)*Math.cos(u)*width-Math.sin(a)*along,c[1]+Math.sin(a)*Math.cos(u)*width+Math.cos(a)*along,c[2]+Math.sin(u)*width],g:k%6===0?'╬':rib===2?'#':'·',alpha:.78+variant*.03});
   }
   // Secondary self-contained experiment rotors at each vertebra.
   for(let ringId=0;ringId<3;ringId++)for(let k=0;k<24;k++){const v=ring(k/24*TAU+t*(ringId+1)*.8,.038+ringId*.016,ringId*.87,a);out.push({v:[c[0]+v[0],c[1]+v[1],c[2]+v[2]],g:k%6===0?'+':'·',alpha:.65,hot:k%6===0});}
@@ -85,8 +85,8 @@ function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurfa
  // Captured material stays present as segmented shell panels. It converges back to
  // the exact original surface on exit rather than spawning a new ball.
  for(const c of surface.cells){const a=c.x/surface.radius,b=c.y/surface.radius,rr=a*a+b*b;if(rr>1.05||c.glyph===' ')continue;const band=Math.floor((Math.atan2(b,a)+Math.PI)/TAU*16),angle=band*TAU/16;const shift=p*.91;
-  const px=a*(1-p*.50)+Math.cos(angle)*shift,py=b*(1-p*.50)+Math.sin(angle)*shift,z=Math.sqrt(Math.max(0,1-rr))*(1-p)+.10;
-  put(px*r,py*r,z,c.glyph,c.alpha*(1-p*.55),false);
+  const px=a*(1-p*.50)+Math.cos(angle)*shift,py=b*(1-p*.50)+Math.sin(angle)*shift,z=Math.sqrt(Math.max(0,1-rr))*(1-p)-.6*p;
+  put(px*r,py*r,z,c.glyph,c.alpha*(1-p*.8),false);
  }
  ctx.save();ctx.font='600 '+size+'px '+font;ctx.textAlign='center';ctx.textBaseline='middle';
  for(const c of cells.values()){if(x+c.x<0||x+c.x>w||y+c.y<0||y+c.y>h)continue;ctx.globalAlpha=c.a;ctx.fillStyle=c.hot?accent:ink;ctx.fillText(c.g,x+c.x,y+c.y);}
@@ -109,7 +109,7 @@ export function OracleMachines({mode,lang,source,initialGravity,onClose}:{mode:M
  const pause=()=>{paused.current=!paused.current;setPaused(paused.current);};
  const inspect=(n:number)=>{selected.current=Math.max(0,selected.current+n);setSelection(selected.current);};
  useLayoutEffect(()=>{
-  const c=canvas.current,scene=dialog.current;if(!c||!scene||!source){cb.current();return;}const ctx=c.getContext('2d');if(!ctx){cb.current();return;}
+  const c0=canvas.current,scene0=dialog.current;if(!c0||!scene0||!source){cb.current();return;}const ctx0=c0.getContext('2d');if(!ctx0){cb.current();return;}const c:HTMLCanvasElement=c0,scene:HTMLDivElement=scene0,ctx:CanvasRenderingContext2D=ctx0;
   const saved=canvasBallState(source),savedQ=normalized(saved.q),ballQ={current:savedQ},assembly=captureSceneAssembly(scene),lease=borrowRouteBuilders('in'),origins=agents.map(a=>lease.position(a));
   const rect0=source.getBoundingClientRect(),r0=Number(source.dataset.ballDiameter)/2||Math.min(rect0.width,rect0.height)*.46;
   const fallback:AsciiSurface={radius:r0,size:Math.max(5,r0*.04),cellWidth:Math.max(5,r0*.04)*.61,cells:[],font};
@@ -118,6 +118,18 @@ export function OracleMachines({mode,lang,source,initialGravity,onClose}:{mode:M
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,last=0,progress=0,acc=0,report=0,sample=0,done=false,paintAt=0;
   const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};
+  const steer=(e:KeyboardEvent)=>{
+   // The keys steer the scene from anywhere in it (focus starts on [esc]); fields, sliders and the terminal keep their own keys.
+   if(closing.current||e.ctrlKey||e.metaKey||e.altKey)return;const el=e.target instanceof Element?e.target:null;
+   if(el?.closest('input,select,textarea,.site-footer'))return;
+   const k=e.key.toLowerCase();if(!['arrowup','arrowdown','arrowleft','arrowright','w','s',' '].includes(k))return;
+   if(k===' '&&el?.closest('button,a'))return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(k===' '){pause();return;}
+   if(mode==='pong'){const side=two.current&&k.startsWith('arrow')?1:0;targets.current[side]=clamp(targets.current[side]+(k==='w'||k==='arrowup'?-50:50),0,COURT.h);}
+   else if(mode==='pendulum'){pend.current.angle+=k==='arrowleft'||k==='arrowup'||k==='w'?-.15:.15;pend.current.omega=0;}
+   else camera.current=roll(camera.current,k==='arrowleft'?-.14:k==='arrowright'?.14:0,k==='arrowup'||k==='w'?-.14:k==='arrowdown'||k==='s'?.14:0);
+  };
   const requestClose=()=>close();
   const visibility=()=>{last=0;acc=0;};
   const tick=(dt:number)=>{
@@ -159,7 +171,7 @@ export function OracleMachines({mode,lang,source,initialGravity,onClose}:{mode:M
     builderTargets=[{x:ox+COURT.left*k,y:oy+b.left*k},{x:ox+COURT.right*k,y:oy+b.right*k},{x:ox,y:oy},{x:ox+COURT.w*k,y:oy+COURT.h*k}];
     if(now-report>120){setInfo(b.score.join(' : ')+(b.wait>0?t(' · serve',' · 發球'):'')+(b.hit>0?' · HIT':''));report=now;}
    }else if(mode==='pendulum'){
-    const v=pend.current,R=clamp(Math.min(w,space)*.105,12,56),pivotY=midY-space*.08,L=Math.max(12,Math.min(w*.37,space*.36)*v.length/1.6),bx=cx+Math.sin(v.angle)*L,by=pivotY+Math.cos(v.angle)*L;
+    const v=pend.current,R=clamp(Math.min(w,space)*.105,12,56),pivotY=midY-space*.08,L=Math.max(12,Math.min(w*.42,space*.4-R)*v.length/1.6),bx=cx+Math.sin(v.angle)*L,by=pivotY+Math.cos(v.angle)*L;
     layout.current={x:cx,y:pivotY,scale:1,r:R,top:pivotY,length:L};
     asciiLine(cx-60*q,pivotY-18*q,cx+60*q,pivotY-18*q,'═');asciiLine(cx,pivotY-18*q,cx,pivotY,'│');asciiLine(cx,pivotY,mix(sx,bx,q),mix(sy,by,q),'·');glyph('+',cx,pivotY,14,true,q);
     drawBall(bx,by,R,roll(savedQ,v.angle*.45,0));builderTargets=[{x:cx-60,y:pivotY-18},{x:cx+60,y:pivotY-18},{x:bx,y:by},{x:cx,y:pivotY}];
@@ -177,16 +189,15 @@ export function OracleMachines({mode,lang,source,initialGravity,onClose}:{mode:M
    c.dataset.progress=progress.toFixed(3);c.dataset.mode=mode;c.dataset.simulation=research?'illustrative':'physics';
    if(closing.current&&progress===0){done=true;cancelAnimationFrame(frame);const r=source!.getBoundingClientRect(),holder=source!.closest<HTMLElement>('.persistent-ball');prepareBallReturn(source!,holder?.dataset.background==='true'?protectedRects(false,true).map(b=>({x:b.left-r.left-3,y:b.top-r.top-2,width:b.width+6,height:b.height+4})):[]);cb.current(href.current);}
   }
-  window.addEventListener('keydown',key,true);window.addEventListener('portfolio-scene-close',requestClose);document.addEventListener('visibilitychange',visibility);draw(performance.now());exit.current?.focus({preventScroll:true});
-  return()=>{done=true;cancelAnimationFrame(frame);window.removeEventListener('keydown',key,true);window.removeEventListener('portfolio-scene-close',requestClose);document.removeEventListener('visibilitychange',visibility);lease.release();assembly.restore();};
+  window.addEventListener('keydown',key,true);window.addEventListener('keydown',steer);window.addEventListener('portfolio-scene-close',requestClose);document.addEventListener('visibilitychange',visibility);draw(performance.now());exit.current?.focus({preventScroll:true});
+  return()=>{done=true;cancelAnimationFrame(frame);window.removeEventListener('keydown',key,true);window.removeEventListener('keydown',steer);window.removeEventListener('portfolio-scene-close',requestClose);document.removeEventListener('visibilitychange',visibility);lease.release();assembly.restore();};
  },[mode,source]);
  function pointer(x:number,y:number,side:number,dx=0,dy=0){const l=layout.current;if(mode==='pong')targets.current[side]=clamp((y-l.y)/l.scale,0,COURT.h);else if(mode==='pendulum'){pend.current.angle=Math.atan2(x-l.x,y-l.y);pend.current.omega=0;}else camera.current=roll(camera.current,dx/Math.max(25,l.r),dy/Math.max(25,l.r));}
  return <div ref={dialog} className="secret-scene oracle-machine-scene" role="dialog" aria-modal="true" aria-label={titles[mode][lang==='zh'?1:0]}>
   <canvas ref={canvas} className="oracle-machine-canvas" tabIndex={0} aria-label={t('Interactive '+mode+' canvas. Drag or use arrow keys.','互動場景。拖曳或使用方向鍵。')}
    onPointerDown={e=>{if(closing.current||!e.isPrimary||e.button!==0)return;const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,side=mode==='pong'&&two.current&&x>r.width/2?1:0;held.current={id:e.pointerId,x,y,side,at:e.timeStamp};e.currentTarget.setPointerCapture(e.pointerId);if(mode==='pendulum')pend.current.held=true;pointer(x,y,side);}}
    onPointerMove={e=>{const d=held.current;if(!d||d.id!==e.pointerId)return;const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;pointer(x,y,d.side,x-d.x,y-d.y);held.current={...d,x,y,at:e.timeStamp};}}
-   onPointerUp={()=>{held.current=null;pend.current.held=false;}} onPointerCancel={()=>{held.current=null;pend.current.held=false;}} onLostPointerCapture={()=>{held.current=null;pend.current.held=false;}}
-   onKeyDown={e=>{if(closing.current)return;const k=e.key.toLowerCase();if(!['arrowup','arrowdown','arrowleft','arrowright','w','s',' '].includes(k))return;e.preventDefault();if(k===' '){pause();return;}if(mode==='pong'){const side=two.current&&k.startsWith('arrow')?1:0;targets.current[side]=clamp(targets.current[side]+(k==='w'||k==='arrowup'?-50:50),0,COURT.h);}else if(mode==='pendulum'){pend.current.angle+=k==='arrowleft'||k==='arrowup'?-.15:.15;pend.current.omega=0;}else camera.current=roll(camera.current,k==='arrowleft'?-.14:k==='arrowright'?.14:0,k==='arrowup'?-.14:k==='arrowdown'?.14:0);}}/>
+   onPointerUp={()=>{held.current=null;pend.current.held=false;}} onPointerCancel={()=>{held.current=null;pend.current.held=false;}} onLostPointerCapture={()=>{held.current=null;pend.current.held=false;}}/>
   <div className="scene-bar"><span>{titles[mode][lang==='zh'?1:0]}</span><button ref={exit} onClick={()=>close()} disabled={isClosing}>[esc]</button></div>
   <div className="machine-readout" aria-live="off">{isClosing?t('Restoring the oracle…','正在復原八號球…'):info}</div>
   <div className="scene-controls">

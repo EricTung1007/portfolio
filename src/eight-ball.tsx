@@ -8,7 +8,7 @@ import {discover,loadPose,savePose} from './visitor-memory.js';
 import {armPortrait} from './portrait-memory.js';
 import type {OrbitGeometry} from './orbit-transition.js';
 import {nextReading} from './season-state.js';
-import {ballSnapshot,readBallState,writeBallState,type BallSnapshot} from './ball-state.js';
+import {ballSnapshot,readBallState,writeBallState,writeDrawnPose,type BallSnapshot} from './ball-state.js';
 import {scrollRotate,ballPhasePose,SCROLL_REVOLUTION,type BallScroll} from './ball-scroll.js';
 import {newDial,turnDial,buzz} from './haptics.js';
 import {rememberSurface} from './ascii-snapshot.js';
@@ -43,13 +43,15 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
  const cueRef=useRef<HTMLDivElement>(null),cue=useRef({prev:null as Q|null,phase:0,lean:0,timer:0,written:''}),spunRef=useRef(spinKnown()),cueHelp=useId();
  const [spun,setSpun]=useState(spunRef.current),[keys,setKeys]=useState(false);
  // The safe dial. Only a person's input feeds it (scroll, drag, coast, arrow keys); each click is felt and also seen on the rail needle.
- const dial=useRef(newDial()),dialClicks=useRef(0);
+ const dial=useRef(newDial()),dialClicks=useRef(0),inView=useRef(true),reducedMq=useRef<MediaQueryList|null>(null);
  function clickDial(delta:number){
   const w=turnDial(dial.current,delta,performance.now());if(w===null)return;
   buzz(w);const c=canvas.current;
   if(c){c.dataset.dialSlot=String(dial.current.idx);c.dataset.dialClicks=String(++dialClicks.current);c.dataset.dialWeight=String(w);}
   const needle=cueRef.current?.querySelector<HTMLElement>('.spin-cue-needle');
-  if(needle&&!matchMedia('(prefers-reduced-motion: reduce)').matches)needle.animate([{boxShadow:`0 0 ${4+4*w}px ${w}px var(--accent)`,opacity:1},{boxShadow:'0 0 0 0 transparent',opacity:.55}],{duration:120,easing:'ease-out'});
+  // The needle pulse is skipped while the ball is off screen or motion is reduced; scroll clicks arrive many times a second.
+  if(!reducedMq.current)reducedMq.current=matchMedia('(prefers-reduced-motion: reduce)');
+  if(needle&&inView.current&&!reducedMq.current.matches)needle.animate([{boxShadow:`0 0 ${4+4*w}px ${w}px var(--accent)`,opacity:1},{boxShadow:'0 0 0 0 transparent',opacity:.55}],{duration:120,easing:'ease-out'});
  }
  function markSpun(){if(instrument||orbital||spunRef.current)return;spunRef.current=true;rememberSpin();setSpun(true);}
  useEffect(()=>{const forget=()=>{spunRef.current=false;setSpun(false);};window.addEventListener('portfolio-memory-cleared',forget);return()=>window.removeEventListener('portfolio-memory-cleared',forget);},[]);
@@ -77,7 +79,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   const textFont='"Geist Mono", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", monospace';
   const readTheme=()=>{const s=getComputedStyle(document.documentElement);ink=s.getPropertyValue('--ink').trim()||'#171917';paper=s.getPropertyValue('--paper').trim()||'#f8f7f3';accent=s.getPropertyValue('--accent').trim()||'#345c42';};
   readTheme();lightShift=lightFrom=lightTo=lightDark();const mo=new MutationObserver(()=>{readTheme();lightFrom=lightShift;lightTo=lightDark();themeAt=performance.now();});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-  const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;});io.observe(c);
+  const io=new IntersectionObserver(entries=>{visible=entries[0]?.isIntersecting??true;inView.current=visible;});io.observe(c);
   // The rail reads the real pose each frame; it has no motion of its own.
   const writeRail=()=>{const el=cueRef.current,k=cue.current;if(!el)return;const phase=(k.phase-RAIL_PERIOD).toFixed(2),lean=k.lean.toFixed(2),key=phase+'|'+lean;if(key===k.written)return;k.written=key;el.style.setProperty('--rail-phase',phase);el.style.setProperty('--rail-lean',lean);el.dataset.dir=k.lean>RAIL_REST?'r':k.lean<-RAIL_REST?'l':'';};
   const paintRail=(dt:number,q:Q)=>{if(!cueRef.current)return;const k=cue.current,travel=k.prev?surfaceTravel(k.prev,q):0,r=stepRail(k.phase,k.lean,travel,dt);if(pose.current.active)clickDial(travel);k.prev=q;k.phase=r.phase;k.lean=r.lean;writeRail();clearTimeout(k.timer);if(k.lean!==0)k.timer=window.setTimeout(()=>{k.lean=0;writeRail();},240);};
@@ -139,6 +141,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    if(target.width!==pw||target.height!==ph){target.width=pw;target.height=ph;}
    const ctx=target.getContext('2d');if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
    const p=pose.current,settled:Q=turned?mul(rotation(0,1,0,spinTurns*Math.PI*2),pose.current.q):pose.current.q,drawn:Q=booting?bootPose(settled):settled,active=live.current.state==='thinking',loading=live.current.state==='loading',still=stop.current||reduced.matches;
+   if(persistent||live.current.stream===undefined)writeDrawnPose(drawn);// the favicon mirrors what is painted, not the stored pose
    const f=flow.current,src=live.current.stream;
    if(active){
     if(!f.active||((src?.characters??0)<f.count)){f.active=true;f.head=0;f.count=0;f.ended=-Infinity;f.glyphs=[];}

@@ -137,7 +137,7 @@ try{
  console.log('PASS trail gravity direction and momentum');
  console.log('PASS reversible zoom focus, full-screen peak and continuous gravity acceleration');
  const machines=await build('src/oracle-machine-engine.ts');
- for(const name of machines.machineScenes)assert.equal(shellCommand(name,'en',true).action,name);
+ for(const name of machines.machineScenes){assert.equal(shellCommand(name,'en',false).action,name);assert.equal(shellCommand('$ '+name,'en',true).action,name);assert.equal(shellCommand(name,'en',true),null);}
  assert.equal(shellCommand('what is minerva?','en',true),null);
  const pend=machines.newPendulum('earth'),initialEnergy=machines.energy(pend).total;
  for(let i=0;i<1200;i++)machines.pendulumStep(pend,1/120);

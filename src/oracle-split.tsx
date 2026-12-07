@@ -4,6 +4,11 @@ import {protectedRects} from './trace-protection.js';
 import {unmaskedBall} from './ball-composite.js';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ORACLE_ANSWERS} from './ball-behavior.js';
+import {normalized,slerp,seamPresentationPose,shellSeamNormal} from './ball-geometry.js';
+import {canvasBallState} from './ball-state.js';
+import {readSurface,drawTransitionSphere,type AsciiSurface} from './ascii-snapshot.js';
+import {drawBallWindow} from './ball-material.js';
+import {makeBowls,castShell,newShellHit,shellGlyph,keepForBowl,type Layout} from './open-ball.js';
 
 type Lang='en'|'zh';
 type Vec=[number,number,number];
@@ -33,32 +38,42 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
   const worldX=sr.left+sourceX,worldY=sr.top+sourceY,originalR=Number(source.dataset.ballDiameter)/2||Math.min(sr.width,sr.height)*.48;
   const original=document.createElement('canvas');original.width=source.width;original.height=source.height;original.getContext('2d')!.drawImage(unmaskedBall(source),0,0);
   const savedStyle=source.getAttribute('style'),originalWidth=source.width,originalHeight=source.height;
-  const facing=source.dataset.q??'',root=document.documentElement;
+  const facing=source.dataset.q??'',root=document.documentElement,saved=normalized(canvasBallState(source).q);
+  const size=Math.max(6,Math.min(9.6,sr.width/91));
+  const surface:AsciiSurface=readSurface(source)??{radius:originalR,size,cellWidth:size*.61,font:'"Geist Mono",monospace',cells:[]};
   root.dataset.splitLive='true';source.dataset.splitFacing=facing;
   const screenW=innerWidth,screenH=innerHeight,vertical=screenW<originalR*3.2;
   source.dataset.splitAxis=vertical?'y':'x';source.dataset.splitCenter=worldX.toFixed(2)+','+worldY.toFixed(2);
   Object.assign(source.style,{position:'absolute',left:-parent.left+'px',top:-parent.top+'px',width:screenW+'px',height:screenH+'px',maxWidth:'none',maskImage:'none',webkitMaskImage:'none'});
   const sdpr=Math.min(2,devicePixelRatio||1);source.width=Math.round(screenW*sdpr);source.height=Math.round(screenH*sdpr);
-  // The shell is cut in screen space at the exact captured facing. No replacement
-  // texture, opacity fade, camera interpolation or change to the sphere's radius.
+  // Keep the original canvas, radius and exact sealed capture. Align the
+  // actual material seam before separation; reverse the same path on exit.
+  const aligned=seamPresentationPose(saved,vertical);
   const margin=vertical?Math.min(worldY-originalR-8,screenH-worldY-originalR-8):Math.min(worldX-originalR-8,screenW-worldX-originalR-8);
   const maxSpread=Math.max(0,Math.min(originalR*1.12,margin));
-  function drawShell(open:number,accent:string){
+  const separation=(p:number)=>smooth((p-.14)/.86);
+  const hit=newShellHit();
+  function drawShell(p:number,accent:string,ink:string,lightShift:number){
    shell!.setTransform(sdpr,0,0,sdpr,0,0);shell!.clearRect(0,0,screenW,screenH);
-   const spread=maxSpread*open;
-   for(const side of [-1,1]){
-    const dx=vertical?0:side*spread,dy=vertical?side*spread:0;
-    shell!.save();shell!.beginPath();
-    if(vertical)shell!.rect(sr.left+dx,side<0?sr.top+dy:worldY+dy,sr.width,side<0?sourceY:sr.height-sourceY);
-    else shell!.rect(side<0?sr.left+dx:worldX+dx,sr.top+dy,side<0?sourceX:sr.width-sourceX,sr.height);
-    shell!.clip();shell!.drawImage(original,sr.left+dx,sr.top+dy,sr.width,sr.height);shell!.restore();
-    // An exposed section edge follows the same radius and separation, rather
-    // than painting a new generic hemisphere over the original glyphs.
-    if(open>.015){shell!.save();shell!.strokeStyle=accent;shell!.globalAlpha=Math.min(1,open*3)*.65;shell!.lineWidth=1;shell!.setLineDash([2,3]);shell!.beginPath();if(vertical)shell!.ellipse(worldX,worldY+dy,originalR*.985,Math.min(8,spread*.10),0,0,2*Math.PI);else shell!.ellipse(worldX+dx,worldY,Math.min(8,spread*.10),originalR*.985,0,0,2*Math.PI);shell!.stroke();shell!.restore();}
+   const spread=maxSpread*separation(p),q=slerp(saved,aligned,smooth(p/.14)),normal=shellSeamNormal(q);
+   const layout:Layout={radius:originalR,vertical,spread,swing:0,reachX:Math.abs(normal[0])*spread,reachY:Math.abs(normal[1])*spread};
+   const bowls=makeBowls(layout,q),R=originalR,cw=surface.cellWidth,ch=surface.size*1.14;
+   if(p===0){shell!.drawImage(original,sr.left,sr.top,sr.width,sr.height);}
+   else if(spread===0){drawTransitionSphere(shell!,surface,q,worldX,worldY,R,1,ink,accent,lightShift,screenW,screenH);}
+   else{
+    shell!.save();shell!.font='600 '+surface.size+'px '+surface.font;shell!.textAlign='center';shell!.textBaseline='middle';
+    const nx=Math.ceil((R+layout.reachX)/cw),ny=Math.ceil((R+layout.reachY)/ch);
+    for(let j=-ny;j<=ny;j++)for(let i=-nx;i<=nx;i++){
+     const x=worldX+i*cw,y=worldY+j*ch;if(x<0||x>screenW||y<0||y>screenH||!castShell(bowls,i*cw/R,j*ch/R,hit))continue;
+     const m=shellGlyph(hit,lightShift,Math.min(1,spread/Math.max(1,R*.15)),!!surface.hasFortune,!!surface.instrument);if(m.glyph===' ')continue;
+     shell!.fillStyle=m.accent?accent:ink;shell!.globalAlpha=m.alpha;shell!.fillText(m.glyph,x,y,cw*1.02);
+    }
+    shell!.restore();
+    if(surface.window)for(const H of bowls)drawBallWindow(shell!,surface.window,H.wq,worldX+H.ux*R,worldY+H.uy*R,R,accent,1,1,1,keepForBowl(layout,H,q));
    }
-   source!.dataset.splitAmount=String(open);source!.dataset.splitSpread=String(spread);
+   source!.dataset.splitAmount=String(p);source!.dataset.splitSpread=String(spread);source!.dataset.splitPose=q.map(n=>n.toFixed(6)).join(',');source!.dataset.splitSeamNormal=normal.map(n=>n.toFixed(6)).join(',');
   }
-  drawShell(0,getComputedStyle(root).getPropertyValue('--accent').trim());
+  const initialStyle=getComputedStyle(root);drawShell(0,initialStyle.getPropertyValue('--accent').trim(),initialStyle.getPropertyValue('--ink').trim(),root.dataset.theme==='dark'?1:0);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');let frame=0,last=0,paintKey='',light=0,chrome=0;
   function draw(now:number){
    if(!c||!ctx)return;frame=requestAnimationFrame(draw);if(document.hidden){last=0;return;}const dt=Math.min(.05,last?(now-last)/1000:.016);last=now;
@@ -74,8 +89,8 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    const style=getComputedStyle(document.documentElement),ink=style.getPropertyValue('--ink').trim(),paper=style.getPropertyValue('--paper').trim(),accent=style.getPropertyValue('--accent').trim(),line=style.getPropertyValue('--line').trim();
    const targetLight=document.documentElement.dataset.theme==='dark'?1:0;light=reduced.matches?targetLight:light+(targetLight-light)*(1-Math.exp(-dt*10));if(Math.abs(light-targetLight)<.003)light=targetLight;
    const key=[w,h,dpr,ink,paper,accent,p,closed.current,angle.current.x,angle.current.y,faceRef.current,light,chrome].join('|');if(key===paintKey)return;paintKey=key;
-   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.globalAlpha=1;drawShell(p,accent);
-   const cx=worldX-r.left,cy=worldY-r.top,R=originalR,spread=maxSpread*p,font=Math.max(7,Math.min(14,R/12)),cw=font*.61,ch=font;
+   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.globalAlpha=1;drawShell(p,accent,ink,light);
+   const cx=worldX-r.left,cy=worldY-r.top,R=originalR,spread=maxSpread*separation(p),font=Math.max(7,Math.min(14,R/12)),cw=font*.61,ch=font;
    function glyph(g:string,x:number,y:number,col=ink,a=1,size=font){ctx!.font='600 '+size+'px "Geist Mono",monospace';ctx!.textAlign='center';ctx!.textBaseline='middle';ctx!.fillStyle=col;ctx!.globalAlpha=a;ctx!.fillText(g,x,y);}
    const open=smooth((p-.16)/.84),scale=Math.min(R*.42,spread*.68)*open,rot=(v:Vec)=>{
     const a=angle.current.x,b=angle.current.y,xx=v[0]*Math.cos(b)+v[2]*Math.sin(b),zz=-v[0]*Math.sin(b)+v[2]*Math.cos(b),yy=v[1]*Math.cos(a)-zz*Math.sin(a);
@@ -92,7 +107,7 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    ctx.globalAlpha=1;c.dataset.splitAmount=String(p);c.dataset.renderer='live-source-canvas';c.dataset.sourceFacing=facing;c.dataset.sourceCenter=worldX.toFixed(2)+','+worldY.toFixed(2);
    if(closed.current&&amount.current===0&&chrome===0){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>callback.current(destination.current));}
   }
-  frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);assembly.restore();root.style.removeProperty('--split-source');if(savedStyle===null)source.removeAttribute('style');else source.setAttribute('style',savedStyle);source.width=originalWidth;source.height=originalHeight;source.getContext('2d')?.drawImage(original,0,0);const holder=source.closest<HTMLElement>('.persistent-ball'),rect=source.getBoundingClientRect(),cuts=holder?.dataset.background==='true'?protectedRects(false,true).map(b=>({x:b.left-rect.left-3,y:b.top-rect.top-2,width:b.width+6,height:b.height+4})):[];prepareBallReturn(source,cuts);delete source.dataset.splitAmount;delete source.dataset.splitSpread;delete source.dataset.splitFacing;delete source.dataset.splitCenter;delete source.dataset.splitAxis;delete root.dataset.splitLive;};
+  frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);assembly.restore();root.style.removeProperty('--split-source');if(savedStyle===null)source.removeAttribute('style');else source.setAttribute('style',savedStyle);source.width=originalWidth;source.height=originalHeight;source.getContext('2d')?.drawImage(original,0,0);const holder=source.closest<HTMLElement>('.persistent-ball'),rect=source.getBoundingClientRect(),cuts=holder?.dataset.background==='true'?protectedRects(false,true).map(b=>({x:b.left-rect.left-3,y:b.top-rect.top-2,width:b.width+6,height:b.height+4})):[];prepareBallReturn(source,cuts);delete source.dataset.splitAmount;delete source.dataset.splitSpread;delete source.dataset.splitFacing;delete source.dataset.splitCenter;delete source.dataset.splitAxis;delete source.dataset.splitPose;delete source.dataset.splitSeamNormal;delete root.dataset.splitLive;};
  },[source]);
  const select=(n:number)=>{if(closed.current)return;const i=(n+20)%20;setFace(i);const f=faces[i],v=f.reduce((sum,j)=>[sum[0]+verts[j][0],sum[1]+verts[j][1],sum[2]+verts[j][2]] as Vec,[0,0,0] as Vec);alignFace.current={x:Math.atan2(v[1],Math.hypot(v[0],v[2])),y:Math.atan2(-v[0],v[2])};};
  return <div className="secret-scene" role="dialog" aria-modal="true" aria-label={t('Oracle exploded view','八號球拆解')} data-closing={closing}>

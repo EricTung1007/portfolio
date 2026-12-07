@@ -12,7 +12,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   await page.goto(base);await page.locator('.portrait').waitFor();await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(5500);
   const open=async s=>{await page.evaluate(s=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:s})),s);await page.locator('.oracle-machine-scene').waitFor();await page.waitForFunction(()=>document.querySelector('.oracle-machine-scene')?.dataset.settled==='true',null,{timeout:15000});};
   const gone=()=>page.waitForFunction(()=>!document.querySelector('.secret-scene')&&!document.documentElement.dataset.secretScene,null,{timeout:25000});
-  const read=()=>page.locator('.machine-readout').innerText();
+  const read=()=>page.locator('.machine-readout').textContent();
   const tag=s=>name+' '+s+': ';
   // Escape while the ball is still travelling in leaves cleanly and gives the ball back.
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'pong'})));
@@ -29,15 +29,26 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   // Keys steer the scene from the first frame, with focus on [esc]. Space pauses and the readout stops.
   await open('minerva');
   // Space on a focused button is that button's own click, handled once (not also as the scene's pause key).
-  await page.locator('.scene-controls button').first().focus();await page.keyboard.press(' ');await page.waitForTimeout(250);
-  assert.match(await page.locator('.scene-controls button').first().innerText(),/resume|繼續/,name+': Space on [pause] pauses once');
+  await page.locator('.research-toolbar button').nth(1).focus();await page.keyboard.press(' ');await page.waitForTimeout(250);
+  assert.match(await page.locator('.research-toolbar button').nth(1).innerText(),/resume|繼續/,name+': Space on [pause] pauses once');
   await page.keyboard.press(' ');await page.waitForTimeout(250);
-  assert.match(await page.locator('.scene-controls button').first().innerText(),/pause|暫停/,name+': Space on [resume] resumes once');
+  assert.match(await page.locator('.research-toolbar button').nth(1).innerText(),/pause|暫停/,name+': Space on [resume] resumes once');
   await page.evaluate(()=>document.activeElement?.blur?.());await page.keyboard.press(' ');
-  await page.waitForFunction(()=>/resume|繼續/.test(document.querySelector('.scene-controls button')?.textContent||''));
+  await page.waitForFunction(()=>/resume|繼續/.test(document.querySelector('.research-toolbar button:nth-child(2)')?.textContent||''));
   await page.waitForTimeout(400);const frozen=await read();await page.waitForTimeout(1200);assert.equal(await read(),frozen,'paused scene does not advance');
-  await page.locator('.scene-controls button',{hasText:/step|單步/}).click();await page.waitForTimeout(400);assert.notEqual(await read(),frozen,'[step] advances a paused scene');
+  await page.locator('.research-toolbar button').filter({hasText:/inspect|檢視/}).click();await page.locator('.scene-controls button',{hasText:/step|單步/}).click();await page.waitForTimeout(400);assert.notEqual(await read(),frozen,'[step] advances a paused scene');
   await page.keyboard.press('Escape');await gone();
+  // Disassembly keeps the captured pose, presents its real seam, and returns.
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'disassemble'})));
+  await page.locator('.split-canvas').waitFor();
+  await page.waitForFunction(()=>+document.querySelector('.persistent-ball canvas').dataset.splitAmount>.99);
+  const split=await page.locator('.persistent-ball canvas').evaluate(c=>({q:c.dataset.splitPose,n:c.dataset.splitSeamNormal,axis:c.dataset.splitAxis,spread:+c.dataset.splitSpread}));
+  const q=split.q.split(',').map(Number),n=split.n.split(',').map(Number);
+  const [x,y,z,w]=q,expected=[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)];
+  assert(expected.every((v,i)=>Math.abs(v-n[i])<1e-4),'material seam uses the actual rendered quaternion');
+  assert(Math.abs(n[split.axis==='y'?1:0])>.99,'presentation aligns the seam to available space');
+  await page.keyboard.press('Escape');await gone();
+  assert.equal(await page.locator('.persistent-ball canvas').getAttribute('data-split-pose'),null,'split ownership released');
   // Pong: the paddle follows a drag; keys move it; the ball is returned or scored.
   await open('pong');
   const box=await page.locator('.oracle-machine-canvas').boundingBox();
@@ -60,7 +71,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
    await page.evaluate(()=>{location.hash='#/portfolio';});await page.waitForFunction(()=>document.documentElement.dataset.routeView==='home'&&!document.documentElement.dataset.routeTransition,null,{timeout:25000});await page.waitForTimeout(400);
   }
   // The research link closes the scene, then opens the article.
-  await open('ouroboros');await page.locator('.oracle-machine-scene a').click();await gone();
+  await open('ouroboros');await page.locator('.research-toolbar button').filter({hasText:/documents|文件/}).click();await page.locator('.research-topic-panel a[href="#/writing/ouroboros-auto-experimentation"]').click();await gone();
   await page.waitForFunction(()=>location.hash==='#/writing/ouroboros-auto-experimentation',null,{timeout:8000});
   // Discovery is remembered across visits.
   const found=await page.evaluate(()=>JSON.parse(localStorage.getItem('eric_eggs_v1')||'[]'));

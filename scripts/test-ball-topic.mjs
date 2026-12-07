@@ -46,7 +46,7 @@ try{
  assert.equal(stepTopic({shown:'novel',open:.4,turn:2},'novel',.01).turn,2,'turning is kept across opening and closing');
 
  // The bowls: never larger than the closed ball, never off the canvas, vertical only when the width really lacks room.
- const {bowlLayout,makeBowls,keepForBowl}=open;
+ const {bowlLayout,makeBowls,keepForBowl,castShell,newShellHit,shellGlyph}=open;
  const geom=await build('src/ball-geometry.ts');
  const near=(a,b,eps=1e-8)=>assert(Math.abs(a-b)<eps,`${a} != ${b}`);
  const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
@@ -60,6 +60,15 @@ try{
   const layout=bowlLayout(390,740,185,1,q),halves=makeBowls(layout,q);
   for(const h of halves){near(h.ux,n[0]*h.sd*layout.spread/layout.radius);near(h.uy,n[1]*h.sd*layout.spread/layout.radius);near(h.uz,n[2]*h.sd*layout.spread/layout.radius);const seam=geom.forwardRotate(h.wq,0,0,1),local=geom.inverseRotate(h.wq,...seam.slice(0,3));near(local[0],0);assert.equal(keepForBowl(layout,h,q)(.2,0,.9),h.sd<0);}
  }
+ const hit=newShellHit(),closedLayout={radius:100,vertical:false,spread:0,swing:0,reachX:0,reachY:0};
+ for(const q of [geom.identity,geom.rotation(0,0,1,Math.PI/2),geom.rotation(0,1,0,Math.PI/2),geom.rotation(1,0,0,.8)]){
+  const halves=makeBowls(closedLayout,q);
+  for(const [x,y] of [[.25,.3],[-.5,.2],[0,0],[.6,-.1]]){
+   assert(castShell(halves,x,y,hit));near(hit.z,Math.sqrt(1-x*x-y*y));assert.equal(hit.kind,1);near(hit.side,Math.abs(geom.shellSeamDistance(q,x,y,hit.z)));assert.equal(shellGlyph(hit,0,1,false).accent,hit.side<.05||hit.oz<-.875);
+  }
+  assert(!castShell(halves,1.2,1.2,hit));
+ }
+ // Rotate the entire cut plane, including its rim, by 90 degrees.
  const rotated=geom.rotation(0,0,1,Math.PI/2);near(geom.shellSeamDistance(rotated,.5,0,Math.sqrt(.75)),0);near(geom.shellSeamDistance(rotated,0,.5,Math.sqrt(.75)),.5);
  for(const [w,h,R] of [[1200,760,311],[384,403,188],[814,760,365],[838,138,66],[300,900,140],[1920,1080,365]]){
   const closed=bowlLayout(w,h,R,0);assert.equal(closed.radius,R);assert.equal(closed.spread,0);

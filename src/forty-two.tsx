@@ -15,7 +15,7 @@ import {protectedRects} from './trace-protection.js';
 import {borrowRouteBuilders} from './build-agents.js';
 import {discover} from './visitor-memory.js';
 import {captureSceneAssembly} from './route-assembly.js';
-import {makeBowls,keepForBowl,type Layout} from './open-ball.js';
+import {makeBowls,keepForBowl,castShell,newShellHit,type Layout} from './open-ball.js';
 import {shellSeamNormal,SHELL_SEAM_WIDTH} from './ball-geometry.js';
 
 type Lang='en'|'zh';
@@ -245,16 +245,11 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
     ctx.save();ctx.font='600 '+size+'px '+tex.font;ctx.textAlign='center';ctx.textBaseline='middle';
     let fill='',alpha=-1;
     const put=(g:string,gx:number,gy:number,color:string,a:number)=>{if(g===' ')return;if(color!==fill){fill=color;ctx.fillStyle=color;}if(a!==alpha){alpha=a;ctx.globalAlpha=a;}ctx.fillText(g,gx,gy,cw*1.02);};
+    const shellHit=newShellHit();
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
      const X=i*cw/R,Y=j*ch/R,gx=x+i*cw,gy=y+j*ch;
-     let bz=-9,kind=0,bh=0,rim=false,bs=0,p0=0,p1=0,p2=0;
-     for(let hi=0;hi<2;hi++){
-      const H=halves[hi],dx=X-H.ux,dy=Y-H.uy,rr=dx*dx+dy*dy;if(rr>=1)continue;
-      const zc=Math.sqrt(1-rr);
-      applyMatrix(H.invBody,dx,dy,zc,v);let side=H.sd*v[0];
-      if(side>=0){if(zc+H.uz>bz){bz=zc+H.uz;kind=1;bh=hi;rim=side<RIM;bs=side;p0=dx;p1=dy;p2=zc;}}
-      else{applyMatrix(H.invBody,dx,dy,-zc,v);side=H.sd*v[0];if(side>=0&&-zc+H.uz>bz){bz=-zc+H.uz;kind=2;bh=hi;rim=side<RIM;bs=side;p0=dx;p1=dy;p2=-zc;}}
-     }
+     castShell(halves,X,Y,shellHit);let bz=shellHit.z,kind:number=shellHit.kind;
+     const bh=shellHit.bh,bs=shellHit.side,rim=bs<RIM,p0=shellHit.dx,p1=shellHit.dy,p2=shellHit.dz;
      let mz=0;
      if(open>.002&&X*X+Y*Y<.72){
       applyMatrix(mInv,X,Y,2,v);mo[0]=v[0]/ms;mo[1]=-v[1]/ms;mo[2]=v[2]/ms;

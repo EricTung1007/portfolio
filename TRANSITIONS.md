@@ -122,3 +122,5 @@ One more state on the persistent ball: `topic.shown` and its openness (0 closed,
 Hard cut: none. Every change of the ball's contents passes through openness 0.
 
 Shell seam correction: the cut plane belongs to the material quaternion (`x=0`), not the viewport. A topic opens after a short real pose alignment; scene handoff still closes the bowls first. The closing glint rotates and can be occluded as a real great circle. 42's vertical opening rolls the actual shell rather than moving its seam. Geometry regression added; live visual review pending.
+
+Disassembly: same canvas and radius, actual material pose aligns before the halves slide apart; separation and presentation reverse together to restore the captured source. Research galleries: complete material hemispheres rotate with the gallery camera while opening or returning and use the shared depth-aware shell raycast. No changes to die controls, simulation clocks, document layout, or non-shell scene state transitions.

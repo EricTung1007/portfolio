@@ -22,6 +22,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   // 1. The sealed ball turns when dragged (and the machine does not exist yet).
   await page.waitForTimeout(1900);
   let a=await read();assert.equal(a.target,'oracle');assert.equal(a.open,0);
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.scene-bar,.scene-controls,.scene-note')].map(e=>getComputedStyle(e).clipPath)),['none','none','none'],name+': settled controls are not clipped (a clip cuts off the focus ring and border)');
   await page.mouse.move(cx,cy);await page.mouse.down();for(let i=1;i<=10;i++){await page.mouse.move(cx+i*10,cy+i*2);await page.waitForTimeout(16);}
   await page.waitForTimeout(40);let b=await read();assert(angle(a.shell,b.shell)>.15,name+': dragging the sealed ball turns it');assert.equal(b.machine,a.machine,name+': Deep Thought does not turn while sealed');
   await page.mouse.up();
@@ -33,12 +34,17 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   await page.mouse.up();
   // arrow keys turn the same object
   await canvas.focus();a=await read();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowDown');await page.waitForTimeout(60);b=await read();assert(angle(a.machine,b.machine)>.1,name+': arrow keys turn Deep Thought');
+  // The page's work cursors do nothing here: they stay at their docks for the whole story.
+  const phases=()=>page.evaluate(()=>[...document.querySelectorAll('.build-agent-cursor')].map(c=>c.dataset.phase));
+  await jump(3);await page.waitForTimeout(1200);
+  assert((await phases()).every(p=>p==='waiting'),name+': cursors rest while Deep Thought thinks');
   // 3. Closing comes first: the ball is sealed before any Earth appears.
   await jump(5);await page.waitForFunction(()=>+document.querySelector('.forty-two-canvas').dataset.storyTime>=35.2,null,{timeout:12000});
   a=await read();assert.equal(a.open,0,name+': sealed again by 35.2 s');assert.equal(a.earth,0,name+': no Earth before the bowls are closed');
   // 4. Earth grows slowly from the sealed ball and can be turned.
   await page.waitForFunction(()=>+document.querySelector('.forty-two-canvas').dataset.earth>.05,null,{timeout:12000});
   a=await read();assert.equal(a.open,0);assert.equal(a.target,'earth');
+  assert((await phases()).every(p=>p==='waiting'),name+': cursors stay docked while the ball turns into Earth');
   await page.mouse.move(cx,cy);await page.mouse.down();for(let i=1;i<=10;i++){await page.mouse.move(cx-i*10,cy+i*4);await page.waitForTimeout(16);}
   await page.waitForTimeout(40);b=await read();assert(angle(a.shell,b.shell)>.12,name+': dragging the Earth turns it');await page.mouse.up();
   const rec=await page.evaluate(()=>window.__rec);
@@ -47,14 +53,30 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   // 5. Escape from the Earth: the ball un-turns, is already sealed, and flies home. Nothing is left behind.
   await page.keyboard.press('Escape');
   await page.waitForFunction(()=>!document.querySelector('.secret-scene'),null,{timeout:8000});
-  assert(await page.evaluate(()=>!document.documentElement.dataset.secretScene&&!document.getElementById('root').hasAttribute('inert')&&!document.querySelector('.forty-two-canvas')));
+  assert(await page.evaluate(()=>!document.documentElement.dataset.secretScene&&!document.querySelector('main')?.closest('[inert]')&&!document.querySelector('.forty-two-canvas')));
   // 6. Escape from the open ball: the bowls close on the way out.
   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'forty-two'})));
   await canvas.waitFor();await jump(2);await page.waitForTimeout(400);
   await page.evaluate(()=>{window.__rec=[];const tick=()=>{requestAnimationFrame(tick);const c=document.querySelector('.forty-two-canvas');if(c)window.__rec.push(+c.dataset.open);};tick();});
   await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.secret-scene'),null,{timeout:8000});
   const closing=await page.evaluate(()=>window.__rec);assert(closing[0]>.9&&closing.some(o=>o>.2&&o<.8),name+': the open bowls visibly close while leaving');
+  // 7. 0x2A opens one bit wrong. A wrong click answers truthfully and plays nothing; the right byte plays 42.
+  await page.evaluate(()=>{location.hash='#/writing/.answer';});
+  await page.locator('.byte-lattice').waitFor();
+  const byte=async()=>parseInt((await page.locator('.byte-lattice button span').allTextContents()).join(''),2);
+  const ones=n=>n.toString(2).replace(/0/g,'').length;
+  const start=await byte();assert.notEqual(start,42,name+': 0x2A does not open as 42');assert.equal(ones(start^42),1,name+': exactly one bit is wrong');
+  assert.match(await page.locator('.byte-note').textContent(),/One bit is wrong/);assert.notEqual(await page.locator('h1').textContent(),'0x2A');
+  const pick=bit=>page.getByRole('button',{name:'Bit '+bit,exact:true});
+  const wrong=[0,1,2,3,4,5,6,7].find(k=>!((start^42)>>k&1)),right=[0,1,2,3,4,5,6,7].find(k=>(start^42)>>k&1);
+  await pick(wrong).click();assert.match(await page.locator('.byte-note').textContent(),/Farther · 2 bits/,name+': a wrong digit says it is farther');
+  await page.waitForTimeout(1200);assert(await page.evaluate(()=>!document.documentElement.dataset.secretScene),name+': a wrong byte plays nothing');
+  await pick(wrong).click();assert.match(await page.locator('.byte-note').textContent(),/Closer · 1 bit /,name+': undoing it is closer');
+  await pick(right).click();assert.equal(await byte(),42);assert.equal(await page.locator('h1').textContent(),'0x2A');assert.match(await page.locator('.byte-note').textContent(),/The universe answers/);
+  await page.waitForFunction(()=>document.documentElement.dataset.secretScene==='forty-two'&&!!document.querySelector('.forty-two-canvas'),null,{timeout:6000});
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.secret-scene'),null,{timeout:8000});
+  assert.equal(await page.locator('h1').textContent(),'0x2A');assert(await page.locator('.byte-replay').isVisible(),name+': the solved page offers a replay');
   assert.deepEqual(errors,[]);
-  console.log('PASS',name,'42 scene: open, close, Earth, turn, leave');
+  console.log('PASS',name,'42 scene: open, close, Earth, turn, leave, 0x2A byte puzzle');
  }finally{await browser.close();}
 }

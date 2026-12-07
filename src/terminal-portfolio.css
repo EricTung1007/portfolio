@@ -475,6 +475,11 @@ html[data-gravity] .site-footer{flex-wrap:var(--gravity-footer-wrap,nowrap);alig
 .provenance-note:focus-within{outline:1px solid var(--accent);outline-offset:3px}
 [data-provenance]:has(.provenance-note:hover){box-shadow:inset 2px 0 var(--accent)}
 .byte-lattice button[data-changed=true]{outline:1px solid var(--accent);outline-offset:2px}
+.byte-lattice button[data-wrong=true]{outline:1px dashed var(--sub);color:var(--sub)}
+@media(prefers-reduced-motion:no-preference){.byte-lattice button[data-wrong=true]{animation:byte-shake .18s}}
+@keyframes byte-shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.hidden-answer[data-solved=true] h1{color:var(--accent)}
+.hidden-answer .byte-replay{padding:5px 8px;border:1px solid var(--line);background:var(--paper);font:12px var(--mono)}
 
 /* One terminal vocabulary for authored messages, command output and AI. */
 .terminal-surface{--terminal-font-size:12px;font:400 var(--terminal-font-size)/1.55 var(--mono)}

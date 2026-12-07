@@ -99,7 +99,7 @@ function castMachine(o:Vec,d:Vec){
 }
 
 const ramp='.:;-=+*#%@';
-const inner=' .,:;';
+const inner='.:-=+*';
 /** Glyph for the closed ball turned Earth: land, ocean, ice, drifting cloud and city lights. */
 function earthGlyph(lat:number,lon:number,light:number,progress:number,drift:number){
  const land=isLand(lon,lat),cloud=progress>.55&&Math.sin(lon*.11+Math.sin(lat*.15)*2+drift)+Math.cos(lat*.19-lon*.07-drift*.6)>1.67;
@@ -177,7 +177,8 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const bar=scene.querySelector<HTMLElement>('.scene-bar'),narrative=scene.querySelector<HTMLElement>('.forty-two-narrative');
   const v:number[]=[0,0,0],mo:Vec=[0,0,0],md:Vec=[0,0,0];
-  let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false,lastTarget:Target|'' ='',prevOpen=0,latchAt=-1e9,work=0;
+  const agentAt=agents.map(()=>({x:0,y:0}));
+  let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false,lastTarget:Target|'' ='';
   function draw(now:number){
    if(!c||!ctx||!source)return;raf=requestAnimationFrame(draw);
    if(document.hidden){last=0;return;}
@@ -219,8 +220,8 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const turnLon=mix(180,FINAL_LON,ease((visual-EARTH_AT)/12))+extraTurn.current;
    const tgt:Target=open>.02?'machine':conv>.02?'earth':'oracle';if(tgt!==lastTarget){lastTarget=tgt;setTarget(tgt);}
    geo.current.R=R;geo.current.open=open;geo.current.earth=conv;
-   if(prevOpen>0&&open===0&&!motion.matches)latchAt=now;prevOpen=open;
-   const latch=open===0?clamp(1-(now-latchAt)/800):0,rimAlpha=Math.max(clamp(open*14),latch);
+   // The seam exists only while there is a gap. A sealed ball is one object: no seam, no glint, before the Earth begins.
+   const rimAlpha=clamp((open-.02)*14);
    if(s===0){
     ctx.drawImage(original,current.left-rect.left,current.top-rect.top,current.width,current.height);
    }else{
@@ -241,13 +242,13 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
     const put=(g:string,gx:number,gy:number,color:string,a:number)=>{if(g===' ')return;if(color!==fill){fill=color;ctx.fillStyle=color;}if(a!==alpha){alpha=a;ctx.globalAlpha=a;}ctx.fillText(g,gx,gy,cw*1.02);};
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
      const X=i*cw/R,Y=j*ch/R,gx=x+i*cw,gy=y+j*ch;
-     let bz=-9,kind=0,bh=0,rim=false,p0=0,p1=0,p2=0;
+     let bz=-9,kind=0,bh=0,rim=false,bs=0,p0=0,p1=0,p2=0;
      for(let hi=0;hi<2;hi++){
       const H=halves[hi],dx=X-H.ux,dy=Y-H.uy,rr=dx*dx+dy*dy;if(rr>=1)continue;
       const zc=Math.sqrt(1-rr);
       applyMatrix(H.inv0,dx,dy,zc,v);let side=H.sd*(ax*v[0]+ay*v[1]);
-      if(side>=0){if(zc>bz){bz=zc;kind=1;bh=hi;rim=side<RIM;p0=dx;p1=dy;p2=zc;}}
-      else{applyMatrix(H.inv0,dx,dy,-zc,v);side=H.sd*(ax*v[0]+ay*v[1]);if(side>=0&&-zc>bz){bz=-zc;kind=2;bh=hi;rim=side<RIM;p0=dx;p1=dy;p2=-zc;}}
+      if(side>=0){if(zc>bz){bz=zc;kind=1;bh=hi;rim=side<RIM;bs=side;p0=dx;p1=dy;p2=zc;}}
+      else{applyMatrix(H.inv0,dx,dy,-zc,v);side=H.sd*(ax*v[0]+ay*v[1]);if(side>=0&&-zc>bz){bz=-zc;kind=2;bh=hi;rim=side<RIM;bs=side;p0=dx;p1=dy;p2=-zc;}}
      }
      let mz=0;
      if(open>.002&&X*X+Y*Y<.72){
@@ -280,11 +281,12 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
      if(rim&&rimAlpha>.01){put('=',gx,gy,accent,rimAlpha*.8);continue;}
      applyMatrix(H.invBody,p0,p1,p2,v);
      if(kind===2){
-      // inside of a bowl: sparse, with the ribs of a mold
-      const light=clamp(.38-p2*.40+p0*.24+p1*.30),lat=Math.abs(v[1]*6-Math.round(v[1]*6)),lon=Math.abs(Math.atan2(v[0],v[2])*6/Math.PI-Math.round(Math.atan2(v[0],v[2])*6/Math.PI));
-      if(lat<.05)put('-',gx,gy,ink,.55);
-      else if(lon<.035)put('|',gx,gy,ink,.45);
-      else put(inner[Math.min(4,Math.round((1-light)*4.2))],gx,gy,ink,.62);
+      // inside of a bowl: a ribbed mold with a lip, dense enough to read as a real wall at any cell size
+      const light=clamp(.38-p2*.40+p0*.24+p1*.30),lat=Math.asin(clamp(v[1],-1,1))/DEG/15,lon=Math.atan2(v[0],v[2])/DEG/30;
+      if(bs<.16)put('=',gx,gy,ink,.78);
+      else if(Math.abs(lat-Math.round(lat))<.07)put('-',gx,gy,ink,.9);
+      else if(Math.abs(lon-Math.round(lon))<.05)put('|',gx,gy,ink,.8);
+      else put(inner[Math.min(5,Math.round((1-light)*5))],gx,gy,ink,.78);
       continue;
      }
      // outer surface of a bowl: the ball itself, or the world it is turning into
@@ -304,21 +306,18 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
     ctx.restore();
     // The answer window's text lives on the shell, so each bowl carries its own half of it.
     if(tex.window)for(const H of halves){
-     ctx.save();
+     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
      drawBallWindow(ctx,tex.window,H.wq,x+H.ux*R,y+H.uy*R,R,accent,1,1,1,(u,vv,depth)=>{
       if(conv>0&&Math.acos(depth)<wave)return false;
       const n=forwardRotate(shellQ,-u,vv,-depth),side=H.sd*(ax*n[0]+ay*n[1]);return H.sd<0?side>=0:side>0;
      });ctx.restore();
     }
    }
-   // The four builders hold the ball while it opens and closes, and the Earth while it turns.
-   const workTarget=visual>=OPEN_AT&&visual<11.5||visual>=CLOSE_AT&&visual<STORY_END?1:0;
-   work=motion.matches?workTarget:work+(workTarget-work)*(1-Math.exp(-dt*2.6));
+   // The page's work cursors do not work in this scene: they walk back to their docks and stay there.
    agents.forEach((agent,i)=>{
-    const angle=(i/4)*Math.PI*2+.7,f=mix(1.13,.85,work*(1-open)),ex=R*f+(vertical?0:spread),ey=R*f+(vertical?spread:0);
-    const to={x:rect.left+clamp(x+Math.cos(angle)*ex,18,w-18),y:rect.top+clamp(y+Math.sin(angle)*ey,18,h-18)};
-    const home=origins[i],p=ease(s/2);
-    lease.move(agent,{x:mix(home.x,to.x,p),y:mix(home.y,to.y,p)},work>.1?'carry':'travel',work>.05||s>1);
+    const dock=lease.dock(agent),home=origins[i],leave=ease(s/1.5),at={x:mix(home.x,dock.x,leave),y:mix(home.y,dock.y,leave)};
+    const moving=Math.hypot(at.x-agentAt[i].x,at.y-agentAt[i].y)>.4;agentAt[i]=at;
+    lease.move(agent,at,'travel',moving);
    });
    c.dataset.storyTime=s.toFixed(2);c.dataset.storyChapter=String(stage);c.dataset.open=open.toFixed(3);c.dataset.earth=conv.toFixed(3);c.dataset.spinTarget=tgt;
    c.dataset.shellPose=shellQ.map(n=>n.toFixed(3)).join(',');c.dataset.machinePose=mb.q.map(n=>n.toFixed(3)).join(',');
@@ -342,7 +341,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    onPointerMove={e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;turn(e.clientX-d.x,e.clientY-d.y,(e.timeStamp-d.at)/1000);drag.current={id:d.id,x:e.clientX,y:e.clientY,at:e.timeStamp};}}
    onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
    onKeyDown={e=>{if(closing.current||!e.key.startsWith('Arrow'))return;e.preventDefault();const k=.12*(turnTarget()==='machine'?MACHINE_SCALE:1)*geo.current.R;turn(e.key==='ArrowLeft'?-k:e.key==='ArrowRight'?k:0,e.key==='ArrowUp'?-k:e.key==='ArrowDown'?k:0,.35);}}/>
-  <div className="scene-bar"><span>42 / {t('The Ultimate Question','終極問題')}</span><button ref={exit} onClick={close} disabled={exiting}>[esc]</button></div>
+  <div className="scene-bar"><span>42<span className="scene-title-long"> / {t('The Ultimate Question','終極問題')}</span></span><button ref={exit} onClick={close} disabled={exiting}>[esc]</button></div>
   <div className="forty-two-narrative" aria-live="polite">
    <div className="forty-two-chapter">{String(chapter).padStart(2,'0')} / 07{chapter===3&&<span aria-hidden="true"> · {year.toLocaleString('en-US')} {t('years','年')}</span>}{!exiting&&<span aria-hidden="true"> · {t('drag to turn ','拖曳轉動')}{name}</span>}</div>
    <p><span className="prompt">eric@local &gt; </span>{exiting?t('Restoring the oracle…','正在復原八號球…'):narration}</p>

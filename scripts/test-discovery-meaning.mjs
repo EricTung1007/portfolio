@@ -120,6 +120,28 @@ try{
    }
    assert.deepEqual(errors,[],name+' disassemble errors');await page.close();
   }
+  // ---- the die turns the same way as the ball: dragging down moves the surface down, right moves it right.
+  {
+   const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,reducedMotion:'no-preference'});
+   await setup(page,null);await home(page);
+   await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'disassemble'})));await page.locator('.split-canvas').waitFor();
+   await page.waitForFunction(()=>+document.querySelector('.split-canvas').dataset.splitAmount>.9,null,{timeout:8000});
+   const verts=()=>page.locator('.split-canvas').evaluate(c=>c.dataset.verts.split(';').map(v=>v.split(',').map(Number)));
+   const move=async(act)=>{let a=await verts();const i=a.reduce((n,v,k)=>v[2]>a[n][2]?k:n,0);await act();await page.waitForTimeout(120);const b=await verts();return [b[i][0]-a[i][0],b[i][1]-a[i][1]];};
+   const box=await page.locator('.split-canvas').boundingBox(),cx=box.x+box.width/2,cy=box.y+box.height/2;
+   const drag=(dx,dy)=>async()=>{await page.mouse.move(cx,cy);await page.mouse.down();for(let i=1;i<=6;i++){await page.mouse.move(cx+dx*i/6,cy+dy*i/6);await page.waitForTimeout(16);}await page.waitForTimeout(160);await page.mouse.up();};
+   if(!mobile){
+    let d=await move(drag(0,16));assert(d[1]>0,name+': dragging down moves the nearest surface down ('+d+')');
+    d=await move(drag(0,-16));assert(d[1]<0,name+': dragging up moves it up ('+d+')');
+    d=await move(drag(16,0));assert(d[0]>0,name+': dragging right moves it right ('+d+')');
+    d=await move(drag(-16,0));assert(d[0]<0,name+': dragging left moves it left ('+d+')');
+    await page.locator('.split-canvas').focus();
+    d=await move(()=>page.keyboard.press('ArrowDown'));assert(d[1]>0,name+': ArrowDown moves it down like the ball ('+d+')');
+    d=await move(()=>page.keyboard.press('ArrowUp'));assert(d[1]<0,name+': ArrowUp moves it up');
+    d=await move(()=>page.keyboard.press('ArrowRight'));assert(d[0]>0,name+': ArrowRight moves it right');
+   }
+   await page.close();
+  }
   // ---- reduced motion: the roll lands at once.
   {
    const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});

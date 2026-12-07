@@ -11,7 +11,7 @@ const clamp=(n:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 /** The same smootherstep the 42 timeline uses. */
 export const ease=(n:number)=>{const t=clamp(n);return t*t*t*(t*(t*6-15)+10);};
-const inner=' .,:;';
+const inner='.:-=+*';
 /** Full presentation: the two apertures face the orthographic camera (+z). */
 export const BOWL_OPEN_ANGLE=Math.PI/2;
 export const bowlSwing=(open:number)=>BOWL_OPEN_ANGLE*ease((open-.15)/.85);
@@ -30,10 +30,9 @@ export type Layout={
  * The pair splits left and right when the width allows, otherwise top and bottom; the ball shrinks only as much as it must
  * to keep both bowls on screen, and shrinks and grows with the same clock as the swing. */
 export function bowlLayout(w:number,h:number,R:number,open:number,shell?:Q):Layout{
- // Each bowl's centre moves `gap` radii from the ball's centre. A wide screen gives the full 1.3; a small one lets the pair sit closer
- // (the sculpture is then partly behind the bowls, like looking into a clam) rather than shrinking the ball to nothing.
- const gapAt=(k:number)=>mix(.85,1.3,clamp((k-.5)/.35));
- const fit=(avail:number)=>{for(let k=1;k>.5;k-=.02)if(k*R*(1+gapAt(k))<=avail)return k;return .5;};
+ // Each bowl's centre moves 1.12 radii from the ball's centre on every screen (the 42's gap, so the bowls never overlap); the ball shrinks to make room.
+ const gapAt=(_k:number)=>1.12;
+ const fit=(avail:number)=>{for(let k=1;k>.3;k-=.02)if(k*R*(1+gapAt(k))<=avail)return k;return .3;};
  const fitH=fit(w/2-8),fitV=fit(h/2-4);
 
  // When a shell pose is supplied, fit its actual projected separation axis.
@@ -41,7 +40,7 @@ export function bowlLayout(w:number,h:number,R:number,open:number,shell?:Q):Layo
  const n=shell?shellSeamNormal(shell):fitV>fitH+.08?[0,1,0]:[1,0,0];
  const nx=Math.abs(n[0]),ny=Math.abs(n[1]),vertical=ny>nx;
  let fullFit=vertical?fitV:fitH;
- if(shell){fullFit=.5;for(let k=1;k>.5;k-=.02){const r=R*k,spread=r*gapAt(k);if(r+spread*nx<=w/2-8&&r+spread*ny<=h/2-4){fullFit=k;break;}}}
+ if(shell){fullFit=.3;for(let k=1;k>.3;k-=.02){const r=R*k,spread=r*gapAt(k);if(r+spread*nx<=w/2-8&&r+spread*ny<=h/2-4){fullFit=k;break;}}}
  const k=mix(1,fullFit,open),radius=R*k;
  const roomX=nx>1e-6?(w/2-radius-8)/nx:Infinity,roomY=ny>1e-6?(h/2-radius-4)/ny:Infinity;
  const spread=Math.max(0,Math.min(radius*gapAt(fullFit),roomX,roomY))*open;
@@ -100,11 +99,15 @@ export function castShell(bowls:readonly Bowls[],x:number,y:number,hit:ShellHit)
 }
 /** Paint only the physical shell, including a material-space rim and interior ribs.
  * Used by the research galleries and disassembly without changing their internal objects. */
-export function shellGlyph(hit:ShellHit,lightShift:number,rimAlpha:number,hasFortune:boolean,instrument=false){
+export function shellGlyph(hit:ShellHit,lightShift:number,rimAlpha:number,hasFortune:boolean,instrument=false,vertical=false){
  if(hit.side<SHELL_SEAM_WIDTH&&rimAlpha>.01)return {glyph:'=',accent:true,alpha:rimAlpha*.8};
  if(hit.kind===2){
-  const light=clamp(.38-hit.dz*.40+hit.dx*.24+hit.dy*.30),lat=Math.abs(hit.oy*6-Math.round(hit.oy*6)),lonUnit=Math.atan2(hit.ox,hit.oz)*6/Math.PI,lon=Math.abs(lonUnit-Math.round(lonUnit));
-  return {glyph:lat<.05?'-':lon<.035?'|':inner[Math.min(4,Math.round((1-light)*4.2))],accent:false,alpha:lat<.05?.55:lon<.035?.45:.62};
+  // inside of a bowl: the 42's ribbed mold with a lip, dense enough to read as a real wall at any cell size. The ribs turn with the opening's direction.
+  const light=clamp(.38-hit.dz*.40+hit.dx*.24+hit.dy*.30),DEG=Math.PI/180,lat=Math.asin(clamp(hit.ox,-1,1))/DEG/15,lon=Math.atan2(hit.oy,hit.oz)/DEG/30;
+  if(hit.side<.16)return {glyph:'=',accent:false,alpha:.78};
+  if(Math.abs(lat-Math.round(lat))<.07)return {glyph:vertical?'-':'|',accent:false,alpha:.9};
+  if(Math.abs(lon-Math.round(lon))<.05)return {glyph:vertical?'|':'-',accent:false,alpha:.8};
+  return {glyph:inner[Math.min(5,Math.round((1-light)*5))],accent:false,alpha:.78};
  }
  const m=sampleBallMaterial(hit.dx,hit.dy,hit.dz,hit.ox,hit.oy,hit.oz,lightShift);
  return {glyph:m.windowFace?windowGlyph(m,instrument,hasFortune):m.glyph,accent:m.windowFace,alpha:m.windowFace?(m.rim?.60:m.triangleEdge?.58:.26):m.alpha};
@@ -138,7 +141,7 @@ export function fillOpenBall(cells:OpenCell[],a:OpenInput){
   const key=row*4096+col,old=sparkAt.get(key);if(!old||old.z<s3[2])sparkAt.set(key,{z:s3[2],a:sp.a*open});
  }
  // While open the shell is the frame and the sculpture is the picture: the shell is drawn lighter so the figure leads.
- const shellDim=mix(1,.45,clamp(open*1.5)),shellHit=newShellHit();let ri=-1;
+ const shellDim=1,shellHit=newShellHit();let ri=-1;
  for(let gy=a.startY;gy<a.endY;gy+=ch){ri++;let ci=-1;for(let gx=a.startX;gx<a.endX;gx+=cw){ci++;
   const X=(gx-cx)/R,Y=(gy-cy)/R;
   castShell(bowls,X,Y,shellHit);let bz=shellHit.z,kind:number=shellHit.kind;
@@ -162,7 +165,7 @@ export function fillOpenBall(cells:OpenCell[],a:OpenInput){
    sculpture.shade(marched.x,marched.y,marched.z,marched.nx,marched.ny,marched.nz,shine,clock,shade);
    push(shade.glyph,shade.accent?accent:ink,shade.alpha);continue;
   }
-  const material=shellGlyph(shellHit,lightShift,rimAlpha,a.hasFortune);push(material.glyph,material.accent?accent:ink,material.alpha*shellDim);
+  const material=shellGlyph(shellHit,lightShift,rimAlpha,a.hasFortune,false,layout.vertical);push(material.glyph,material.accent?accent:ink,material.alpha*shellDim);
  }}
 }
 

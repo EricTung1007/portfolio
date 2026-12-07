@@ -124,7 +124,7 @@ function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurfa
   const light=document.documentElement.dataset.theme==='dark'?1:0;
   for(let j=-ny;j<=ny;j++)for(let i=-nx;i<=nx;i++){
    const xx=i*cw,yy=j*ch;if(x+xx<0||x+xx>w||y+yy<0||y+yy>h||!castShell(bowls,xx/shellRadius,yy/shellRadius,hit))continue;
-   const m=shellGlyph(hit,light,clamp(open*14),!!surface.hasFortune,!!surface.instrument);
+   const m=shellGlyph(hit,light,clamp(open*14),!!surface.hasFortune,!!surface.instrument,layout.vertical);
    if(m.glyph!==' ')put(xx,yy,hit.z*shellScale,m.glyph,m.alpha*shellOpacity,m.accent);
   }
  }

@@ -79,7 +79,12 @@ for(const [name,width,height,touch] of [['desktop',1440,900,false],['phone',390,
   //    minerva: the scene for it. Esc returns to the same page, the ball opens again.
   await enter('post-minerva');await run('minerva');await sceneUp('minerva');assert.equal((await topicOf()).open,0,tag+'minerva (scene) from the Minerva page starts from a whole ball');
   //    a different command while a scene is up: the scene leaves first, then the command runs.
-  await run('topic ouroboros');await page.waitForFunction(()=>!document.documentElement.dataset.secretScene&&document.documentElement.dataset.routeView==='weekly',null,{timeout:20000});await settled('ouroboros');
+  //    On an article cover the topic only swaps the art: the page stays, the ball closes and opens on the other object.
+  await run('topic ouroboros');await page.waitForFunction(()=>!document.documentElement.dataset.secretScene,null,{timeout:20000});await settled('ouroboros');
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.routeView),'post:minervas-den-architecture',tag+'topic ouroboros on a cover keeps the article');
+  //    On the weekly list it fills the search line.
+  await page.evaluate(()=>{location.hash='#/weekly';});await page.waitForFunction(()=>document.documentElement.dataset.routeView==='weekly',null,{timeout:5000});await page.locator('.search-line input').fill('');await settled('');
+  await run('topic ouroboros');await settled('ouroboros');
   assert.equal(await page.locator('.search-line input').inputValue(),'ouroboros',tag+'topic ouroboros puts the word in the search line');
   //    topic and words: the ball opens on the topic, the list narrows to the related posts.
   await run('topic minerva linux');await settled('minerva');
@@ -94,7 +99,7 @@ for(const [name,width,height,touch] of [['desktop',1440,900,false],['phone',390,
   // 5. A new session: reload on a topic page opens the ball by itself; a command typed after a reload works.
   await page.reload();await page.locator('.persistent-ball canvas').waitFor();await page.evaluate(()=>document.fonts.ready);await page.evaluate(()=>{window.matrixBall=document.querySelector('.persistent-ball canvas');});
   await settled('ouroboros');
-  await run('topic minerva');await page.waitForFunction(()=>document.documentElement.dataset.routeView==='weekly',null,{timeout:15000});await settled('minerva');
+  await run('topic minerva');await settled('minerva');assert.equal(await page.evaluate(()=>document.documentElement.dataset.routeView),'post:ouroboros-auto-experimentation',tag+'after a reload the topic swaps the cover art in place');
   await page.goto(base+'#/portfolio');await page.locator('.persistent-ball canvas').waitFor();await page.evaluate(()=>document.fonts.ready);await page.evaluate(()=>{window.matrixBall=document.querySelector('.persistent-ball canvas');});
   await run('topic ouroboros');await settled('ouroboros');await one('after reload');visits++;
 

@@ -10,7 +10,7 @@ import {answerPair,currentReading,recordReading} from './ball-behavior.js';
 import {GREETING_IDS,parsePreview} from './seasons.js';
 import {activeGreeting,nextReading,setPreview} from './season-state.js';
 type Lang='en'|'zh';
-export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument' |'reboot'|'forty-two'|'pong'|'pendulum'|'minerva'|'ouroboros';cwd?:string;href?:string;label?:string};
+export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument' |'reboot'|'forty-two'|'pong'|'pendulum'|'minerva'|'ouroboros'|'minerva-documents'|'ouroboros-documents';cwd?:string;href?:string;label?:string};
 export function publicChecksum(){
  // FNV-1a of the actual public record JSON, a checksum rather than a security claim.
  let h=2166136261;for(const byte of new TextEncoder().encode(JSON.stringify(knowledge))){h=Math.imul(h^byte,16777619);}
@@ -26,7 +26,9 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  // The AI's factual questions are not a shell. Only exact, distinctive commands
  // or an explicit shell prompt are intercepted there.
  // Single words that are also topics a visitor may ask the AI about (Minerva, Ouroboros): a scene only from a shell prompt.
- if((q==='pong'||q==='pendulum'||q==='minerva'||q==='ouroboros')&&(!chat||explicit))return {text:'',action:q};
+ const topic=q.match(/^(minerva|ouroboros|oroboros)(?: (?:--documents|-documents|-d))?$/);
+ if(topic&&(!chat||explicit||q.includes(' '))){const name=topic[1]==='minerva'?'minerva':'ouroboros';return {text:'',action:q.includes(' ')?(name==='minerva'?'minerva-documents':'ouroboros-documents'):name};}
+ if((q==='pong'||q==='pendulum')&&(!chat||explicit))return {text:'',action:q};
  if(q==='42'||q==='42 --replay')return {text:'',action:'forty-two'};
  const virtual=virtualCommand(input,lang,cwd);if(virtual)return virtual;
  // On the AI page "man ..." is a command only when the page exists. Otherwise it stays a question.
@@ -88,7 +90,7 @@ export function applyShellEffect(action:ShellResult['action']){
  if(action==='reboot'){setTimeout(()=>window.dispatchEvent(new Event('portfolio-reboot')),450);return false;}
  if(action==='gravity-reset'){window.dispatchEvent(new Event('portfolio-gravity-restore'));return true;}
  if(action==='sbar'||action==='instrument'){window.dispatchEvent(new CustomEvent('portfolio-'+action));return true;}
- if(action==='billiards'||action==='disassemble'||action==='blame'||action==='forty-two'||action==='pong'||action==='pendulum'||action==='minerva'||action==='ouroboros'){window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:action}));return true;}
+ if(action==='billiards'||action==='disassemble'||action==='blame'||action==='forty-two'||action==='pong'||action==='pendulum'||action==='minerva'||action==='ouroboros'||action==='minerva-documents'||action==='ouroboros-documents'){window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:action}));return true;}
  if(action==='morse'){window.dispatchEvent(new Event('portfolio-morse'));return false;}
  if(action==='gravity'||action==='moon'||action==='zero'||action==='reverse'){discover('gravity');window.dispatchEvent(new CustomEvent('portfolio-gravity',{detail:action==='gravity'?'earth':action}));return true;}return false;
 }

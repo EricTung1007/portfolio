@@ -86,3 +86,5 @@ Builder lifecycle: the four persistent application-owned cursors depart from and
 Ordinary route transitions: the persistent builder team physically carries real visible blocks beyond the screen and back, with semantic assignments and the existing ball/input retained. The special-scene clipping path remains separate because its camera is the owner.
 
 Pong, Pendulum, Minerva and Ouroboros are exclusive scenes like billiards. They keep the footer terminal live (C28), are in the transition matrix, and `pong`, `pendulum`, `minerva`, `ouroboros` from a shell prompt open them (on the AI page only after `$ `, so a question about Minerva stays a question).
+
+E35/E36 refinement: art-first gallery, core isolation, speed/zoom/front inspection and `--documents` topic index (bilingual, released posts only); shared scene camera and local shell seam; browser visual acceptance pending.

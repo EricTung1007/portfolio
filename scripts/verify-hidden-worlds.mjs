@@ -139,6 +139,12 @@ try{
  const machines=await build('src/oracle-machine-engine.ts');
  for(const name of machines.machineScenes){assert.equal(shellCommand(name,'en',false).action,name);assert.equal(shellCommand('$ '+name,'en',true).action,name);assert.equal(shellCommand(name,'en',true),null);}
  assert.equal(shellCommand('what is minerva?','en',true),null);
+ for(const topic of ['minerva','ouroboros'])for(const flag of ['--documents','-documents','-d'])assert.equal(shellCommand(topic+' '+flag,'en').action,topic+'-documents');
+ assert.equal(shellCommand('oroboros --documents','en').action,'ouroboros-documents');
+ const {topicMatches}=await build('src/research-topic.ts');
+ const legacy={slug:'ouroboros-auto-experimentation',category:"Minerva's Den",tags:['Ouroboros']};
+ assert.equal(topicMatches('ouroboros',legacy),true);assert.equal(topicMatches('minerva',legacy),false);
+ assert.equal(topicMatches('minerva',{slug:'minervas-den-architecture',category:"Minerva's Den",tags:[]}),true);
  const pend=machines.newPendulum('earth'),initialEnergy=machines.energy(pend).total;
  for(let i=0;i<1200;i++)machines.pendulumStep(pend,1/120);
  assert.ok(Math.abs(machines.energy(pend).total-initialEnergy)<.15);

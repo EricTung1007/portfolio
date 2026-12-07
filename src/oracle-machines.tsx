@@ -2,16 +2,18 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {readSurface,drawSurface,drawTransitionSphere,type AsciiSurface} from './ascii-snapshot.js';
 import {canvasBallState} from './ball-state.js';
-import {normalized,roll,forwardRotate,slerp,type Q} from './ball-geometry.js';
+import {normalized,roll,forwardRotate,inverseRotate,slerp,type Q} from './ball-geometry.js';
 import {prepareBallReturn,unmaskedBall} from './ball-composite.js';
 import {protectedRects} from './trace-protection.js';
 import {captureSceneAssembly} from './route-assembly.js';
 import {borrowRouteBuilders} from './build-agents.js';
 import {gravityModes,gravityLabel,type GravityMode} from './gravity-mode.js';
+import {getPosts} from './posts.js';
+import {topicMatches} from './research-topic.js';
 import {clamp,mix,ease,COURT,newPong,pongStep,newPendulum,pendulumStep,energy,newMinerva,minervaStep,newOuroboros,ouroStep,stages,phases,type MachineScene,type Minerva,type Ouroboros} from './oracle-machine-engine.js';
 type Lang='en'|'zh';
 type Vec=[number,number,number];
-type Dot={v:Vec;g:string;alpha:number;hot?:boolean;size?:number};
+type Dot={v:Vec;g:string;alpha:number;hot?:boolean;size?:number;core?:boolean};
 const TAU=Math.PI*2;
 const font='"Geist Mono", "SFMono-Regular", Consolas, monospace';
 const agents=['profile','eng','care','research'] as const;
@@ -49,16 +51,26 @@ function ouroDots(m:Ouroboros):Dot[]{
  const out:Dot[]=[],t=m.clock;
  // The articulated serpent is a closed material loop. Only committed mutations change segment geometry.
  for(let segment=0;segment<24;segment++){
-  const a=segment*TAU/24+t*.075,variant=m.topology[segment],r=.64+Math.sin(a*3+t*.22)*.035;
-  const c:Vec=[r*Math.cos(a),r*Math.sin(a),.12*Math.sin(a*2)],width=.07+variant*.007;
+  const a=segment*TAU/24,variant=m.topology[segment],r=.68+Math.sin(a*3+t*.22)*.022;
+  const c:Vec=[r*Math.cos(a),r*Math.sin(a),.07*Math.sin(a*2)],width=(.065+variant*.006)*Math.min(1,(24-segment)/5);
+  if(segment===0||segment===23)continue;
   for(let rib=0;rib<5;rib++)for(let k=0;k<18;k++){const u=k/18*TAU+t*(segment%2?-.7:.6),along=(rib-2)*.018;
-   out.push({v:[c[0]+Math.cos(a)*Math.cos(u)*width-Math.sin(a)*along,c[1]+Math.sin(a)*Math.cos(u)*width+Math.cos(a)*along,c[2]+Math.sin(u)*width],g:k%6===0?'╬':rib===2?'#':'·',alpha:.78+variant*.03});
+   out.push({v:[c[0]+Math.cos(a)*Math.cos(u)*width-Math.sin(a)*along,c[1]+Math.sin(a)*Math.cos(u)*width+Math.cos(a)*along,c[2]+Math.sin(u)*width],g:k%6===0?'╬':rib===2?'#':'·',alpha:.78+variant*.03,core:true});
   }
   // Secondary self-contained experiment rotors at each vertebra.
   for(let ringId=0;ringId<3;ringId++)for(let k=0;k<24;k++){const v=ring(k/24*TAU+t*(ringId+1)*.8,.038+ringId*.016,ringId*.87,a);out.push({v:[c[0]+v[0],c[1]+v[1],c[2]+v[2]],g:k%6===0?'+':'·',alpha:.65,hot:k%6===0});}
   const spoke:Vec=[Math.cos(a)*.26,Math.sin(a)*.26,c[2]*.3];out.push(...line(c,spoke,12,':',.38));
  }
- for(const c of m.active){const a=c.lane*TAU/24+t*.075,rad=.22+c.phase*.06,tilt=c.id*.57;
+ // A distinct head at the seam, with an open upper/lower jaw around the tapered tail.
+ // Body, head and tail all use the same fixed local frame; only internal rotors spin.
+ for(let i=0;i<=24;i++){const u=i/24,y=-.175+.34*u,width=.012+.105*Math.sin(Math.PI*u);
+  for(let j=0;j<32;j++){const a=j/32*TAU;const jawGap=y<-.025&&Math.abs(Math.sin(a))<.48;if(jawGap)continue;
+   out.push({v:[.68+width*Math.cos(a),y,width*.72*Math.sin(a)],g:j%8===0?'#':'▓',alpha:.93,core:true});
+  }
+ }
+ for(let i=0;i<22;i++){const a=-.38+i*.38/21,r=.68;const width=.005+.04*(1-i/21);for(let j=0;j<16;j++){const u=j/16*TAU;out.push({v:[(r+width*Math.cos(u))*Math.cos(a),(r+width*Math.cos(u))*Math.sin(a),width*Math.sin(u)],g:'▒',alpha:.95,core:true});}}
+ for(const z of [-.065,.065])out.push({v:[.75,.07,z],g:'◆',alpha:1,hot:true,core:true});
+ for(const c of m.active){const a=c.lane*TAU/24,rad=.22+c.phase*.06,tilt=c.id*.57;
   for(let j=0;j<3;j++)for(let k=0;k<20;k++){const v=ring(k/20*TAU+t*(j%2?2:-1.7),.034+j*.016,tilt+j,.5+j);
    out.push({v:[Math.cos(a)*rad+v[0],Math.sin(a)*rad+v[1],v[2]+.19*Math.sin(a*3)],g:c.accepted===false?'x':c.accepted?'#':k%5===0?'*':'·',alpha:.6,hot:c.accepted!==false&&k%5===0});}
   const v:Vec=[Math.cos(a)*rad,Math.sin(a)*rad,.24];out.push({v,g:c.accepted===true?'+':c.accepted===false?'×':String(c.phase),alpha:1,hot:true});
@@ -72,38 +84,55 @@ function ouroDots(m:Ouroboros):Dot[]{
 function drawThinker(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,ink:string,hot:string,paper:string,t:number){
  // Original miniature Art Deco mainframe: stepped metal housing, two tape drums, illuminated central aperture.
  const art=['       ╔═══╗       ','    ╔══╩═══╩══╗    ','  ╔═╩═════════╩═╗  ','  ║  ┌───────┐  ║  ','  ║  │ ▰▰▰▰▰ │  ║  ','  ║  └───────┘  ║  ','  ║ ╔══╗ ╔══╗  ║  ','  ║ ║◉ ║ ║ ◉║  ║  ','  ║ ╚══╝ ╚══╝  ║  ','  ║ ▤▤▤▤ ▤▤▤▤  ║  ','  ╚══╦══════╦══╝  ','     ╚══════╝     '];
- const s=Math.max(5,r*.033),cw=s*.62;ctx.save();ctx.font='600 '+s+'px '+font;ctx.textAlign='center';ctx.textBaseline='middle';
+ const s=Math.max(8,r*.061),cw=s*.62;ctx.save();ctx.font='600 '+s+'px '+font;ctx.textAlign='center';ctx.textBaseline='middle';
  ctx.fillStyle=paper;ctx.fillRect(x-9.5*cw,y-6.3*s,19*cw,12.6*s);art.forEach((row,j)=>[...row].forEach((g,i)=>{if(g===' ')return;ctx.fillStyle=g==='▰'||g==='◉'?hot:ink;ctx.globalAlpha=g==='▰'?.65+.35*Math.sin(t*2+i):1;ctx.fillText(g,x+(i-9)*cw,y+(j-5.5)*s);}));
  ctx.globalAlpha=1;ctx.fillStyle=hot;ctx.fillText('THE THINKER',x,y+7.2*s);ctx.restore();
 }
-function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurface,x:number,y:number,r:number,q:Q,p:number,ink:string,accent:string,paper:string,w:number,h:number,mode:MachineScene,t:number){
- const size=clamp(r*.027,5,12),cw=size*.63,ch=size*1.1;
- // One shared projected lattice. The nearest glyph owns each cell.
- const cells=new Map<string,{x:number;y:number;z:number;g:string;a:number;hot:boolean}>();
- const put=(vx:number,vy:number,z:number,g:string,a:number,hot:boolean)=>{const kx=Math.round(vx/cw),ky=Math.round(vy/ch),key=kx+','+ky;const old=cells.get(key);if(!old||old.z<z)cells.set(key,{x:kx*cw,y:ky*ch,z,g,a,hot});};
- for(const d of dots){const v=forwardRotate(q,...d.v),z=v[2],persp=1/(1-z*.22),a=p*d.alpha*(.54+.46*clamp((z+1)/2));put(v[0]*r*persp*p,v[1]*r*persp*p,z,d.g,a,!!d.hot);}
- // Captured material stays present as segmented shell panels. It converges back to
- // the exact original surface on exit rather than spawning a new ball.
- for(const c of surface.cells){const a=c.x/surface.radius,b=c.y/surface.radius,rr=a*a+b*b;if(rr>1.05||c.glyph===' ')continue;const band=Math.floor((Math.atan2(b,a)+Math.PI)/TAU*16),angle=band*TAU/16;const shift=p*.91;
-  const px=a*(1-p*.50)+Math.cos(angle)*shift,py=b*(1-p*.50)+Math.sin(angle)*shift,z=Math.sqrt(Math.max(0,1-rr))*(1-p)-.6*p;
-  put(px*r,py*r,z,c.glyph,c.alpha*(1-p*.8),false);
- }
- ctx.save();ctx.font='600 '+size+'px '+font;ctx.textAlign='center';ctx.textBaseline='middle';
- for(const c of cells.values()){if(x+c.x<0||x+c.x>w||y+c.y<0||y+c.y>h)continue;ctx.globalAlpha=c.a;ctx.fillStyle=c.hot?accent:ink;ctx.fillText(c.g,x+c.x,y+c.y);}
- ctx.restore();
- if(mode==='minerva'&&p>.45){ctx.save();ctx.globalAlpha=ease((p-.45)/.55);drawThinker(ctx,x,y,r,ink,accent,paper,t);ctx.restore();}
- if(mode==='ouroboros'&&p>.55){ctx.save();ctx.globalAlpha=ease((p-.55)/.45);ctx.fillStyle=accent;ctx.font='600 '+Math.max(9,size)+'px '+font;ctx.textAlign='center';ctx.fillText('BASELINE',x,y);ctx.restore();}
+type Focus='all'|'core';
+type ShellCell={v:Vec;glyph:string;alpha:number;color:string;side:number};
+/** Reconstruct the captured visible hemisphere in object space. The seam is
+ * fixed in the saved ball frame, not the screen plane. */
+function shellCells(surface:AsciiSurface,saved:Q):ShellCell[]{
+ return surface.cells.flatMap(c=>{const x=c.x/surface.radius,y=c.y/surface.radius,rr=x*x+y*y;if(rr>1||c.glyph===' ')return [];
+  const v=inverseRotate(saved,x,y,Math.sqrt(1-rr)),local:Vec=[v[0],v[1],v[2]];
+  return [{v:local,glyph:c.glyph,alpha:c.alpha,color:c.color,side:local[0]>=0?1:-1}];
+ });
 }
-export function OracleMachines({mode,lang,source,initialGravity,onClose}:{mode:MachineScene;lang:Lang;source:HTMLCanvasElement|null;initialGravity:GravityMode;onClose:(href?:string)=>void}){
- const canvas=useRef<HTMLCanvasElement>(null),dialog=useRef<HTMLDivElement>(null),exit=useRef<HTMLButtonElement>(null);
+function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurface,shell:ShellCell[],x:number,y:number,r:number,saved:Q,camera:Q,p:number,ink:string,accent:string,paper:string,w:number,h:number,mode:MachineScene,t:number,focus:Focus){
+ const open=ease(clamp((p-.08)/.68)),view=slerp(saved,camera,ease(clamp((p-.06)/.85)));
+ const size=clamp(r*.023,4.2,11),cw=size*.63,ch=size*1.1;
+ const cells=new Map<string,{x:number;y:number;z:number;g:string;a:number;hot:boolean;color?:string}>();
+ const put=(vx:number,vy:number,z:number,g:string,a:number,hot:boolean,color?:string)=>{if(a<.025)return;const kx=Math.round(vx/cw),ky=Math.round(vy/ch),key=kx+','+ky;const old=cells.get(key);if(!old||old.z<z)cells.set(key,{x:kx*cw,y:ky*ch,z,g,a,hot,color});};
+ // Dense internal detail stays available; inspect mode dims the surrounding machinery.
+ const internal=ease(clamp((open-.18)/.82));
+ for(const d of dots){const v=forwardRotate(view,...d.v),z=v[2],persp=1/(1-z*.22),core=!!d.core;
+  const detail=focus==='core'?(mode==='minerva'?.11:core?1:.12):mode==='ouroboros'?(core?1:.53):.86;
+  put(v[0]*r*persp*open,v[1]*r*persp*open,z,d.g,internal*d.alpha*detail*(.58+.42*clamp((z+1)/2)),!!d.hot);}
+ // Both halves split along their local meridian and rotate with the same view as the internal machine.
+ // At full opening they move beyond the assembly instead of cluttering the art.
+ const shellOpacity=1-ease(clamp((open-.50)/.50)),shellScale=mix(1,.82,open);
+ for(const c of shell){const v=forwardRotate(view,c.v[0]*shellScale+c.side*open*1.65,c.v[1]*shellScale,c.v[2]*shellScale);
+  put(v[0]*r,v[1]*r,v[2],c.glyph,c.alpha*shellOpacity,false,c.color);}
+ ctx.save();ctx.font='600 '+size+'px '+font;ctx.textAlign='center';ctx.textBaseline='middle';
+ for(const c of cells.values()){if(x+c.x<0||x+c.x>w||y+c.y<0||y+c.y>h)continue;ctx.globalAlpha=c.a;ctx.fillStyle=c.color??(c.hot?accent:ink);ctx.fillText(c.g,x+c.x,y+c.y);}
+ ctx.restore();
+ if(mode==='minerva'&&internal>.15){ctx.save();ctx.globalAlpha=internal;drawThinker(ctx,x,y,r*(focus==='core'?1.55:1),ink,accent,paper,t);ctx.restore();}
+ // Exact sealed surface is blended only during the first small phase; this also preserves its answer texture.
+ if(p<.12){const alpha=1-ease(p/.12);drawSurface(ctx,surface,x,y,r,alpha,w,h);}
+}
+export function OracleMachines({mode,lang,source,initialGravity,documents,onDocuments,onClose}:{mode:MachineScene;lang:Lang;source:HTMLCanvasElement|null;initialGravity:GravityMode;documents:boolean;onDocuments:(v:boolean)=>void;onClose:(href?:string)=>void}){
+ const canvas=useRef<HTMLCanvasElement>(null),dialog=useRef<HTMLDivElement>(null),exit=useRef<HTMLButtonElement>(null),stage=useRef<HTMLDivElement>(null);
  const reduced=useRef(matchMedia('(prefers-reduced-motion: reduce)').matches),paused=useRef(reduced.current),closing=useRef(false),href=useRef<string|undefined>(),step=useRef(0);
  const p=useRef(newPong()),pend=useRef(newPendulum(initialGravity)),min=useRef(newMinerva()),ouro=useRef(newOuroboros());
  const two=useRef(false),targets=useRef([300,300]),camera=useRef<Q>([0,0,0,1]),zoom=useRef(1),selected=useRef(0),held=useRef<{id:number;x:number;y:number;side:number;at:number}|null>(null);
  const layout=useRef({x:0,y:0,scale:1,r:1,top:0,length:1}),trace=useRef<{angle:number;energy:number}[]>([]);
  const [isPaused,setPaused]=useState(paused.current),[isClosing,setClosing]=useState(false),[twoPlayers,setTwoPlayers]=useState(false),[gravity,setGravity]=useState(initialGravity),[length,setLength]=useState(1),[magnify,setMagnify]=useState(1),[info,setInfo]=useState(''),[selection,setSelection]=useState(0);
+ const [controls,setControls]=useState(false),[focus,setFocus]=useState<Focus>('all'),[speed,setSpeed]=useState(.65);
+ const focusRef=useRef<Focus>('all'),speedRef=useRef(.65),documentsRef=useRef(documents);documentsRef.current=documents;
  const cb=useRef(onClose);cb.current=onClose;
  const t=(en:string,zh:string)=>lang==='zh'?zh:en;
  const research=mode==='minerva'||mode==='ouroboros';
+ const posts=research&&documents?getPosts(lang).filter(p=>topicMatches(mode==='minerva'?'minerva':'ouroboros',p)):[];
  const close=(url?:string)=>{if(closing.current)return;href.current=url;closing.current=true;held.current=null;pend.current.held=false;setClosing(true);};
  const reset=()=>{p.current=newPong();targets.current=[300,300];pend.current=newPendulum(gravity);pend.current.length=length;min.current=newMinerva();ouro.current=newOuroboros();trace.current=[];selected.current=0;setSelection(0);};
  const pause=()=>{paused.current=!paused.current;setPaused(paused.current);};
@@ -113,7 +142,9 @@ export function OracleMachines({mode,lang,source,initialGravity,onClose}:{mode:M
   const saved=canvasBallState(source),savedQ=normalized(saved.q),ballQ={current:savedQ},assembly=captureSceneAssembly(scene),lease=borrowRouteBuilders('in'),origins=agents.map(a=>lease.position(a));
   const rect0=source.getBoundingClientRect(),r0=Number(source.dataset.ballDiameter)/2||Math.min(rect0.width,rect0.height)*.46;
   const fallback:AsciiSurface={radius:r0,size:Math.max(5,r0*.04),cellWidth:Math.max(5,r0*.04)*.61,cells:[],font};
-  const surface=readSurface(source)??fallback;
+  const surface=readSurface(source)??fallback,shell=shellCells(surface,savedQ);
+  camera.current=mode==='ouroboros'?[0,0,0,1]:savedQ;
+  let stageX=0,stageY=0,stageR=0;
   const raw=document.createElement('canvas');raw.width=source.width;raw.height=source.height;raw.getContext('2d')?.drawImage(unmaskedBall(source),0,0);
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let frame=0,last=0,progress=0,acc=0,report=0,sample=0,done=false,paintAt=0;
@@ -142,7 +173,7 @@ export function OracleMachines({mode,lang,source,initialGravity,onClose}:{mode:M
    if(done)return;frame=requestAnimationFrame(draw);if(document.hidden){last=0;return;}
    const dt=Math.min(.05,last?(now-last)/1000:0);last=now;
    progress=motion.matches?(closing.current?0:1):clamp(progress+(closing.current?-1:1)*dt/1.15);
-   if(!closing.current&&progress>.85){if(!paused.current){acc+=dt;while(acc>=1/120){tick(1/120);acc-=1/120;}}else if(step.current){step.current--;for(let i=0;i<30;i++)tick(1/120);}}
+   if(!closing.current&&progress>.85){if(!paused.current){acc+=dt*(research?speedRef.current:1);while(acc>=1/120){tick(1/120);acc-=1/120;}}else if(step.current){step.current--;for(let i=0;i<30;i++)tick(1/120);}}
    const q=ease(progress);assembly.update(1-q,q);scene.dataset.settled=String(progress===1);scene.dataset.closing=String(closing.current);
    const rect=c.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
    // Keep the simulator at fixed steps; cap dense glyph rendering independently.
@@ -178,14 +209,21 @@ export function OracleMachines({mode,lang,source,initialGravity,onClose}:{mode:M
     const graphY=top+space*.91,values=trace.current,delta=Math.max(1,...values.map(a=>a.energy));for(let i=1;i<values.length;i++){const X=cx-Math.min(155,w*.38)+i/100*Math.min(310,w*.76);glyph('·',X,graphY-values[i].angle*15,9,false,q*.65);glyph('+',X,graphY-18-values[i].energy/delta*17,9,true,q*.75);}
     if(now-report>120){const e=energy(v);setInfo('g = '+gravityLabel[v.gravity]+' m/s² · θ = '+(v.angle*180/Math.PI).toFixed(1)+'° · ω = '+v.omega.toFixed(2)+' · K '+e.kinetic.toFixed(2)+' / U '+e.potential.toFixed(2)+' / E '+e.total.toFixed(2)+' J/kg');report=now;}
    }else{
-    const R=Math.max(22,Math.min(w*.39,space*.43)*zoom.current),X=mix(sx,cx,q),Y=mix(sy,midY,q),radius=mix(r0,R,q);layout.current={x:cx,y:midY,scale:1,r:R,top, length:1};
-    if(progress<.035){drawBall(cx,midY,R,savedQ);}else {const dots=mode==='minerva'?minervaDots(min.current):ouroDots(ouro.current);drawResearch(ctx!,dots,surface,X,Y,radius,camera.current,q,ink,accent,paper,w,h,mode,mode==='minerva'?min.current.clock:ouro.current.clock);}
+    const bounds=stage.current?.getBoundingClientRect();
+    const bw=bounds?.width??w,bh=bounds?.height??space,bx=bounds?bounds.left-rect.left:0,by=bounds?bounds.top-rect.top:top;
+    const targetX=bx+bw/2,targetY=by+bh/2,targetR=Math.max(22,Math.min(bw*.48,bh*.48)*zoom.current);
+    const k=motion.matches||!stageR?1:1-Math.exp(-dt*12);stageX=mix(stageX,targetX,k);stageY=mix(stageY,targetY,k);stageR=mix(stageR,targetR,k);
+    const R=stageR,X=mix(sx,stageX,q),Y=mix(sy,stageY,q),radius=mix(r0,R,q);layout.current={x:stageX,y:stageY,scale:1,r:R,top, length:1};
+    ctx.save();if(progress===1&&bounds){ctx.beginPath();ctx.rect(bx,by,bw,bh);ctx.clip();}
+    if(progress===0){drawBall(stageX,stageY,R,savedQ);}else {const dots=mode==='minerva'?minervaDots(min.current):ouroDots(ouro.current);drawResearch(ctx,dots,surface,shell,X,Y,radius,savedQ,camera.current,q,ink,accent,paper,w,h,mode,mode==='minerva'?min.current.clock:ouro.current.clock,focusRef.current);}
+    ctx.restore();
+    c.dataset.artRadius=R.toFixed(1);c.dataset.artCenter=[stageX,stageY].map(v=>v.toFixed(1)).join(',');
     const clock=mode==='minerva'?min.current.clock:ouro.current.clock;
-    builderTargets=agents.map((_,i)=>{const a=i*TAU/4+clock*.15;return {x:cx+Math.cos(a)*R*.91,y:midY+Math.sin(a)*R*.91};});
+    builderTargets=agents.map((_,i)=>{const a=i*TAU/4+clock*.15;return {x:stageX+Math.cos(a)*R*.91,y:stageY+Math.sin(a)*R*.91};});
     if(now-report>130){if(mode==='minerva'){const m=min.current,packet=m.packets[selected.current%Math.max(1,m.packets.length)];setInfo('SIM · '+m.completed+' OUTPUT · '+m.retried+' RETRIES · '+m.packets.length+' IN FLIGHT'+(packet?' · #'+packet.id+' '+stages[packet.stage]+' / BUS '+packet.route:''));}
      else{const m=ouro.current,all=[...m.active,...m.records.slice().reverse()],candidate=all[selected.current%Math.max(1,all.length)];setInfo('SIM · BASE '+m.best.toFixed(4)+' · +'+m.accepted+' / −'+m.rejected+(candidate?' · #'+candidate.id+' '+(phases[candidate.phase]??'MEMORY')+' · VAL '+candidate.validation.toFixed(3)+' / AUDIT '+candidate.holdout.toFixed(3)+(candidate.accepted===null?'':candidate.accepted?' COMMIT':' ROLLBACK'):''));}report=now;}
    }
-   agents.forEach((a,i)=>{const point=builderTargets[i],from=origins[i];lease.move(a,{x:mix(from.x,rect.left+clamp(point.x,10,w-10),q),y:mix(from.y,rect.top+clamp(point.y,10,h-10),q)},q>.1?'carry':'return',q>.05);});
+   agents.forEach((a,i)=>{const point=builderTargets[i],from=origins[i];lease.move(a,{x:mix(from.x,rect.left+clamp(point.x,10,w-10),q),y:mix(from.y,rect.top+clamp(point.y,10,h-10),q)},q>.1?'carry':'return',q>.05&&(!research||progress<1));});
    c.dataset.progress=progress.toFixed(3);c.dataset.mode=mode;c.dataset.simulation=research?'illustrative':'physics';
    if(closing.current&&progress===0){done=true;cancelAnimationFrame(frame);const r=source!.getBoundingClientRect(),holder=source!.closest<HTMLElement>('.persistent-ball');prepareBallReturn(source!,holder?.dataset.background==='true'?protectedRects(false,true).map(b=>({x:b.left-r.left-3,y:b.top-r.top-2,width:b.width+6,height:b.height+4})):[]);cb.current(href.current);}
   }
@@ -193,21 +231,27 @@ export function OracleMachines({mode,lang,source,initialGravity,onClose}:{mode:M
   return()=>{done=true;cancelAnimationFrame(frame);window.removeEventListener('keydown',key,true);window.removeEventListener('keydown',steer);window.removeEventListener('portfolio-scene-close',requestClose);document.removeEventListener('visibilitychange',visibility);lease.release();assembly.restore();};
  },[mode,source]);
  function pointer(x:number,y:number,side:number,dx=0,dy=0){const l=layout.current;if(mode==='pong')targets.current[side]=clamp((y-l.y)/l.scale,0,COURT.h);else if(mode==='pendulum'){pend.current.angle=Math.atan2(x-l.x,y-l.y);pend.current.omega=0;}else camera.current=roll(camera.current,dx/Math.max(25,l.r),dy/Math.max(25,l.r));}
- return <div ref={dialog} className="secret-scene oracle-machine-scene" role="dialog" aria-modal="true" aria-label={titles[mode][lang==='zh'?1:0]}>
+ return <div ref={dialog} className={'secret-scene oracle-machine-scene'+(research?' research-machine-scene':'')+(research&&documents?' research-documents':'')+(research&&controls?' research-controls-open':'')} role="dialog" aria-modal="true" aria-label={titles[mode][lang==='zh'?1:0]}>
   <canvas ref={canvas} className="oracle-machine-canvas" tabIndex={0} aria-label={t('Interactive '+mode+' canvas. Drag or use arrow keys.','互動場景。拖曳或使用方向鍵。')}
    onPointerDown={e=>{if(closing.current||!e.isPrimary||e.button!==0)return;const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,side=mode==='pong'&&two.current&&x>r.width/2?1:0;held.current={id:e.pointerId,x,y,side,at:e.timeStamp};e.currentTarget.setPointerCapture(e.pointerId);if(mode==='pendulum')pend.current.held=true;pointer(x,y,side);}}
    onPointerMove={e=>{const d=held.current;if(!d||d.id!==e.pointerId)return;const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;pointer(x,y,d.side,x-d.x,y-d.y);held.current={...d,x,y,at:e.timeStamp};}}
    onPointerUp={()=>{held.current=null;pend.current.held=false;}} onPointerCancel={()=>{held.current=null;pend.current.held=false;}} onLostPointerCapture={()=>{held.current=null;pend.current.held=false;}}/>
-  <div className="scene-bar"><span>{titles[mode][lang==='zh'?1:0]}</span><button ref={exit} onClick={()=>close()} disabled={isClosing}>[esc]</button></div>
+  <div className="scene-bar"><span>{titles[mode][lang==='zh'?1:0]}</span>{research&&<span className="machine-sim-label">SIM</span>}<button ref={exit} onClick={()=>close()} disabled={isClosing}>[esc]</button></div>
+  {research&&<div ref={stage} className="research-art-stage" aria-hidden="true"/>}
+  {research&&documents&&<section className="research-topic-panel" aria-label={t('Related documents','相關文章')}>
+   <header><span>{t('DOCUMENTS','研究文件')} / {posts.length}</span><button onClick={()=>onDocuments(false)}>{t('[art]','[藝術]')}</button></header>
+   {posts.length?posts.map(post=><a key={post.slug} href={'#/writing/'+encodeURIComponent(post.slug)} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();close(e.currentTarget.hash);}}><time dateTime={post.date}>{post.date}</time><span>{post.title}{lang==='zh'&&!post.translated?' · 英文原文':''}</span><span aria-hidden="true">↗</span></a>):<p>{t('No published documents.','尚無已發布文章。')}</p>}
+  </section>}
   <div className="machine-readout" aria-live="off">{isClosing?t('Restoring the oracle…','正在復原八號球…'):info}</div>
+  {research&&<div className="research-toolbar"><button onClick={()=>onDocuments(!documents)} aria-pressed={documents}>{documents?t('[art]','[藝術]'):t('[documents]','[文件]')}</button><button disabled={isClosing} aria-pressed={isPaused} onClick={pause}>{isPaused?t('[play]','[播放]'):t('[pause]','[暫停]')}</button><button aria-pressed={focus==='core'} onClick={()=>{const f=focus==='all'?'core':'all';focusRef.current=f;setFocus(f);}}>{focus==='all'?t('[focus]','[核心]'):t('[all]','[全部]')}</button><button aria-expanded={controls} onClick={()=>setControls(v=>!v)}>{t('[inspect]','[檢視]')}</button></div>}
   <div className="scene-controls">
    <button disabled={isClosing} aria-pressed={isPaused} onClick={pause}>{isPaused?t('[resume]','[繼續]'):t('[pause]','[暫停]')}</button>
    <button disabled={isClosing||!isPaused} onClick={()=>{step.current=Math.min(4,step.current+1);}}>{t('[step]','[單步]')}</button>
    <button disabled={isClosing} onClick={reset}>{t('[reset]','[重設]')}</button>
    {mode==='pong'&&<button disabled={isClosing} aria-pressed={twoPlayers} onClick={()=>{two.current=!two.current;setTwoPlayers(two.current);}}>{twoPlayers?t('[2 players]','[雙人]'):t('[vs CPU]','[對電腦]')}</button>}
    {mode==='pendulum'&&<><label>g <select disabled={isClosing} value={gravity} onChange={e=>{const g=e.target.value as GravityMode;pend.current.gravity=g;setGravity(g);trace.current=[];}}>{gravityModes.map(g=><option key={g} value={g}>{g} / {gravityLabel[g]}</option>)}</select></label><label>L <input disabled={isClosing} type="range" min=".5" max="1.6" step=".05" value={length} onChange={e=>{const l=Number(e.target.value);pend.current.length=l;setLength(l);trace.current=[];}}/>{length.toFixed(2)} m</label></>}
-   {research&&<><label>{t('zoom','縮放')} <input disabled={isClosing} type="range" min=".65" max="1.55" step=".05" value={magnify} onChange={e=>{zoom.current=Number(e.target.value);setMagnify(zoom.current);}}/></label><button disabled={isClosing} onClick={()=>inspect(-1)}>{t('[prev]','[上筆]')}</button><button disabled={isClosing} onClick={()=>inspect(1)}>{t('[inspect]','[檢視]')} {selection+1}</button><a href={mode==='minerva'?'#/writing/minervas-den-architecture':'#/writing/ouroboros-auto-experimentation'} onClick={e=>{e.preventDefault();close(e.currentTarget.hash);}}>{t('research ↗','研究 ↗')}</a></>}
+   {research&&<><label>{t('speed','速度')} <select value={speed} onChange={e=>{const v=Number(e.target.value);speedRef.current=v;setSpeed(v);}}>{[.15,.35,.65,1,1.5].map(v=><option key={v} value={v}>{v}×</option>)}</select></label><button onClick={()=>{camera.current=[0,0,0,1];zoom.current=1;setMagnify(1);}}>{t('[front]','[正面]')}</button><label>{t('zoom','縮放')} <input disabled={isClosing} type="range" min=".65" max="2.5" step=".05" value={magnify} onChange={e=>{zoom.current=Number(e.target.value);setMagnify(zoom.current);}}/></label><button disabled={isClosing} onClick={()=>inspect(-1)}>{t('[prev]','[上筆]')}</button><button disabled={isClosing} onClick={()=>inspect(1)}>{t('[inspect]','[檢視]')} {selection+1}</button><a href={mode==='minerva'?'#/writing/minervas-den-architecture':'#/writing/ouroboros-auto-experimentation'} onClick={e=>{e.preventDefault();close(e.currentTarget.hash);}}>{t('research ↗','研究 ↗')}</a></>}
   </div>
-  <p className="scene-note">{mode==='pong'?t('Drag a paddle · W/S or arrows · spin affects rebounds.','拖曳球拍 · W/S 或方向鍵 · 旋轉影響反彈。'):mode==='pendulum'?t('Drag the oracle · signed gravity · energy per unit mass. Changing length or gravity supplies external work.','拖曳八號球 · 正負重力 · 單位質量能量。改變擺長或重力會引入外力作功。'):t('Illustrative simulation, not live AI or a real research result. Drag to rotate; pause and step to inspect.','示意模擬，非即時 AI 或真實研究成果。拖曳旋轉，可暫停及單步檢視。')}</p>
+  <p className="scene-note">{mode==='pong'?t('Drag a paddle · W/S or arrows · spin affects rebounds.','拖曳球拍 · W/S 或方向鍵 · 旋轉影響反彈。'):mode==='pendulum'?t('Drag the oracle · signed gravity · energy per unit mass. Changing length or gravity supplies external work.','拖曳八號球 · 正負重力 · 單位質量能量。改變擺長或重力會引入外力作功。'):t('Illustrative simulation · drag to rotate · focus isolates the centerpiece.','示意模擬 · 拖曳旋轉 · 核心模式可單獨觀察主體。')}</p>
  </div>;
 }

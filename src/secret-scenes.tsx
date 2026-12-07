@@ -25,6 +25,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
  const [,setScenesReady]=useState(!!sceneModules);
  useEffect(()=>{if(!sceneModules)loadScenes().then(()=>setScenesReady(true),()=>{});},[]);
  const initialGravity=useRef<GravityMode>('earth');
+ const [documents,setDocuments]=useState(false);const topicDocuments=useRef(false);
  const pending=useRef<Scene|null>(null),running=useRef(false),route=useRef(view);route.current=view;
  const frame=useRef(0),priorFocus=useRef<HTMLElement|null>(null),sceneHash=useRef(''),gravityReturn=useRef<(()=>void)|null>(null);
  useEffect(()=>{
@@ -32,8 +33,12 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
   const html=document.documentElement;
   const clearHandoff=()=>{delete html.dataset.sceneHandoff;delete html.dataset.ballSummon;delete html.dataset.poolPending;};
  const activate=(e:Event)=>{
-   const mode=(e as CustomEvent<string>).detail;
-   if(running.current||pending.current||deferred)return;
+   const request=(e as CustomEvent<string>).detail;
+   const docs=request==='minerva-documents'||request==='ouroboros-documents';
+   const mode=docs?request.slice(0,-10):request;
+   if(running.current){if((mode==='minerva'||mode==='ouroboros')&&html.dataset.secretScene===mode){topicDocuments.current=docs;setDocuments(docs);}return;}
+   if(pending.current||deferred)return;
+   if(html.dataset.sceneHandoff!==mode){topicDocuments.current=docs;setDocuments(docs);}
    if(mode!=='billiards'&&mode!=='disassemble'&&mode!=='forty-two'&&!isMachineScene(mode))return;
    if(html.dataset.sceneHandoff!==mode){const g=html.dataset.gravity as GravityMode;initialGravity.current=gravityModes.includes(g)?g:'earth';}
    if(isMachineScene(mode))loadMachines().catch(()=>{});else if(mode==='forty-two')loadStory().catch(()=>{});else loadScenes().catch(()=>{});
@@ -62,7 +67,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
     }frame.current=requestAnimationFrame(locate);
    };frame.current=requestAnimationFrame(locate);
   };
-  const resume=()=>{const next=deferred;deferred=null;if(next&&location.hash===deferredRoute)activate(new CustomEvent('portfolio-scene',{detail:next}));else if(next)clearHandoff();};window.addEventListener('portfolio-gravity-restored',resume);
+  const resume=()=>{const next=deferred;deferred=null;if(next&&location.hash===deferredRoute)activate(new CustomEvent('portfolio-scene',{detail:topicDocuments.current&& (next==='minerva'||next==='ouroboros')?next+'-documents':next}));else if(next)clearHandoff();};window.addEventListener('portfolio-gravity-restored',resume);
   const cancel=()=>{if(running.current)return;deferred=null;if(pending.current)cancelAnimationFrame(frame.current);pending.current=null;clearHandoff();};
   const cancelPending=(e:KeyboardEvent)=>{
    // Registered before any scene mounts, so it runs before a scene's own Escape. In a scene the terminal stays live:
@@ -91,7 +96,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
   return()=>{document.body.style.overflow=old;sealing?.disconnect();sealed.forEach(n=>n.removeAttribute('inert'));const folded=dock?dock.getBoundingClientRect().height:0;delete document.documentElement.dataset.secretScene;const full=dock?dock.getBoundingClientRect().height:0;document.documentElement.style.setProperty('--terminal-footer-height',full+'px');slide(folded,full);window.removeEventListener('keydown',block);window.removeEventListener('wheel',stopWheel,true);};
  },[scene]);
  const close=(href?:string)=>{delete document.documentElement.dataset.sceneHandoff;delete document.documentElement.dataset.ballSummon;delete document.documentElement.dataset.poolPending;setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{gravityReturn.current?.();gravityReturn.current=null;const changed=location.hash!==sceneHash.current;if(href&&!changed)location.hash=href;window.dispatchEvent(new Event('portfolio-scene-closed'));if(href||changed)return;const f=priorFocus.current;if(f?.isConnected&&f.getClientRects().length&&f.getBoundingClientRect().top>=0&&f.getBoundingClientRect().bottom<=innerHeight&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.persistent-ball[data-background=false] .ball-canvas')?.focus({preventScroll:true});});};
- if(scene&&isMachineScene(scene)&&machines){const Machine=machines.OracleMachines;return createPortal(<Machine mode={scene} lang={lang} source={source} initialGravity={initialGravity.current} onClose={close}/>,document.body);}
+ if(scene&&isMachineScene(scene)&&machines){const Machine=machines.OracleMachines;return createPortal(<Machine mode={scene} lang={lang} source={source} initialGravity={initialGravity.current} documents={documents} onDocuments={v=>{topicDocuments.current=v;setDocuments(v);}} onClose={close}/>,document.body);}
  if(scene==='forty-two'&&storyModule){const Story=storyModule.FortyTwo;return createPortal(<Story lang={lang} source={source} onClose={close}/>,document.body);}
  if(!scene||!sceneModules)return null;
  const {Billiards,OracleSplit}=sceneModules;

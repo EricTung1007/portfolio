@@ -2,7 +2,8 @@ import {resolvePath} from './shell-paths.js';
 import {virtualCommand} from './virtual-shell.js';
 import {discover} from './visitor-memory.js';
 import {knowledge} from './data.js';
-import {moonPhase,MOON_NAMES} from './hidden-helpers.js';
+import {moonPhase,MOON_NAMES,suggestRoute} from './hidden-helpers.js';
+import {manPage,manPageNames,hasManPage} from './man-pages.js';
 import {deviceFilename} from './platform-filename.js';
 import {ORACLE_ANSWERS,shellReading} from './ball-behavior.js';
 type Lang='en'|'zh';
@@ -12,6 +13,8 @@ export function publicChecksum(){
  let h=2166136261;for(const byte of new TextEncoder().encode(JSON.stringify(knowledge))){h=Math.imul(h^byte,16777619);}
  return (h>>>0).toString(16).padStart(8,'0');
 }
+// Feed addresses are real URLs of this deployment, resolved from where the page was opened.
+function feedUrl(name:string){const base=import.meta.env?.BASE_URL??'./';try{return new URL(base+name,location.href.split('#')[0]).href;}catch{return './'+name;}}
 export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performance.now(),now=new Date(),cwd='~'):ShellResult|null{
  let q=input.trim().replace(/^\$\s+/,'').replace(/\s+/g,' ').toLowerCase();const zh=lang==='zh';
  const path=q.match(/^cat (\S+)$/);if(path){const candidate=resolvePath(path[1],cwd);if(/^~\/\.(answer|plan|sig|gravity|dream|morse|history)$/.test(candidate))q='cat '+candidate.slice(2);}
@@ -20,9 +23,20 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  // The AI's factual questions are not a shell. Only exact, distinctive commands
  // or an explicit shell prompt are intercepted there.
  const virtual=virtualCommand(input,lang,cwd);if(virtual)return virtual;
+ // On the AI page "man ..." is a command only when the page exists. Otherwise it stays a question.
+ const man=q.match(/^man(?: (.+))?$/);
+ if(man){
+  if(chat&&!explicit&&!(man[1]&&hasManPage(man[1])))return null;
+  if(!man[1])return {text:t("What manual page do you want?\nFor example: man portfolio","你要看哪一頁手冊？\n例如：man portfolio")};
+  const page=manPage(man[1],lang);
+  if(page)return {text:page};
+  const guess=suggestRoute(man[1],manPageNames.map(name=>({name})));
+  return {text:t('No manual entry for ','沒有這一頁手冊：')+man[1]+'\n'+(guess?t('did you mean: man ','你是不是想找：man ')+guess.name:t('try man portfolio','試試 man portfolio'))};
+ }
  const names:Record<string,string>={'cat .plan':'plan','cat .sig':'signature','cat .gravity':'gravity','cat .morse':'morse','morse':'morse','sudo':'sudo','uname':'platform'};if(names[q])discover(names[q]);
  switch(q){
- case 'help':case 'man portfolio':return {text:'whoami  pwd  cd  ls  tree  uptime  date  fortune\nls -a  cat <file>  grep  wc -l  diff  checksum  clear  exit\nls .eggs  cat .eggs/ID  [spoilers gated]\ncat experience | grep AI | wc -l'};
+ case 'help':return {text:'whoami  pwd  cd  ls  tree  uptime  date  fortune\nls -a  cat <file>  grep  wc -l  diff  checksum  clear  exit\nls .eggs  cat .eggs/ID  [spoilers gated]\ncat experience | grep AI | wc -l\n'+t('man <command>  how a command works · man portfolio lists the pages\nrss  subscribe to the weekly articles','man <指令>  指令怎麼用 · man portfolio 列出所有頁面\nrss  訂閱週刊文章')};
+ case 'rss':return {text:t('RSS feeds\nEnglish  ','RSS 摘要\nEnglish  ')+feedUrl('feed.xml')+'\n中文      '+feedUrl('feed.zh.xml')+'\n'+t('Copy an address into your feed reader.','把網址複製到你的摘要閱讀器。'),href:(import.meta.env?.BASE_URL??'./')+(zh?'feed.zh.xml':'feed.xml'),label:zh?'feed.zh.xml':'feed.xml'};
  case 'whoami':return {text:knowledge.profile.name+'\n'+knowledge.profile.tagline};
  case 'pwd':return {text:'~/work'};
  case 'ls':return {text:'projects/  experience/  research/  weekly/  CV.pdf'};

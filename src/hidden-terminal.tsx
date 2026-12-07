@@ -10,7 +10,7 @@ import {discover} from './visitor-memory.js';
 import {shellCommand,applyShellEffect,type ShellResult} from './easter-eggs.js';
 
 // Results that act on the page itself. Inside a scene these wait for the scene to leave; all other results print where they are.
-const SCENE_PAGE_ACTIONS=['gravity','moon','zero','reverse','gravity-reset','sbar','instrument','blame','billiards','disassemble','forty-two','morse'];
+const SCENE_PAGE_ACTIONS=['gravity','moon','zero','reverse','gravity-reset','sbar','instrument','blame','billiards','disassemble','forty-two','pong','pendulum','minerva','ouroboros','minerva-documents','ouroboros-documents','morse'];
 export type TerminalAIBridge={send:(question:string)=>Promise<void>;recall:(direction:-1|1,draft:string)=>string|null;resetRecall:()=>void};
 export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiHost,aiMessages}:{aiMessages:TerminalMessage[];lang:'en'|'zh';aiMode:boolean;aiDraft:string;setAIDraft:(value:string)=>void;aiBridge:MutableRefObject<TerminalAIBridge|null>;aiBusy:boolean;aiHost:HTMLDivElement|null}){
  const [cwd,setCwd]=useState('~'),cwdRef=useRef('~');const [localInput,setLocalInput]=useState(''),[output,setOutput]=useState<ShellResult|null>(null);
@@ -44,6 +44,8 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
    // A physical scene owns the page, not the terminal. Text commands answer in place. A command that needs the page
    // (another scene, gravity, SBAR...) lets the scene leave through its own exit first, then runs. The same scene answers "already open".
    if(scene&&result?.action&&SCENE_PAGE_ACTIONS.includes(result.action)){
+    const topic=result.action==='minerva'||result.action==='ouroboros'||result.action==='minerva-documents'||result.action==='ouroboros-documents';
+    if(topic&&result.action.replace(/-documents$/,'')===scene){applyShellEffect(result.action);if(matchMedia('(pointer: coarse)').matches)field.current?.blur();return;}
     const same=result.action===scene,sequence=nextTerminalSequence();
     setTranscript(v=>[...v.slice(-99),{sequence,command:cmd,result:{text:same?(zh?'已開啟 · [esc] 離開':'already open · [esc] leaves'):(zh?'先離開場景，再執行':'leaving the scene first, then running')},cwd:dir}]);
     if(!same){window.addEventListener('portfolio-scene-closed',()=>executeRef.current(cmd),{once:true});window.dispatchEvent(new Event('portfolio-scene-close'));}

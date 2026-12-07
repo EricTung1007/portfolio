@@ -107,7 +107,7 @@ export function FooterDetails({lang}:{lang:Lang}){
   setOpen(o=>!o);
  };
  return <div className="footer-details">
-  <button type="button" className="build-toggle" aria-expanded={open} onClick={toggle}>© {now.getFullYear()} Eric Tung</button>
+  <span className="footer-credit"><button type="button" className="build-toggle" aria-expanded={open} onClick={toggle}>© {now.getFullYear()} Eric Tung</button><span aria-hidden="true">·</span>{/^[0-9a-f]{7,40}$/i.test(__BUILD_COMMIT__)?<a className="footer-commit" href={'https://github.com/EricTung1007/portfolio/commit/'+__BUILD_COMMIT__} target="_blank" rel="noopener noreferrer" aria-label={t(lang,'View build commit ','檢視建置版本 ')+__BUILD_COMMIT__}>{__BUILD_COMMIT__.slice(0,7)}</a>:<span className="footer-commit">{__BUILD_COMMIT__}</span>}</span>
   {open&&<pre className="build-info" role="status">{info}</pre>}
  </div>;
 }

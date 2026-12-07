@@ -30,10 +30,10 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
 
   // 2. The Ouroboros article opens the ball on the serpent. It opens smoothly, shrinks only as much as the screen needs and splits left/right or top/bottom.
   await go(OURO);await settle('ouroboros',1);
-  s=await read();assert.equal(s.topic,'ouroboros');assert(s.open>=s.rest-.002&&s.rest>.2&&s.rest<.5,tag+'an article opens the ball ajar, not wide ('+s.rest+')');
+  s=await read();assert.equal(s.topic,'ouroboros');assert(s.open>=s.rest-.002&&s.rest===1,tag+'an article opens the ball fully, like the disassembly ('+s.rest+')');
   assert(s.radius<=plainDiameter/2+.5,tag+'the open ball is never larger than the closed one');
   assert.equal(s.split,phone?'vertical':'horizontal',tag+'the opening follows viewport orientation');
-  const facing=(await page.locator('.persistent-ball canvas').getAttribute('data-bowl-facing')).split(',').map(Number);assert(facing.length===2&&Math.abs(facing[0]-facing[1])<.01&&facing.every(v=>v>.02&&v<.6),tag+'ajar: the two bowls part a little and lean toward the visitor equally ('+facing+')');
+  const facing=(await page.locator('.persistent-ball canvas').getAttribute('data-bowl-facing')).split(',').map(Number);assert(facing.length===2&&Math.abs(facing[0]-facing[1])<.01&&facing.every(v=>v>.99),tag+'both concave openings face the visitor ('+facing+')');
   const opening=await page.evaluate(()=>window.__rec.filter(r=>r[1]==='ouroboros').map(r=>r[0]));
   for(let i=1;i<opening.length;i++)assert(opening[i]>=opening[i-1]-1e-9,tag+'the ball only opens, it never flickers back (frame '+i+')');
   const top=Math.max(...opening);assert(opening.some(v=>v>0&&v<top*.5)&&opening.some(v=>v>=top*.5&&v<top-.001),tag+'the opening is animated through the middle');
@@ -41,14 +41,21 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
 
   // 3. While open the shell is frozen and the sculpture takes the scroll, at the ball's own rate.
   const before=await read();
-  await page.mouse.wheel(0,600);await page.waitForTimeout(800);
+  await page.mouse.wheel(0,300);await page.waitForTimeout(800);
   const after=await read();
   assert(after.open>=after.rest-.002,tag+'scrolling does not close the ball');
   assert(angle(before.q,after.q)<.05,tag+'the open shell stays where it was ('+angle(before.q,after.q).toFixed(3)+' rad)');
   const turned=(after.turn-before.turn+2*Math.PI)%(2*Math.PI);
-  assert(Math.abs(turned-600/1800*2*Math.PI)<.25,tag+'600 px of scroll turns the sculpture a third of a turn like the ball ('+turned.toFixed(2)+')');
-  await page.mouse.wheel(0,-600);await page.waitForTimeout(800);
+  assert(Math.abs(turned-300/1800*2*Math.PI)<.25,tag+'300 px of scroll (the cover stays pinned for that) turns the sculpture a sixth of a turn like the ball ('+turned.toFixed(2)+')');
+  await page.mouse.wheel(0,-300);await page.waitForTimeout(800);
   const back=await read();assert(Math.abs(((back.turn-before.turn+Math.PI*3)%(Math.PI*2))-Math.PI)<.25,tag+'scrolling back turns it back');
+
+  // 3b. The cover window stays over the ball for a runway of scrolling, then leaves; with it gone the ball shuts so the text never reads over an open shell.
+  await page.evaluate(()=>window.scrollTo(0,document.querySelector('.stage-track').getBoundingClientRect().height+200));
+  await page.waitForFunction(()=>+document.querySelector('.persistent-ball canvas').dataset.topicOpen===0,null,{timeout:6000}).catch(()=>{throw new Error(tag+'the ball did not shut after the cover scrolled away');});
+  assert.equal((await read()).topic,'ouroboros',tag+'the shut ball still belongs to the page');
+  await page.evaluate(()=>window.scrollTo(0,0));await settle('ouroboros',1);
+  assert.equal((await read()).rest,1,tag+'back at the cover the ball opens again');
 
   // 4. The terminal answers while the ball is open, and the preview command works (and again after a reload: a new session).
   const input=page.locator('.site-footer .shell-input-line input');

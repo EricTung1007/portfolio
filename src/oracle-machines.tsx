@@ -142,8 +142,8 @@ export function OracleMachines({mode,lang,source,initialGravity,documents,onDocu
  const two=useRef(false),targets=useRef([300,300]),camera=useRef<Q>([0,0,0,1]),zoom=useRef(1),selected=useRef(0),held=useRef<{id:number;x:number;y:number;side:number;at:number}|null>(null);
  const layout=useRef({x:0,y:0,scale:1,r:1,top:0,length:1}),trace=useRef<{angle:number;energy:number}[]>([]);
  const [isPaused,setPaused]=useState(paused.current),[isClosing,setClosing]=useState(false),[twoPlayers,setTwoPlayers]=useState(false),[gravity,setGravity]=useState(initialGravity),[length,setLength]=useState(1),[magnify,setMagnify]=useState(1),[info,setInfo]=useState(''),[selection,setSelection]=useState(0);
- const [controls,setControls]=useState(false),[focus,setFocus]=useState<Focus>('all'),[speed,setSpeed]=useState(.65);
- const focusRef=useRef<Focus>('all'),speedRef=useRef(.65),documentsRef=useRef(documents);documentsRef.current=documents;
+ const [controls,setControls]=useState(false),[focus,setFocus]=useState<Focus>(mode==='minerva'?'core':'all'),[speed,setSpeed]=useState(.65);
+ const focusRef=useRef<Focus>(mode==='minerva'?'core':'all'),speedRef=useRef(.65),documentsRef=useRef(documents);documentsRef.current=documents;
  const cb=useRef(onClose);cb.current=onClose;
  const t=(en:string,zh:string)=>lang==='zh'?zh:en;
  const research=mode==='minerva'||mode==='ouroboros';

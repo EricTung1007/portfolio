@@ -128,7 +128,7 @@ export function fillOpenBall(cells:OpenCell[],a:OpenInput){
  const {cx,cy,cw,ch,layout,bowls,sculpture,clock,lightShift,ink,accent,rimAlpha,open}=a,R=layout.radius;
  const du=layout.spread/R,guideX=du?bowls[1].ux/du:0,guideY=du?bowls[1].uy/du:0,guideLength=Math.hypot(guideX,guideY);
  // the sculpture, in the ball's own units: it fits inside the closed shell
- const ms=1/sculpture.bound,mInv=inverseMatrix(a.object);
+ const ms=(sculpture.fit??1)/sculpture.bound,mInv=inverseMatrix(a.object);
  applyMatrix(mInv,0,0,-1,v);md[0]=v[0]/ms;md[1]=-v[1]/ms;md[2]=v[2]/ms;
  const boundSq=(sculpture.bound*ms)**2;
  // free-floating points (thought sparks) are placed on the lattice first and win a cell only where nothing is in front of them

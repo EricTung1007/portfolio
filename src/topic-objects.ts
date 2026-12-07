@@ -10,6 +10,8 @@ export type Sculpture={
  settle?:(x:number,y:number,z:number)=>number;
  /** Radius of the sphere that holds the whole piece (model units). */
  bound:number;
+ /** How much larger than the ball's radius the object is drawn (a tall figure may outgrow the sphere that bounds it). */
+ fit?:number;
  /** Signed distance from (x,y,z). `clock` is seconds of the object's own time (used for idle shimmer only). */
  distance(x:number,y:number,z:number):number;
  /** Surface appearance at a hit: glyph, accent or ink, 0..1 darkness bias. Written into `out`. */
@@ -138,7 +140,7 @@ function thinkerShade(x:number,y0:number,z:number,nx:number,ny:number,nz:number,
 function scaled(s:Sculpture,k:number):Sculpture{
  return {...s,bound:s.bound*k,distance:(x,y,z)=>s.distance(x/k,y/k,z/k)*k,sparks:s.sparks?(clock)=>s.sparks!(clock).map(p=>({...p,x:p.x*k,y:p.y*k,z:p.z*k})):undefined,shade:(x,y,z,nx,ny,nz,shine,clock,out)=>s.shade(x/k,y/k,z/k,nx,ny,nz,shine,clock,out)};
 }
-export const thinker:Sculpture=scaled({topic:'minerva',bound:.92,distance:thinkerDistance,shade:thinkerShade,start:{tilt:.14,yaw:.3,roll:0}},1.3);
+export const thinker:Sculpture=scaled({topic:'minerva',bound:.92,fit:1.22,distance:thinkerDistance,shade:thinkerShade,start:{tilt:.14,yaw:.3,roll:0}},1.3);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The quill. A curved shaft, a vane that swells and tapers with barbs slanting away from the shaft, a cut nib and one

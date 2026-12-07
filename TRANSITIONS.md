@@ -112,7 +112,8 @@ One more state on the persistent ball: `topic.shown` and its openness (0 closed,
 |---|---|---|---|
 | shut | route lands on a topic article, or the weekly search is exactly a topic word, or `topic x` | opening (1.15 s) | smooth swing; the ball shrinks only as much as the screen needs |
 | open | scroll | open | shell frozen; the sculpture turns at the ball's rate |
-| ajar (article) / wide (stage) | route moves between an article and the topic stage of the same topic | ajar <-> wide | same sculpture; openness continues from the on-screen value (0.42 <-> 1), no close |
+| open (article cover) | scroll past the cover's runway | closing (0.8 s) | the cover window left the ball; the text must not read over an open shell. Scrolling back reopens it |
+| open (article cover) | scroll inside the runway | open | window pinned, sculpture turns at the ball's rate |
 | open | terminal `topic x [words]` / `minerva` | open on the weekly stage | the page changes under the ball; a different topic closes then opens |
 | open (topic) | scene command `minerva` / `ouroboros` | closing fast, then the machine scene; its ball bowls stay beside it | Esc leaves the scene and the ball reopens at the page's level |
 | open / opening | a different topic is wanted | closing, then opening on the other sculpture | contents change at 0; an interrupted close or open continues from the value on screen |

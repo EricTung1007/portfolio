@@ -39,3 +39,11 @@ export function excerptOf(body: string): string {
   const first = body.split(/\n\s*\n/).map(s => s.trim()).find(s => s && !s.startsWith('#') && !s.startsWith('!['));
   return first ? first.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_`#]/g, '').slice(0, 190) : '';
 }
+
+/** True when a post may be published on the given UTC day (YYYY-MM-DD). Shared by the runtime and the RSS build. */
+export function isReleased(meta: Record<string, string | string[]>, todayUTC: string): boolean {
+  const date = String(meta.date ?? '');
+  const publishOn = String(meta.publish_on ?? '').trim();
+  const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+  return String(meta.draft ?? '').toLowerCase() !== 'true' && isDay(date) && (!publishOn || (isDay(publishOn) && publishOn <= todayUTC));
+}

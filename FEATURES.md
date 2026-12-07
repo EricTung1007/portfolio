@@ -1,6 +1,6 @@
 # Feature register (spoilers)
 
-Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter-egg menu. Active code and `src/visitor-memory.ts` are authoritative. Keep the IDs stable. `Implemented` means code is present; it does not mean current-head CI or manual hardware verification has passed. For evidence and current blockers read [HANDOFF.md](HANDOFF.md). Add a row or update the relevant row when a feature changes.
+Updated 2026-12-07. This is a maintainer-facing inventory, not the public easter-egg menu. Active code and `src/visitor-memory.ts` are authoritative. Keep the IDs stable. `Implemented` means code is present; it does not mean current-head CI or manual hardware verification has passed. For evidence and current blockers read [HANDOFF.md](HANDOFF.md). Add a row or update the relevant row when a feature changes.
 
 ## Core experience
 
@@ -29,6 +29,8 @@ Updated 2026-12-04. This is a maintainer-facing inventory, not the public easter
 | C19 | Local AI autofocus, initial guide and optional model controls, profile records and WebGPU LFM3, cache/capability, worker fallback, real stream glyphs, cancel/unload | ChatPanel, hooks, chat-engine, llm.worker | pure/filter/context and profile smoke; actual GPU pending |
 | C20 | Build metadata/provenance and executable historical snapshots | build-history, secret-scenes, secret-worlds | build + smoke; loaded-frame handoff visual review |
 | C21 | Recovery, reduced motion, focus ownership, interrupted route assembly, scene ownership and cleanup | App, route-assembly, secret-scenes, gravity-world | [transition contract and matrix](TRANSITIONS.md), smoke/repair/zoom; real devices pending |
+| C24 | Manual pages: `man`, `man portfolio` index, 30 bilingual pages for the shell, its keys and every Tab-completed command; hidden files and secret commands have no page; on the AI page `man` runs only when the page exists; long output keeps the log open longer | man-pages, easter-eggs, virtual-shell, hidden-terminal | pure checks in test-easter-eggs; browser spot check desktop and phone |
+| C25 | RSS 2.0 feeds `feed.xml` (English) and `feed.zh.xml`, generated at build from the same Markdown and release rules (`isReleased`) as the Weekly page; `<link rel=alternate>` in index.html; `rss` shell command | vite-feed, post-parse, easter-eggs | test-feed (release rules, escaping, translation fallback); build output parsed as XML |
 
 ## Discovery index (29 registered entries)
 

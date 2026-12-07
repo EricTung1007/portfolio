@@ -57,7 +57,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  case 'ls':return {text:'projects/  experience/  research/  weekly/  CV.pdf'};
  case 'ls -a':return {text:'.  ..   .answer  .plan   .sig  .gravity  .dream  .morse  .history\nprojects/  experience/  research/  weekly/  CV.pdf'};
  case 'tree':return {text:'~\n├── work\n│   ├── projects ('+knowledge.projects.length+')\n│   ├── experience ('+knowledge.experience.length+')\n│   └── research\n├── chat\n└── weekly'};
- case 'cat .answer':case '0x2a':return {text:t('42 = 0x2A = 101010₂\ntry grep 0x2a in weekly.','42 = 0x2A = 101010₂\n試著在週刊搜尋 0x2a。'),href:'#/writing/.answer',label:'0x2A'};
+ case 'cat .answer':case '0x2a':return {text:t('0x2A? Not quite. One bit is wrong.\nOpen it and fix the byte.','0x2A？還不對。有一個位元錯了。\n打開它，把位元改對。'),href:'#/writing/.answer',label:'0x2A'};
  case 'cat .plan':return {text:t('Local first. Evidence before inference.\nMake the interface respond to the hand, not a timer.\nLeave room for discovery.','本地優先。先有證據，再作推論。\n讓介面回應操作，而非計時器。\n保留探索的空間。')};
  case 'cat .sig':return {text:'FNV-1a / public profile\n'+publicChecksum()+'\n'+knowledge.projects.length+' projects · '+knowledge.experience.length+' experience records'};
  case 'cat .gravity':return {text:'g = 9.81 m/s²\ngravity enabled\ngravity moon\ngravity zero (space)\ngravity australia (aus / reverse)\ngravity reset'};

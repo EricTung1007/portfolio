@@ -115,17 +115,28 @@ export function FooterPrompt({lang,aiMode,aiDraft,setAIDraft,aiBridge,aiBusy,aiH
   </form>
  </section>;
 }
+const popcount=(n:number)=>{let c=0;for(let v=n;v;v>>=1)c+=v&1;return c;};
+/** How many bits separate a byte from the answer. */
+export const bitsFrom42=(value:number)=>popcount((value^42)&255);
+/** The page opens one wrong bit away from 42, and which bit is wrong changes each visit. */
+export const startingByte=(random=Math.random())=>42^(1<<Math.min(7,Math.floor(random*8)));
 export function HiddenAnswer({lang}:{lang:'en'|'zh'}){
- const [byte,setByte]=useState({value:42,delta:0,bit:-1}),value=byte.value,zh=lang==='zh';
- const setValue=(fn:(v:number)=>number)=>setByte(old=>{const next=fn(old.value),changed=old.value^next;return changed?{value:next,delta:next-old.value,bit:Math.round(Math.log2(changed))}:old;});
- return <main className="shell writing reading hidden-answer">
+ const [byte,setByte]=useState(()=>({value:startingByte(),delta:0,bit:-1,prev:1,clicks:0})),value=byte.value,zh=lang==='zh',solved=value===42;
+ const setValue=(fn:(v:number)=>number)=>setByte(old=>{const next=fn(old.value),changed=old.value^next;return changed?{value:next,delta:next-old.value,bit:Math.round(Math.log2(changed)),prev:bitsFrom42(old.value),clicks:old.clicks+1}:old;});
+ const play=()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'forty-two'}));
+ // The right byte is acknowledged on the lattice first, then the story starts. Another click in between cancels it.
+ useEffect(()=>{if(!solved||!byte.clicks)return;const id=window.setTimeout(play,750);return()=>window.clearTimeout(id);},[solved,byte.clicks]);
+ const hex='0x'+value.toString(16).toUpperCase().padStart(2,'0'),far=bitsFrom42(value);
+ const note=solved?(zh?'0x2A = 42。宇宙回答了。':'0x2A = 42. The universe answers.'):byte.bit<0?(zh?'有一個位元不對。點選應該改變的數字。':'One bit is wrong. Tap the digit that should change.'):(far<byte.prev?(zh?'更近 · ':'Closer · '):(zh?'更遠 · ':'Farther · '))+(zh?'距離 0x2A 還差 '+far+' 位元':far+(far===1?' bit':' bits')+' from 0x2A');
+ return <main className="shell writing reading hidden-answer" data-solved={solved}>
   <a className="prompt" href="#/weekly">&lt;- {zh?'cd 週刊':'cd weekly'}</a>
-  <h1>0x{value.toString(16).toUpperCase().padStart(2,'0')}</h1>
+  <h1>{hex}</h1>
   <div className="byte-lattice" onKeyDown={e=>{const buttons=Array.from(e.currentTarget.querySelectorAll('button')),i=buttons.indexOf(document.activeElement as HTMLButtonElement);if(i<0)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();buttons[(i+(e.key==='ArrowRight'?1:7))%8]?.focus();}if(e.key==='0'||e.key==='1'){e.preventDefault();const bit=1<<(7-i);setValue(v=>e.key==='1'?v|bit:v&~bit);}}} role="group" aria-label={zh?'八位元':'Eight-bit byte'}>
-   {Array.from({length:8},(_,i)=>{const bit=7-i,on=Boolean(value&(1<<bit));return <button key={bit} type="button" aria-label={(zh?'位元 ':'Bit ')+bit} aria-pressed={on} data-changed={byte.bit===bit} title={(zh?'權重 ':'weight ')+(1<<bit)} onClick={()=>setValue(v=>v^(1<<bit))}><small>{1<<bit}</small><span>{on?'1':'0'}</span></button>;})}
+   {Array.from({length:8},(_,i)=>{const bit=7-i,on=Boolean(value&(1<<bit));return <button key={bit} type="button" aria-label={(zh?'位元 ':'Bit ')+bit} aria-pressed={on} data-changed={byte.bit===bit} data-wrong={byte.bit===bit&&!solved&&far>byte.prev} title={(zh?'權重 ':'weight ')+(1<<bit)} onClick={()=>setValue(v=>v^(1<<bit))}><small>{1<<bit}</small><span>{on?'1':'0'}</span></button>;})}
   </div>
-  <p className="byte-result" aria-live="polite">DEC {value.toString().padStart(3,'0')} · HEX 0x{value.toString(16).toUpperCase().padStart(2,'0')} · BIN {value.toString(2).padStart(8,'0')} · ASCII {value>=32&&value<=126?String.fromCharCode(value):'--'}{byte.bit>=0?' · Δ '+(byte.delta>0?'+':'')+byte.delta:''}</p>
-  <p>{value===42?(zh?'二十一種答案，其中一個是宇宙的答案。':'Twenty-one possible answers. One for the universe.'):(zh?'改變一個位元，改變整個答案。':'One bit changes the answer.')}</p>
+  <p className="byte-result">DEC {value.toString().padStart(3,'0')} · HEX {hex} · BIN {value.toString(2).padStart(8,'0')} · ASCII {value>=32&&value<=126?String.fromCharCode(value):'--'}{byte.bit>=0?' · Δ '+(byte.delta>0?'+':'')+byte.delta:''}</p>
+  <p className="byte-note" aria-live="polite">{note}</p>
+  {solved&&byte.clicks>0&&<p><button type="button" className="byte-replay" onClick={play}>[{zh?'重播 42':'replay 42'}]</button></p>}
   <a className="prompt" href="#/portfolio">{zh?'返回八號球':'./8ball'} -&gt;</a>
  </main>;
 }

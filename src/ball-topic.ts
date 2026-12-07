@@ -77,7 +77,7 @@ export function stepTopic(s:TopicState,target:Topic|null,dt:number,opts:{fast?:b
 // --- The route says what the page is about; the terminal and `?topic=` can preview any topic. ---
 let routeTopic:Topic|null=null,routeLevel=1,preview:Topic|'off'|null=null;
 /** How far the ball opens for what is being read: ajar behind an article's text, so the page stays a page; wide open on a stage that leaves room. */
-export const READING_LEVEL=.42;
+export const READING_LEVEL=1;
 const listeners=new Set<()=>void>();
 const emit=()=>{listeners.forEach(f=>f());if(typeof window!=='undefined')window.dispatchEvent(new Event('portfolio-topic'));};
 if(typeof location!=='undefined'){const p=parseTopic(new URLSearchParams(location.search).get('topic'));if(p)preview=p;}

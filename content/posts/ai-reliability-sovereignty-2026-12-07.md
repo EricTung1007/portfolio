@@ -88,3 +88,7 @@ The broader lesson is that AI infrastructure needs to be evaluated from the pers
 I want intelligence that is dependable in ordinary use, resilient under disruption, capable of improving through bounded failures, and available on terms that preserve meaningful user control.
 
 I will continue using frontier cloud models because they are useful. I will continue investing in local AI because I want the freedom to keep working when the conditions of that usefulness change.
+
+If AI is to become my second brain, I want the same sovereignty over it that I expect to have over my first.
+
+I am willing to rent computing power. I am not willing to outsource my autonomy.

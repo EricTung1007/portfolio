@@ -14,7 +14,7 @@ import {unmaskedBall,prepareBallReturn} from './ball-composite.js';
 import {protectedRects} from './trace-protection.js';
 import {discover} from './visitor-memory.js';
 import {captureSceneAssembly} from './route-assembly.js';
-import {makeBowls,keepForBowl,castShell,newShellHit,type Layout} from './open-ball.js';
+import {makeBowls,keepForBowl,castShell,newShellHit,bowlSwing,bowlFacing,type Layout} from './open-ball.js';
 import {shellSeamNormal,seamPresentationPose,prefersVerticalOpening,SHELL_SEAM_WIDTH} from './ball-geometry.js';
 
 type Lang='en'|'zh';
@@ -202,7 +202,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const current=source.getBoundingClientRect(),homeX=current.left+(Number(source.dataset.ballCenterX)||current.width/2)-rect.left,homeY=current.top+(Number(source.dataset.ballCenterY)||current.height/2)-rect.top;
    const approach=ease(visual/1.6),x=mix(homeX,w/2,approach),R=mix(originalR,Rend,approach);
    const y=mix(homeY,(top+bottom)/2,approach);
-   const swing=.5*ease((open-.15)/.85);
+   const swing=bowlSwing(open);
    assembly.update(1-ease(s/1.1),1);host.dataset.settled=String(s>=1.1);
    // Bodies. The sealed ball and the machine keep their own poses; only the one that is open to view turns.
    const sb=shell.current,mb=machine.current,held=!!drag.current;
@@ -311,7 +311,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
      });ctx.restore();
     }
    }
-   c.dataset.ball=[x,y,R,spread,top,bottom,w,h,layout.vertical?'y':'x'].join(',');
+   c.dataset.ball=[x,y,R,spread,top,bottom,w,h,layout.vertical?'y':'x'].join(',');c.dataset.bowlFacing=bowlFacing(makeBowls(layout,shellQ));
    c.dataset.storyTime=s.toFixed(2);c.dataset.storyChapter=String(stage);c.dataset.open=open.toFixed(3);c.dataset.earth=conv.toFixed(3);c.dataset.spinTarget=tgt;
    c.dataset.seamNormal=normal.map(n=>n.toFixed(6)).join(',');c.dataset.shellPose=shellQ.map(n=>n.toFixed(3)).join(',');c.dataset.machinePose=mb.q.map(n=>n.toFixed(3)).join(',');
    c.dataset.answer=visual>=1.6&&visual<OPEN_AT?'42':'';c.dataset.earthReady=String(s>=STORY_END);

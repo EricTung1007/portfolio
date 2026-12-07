@@ -46,7 +46,7 @@ try{
  assert.equal(stepTopic({shown:'novel',open:.4,turn:2},'novel',.01).turn,2,'turning is kept across opening and closing');
 
  // The bowls: never larger than the closed ball, never off the canvas, vertical only when the width really lacks room.
- const {bowlLayout,makeBowls,keepForBowl,castShell,newShellHit,shellGlyph}=open;
+ const {bowlLayout,makeBowls,keepForBowl,castShell,newShellHit,shellGlyph,bowlMouthNormal,bowlSwing}=open;
  const geom=await build('src/ball-geometry.ts');
  const near=(a,b,eps=1e-8)=>assert(Math.abs(a-b)<eps,`${a} != ${b}`);
  const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
@@ -73,6 +73,22 @@ try{
  assert.equal(geom.prefersVerticalOpening(740,390),false,'landscape opens horizontally');
  const mobile=geom.seamPresentationPose(geom.identity,geom.prefersVerticalOpening(390,740));
  const tall=bowlLayout(384,576,188,1,mobile);assert.equal(tall.vertical,true);assert(tall.spread>0);assert(tall.radius+tall.spread<=576/2);
+ // The opening must reveal both concave bowls from the camera, irrespective
+ // of the original material roll. Test the rendered inner surface, not just
+ // the seam direction or the slider state.
+ for(const vertical of [false,true])for(const angle of [0,.7,Math.PI/2,Math.PI,4.8]){
+  const q=geom.seamPresentationPose(geom.rotation(Math.SQRT1_2,0,Math.SQRT1_2,angle),vertical);
+  const layout={radius:100,vertical,spread:125,swing:0,reachX:vertical?0:125,reachY:vertical?125:0};
+  let previous=[-1,-1];
+  for(const p of [0,.2,.4,.6,.8,1]){
+   const halves=makeBowls({...layout,swing:bowlSwing(p)},q);
+   halves.forEach((h,i)=>{const mouth=bowlMouthNormal(h);near(Math.hypot(...mouth),1);assert(mouth[2]>=previous[i]-1e-8,'mouth turns monotonically toward viewer');previous[i]=mouth[2];
+    if(p===0)near(Math.abs(mouth[2]),0);
+    if(p===1){near(mouth[2],1);assert(castShell(halves,h.ux,h.uy,hit));assert.equal(hit.kind,2,'camera sees the inside at the center of each bowl');assert.equal(hit.bh,i);}
+   });
+  }
+ }
+ for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI]){const q=geom.rotation(0,1,0,angle),halves=makeBowls({...closedLayout,swing:bowlSwing(1)},q);for(const h of halves)near(bowlMouthNormal(h)[2],1);}
  const rotated=geom.rotation(0,0,1,Math.PI/2);near(geom.shellSeamDistance(rotated,.5,0,Math.sqrt(.75)),0);near(geom.shellSeamDistance(rotated,0,.5,Math.sqrt(.75)),.5);
  for(const [w,h,R] of [[1200,760,311],[384,403,188],[814,760,365],[838,138,66],[300,900,140],[1920,1080,365]]){
   const closed=bowlLayout(w,h,R,0);assert.equal(closed.radius,R);assert.equal(closed.spread,0);

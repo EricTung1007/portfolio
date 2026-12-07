@@ -48,6 +48,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   const [x,y,z,w]=q,expected=[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)];
   assert(expected.every((v,i)=>Math.abs(v-n[i])<1e-4),'material seam uses the actual rendered quaternion');
   assert.equal(split.axis,phone?'y':'x');assert(Math.abs(n[split.axis==='y'?1:0])>.99,'presentation aligns the seam to available space');
+  assert((await page.locator('.persistent-ball canvas').getAttribute('data-bowl-facing')).split(',').map(Number).every(v=>v>.99),'both disassembly bowls face the viewer');
   await page.keyboard.press('Escape');await gone();
   assert.equal(await page.locator('.persistent-ball canvas').getAttribute('data-split-pose'),null,'split ownership released');
   // Pong: the paddle follows a drag; keys move it; the ball is returned or scored.

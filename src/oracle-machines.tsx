@@ -4,7 +4,7 @@ import {readSurface,drawSurface,drawTransitionSphere,type AsciiSurface} from './
 import {canvasBallState} from './ball-state.js';
 import {normalized,roll,forwardRotate,slerp,shellSeamNormal,seamPresentationPose,prefersVerticalOpening,type Q} from './ball-geometry.js';
 import {prepareBallReturn,unmaskedBall} from './ball-composite.js';
-import {makeBowls,castShell,newShellHit,shellGlyph,keepForBowl,type Layout} from './open-ball.js';
+import {makeBowls,castShell,newShellHit,shellGlyph,keepForBowl,bowlSwing,bowlFacing,type Layout} from './open-ball.js';
 import {drawBallWindow} from './ball-material.js';
 import {protectedRects} from './trace-protection.js';
 import {captureSceneAssembly} from './route-assembly.js';
@@ -105,8 +105,9 @@ function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurfa
  // Both cut membership and displacement use the same quaternion as the art.
  const shellOpacity=1-ease(clamp((open-.50)/.50)),shellScale=mix(1,.82,open),shellRadius=r*shellScale;
  const normal=shellSeamNormal(shellView),spread=r*open*1.65;
- const layout:Layout={radius:shellRadius,vertical:Math.abs(normal[1])>Math.abs(normal[0]),spread,swing:.5*ease(open),reachX:Math.abs(normal[0])*spread,reachY:Math.abs(normal[1])*spread};
+ const layout:Layout={radius:shellRadius,vertical:Math.abs(normal[1])>Math.abs(normal[0]),spread,swing:bowlSwing(open),reachX:Math.abs(normal[0])*spread,reachY:Math.abs(normal[1])*spread};
  const bowls=makeBowls(layout,shellView),hit=newShellHit();
+ ctx.canvas.dataset.bowlFacing=bowlFacing(bowls);
  if(shellOpacity>.025&&shellRadius>0){
   const nx=Math.ceil((shellRadius+layout.reachX)/cw),ny=Math.ceil((shellRadius+layout.reachY)/ch);
   const light=document.documentElement.dataset.theme==='dark'?1:0;

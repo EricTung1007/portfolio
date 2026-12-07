@@ -66,7 +66,7 @@ Updated 2026-12-07. This is a maintainer-facing inventory, not the public easter
 | 27 | shell | footer or : | C08-C09 |
 | 28 | resume | return to partly read article | hidden-layer; browser/manual |
 | 29 | not-found | nonexistent route, terminal-like error and suggestion | hidden-layer, hidden-helpers; smoke/unit |
-| 31 | forty-two | `42`, `42 --replay`; narrated ASCII Deep Thought and interactive geographic Earth, discovery on completion | forty-two, secret-scenes; command assertions added, browser review pending |
+| 31 | forty-two | `42`, `42 --replay`; narrated 3D ASCII scene: the oracle's bowls open on Deep Thought (turnable), close, then the closed ball turns into a turnable Earth; discovery on completion | forty-two, secret-scenes; test-forty-two.mjs |
 | 30 | print | browser print -> A4 SBAR handover sheet | hidden-layer/print CSS; automated Chromium PDF check; printer/device pending |
 | 32 | season | Visit on Dec 24-25, Jan 1, Lunar New Year (eve to day 5) or Mar 14; the greeting arrives in the log and as the first oracle reading. `season <name>` previews without a discovery | C27; seasons, season-state; unit |
 

@@ -1,0 +1,60 @@
+// 42: one physical oracle. The bowls open, Deep Thought was inside, the bowls close, and only then does the ball become Earth.
+// Everything can be turned: the sealed ball, whatever is inside the open ball, and the Earth.
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+const base='http://127.0.0.1:4173/portfolio/';
+const quat=s=>s.split(',').map(Number);
+const angle=(a,b)=>{const p=quat(a),q=quat(b);return 2*Math.acos(Math.min(1,Math.abs(p.reduce((s,v,i)=>s+v*q[i],0))));};
+for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500,reducedMotion:'no-preference'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{Object.defineProperty(navigator,'webdriver',{get:()=>false});});
+  await page.goto(base);await page.locator('.portrait').waitFor();await page.evaluate(()=>document.fonts.ready);
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'forty-two'})));
+  const canvas=page.locator('.forty-two-canvas');await canvas.waitFor();
+  const read=()=>page.evaluate(()=>{const c=document.querySelector('.forty-two-canvas');return {t:+c.dataset.storyTime,open:+c.dataset.open,earth:+c.dataset.earth,target:c.dataset.spinTarget,shell:c.dataset.shellPose,machine:c.dataset.machinePose};});
+  const jump=async chapter=>{const at=()=>canvas.getAttribute('data-story-chapter').then(Number);while(await at()<chapter){const before=await at();await page.getByText('[next]').click();await page.waitForFunction(n=>+document.querySelector('.forty-two-canvas').dataset.storyChapter>n,before,{timeout:6000});}};
+  // Record the whole story at its own pace; no frame may hold an open ball and an Earth at once.
+  await page.evaluate(()=>{window.__rec=[];const tick=()=>{requestAnimationFrame(tick);const c=document.querySelector('.forty-two-canvas');if(c)window.__rec.push([+c.dataset.storyTime,+c.dataset.open,+c.dataset.earth]);};tick();});
+  const box=await canvas.boundingBox(),cx=box.x+box.width/2,cy=box.y+box.height*.43;
+  // 1. The sealed ball turns when dragged (and the machine does not exist yet).
+  await page.waitForTimeout(1900);
+  let a=await read();assert.equal(a.target,'oracle');assert.equal(a.open,0);
+  await page.mouse.move(cx,cy);await page.mouse.down();for(let i=1;i<=10;i++){await page.mouse.move(cx+i*10,cy+i*2);await page.waitForTimeout(16);}
+  await page.waitForTimeout(40);let b=await read();assert(angle(a.shell,b.shell)>.15,name+': dragging the sealed ball turns it');assert.equal(b.machine,a.machine,name+': Deep Thought does not turn while sealed');
+  await page.mouse.up();
+  // 2. Open: the drag turns Deep Thought and leaves the shell where it is.
+  await jump(2);await page.waitForTimeout(500);
+  a=await read();assert.equal(a.open,1);assert.equal(a.target,'machine');
+  await page.mouse.move(cx,cy);await page.mouse.down();for(let i=1;i<=10;i++){await page.mouse.move(cx+i*12,cy-i*3);await page.waitForTimeout(16);}
+  await page.waitForTimeout(40);b=await read();assert(angle(a.machine,b.machine)>.2,name+': dragging the open ball turns Deep Thought');assert.equal(b.shell,a.shell,name+': the open bowls stay put');
+  await page.mouse.up();
+  // arrow keys turn the same object
+  await canvas.focus();a=await read();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowDown');await page.waitForTimeout(60);b=await read();assert(angle(a.machine,b.machine)>.1,name+': arrow keys turn Deep Thought');
+  // 3. Closing comes first: the ball is sealed before any Earth appears.
+  await jump(5);await page.waitForFunction(()=>+document.querySelector('.forty-two-canvas').dataset.storyTime>=35.2,null,{timeout:12000});
+  a=await read();assert.equal(a.open,0,name+': sealed again by 35.2 s');assert.equal(a.earth,0,name+': no Earth before the bowls are closed');
+  // 4. Earth grows slowly from the sealed ball and can be turned.
+  await page.waitForFunction(()=>+document.querySelector('.forty-two-canvas').dataset.earth>.05,null,{timeout:12000});
+  a=await read();assert.equal(a.open,0);assert.equal(a.target,'earth');
+  await page.mouse.move(cx,cy);await page.mouse.down();for(let i=1;i<=10;i++){await page.mouse.move(cx-i*10,cy+i*4);await page.waitForTimeout(16);}
+  await page.waitForTimeout(40);b=await read();assert(angle(a.shell,b.shell)>.12,name+': dragging the Earth turns it');await page.mouse.up();
+  const rec=await page.evaluate(()=>window.__rec);
+  assert(rec.length>30);assert(rec.every(([,o,e])=>!(o>0&&e>0)),name+': never an open ball and an Earth together');
+  assert(rec.every(([t,o],i)=>i===0||t<rec[i-1][0]||Math.abs(o-rec[i-1][1])<.35),name+': the bowls move continuously, no frame jumps');
+  // 5. Escape from the Earth: the ball un-turns, is already sealed, and flies home. Nothing is left behind.
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>!document.querySelector('.secret-scene'),null,{timeout:8000});
+  assert(await page.evaluate(()=>!document.documentElement.dataset.secretScene&&!document.getElementById('root').hasAttribute('inert')&&!document.querySelector('.forty-two-canvas')));
+  // 6. Escape from the open ball: the bowls close on the way out.
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'forty-two'})));
+  await canvas.waitFor();await jump(2);await page.waitForTimeout(400);
+  await page.evaluate(()=>{window.__rec=[];const tick=()=>{requestAnimationFrame(tick);const c=document.querySelector('.forty-two-canvas');if(c)window.__rec.push(+c.dataset.open);};tick();});
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.secret-scene'),null,{timeout:8000});
+  const closing=await page.evaluate(()=>window.__rec);assert(closing[0]>.9&&closing.some(o=>o>.2&&o<.8),name+': the open bowls visibly close while leaving');
+  assert.deepEqual(errors,[]);
+  console.log('PASS',name,'42 scene: open, close, Earth, turn, leave');
+ }finally{await browser.close();}
+}

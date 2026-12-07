@@ -363,3 +363,7 @@ Clicking the portrait rewrites the subtitle together with the name. Both lines u
 ## Research gallery refinement (PR #101)
 
 The two research machines now have an art-first stage, compact controls, core isolation, adjustable simulation speed and a responsive documents panel using the released bilingual post index. Ouroboros has an explicit tapered tail, head and eye at a fixed seam; shell cells are transformed from the captured ball quaternion into object space and split along a local meridian, sharing the machine camera. Both document switches preserve the mounted simulation. Actual phone visual QA, full CI and subjective art fidelity remain pending.
+
+## Footer build revision
+
+The existing `__BUILD_COMMIT__` build constant is shown beside the copyright in `FooterDetails`. Valid Git revisions link to GitHub, while `dev` is plain text. The copyright button retains its diagnostics/discovery behavior. Historical builds already supply their own `GITHUB_SHA`. Hidden-polish checks cover the revision and diagnostics; browser/CI verification pending.

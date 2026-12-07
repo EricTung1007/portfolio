@@ -239,3 +239,5 @@ The four builder cursors are application-owned. They start in a compact upper-ri
 Ordinary navigation uses the existing four builders to carry actual foreground blocks outside the viewport and bring the new route in. AI uses Eric and engineering; writing uses Eric, academia and engineering; home follows its four content owners. The shared ball stays at its current pose, and the same prompt/header survive. Model inference still loads only on request.
 
 Research galleries: `minerva` / `ouroboros` open the full art; `minerva --documents` / `ouroboros --documents` (also `-d` or `-documents`) open art alongside the live published topic index. Toggle the document panel without restarting the scene. Pause, focus on the centerpiece, or open inspect controls for speed/zoom/front view. On phones the documents are below the art; on larger screens they sit alongside it.
+
+The footer shows the deployed build's short Git commit after the copyright, linked to its GitHub revision. Clicking the copyright still opens build diagnostics; a local build without Git metadata displays `dev` without a link.

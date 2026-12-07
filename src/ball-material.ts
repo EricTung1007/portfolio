@@ -27,7 +27,7 @@ export function windowGlyph(material:ReturnType<typeof sampleBallMaterial>,instr
 }
 
 export type WindowTexture={text:string;lang:'en'|'zh';instrument:boolean;reveal:number;font:string};
-export function drawBallWindow(ctx:CanvasRenderingContext2D,texture:WindowTexture,q:Q,cx:number,cy:number,R:number,accent:string,stretchX=1,stretchY=1,opacity=1){
+export function drawBallWindow(ctx:CanvasRenderingContext2D,texture:WindowTexture,q:Q,cx:number,cy:number,R:number,accent:string,stretchX=1,stretchY=1,opacity=1,keep?:(u:number,v:number,depth:number)=>boolean){
  if(!texture.text||opacity<=0)return 0;
  const {text,lang,instrument,reveal,font:textFont}=texture;
  const lines=oracleLines(text,lang==='zh');
@@ -37,6 +37,7 @@ export function drawBallWindow(ctx:CanvasRenderingContext2D,texture:WindowTextur
   if(chars[col]===' ')continue;
   const u=(col-(chars.length-1)/2)*spacing,v=(row-(lines.length-1)/2)*leading,depth=Math.sqrt(1-u*u-v*v);
   if(!Number.isFinite(depth)||depth<=0)continue;
+  if(keep&&!keep(u,v,depth))continue;
   const world=forwardRotate(q,-u,v,-depth);if(world[2]<=.08)continue;
   const right=forwardRotate(q,-1,0,u/depth),down=forwardRotate(q,0,1,v/depth);
   if(right[0]*down[1]-right[1]*down[0]<=.04)continue;

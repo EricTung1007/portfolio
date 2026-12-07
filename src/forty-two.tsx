@@ -1,7 +1,14 @@
 // A deliberately local, authored story, not an AI inference session.
+//
+// One physical oracle carries the whole story. Its shell is two real bowls: they
+// slide apart and swing open (the same exploded view as `disassemble`), Deep
+// Thought was sealed inside all along, the bowls close again, and only then does
+// the closed ball slowly turn into Earth, starting from its own answer window.
+// Every object has one pose that the visitor can turn at any time.
 import {useLayoutEffect,useRef,useState} from 'react';
-import {back,normalized,slerp,inverseRotate,forwardRotate,rotation,mul,type Q} from './ball-geometry.js';
-import {readSurface,drawTransitionSphere,type AsciiSurface} from './ascii-snapshot.js';
+import {back,normalized,slerp,roll,inverseMatrix,applyMatrix,forwardRotate,rotation,mul,identity,type Q} from './ball-geometry.js';
+import {readSurface,type AsciiSurface} from './ascii-snapshot.js';
+import {sampleBallMaterial,windowGlyph,drawBallWindow} from './ball-material.js';
 import {canvasBallState} from './ball-state.js';
 import {unmaskedBall,prepareBallReturn} from './ball-composite.js';
 import {protectedRects} from './trace-protection.js';
@@ -11,14 +18,24 @@ import {captureSceneAssembly} from './route-assembly.js';
 
 type Lang='en'|'zh';
 type Vec=[number,number,number];
-const clamp=(n:number)=>Math.min(1,Math.max(0,n));
+const clamp=(n:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
 const ease=(n:number)=>{const t=clamp(n);return t*t*t*(t*(t*6-15)+10);};
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 export const STORY_END=48;
 export const CHAPTERS=[0,3.5,11,16,25,30,36,48] as const;
+// Timeline of the one object. The bowls open 3.5 to 7.7 s, stay open while the
+// machine thinks, and are shut by 35 s. Earth begins one second later.
+export const OPEN_AT=3.5,OPEN_FOR=4.2,CLOSE_AT=30,CLOSE_FOR=5,EARTH_AT=36,EARTH_FOR=10.5;
 export function storyPose(saved:Q,time:number){return slerp(saved,back,ease(time/1.6));}
+/** 0 sealed, 1 fully opened. The bowls are sealed again before the Earth begins. */
+export function openAt(t:number){return ease((t-OPEN_AT)/OPEN_FOR)*(1-ease((t-CLOSE_AT)/CLOSE_FOR));}
+/** How much of the closed ball has become Earth. */
+export function earthAt(t:number){return ease((t-EARTH_AT)/EARTH_FOR);}
 const font='"Geist Mono", "SFMono-Regular", Consolas, monospace';
 const agents=['profile','eng','care','research'] as const;
+const DEG=Math.PI/180;
+/** Width, in radians, of the ring of digits that carries the ball into Earth. */
+const BAND=.3;
 
 // Natural Earth low-resolution country polygons, unioned and sampled at the
 // centers of a 5-degree lon/lat grid (72 x 36, north to south, west to east).
@@ -29,74 +46,68 @@ export function isLand(lon:number,lat:number){
  const bit=row*72+col;return !!(landBits[bit>>3]&(128>>(bit%8)));
 }
 const cities=[[121.56,25.04],[139.69,35.68],[-74.01,40.71],[-.13,51.51],[2.35,48.86],[77.21,28.61],[31.24,30.04],[-46.63,-23.55],[151.21,-33.87],[-118.24,34.05],[103.82,1.35]];
+/** Where Taipei faces the viewer once the Earth has finished turning. */
+const FINAL_LON=121.5;
 
-// A sculptural, movie-inspired model: monumental angular head, face slit,
-// two arms supporting the head, seated body and stepped plinth. Each part is
-// real 3D surface samples with its own assembly progress and depth occlusion.
-type Part={center:Vec;half:Vec;role:number;lit?:boolean;tilt?:number};
+// Deep Thought: a stepped monolith with a lit eye slit, written with y up and
+// flipped into the screen's y-down world. It fits inside the closed shell
+// (corner radius 1.23 x MACHINE_SCALE < 1), so it was never added, only uncovered.
+type Part={center:Vec;half:Vec;tilt:number;lit?:boolean;vents?:boolean};
+const MACHINE_SCALE=.72;
 const parts:Part[]=[
- {center:[0,.83,0],half:[.75,.10,.50],role:0},
- {center:[0,.66,0],half:[.62,.10,.43],role:0},
- {center:[0,.30,-.10],half:[.40,.33,.30],role:0},
- {center:[-.53,.34,.13],half:[.13,.35,.15],role:1,tilt:-.20},
- {center:[.53,.34,.13],half:[.13,.35,.15],role:2,tilt:.20},
- {center:[-.40,-.02,.22],half:[.22,.11,.18],role:1,tilt:.22},
- {center:[.40,-.02,.22],half:[.22,.11,.18],role:2,tilt:-.22},
- {center:[0,-.42,0],half:[.55,.39,.38],role:3},
- {center:[0,-.47,.36],half:[.43,.17,.09],role:3},
- {center:[0,-.48,.46],half:[.38,.035,.012],role:3,lit:true},
- {center:[0,-.74,0],half:[.43,.09,.32],role:3},
+ {center:[0,-.90,0],half:[.62,.07,.46],tilt:0},
+ {center:[0,-.76,0],half:[.50,.07,.37],tilt:0},
+ {center:[0,-.40,0],half:[.38,.29,.28],tilt:0,vents:true},
+ {center:[0,-.34,.30],half:[.29,.12,.07],tilt:0,vents:true},
+ {center:[0,-.30,.375],half:[.25,.035,.008],tilt:0,lit:true},
+ {center:[0,0,0],half:[.60,.08,.34],tilt:0},
+ {center:[-.50,.17,.05],half:[.09,.20,.13],tilt:-.2},
+ {center:[.50,.17,.05],half:[.09,.20,.13],tilt:.2},
+ {center:[0,.40,0],half:[.46,.22,.34],tilt:0,vents:true},
+ {center:[0,.42,.345],half:[.34,.045,.01],tilt:0,lit:true},
+ {center:[0,.70,0],half:[.60,.10,.42],tilt:0},
+ {center:[0,.88,0],half:[.40,.08,.30],tilt:0},
 ];
-type Sample={p:Vec;n:Vec;part:Part};
-const samples:Sample[]=[];
-for(const part of parts)for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
- const u=(axis+1)%3,v=(axis+2)%3,nu=Math.ceil(part.half[u]*2/.046),nv=Math.ceil(part.half[v]*2/.046);
- for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){
-  const p:Vec=[0,0,0],n:Vec=[0,0,0];p[axis]=sign*part.half[axis];n[axis]=sign;
-  p[u]=mix(-part.half[u],part.half[u],i/nu);p[v]=mix(-part.half[v],part.half[v],j/nv);
-  if(part.tilt){const a=part.tilt,c=Math.cos(a),s=Math.sin(a);[p[0],p[1]]=[p[0]*c-p[1]*s,p[0]*s+p[1]*c];[n[0],n[1]]=[n[0]*c-n[1]*s,n[0]*s+n[1]*c];}
-  samples.push({p,n,part});
+const partCos=parts.map(p=>Math.cos(p.tilt)),partSin=parts.map(p=>Math.sin(p.tilt));
+type BoxHit={t:number;n:Vec;lp:Vec;part:number};
+const hit:BoxHit={t:Infinity,n:[0,0,0],lp:[0,0,0],part:-1};
+/** Nearest box along the ray o + t d (model space); the result is left in `hit`. */
+const lo:Vec=[0,0,0],ld:Vec=[0,0,0];
+function castMachine(o:Vec,d:Vec){
+ hit.t=Infinity;hit.part=-1;
+ for(let i=0;i<parts.length;i++){
+  const p=parts[i],c=partCos[i],s=-partSin[i];
+  const ox=o[0]-p.center[0],oy=o[1]-p.center[1];
+  lo[0]=ox*c-oy*s;lo[1]=ox*s+oy*c;lo[2]=o[2]-p.center[2];
+  ld[0]=d[0]*c-d[1]*s;ld[1]=d[0]*s+d[1]*c;ld[2]=d[2];
+  let t0=-Infinity,t1=Infinity,axis=-1,miss=false;
+  for(let k=0;k<3;k++){
+   const h=p.half[k];
+   if(Math.abs(ld[k])<1e-9){if(Math.abs(lo[k])>h){miss=true;break;}continue;}
+   let a=(-h-lo[k])/ld[k],b=(h-lo[k])/ld[k];if(a>b){const x=a;a=b;b=x;}
+   if(a>t0){t0=a;axis=k;}
+   if(b<t1)t1=b;
+   if(t0>t1){miss=true;break;}
+  }
+  if(miss||t1<0||axis<0||t0>=hit.t)continue;
+  const nl=ld[axis]>0?-1:1,n0=axis===0?nl:0,n1=axis===1?nl:0,rc=partCos[i],rs=partSin[i];
+  hit.t=t0;hit.part=i;
+  hit.lp[0]=lo[0]+ld[0]*t0;hit.lp[1]=lo[1]+ld[1]*t0;hit.lp[2]=lo[2]+ld[2]*t0;
+  hit.n[0]=n0*rc-n1*rs;hit.n[1]=n0*rs+n1*rc;hit.n[2]=axis===2?nl:0;
  }
+ return hit.part>=0;
 }
+
 const ramp='.:;-=+*#%@';
-function machine(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,time:number,amount:number,ink:string,accent:string,mono:string){
- const size=Math.max(5,r*.037),cw=size*.61,ch=size*1.12,q=rotation(0,1,0,.27+Math.sin(time*.34)*.055);
- const pixels=new Map<string,{x:number;y:number;z:number;g:string;lit:boolean}>();
- for(const {p,n,part} of samples){
-  const a=ease(amount*1.45-part.role*.15);if(a<=0)continue;
-  const offset=(1-a)*.65,from=(part.role%2?1:-1);
-  const v=forwardRotate(q,p[0]+part.center[0]+offset*from,p[1]+part.center[1]-offset*.35,p[2]+part.center[2]-offset*.25);
-  const normal=forwardRotate(q,...n);if(normal[2]<-.05)continue;
-  const gx=Math.round(v[0]*r/cw),gy=Math.round(v[1]*r/ch),key=gx+','+gy;
-  const prior=pixels.get(key);if(prior&&prior.z>=v[2])continue;
-  const shine=clamp(.44+normal[2]*.29-normal[0]*.22-normal[1]*.23);
-  const computation=time>=16&&time<25&&((gx*17+gy*31+Math.floor(time*13))%23===0);
-  const g=part.lit?'=':computation?'01'[Math.abs(gx+gy)%2]:ramp[Math.min(ramp.length-1,Math.floor((1-shine)*ramp.length))];
-  pixels.set(key,{x:x+gx*cw,y:y+gy*ch,z:v[2],g,lit:!!part.lit||computation});
- }
- ctx.save();ctx.font='600 '+size+'px '+mono;ctx.textAlign='center';ctx.textBaseline='middle';
- for(const p of pixels.values()){ctx.fillStyle=p.lit?accent:ink;ctx.globalAlpha=p.lit?1:.85;ctx.fillText(p.g,p.x,p.y,cw*1.02);}
- ctx.restore();
+const inner=' .,:;';
+/** Glyph for the closed ball turned Earth: land, ocean, ice, drifting cloud and city lights. */
+function earthGlyph(lat:number,lon:number,light:number,progress:number,drift:number){
+ const land=isLand(lon,lat),cloud=progress>.55&&Math.sin(lon*.11+Math.sin(lat*.15)*2+drift)+Math.cos(lat*.19-lon*.07-drift*.6)>1.67;
+ const city=progress>.8&&land&&light<.40&&cities.some(([lo,la])=>Math.hypot((lon-lo)*Math.cos(lat*Math.PI/180),lat-la)<3);
+ const ice=Math.abs(lat)>76;
+ return {glyph:city?'*':cloud||ice?'+':land?ramp[Math.min(9,Math.floor(4+light*5))]:'.:~-'[Math.min(3,Math.floor(light*4))],accent:land||city,alpha:city?1:mix(.38,.98,light)};
 }
-function globe(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,q:Q,progress:number,ink:string,accent:string,mono:string){
- const size=Math.max(5,r*.039),cw=size*.61,ch=size*1.14;
- ctx.save();ctx.font='600 '+size+'px '+mono;ctx.textAlign='center';ctx.textBaseline='middle';
- for(let j=-Math.ceil(r/ch);j<=Math.ceil(r/ch);j++)for(let i=-Math.ceil(r/cw);i<=Math.ceil(r/cw);i++){
-  const sx=i*cw/r,sy=j*ch/r,rr=sx*sx+sy*sy;if(rr>=1)continue;
-  const z=Math.sqrt(1-rr),[ox,oy,oz]=inverseRotate(q,sx,sy,z);
-  const lat=Math.asin(-oy)*180/Math.PI,lon=Math.atan2(ox,oz)*180/Math.PI;
-  const grid=Math.min(Math.abs(lat/15-Math.round(lat/15)),Math.abs(lon/15-Math.round(lon/15)))<.075;
-  const surface=progress>.24 && sy<(-1+2*ease((progress-.24)/.64));
-  if(!surface){if(!grid&&rr<.95)continue;ctx.fillStyle=accent;ctx.globalAlpha=.66;ctx.fillText(grid?'+':'.',x+i*cw,y+j*ch,cw);continue;}
-  const land=isLand(lon,lat),light=clamp(.42+z*.52-sx*.62),cloud=progress>.76&&Math.sin(lon*.11+Math.sin(lat*.15)*2)+Math.cos(lat*.19-lon*.07)>1.67;
-  const city=progress>.9&&land&&light<.40&&cities.some(([lo,la])=>Math.hypot((lon-lo)*Math.cos(lat*Math.PI/180),lat-la)<3);
-  const ice=Math.abs(lat)>76;
-  ctx.fillStyle=land||city?accent:ink;ctx.globalAlpha=city?1:mix(.38,.98,light);
-  const g=city?'*':cloud||ice?'+':land?ramp[Math.min(9,Math.floor(4+light*5))]:'.:~-'[Math.min(3,Math.floor(light*4))];
-  ctx.fillText(g,x+i*cw,y+j*ch,cw);
- }
- ctx.restore();
-}
+
 const lines=[
  ['Forty-two.','四十二。'],
  ['A civilization built a computer to settle the greatest question of existence.','一個文明建造了一部電腦，試圖解答存在的終極問題。'],
@@ -109,13 +120,51 @@ const lines=[
 ] as const;
 export function chapterAt(t:number){let n=0;for(let i=1;i<CHAPTERS.length;i++)if(t>=CHAPTERS[i])n=i;return n;}
 
+/** While leaving, the clock runs backward but skips stretches where nothing changes:
+ * the Earth un-turns, the open bowls close, the ball flies home. */
+export function exitStep(t:number,dt:number,cap:number){
+ if(t>EARTH_AT)return Math.max(EARTH_AT,t-dt*14);
+ const opened=OPEN_AT+OPEN_FOR;
+ if(t>opened)return cap>0?opened:Math.min(t,OPEN_AT);
+ if(t>OPEN_AT)return cap>0?Math.max(OPEN_AT,t-dt*8):OPEN_AT;
+ if(t>1.6)return Math.max(1.6,t-dt*9);
+ return Math.max(0,t-dt*4.5);
+}
+
+type Body={q:Q;vel:Vec};
+type Target='oracle'|'machine'|'earth';
+const MACHINE_START:Q=normalized(mul(rotation(1,0,0,.14),rotation(0,1,0,.5)));
+const newShell=():Body=>({q:identity,vel:[0,0,0]});
+const newMachine=():Body=>({q:MACHINE_START,vel:[0,0,0]});
+/** Free rotation with a little weight: a released drag coasts and stops. */
+function coast(b:Body,dt:number,held:boolean){
+ const decay=Math.exp(-dt*(held?14:2.4)),v=b.vel;v[0]*=decay;v[1]*=decay;v[2]*=decay;
+ const speed=Math.hypot(v[0],v[1],v[2]);if(speed<.02){v[0]=v[1]=v[2]=0;return;}
+ b.q=normalized(mul(rotation(v[0]/speed,v[1]/speed,v[2]/speed,speed*dt),b.q));
+}
+const names:Record<Target,[string,string]>={oracle:['the oracle','八號球'],machine:['Deep Thought','深思'],earth:['Earth','地球']};
+
 export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElement|null;onClose:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),dialog=useRef<HTMLDivElement>(null),exit=useRef<HTMLButtonElement>(null);
- const time=useRef(0),paused=useRef(false),closing=useRef(false),done=useRef(false),spin=useRef<Q>([0,0,0,1]),drag=useRef<{id:number;x:number;y:number}|null>(null),callback=useRef(onClose);callback.current=onClose;
- const [chapter,setChapter]=useState(0),[revealed,setRevealed]=useState(false),[stopped,setStopped]=useState(false),[year,setYear]=useState(0),[exiting,setExiting]=useState(false);
+ const time=useRef(0),seekTo=useRef<number|null>(null),paused=useRef(false),closing=useRef(false),done=useRef(false),cap=useRef<number|null>(null),extraTurn=useRef(0);
+ const shell=useRef<Body>(newShell()),machine=useRef<Body>(newMachine()),drag=useRef<{id:number;x:number;y:number;at:number}|null>(null),geo=useRef({R:100,open:0,earth:0}),callback=useRef(onClose);callback.current=onClose;
+ const [chapter,setChapter]=useState(0),[revealed,setRevealed]=useState(false),[stopped,setStopped]=useState(false),[year,setYear]=useState(0),[exiting,setExiting]=useState(false),[target,setTarget]=useState<Target>('oracle');
  const t=(en:string,zh:string)=>lang==='zh'?zh:en;
- const close=()=>{if(closing.current)return;closing.current=true;paused.current=false;setExiting(true);};
- const seek=(value:number)=>{if(closing.current)return;time.current=value;setChapter(chapterAt(value));if(value<STORY_END)spin.current=[0,0,0,1];};
+ const close=()=>{if(closing.current)return;closing.current=true;seekTo.current=null;paused.current=false;drag.current=null;setExiting(true);};
+ // Replay restarts. [next] runs the clock forward fast, so the ball visibly opens, closes or turns instead of snapping.
+ const seek=(value:number)=>{if(closing.current)return;if(value===0){seekTo.current=null;time.current=0;setChapter(0);shell.current=newShell();machine.current=newMachine();extraTurn.current=0;}else seekTo.current=value;};
+ const next=()=>seek(CHAPTERS[Math.min(7,chapterAt(seekTo.current??time.current)+1)]);
+ /** What a turn moves: the sealed ball, whatever is inside the open ball, or the Earth. Never two things at once. */
+ const turnTarget=():Target=>geo.current.open>.02?'machine':geo.current.earth>.02?'earth':'oracle';
+ const turn=(dx:number,dy:number,seconds:number)=>{
+  if(closing.current||!(dx||dy))return;
+  const body=turnTarget()==='machine'?machine.current:shell.current,radius=geo.current.R*(body===machine.current?MACHINE_SCALE:1),len=Math.hypot(dx,dy);
+  body.q=roll(body.q,dx/radius,dy/radius);
+  // angular velocity of the surface under the finger, smoothed, so a release can coast
+  const w=len/radius/Math.max(.008,seconds),axis:Vec=[-dy/len,dx/len,0];
+  for(let k=0;k<3;k++)body.vel[k]=body.vel[k]*.45+axis[k]*w*.55;
+  const speed=Math.hypot(...body.vel);if(speed>9)for(let k=0;k<3;k++)body.vel[k]*=9/speed;
+ };
  useLayoutEffect(()=>{
   const c=canvas.current,scene=dialog.current;if(!c||!scene||!source){callback.current();return;}
   const ctx=c.getContext('2d');if(!ctx){callback.current();return;}const host:HTMLElement=scene;
@@ -126,60 +175,154 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   const original=document.createElement('canvas');original.width=source.width;original.height=source.height;original.getContext('2d')?.drawImage(unmaskedBall(source),0,0);
   const assembly=captureSceneAssembly(scene),lease=borrowRouteBuilders('in'),origins=agents.map(a=>lease.position(a));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false;
+  const bar=scene.querySelector<HTMLElement>('.scene-bar'),narrative=scene.querySelector<HTMLElement>('.forty-two-narrative');
+  const v:number[]=[0,0,0],mo:Vec=[0,0,0],md:Vec=[0,0,0];
+  let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false,lastTarget:Target|'' ='',prevOpen=0,latchAt=-1e9,work=0;
   function draw(now:number){
    if(!c||!ctx||!source)return;raf=requestAnimationFrame(draw);
    if(document.hidden){last=0;return;}
    const dt=Math.min(.05,last?(now-last)/1000:0);last=now;
-   if(closing.current)time.current=Math.max(0,time.current-dt*(time.current>1.6?15+time.current*.9:4.5));
+   if(closing.current){if(cap.current===null)cap.current=Math.min(1,openAt(time.current));time.current=exitStep(time.current,dt,cap.current);}
+   else if(seekTo.current!==null){time.current=Math.min(seekTo.current,time.current+dt*(motion.matches?1e3:10));if(time.current>=seekTo.current)seekTo.current=null;}
    else if(!paused.current)time.current=Math.min(STORY_END,time.current+dt);
    const s=time.current,stage=chapterAt(s);const showAnswer=s>=1.6||motion.matches;if(showAnswer!==lastRevealed){lastRevealed=showAnswer;setRevealed(showAnswer);}if(stage!==lastChapter){lastChapter=stage;setChapter(stage);}
    if(stage===3){const y=Math.min(7500000,Math.floor(7500000*Math.pow(clamp((s-16)/9),4)/100)*100);if(y!==lastYear){lastYear=y;setYear(y);}}
    if(s>=STORY_END&&!done.current){done.current=true;discover('forty-two');}
-   if(s>=STORY_END&&!paused.current&&!motion.matches&&!drag.current)spin.current=normalized(mul(rotation(0,1,0,dt*.12),spin.current));
    const rect=c.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
    const dpr=Math.min(2,devicePixelRatio||1);if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);}
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
    const css=getComputedStyle(root),ink=css.getPropertyValue('--ink').trim(),accent=css.getPropertyValue('--accent').trim();
+   const visual=motion.matches?(stage===0?1.6:stage===1?OPEN_AT+OPEN_FOR:stage===2?15.9:stage===3?24.9:stage===4?29.9:stage===5?35.9:stage===6?47.9:48):s;
+   const openRaw=openAt(visual),open=closing.current?Math.min(openRaw,cap.current??1):openRaw,conv=earthAt(visual);
+   // Layout. A narrow screen splits the ball top and bottom, between the title bar and the narration.
+   const Rend0=Math.min(w*.31,h*.28),vertical=w<Rend0*4.5;
+   const top=bar?bar.getBoundingClientRect().bottom-rect.top+8:56,bottom=narrative?narrative.getBoundingClientRect().top-rect.top-6:h*.72;
+   const Rend=vertical?Math.max(20,Math.min(Rend0,(bottom-top-8)/3.24)):Rend0;
    const current=source.getBoundingClientRect(),homeX=current.left+(Number(source.dataset.ballCenterX)||current.width/2)-rect.left,homeY=current.top+(Number(source.dataset.ballCenterY)||current.height/2)-rect.top;
-   const visual=motion.matches?(stage===0?1.6:stage===1?10.9:stage===2?15.9:stage===3?24.9:stage===4?29.9:stage===5?35.9:stage===6?47.9:48):s;
-   const approach=ease(visual/1.6),x=mix(homeX,w/2,approach),y=mix(homeY,h*.43,approach),r=mix(originalR,Math.min(w*.31,h*.28),approach);
+   const approach=ease(visual/1.6),x=mix(homeX,w/2,approach),R=mix(originalR,Rend,approach);
+   let y=mix(homeY,h*.43,approach);if(vertical)y=mix(y,(top+bottom)/2,open);
+   const room=vertical?(bottom-top)/2-R-4:w/2-R-8,spread=Math.max(0,Math.min(R*1.12,room))*open,swing=.5*ease((open-.15)/.85);
    assembly.update(1-ease(s/1.1),1);host.dataset.settled=String(s>=1.1);
-   const split=ease((visual-3.5)/4),build=ease((visual-5)/5.5),earth=ease((visual-36)/11.5);
-   const closingShell=1-ease((visual-36)/8),spread=split*closingShell*Math.min(r*.8,Math.max(0,(w/2-r-8)));
-   const vertical=w<r*4.5,dy=vertical?split*closingShell*Math.min(r*.55,Math.max(0,y-r-15)):0,dx=vertical?0:spread;
+   // Bodies. The sealed ball and the machine keep their own poses; only the one that is open to view turns.
+   const sb=shell.current,mb=machine.current,held=!!drag.current;
+   if(open>0){sb.vel[0]=sb.vel[1]=sb.vel[2]=0;}
+   else if(closing.current){sb.q=slerp(sb.q,identity,1-Math.exp(-dt*7));}
+   else if(!held&&visual<OPEN_AT){sb.q=slerp(sb.q,identity,1-Math.exp(-dt*(1.1+8*ease((visual-2.2)/1.3))));}
+   if(!motion.matches){
+    if(open===0)coast(sb,dt,held);else coast(mb,dt,held);
+    if(open>0&&!paused.current&&!held&&!closing.current)mb.q=normalized(mul(mb.q,rotation(0,1,0,.3*dt)));
+    if(s>=STORY_END&&!paused.current&&!held&&!closing.current)extraTurn.current-=7*dt;
+   }
+   if(s<STORY_END)extraTurn.current=0;
+   const spinW=closing.current?ease(visual/1.6):1;
+   const shellQ=normalized(mul(spinW<1?slerp(identity,sb.q,spinW):sb.q,storyPose(saved,visual)));
+   const turnLon=mix(180,FINAL_LON,ease((visual-EARTH_AT)/12))+extraTurn.current;
+   const tgt:Target=open>.02?'machine':conv>.02?'earth':'oracle';if(tgt!==lastTarget){lastTarget=tgt;setTarget(tgt);}
+   geo.current.R=R;geo.current.open=open;geo.current.earth=conv;
+   if(prevOpen>0&&open===0&&!motion.matches)latchAt=now;prevOpen=open;
+   const latch=open===0?clamp(1-(now-latchAt)/800):0,rimAlpha=Math.max(clamp(open*14),latch);
    if(s===0){
     ctx.drawImage(original,current.left-rect.left,current.top-rect.top,current.width,current.height);
-   }else if(visual<3.5){
-    const pose=storyPose(saved,visual);drawTransitionSphere(ctx,visual<1.3?material:answer,pose,x,y,r,1,ink,accent,0,w,h);
    }else{
-    if(visual<48){
-     for(const side of [-1,1]){
-      ctx.save();ctx.beginPath();
-      if(vertical)ctx.rect(0,side<0?0:y+dy,w,side<0?Math.max(0,y-dy):h-y-dy);
-      else ctx.rect(side<0?0:x+dx,0,side<0?Math.max(0,x-dx):w-x-dx,h);
-      ctx.clip();if(visual>=36){const cutoff=y-r+2*r*earth;ctx.beginPath();ctx.rect(0,cutoff,w,Math.max(0,h-cutoff));ctx.clip();}drawTransitionSphere(ctx,answer,back,x+side*dx,y+side*dy,r,1,ink,accent,0,w,h);ctx.restore();
+    // One lattice for every object in the scene: the ball's own glyph size.
+    const tex=visual<1.3?material:answer,size=Math.max(4,Math.min(R*.2,tex.size*R/tex.radius)),cw=size*tex.cellWidth/tex.size,ch=size*1.14;
+    const ax=vertical?0:1,ay=vertical?1:0,du=spread/R;
+    const halves=[-1,1].map(sd=>{
+     const hq=vertical?rotation(1,0,0,-sd*swing):rotation(0,1,0,sd*swing);
+     return {sd,hq,ux:sd*du*ax,uy:sd*du*ay,inv0:inverseMatrix(hq),invBody:inverseMatrix(normalized(mul(hq,shellQ))),wq:normalized(mul(hq,shellQ))};
+    });
+    const mInv=inverseMatrix(mb.q),ms=MACHINE_SCALE;
+    applyMatrix(mInv,0,0,-1,v);md[0]=v[0]/ms;md[1]=-v[1]/ms;md[2]=v[2]/ms;
+    const reachX=Math.ceil((R+(vertical?0:spread)+2)/cw),reachY=Math.ceil((R+(vertical?spread:0)+2)/ch);
+    const i0=Math.max(-reachX,Math.floor(-x/cw)),i1=Math.min(reachX,Math.ceil((w-x)/cw)),j0=Math.max(-reachY,Math.floor(-y/ch)),j1=Math.min(reachY,Math.ceil((h-y)/ch));
+    const wave=(Math.PI/2+BAND)*Math.min(conv/.88,1)+Math.PI/2*Math.max(0,conv-.88)/.12,RIM=.05;
+    ctx.save();ctx.font='600 '+size+'px '+tex.font;ctx.textAlign='center';ctx.textBaseline='middle';
+    let fill='',alpha=-1;
+    const put=(g:string,gx:number,gy:number,color:string,a:number)=>{if(g===' ')return;if(color!==fill){fill=color;ctx.fillStyle=color;}if(a!==alpha){alpha=a;ctx.globalAlpha=a;}ctx.fillText(g,gx,gy,cw*1.02);};
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+     const X=i*cw/R,Y=j*ch/R,gx=x+i*cw,gy=y+j*ch;
+     let bz=-9,kind=0,bh=0,rim=false,p0=0,p1=0,p2=0;
+     for(let hi=0;hi<2;hi++){
+      const H=halves[hi],dx=X-H.ux,dy=Y-H.uy,rr=dx*dx+dy*dy;if(rr>=1)continue;
+      const zc=Math.sqrt(1-rr);
+      applyMatrix(H.inv0,dx,dy,zc,v);let side=H.sd*(ax*v[0]+ay*v[1]);
+      if(side>=0){if(zc>bz){bz=zc;kind=1;bh=hi;rim=side<RIM;p0=dx;p1=dy;p2=zc;}}
+      else{applyMatrix(H.inv0,dx,dy,-zc,v);side=H.sd*(ax*v[0]+ay*v[1]);if(side>=0&&-zc>bz){bz=-zc;kind=2;bh=hi;rim=side<RIM;p0=dx;p1=dy;p2=-zc;}}
      }
+     let mz=0;
+     if(open>.002&&X*X+Y*Y<.72){
+      applyMatrix(mInv,X,Y,2,v);mo[0]=v[0]/ms;mo[1]=-v[1]/ms;mo[2]=v[2]/ms;
+      if(castMachine(mo,md)){mz=2-hit.t;if(mz>bz){bz=mz;kind=4;}}
+     }
+     if(kind===0){
+      // exploded-view guide through the centers of both bowls
+      if(open>.25&&(vertical?i===0&&j%2===0&&Math.abs(Y)<du+1:j===0&&i%2===0&&Math.abs(X)<du+1))put('.',gx,gy,accent,.34*open);
+      continue;
+     }
+     if(kind===4){
+      const part=parts[hit.part],a=hit.n[0],b=-hit.n[1],cc=hit.n[2];
+      const nx=mInv[0]*a+mInv[3]*b+mInv[6]*cc,ny=mInv[1]*a+mInv[4]*b+mInv[7]*cc,nz=mInv[2]*a+mInv[5]*b+mInv[8]*cc;
+      const shine=clamp(.44+nz*.29-nx*.22-ny*.23),lp=hit.lp,my=part.center[1]+lp[1];
+      let glyph=ramp[clamp(Math.floor((1-shine)*13)+1,0,9)],color=ink,al=.9;
+      const edges=(Math.abs(lp[0])>part.half[0]-.02?1:0)+(Math.abs(lp[1])>part.half[1]-.02?1:0)+(Math.abs(lp[2])>part.half[2]-.02?1:0);
+      if(edges>=2){glyph='#';al=1;}
+      else if(part.vents&&Math.abs(hit.n[2])>.5&&Math.floor((lp[1]+4)*13)%2===0){glyph='-';al=.8;}
+      if(part.lit){
+       color=accent;al=.7+.3*Math.sin(visual*3);glyph=stage===4?'42'[Math.abs(Math.floor(lp[0]*16))%2]:'=';
+      }else if(visual>=16&&visual<25){
+       const key=(Math.floor(lp[0]*38)*17+Math.floor(lp[1]*38)*31+hit.part*7+Math.floor(visual*13))%23;
+       if(key===0){glyph='01'[Math.abs(Math.floor(lp[0]*38)+hit.part)%2];color=accent;al=1;}
+       else if(Math.abs(my-Math.sin((visual-16)*1.3)*.85)<.035){glyph='=';color=accent;al=.9;}
+      }
+      put(glyph,gx,gy,color,al);continue;
+     }
+     const H=halves[bh];
+     if(rim&&rimAlpha>.01){put('=',gx,gy,accent,rimAlpha*.8);continue;}
+     applyMatrix(H.invBody,p0,p1,p2,v);
+     if(kind===2){
+      // inside of a bowl: sparse, with the ribs of a mold
+      const light=clamp(.38-p2*.40+p0*.24+p1*.30),lat=Math.abs(v[1]*6-Math.round(v[1]*6)),lon=Math.abs(Math.atan2(v[0],v[2])*6/Math.PI-Math.round(Math.atan2(v[0],v[2])*6/Math.PI));
+      if(lat<.05)put('-',gx,gy,ink,.55);
+      else if(lon<.035)put('|',gx,gy,ink,.45);
+      else put(inner[Math.min(4,Math.round((1-light)*4.2))],gx,gy,ink,.62);
+      continue;
+     }
+     // outer surface of a bowl: the ball itself, or the world it is turning into
+     if(conv>0){
+      const ang=Math.acos(clamp(-v[2],-1,1)),e=(wave-ang)/BAND;
+      if(e>=1){
+       const lat=Math.asin(clamp(-v[1],-1,1))/DEG,lon=Math.atan2(-v[0],-v[2])/DEG+turnLon;
+       const g=earthGlyph(lat,lon,clamp(.42+p2*.52-p0*.62),conv,visual*.12);
+       put(g.glyph,gx,gy,g.accent?accent:ink,g.alpha);continue;
+      }
+      if(e>0){if((i*7+j*13+Math.floor(visual*20))%3)put('01'[(i+j)&1],gx,gy,accent,.5+.5*e);continue;}
+     }
+     const m=sampleBallMaterial(p0,p1,p2,v[0],v[1],v[2],0);
+     const glyph=m.windowFace?windowGlyph(m,!!tex.instrument,!!tex.hasFortune):m.glyph;
+     put(glyph,gx,gy,m.windowFace?accent:ink,m.windowFace?(m.rim?.60:m.triangleEdge?.58:.26):m.alpha);
     }
-    const shrink=1-ease((visual-36)/5);
-    if(shrink>.01)machine(ctx,x,y,r*.77*shrink,visual,build,ink,accent,material.font);
-    if(visual>=30){
-     const p=visual<36?0:earth,planetR=r*mix(.12,1,ease((visual-30)/6)),planetY=y+mix(r*.82,0,ease((visual-30)/6));
-     // The original spherical boundary closes around the geographic material.
-     const planetQ=normalized(mul(spin.current,rotation(0,1,0,-.65+Math.max(0,Math.min(visual,48)-36)*.075)));
-     ctx.save();if(visual>=36&&visual<48){ctx.beginPath();ctx.rect(0,0,w,Math.max(0,y-r+2*r*earth));ctx.clip();}globe(ctx,x,planetY,planetR,planetQ,p,ink,accent,material.font);ctx.restore();
+    ctx.restore();
+    // The answer window's text lives on the shell, so each bowl carries its own half of it.
+    if(tex.window)for(const H of halves){
+     ctx.save();
+     drawBallWindow(ctx,tex.window,H.wq,x+H.ux*R,y+H.uy*R,R,accent,1,1,1,(u,vv,depth)=>{
+      if(conv>0&&Math.acos(depth)<wave)return false;
+      const n=forwardRotate(shellQ,-u,vv,-depth),side=H.sd*(ax*n[0]+ay*n[1]);return H.sd<0?side>=0:side>0;
+     });ctx.restore();
     }
    }
-   const working=visual>=3.5&&visual<11||visual>=36&&visual<48;
+   // The four builders hold the ball while it opens and closes, and the Earth while it turns.
+   const workTarget=visual>=OPEN_AT&&visual<11.5||visual>=CLOSE_AT&&visual<STORY_END?1:0;
+   work=motion.matches?workTarget:work+(workTarget-work)*(1-Math.exp(-dt*2.6));
    agents.forEach((agent,i)=>{
-    const angle=(i/4)*Math.PI*2+.7,dist=r*(working?.85:1.13);
-    const a=working?ease((visual<11?visual-3.5:visual-36)/1.5):0;
-    const to={x:rect.left+x+Math.cos(angle)*dist,y:rect.top+y+Math.sin(angle)*dist};
+    const angle=(i/4)*Math.PI*2+.7,f=mix(1.13,.85,work*(1-open)),ex=R*f+(vertical?0:spread),ey=R*f+(vertical?spread:0);
+    const to={x:rect.left+clamp(x+Math.cos(angle)*ex,18,w-18),y:rect.top+clamp(y+Math.sin(angle)*ey,18,h-18)};
     const home=origins[i],p=ease(s/2);
-    lease.move(agent,{x:mix(home.x,to.x,p),y:mix(home.y,to.y,p)},working&&a>.1?'carry':'travel',working||s>1);
+    lease.move(agent,{x:mix(home.x,to.x,p),y:mix(home.y,to.y,p)},work>.1?'carry':'travel',work>.05||s>1);
    });
-   c.dataset.storyTime=s.toFixed(2);c.dataset.storyChapter=String(stage);c.dataset.windowPose=storyPose(saved,visual).join(',');
-   c.dataset.answer=visual>=1.6&&visual<3.5?'42':'';c.dataset.earthReady=String(s>=STORY_END);
+   c.dataset.storyTime=s.toFixed(2);c.dataset.storyChapter=String(stage);c.dataset.open=open.toFixed(3);c.dataset.earth=conv.toFixed(3);c.dataset.spinTarget=tgt;
+   c.dataset.shellPose=shellQ.map(n=>n.toFixed(3)).join(',');c.dataset.machinePose=mb.q.map(n=>n.toFixed(3)).join(',');
+   c.dataset.answer=visual>=1.6&&visual<OPEN_AT?'42':'';c.dataset.earthReady=String(s>=STORY_END);
    if(closing.current&&(s===0||motion.matches)){
     cancelAnimationFrame(raf);const holder=source.closest<HTMLElement>('.persistent-ball'),r=source.getBoundingClientRect();
     prepareBallReturn(source,holder?.dataset.background==='true'?protectedRects(false,true).map(b=>({x:b.left-r.left-3,y:b.top-r.top-2,width:b.width+6,height:b.height+4})):[]);
@@ -192,21 +335,23 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   return()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',key,true);window.removeEventListener('portfolio-scene-close',close);lease.release();assembly.restore();};
  },[]);
  const narration=chapter===0&&!revealed?'':lines[chapter][lang==='zh'?1:0];
+ const name=names[target][lang==='zh'?1:0];
  return <div ref={dialog} className="secret-scene forty-two-scene" role="dialog" aria-modal="true" aria-label={t('42: The Ultimate Question','42：終極問題')}>
-  <canvas ref={canvas} className="forty-two-canvas" tabIndex={0} aria-label={t('ASCII oracle, Deep Thought and interactive Earth','ASCII 八號球、深思及互動地球')}
-   onPointerDown={e=>{if(time.current<STORY_END||closing.current)return;drag.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}}
-   onPointerMove={e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;spin.current=normalized(mul(rotation(0,1,0,(e.clientX-d.x)*.009),mul(rotation(1,0,0,(e.clientY-d.y)*.009),spin.current)));drag.current={id:d.id,x:e.clientX,y:e.clientY};}}
+  <canvas ref={canvas} className="forty-two-canvas" tabIndex={0} aria-label={t('Drag or use the arrow keys to turn '+name,'拖曳或使用方向鍵轉動'+name)}
+   onPointerDown={e=>{if(closing.current||!e.isPrimary||e.button!==0)return;drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp};e.currentTarget.setPointerCapture(e.pointerId);}}
+   onPointerMove={e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;turn(e.clientX-d.x,e.clientY-d.y,(e.timeStamp-d.at)/1000);drag.current={id:d.id,x:e.clientX,y:e.clientY,at:e.timeStamp};}}
    onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
-   onKeyDown={e=>{if(time.current<STORY_END||closing.current||!e.key.startsWith('Arrow'))return;e.preventDefault();spin.current=normalized(mul(e.key==='ArrowLeft'||e.key==='ArrowRight'?rotation(0,1,0,e.key==='ArrowLeft'?-.12:.12):rotation(1,0,0,e.key==='ArrowUp'?-.12:.12),spin.current));}}/>
+   onKeyDown={e=>{if(closing.current||!e.key.startsWith('Arrow'))return;e.preventDefault();const k=.12*(turnTarget()==='machine'?MACHINE_SCALE:1)*geo.current.R;turn(e.key==='ArrowLeft'?-k:e.key==='ArrowRight'?k:0,e.key==='ArrowUp'?-k:e.key==='ArrowDown'?k:0,.35);}}/>
   <div className="scene-bar"><span>42 / {t('The Ultimate Question','終極問題')}</span><button ref={exit} onClick={close} disabled={exiting}>[esc]</button></div>
   <div className="forty-two-narrative" aria-live="polite">
-   <div className="forty-two-chapter">{String(chapter).padStart(2,'0')} / 07{chapter===3&&<span aria-hidden="true"> · {year.toLocaleString('en-US')} {t('years','年')}</span>}</div>
+   <div className="forty-two-chapter">{String(chapter).padStart(2,'0')} / 07{chapter===3&&<span aria-hidden="true"> · {year.toLocaleString('en-US')} {t('years','年')}</span>}{!exiting&&<span aria-hidden="true"> · {t('drag to turn ','拖曳轉動')}{name}</span>}</div>
    <p><span className="prompt">eric@local &gt; </span>{exiting?t('Restoring the oracle…','正在復原八號球…'):narration}</p>
    {chapter===0&&revealed&&<p className="muted">{t('But what was the question?','但問題是什麼？')}</p>}
    {chapter===7&&<p>{t('Its name was Earth.','它的名字是地球。')}</p>}
    {chapter===7&&<p className="muted">{t('Perhaps computation is happening all around us. Drag or use the arrow keys to explore Earth.','也許運算無處不在。拖曳或使用方向鍵探索地球。')}</p>}
   </div>
-  <div className="scene-controls"><button disabled={exiting} aria-pressed={stopped} onClick={()=>{paused.current=!paused.current;setStopped(paused.current);}}>{stopped?t('[resume]','[繼續]'):t('[pause]','[暫停]')}</button><button disabled={exiting||chapter===7} onClick={()=>seek(CHAPTERS[Math.min(7,chapter+1)])}>{t('[next]','[下一幕]')}</button><button disabled={exiting} onClick={()=>seek(0)}>{t('[replay]','[重播]')}</button><a href="#/writing/.answer" onClick={e=>{e.preventDefault();location.hash=e.currentTarget.hash;close();}}>0x2A ↗</a></div>
+  <div className="scene-controls"><button disabled={exiting} aria-pressed={stopped} onClick={()=>{paused.current=!paused.current;setStopped(paused.current);}}>{stopped?t('[resume]','[繼續]'):t('[pause]','[暫停]')}</button><button disabled={exiting||chapter===7} onClick={next}>{t('[next]','[下一幕]')}</button><button disabled={exiting} onClick={()=>seek(0)}>{t('[replay]','[重播]')}</button><a href="#/writing/.answer" onClick={e=>{e.preventDefault();location.hash=e.currentTarget.hash;close();}}>0x2A ↗</a></div>
   <p className="scene-note">{t('A tribute to Douglas Adams, The Hitchhiker’s Guide to the Galaxy (1979). Authored animation; Earth map: Natural Earth.','致敬 Douglas Adams《銀河便車指南》（1979）。預寫敘事動畫；地圖資料：Natural Earth。')}</p>
  </div>;
 }
+

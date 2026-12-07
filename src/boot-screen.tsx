@@ -3,6 +3,7 @@ import {BOOT_FULL,setBootLevel,bootBegin,bootSettle,bootHurry,bootSettled,bootEn
 import {lastVisit} from './visitor-memory.js';
 import {inspectBrowserCapability} from './browser-capability.js';
 import {publicChecksum} from './easter-eggs.js';
+import {warmUp,warmStatus} from './warmup.js';
 type Lang='en'|'zh';
 export const BOOT_KEY='eric_boot_v1';
 /** First visit only, on the home route, for a real person who accepts motion. The reboot command clears the key. */
@@ -29,6 +30,7 @@ export function BootScreen({lang,lead=0,onHandoff,onDone}:{lang:Lang;lead?:numbe
   events.forEach(e=>window.addEventListener(e,skip,{capture:true,passive:true}));
   // Real facts, gathered up front so every line prints something true.
   const gpu=inspectBrowserCapability();
+  warmUp();
   const cached=(async()=>{try{return (await caches.keys()).some(k=>/webllm/i.test(k));}catch{return null;}})();
   const mem=(navigator as Navigator&{deviceMemory?:number}).deviceMemory;
   const visit=lastVisit(),dpr=Math.round((devicePixelRatio||1)*100)/100;
@@ -41,6 +43,8 @@ export function BootScreen({lang,lead=0,onHandoff,onDone}:{lang:Lang;lead?:numbe
    {label:'LOCALE',run:()=>({value:(document.documentElement.lang||navigator.language)+' / '+(document.documentElement.dataset.theme||'light'),mark:'OK'})},
    {label:'NETWORK',run:()=>navigator.onLine?{value:'online',mark:'OK'}:{value:'offline, records local',mark:'WARN'}},
    {label:'PROFILE',run:()=>({value:'sig 0x'+publicChecksum(),mark:'OK'})},
+   // Read, never awaited: the line reports what the warm-up really finished, and boot does not wait for it.
+   {label:'PREFETCH',run:()=>{const {done,total}=warmStatus();return total===0?{value:'saver on, skipped',mark:'--'}:done>=total?{value:done+'/'+total+' ready',mark:'OK'}:{value:done+'/'+total+', rest follows',mark:'--'};}},
    {label:'ORACLE',run:()=>({value:'0x2A',mark:'OK'})},
    {label:'VISITOR',run:()=>visit?{value:days(Date.now()-visit.at)<1?'back today':'back after '+days(Date.now()-visit.at)+' d',mark:'OK'}:{value:'first boot',mark:'OK'}},
   ];

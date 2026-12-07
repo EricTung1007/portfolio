@@ -33,6 +33,8 @@ export const eggs:Egg[]=[
  {id:'29',name:'not-found',hint:'Try a nonexistent route.',zh:'嘗試不存在的路徑。',command:'#/nonexistent'},
  {id:'30',name:'print',hint:'Print the home page.',zh:'列印首頁。',command:'browser print'},
  {id:'31',name:'forty-two',hint:'An answer without a question.',zh:'沒有問題的答案。',command:'42'},
+
+ {id:'32',name:'season',hint:'Visit on Christmas Eve or Day, January 1, Lunar New Year, or March 14. The first oracle reading answers back.',zh:'在聖誕節前夕或當天、1 月 1 日、農曆新年或 3 月 14 日造訪。第一次八號球答案會回應你。',command:'date / season <name> (preview)'},
 ];
 export type Visit={commit:string;route:string;scroll:number;at:number;read:string[];pose?:number[]};
 const key='eric_visit_v2',foundKey='eric_eggs_v1';

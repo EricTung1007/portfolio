@@ -1,11 +1,12 @@
 import {useEffect,useRef,useSyncExternalStore} from 'react';
 import {discover} from './visitor-memory.js';
+import {currentPreview} from './season-state.js';
 import {NOTICE_SENDER,noticesAt,transmission,visibleGlyphs,type TerminalNotice} from './terminal-notices.js';
 type Lang='en'|'zh';
 export type Delivery=TerminalNotice&{progress:number};
 const key='eric_delivered_notices_v1';
 const delivered=new Set<string>((()=>{try{const v=JSON.parse(sessionStorage.getItem(key)??'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];}catch{return [];}})());
-let items:Delivery[]=noticesAt(new Date()).map(n=>({...n,progress:delivered.has(n.id)?1:0}));
+let items:Delivery[]=noticesAt(new Date(),currentPreview()).map(n=>({...n,progress:delivered.has(n.id)?1:0}));
 const listeners=new Set<()=>void>();
 const subscribe=(fn:()=>void)=>{listeners.add(fn);return()=>{listeners.delete(fn);};};
 const snapshot=()=>items;
@@ -13,13 +14,13 @@ const publish=(next:Delivery[])=>{items=next;listeners.forEach(fn=>fn());};
 const blocked=()=>!!(document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene);
 function refresh(){
  if(blocked())return;
- const newItems=noticesAt(new Date()).filter(n=>!items.some(old=>old.id===n.id));
+ const newItems=noticesAt(new Date(),currentPreview()).filter(n=>!items.some(old=>old.id===n.id));
  if(newItems.length)publish([...items,...newItems.map(n=>({...n,progress:delivered.has(n.id)?1:0}))].slice(-8));
 }
 function advance(id:string,delta:number){
  const current=items.find(n=>n.id===id);if(!current||current.progress>=1||blocked())return;
  const progress=Math.min(1,current.progress+delta);
- if(progress>=1){delivered.add(id);try{sessionStorage.setItem(key,JSON.stringify([...delivered].slice(-32)));}catch{}discover(current.egg);}
+ if(progress>=1){delivered.add(id);try{sessionStorage.setItem(key,JSON.stringify([...delivered].slice(-32)));}catch{}if(current.egg)discover(current.egg);}
  publish(items.map(n=>n.id===id?{...n,progress}:n));
 }
 export function useTerminalNotices(){
@@ -27,8 +28,8 @@ export function useTerminalNotices(){
  useEffect(()=>{
   refresh();const timer=window.setInterval(refresh,15000);
   const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-gravity','data-secret-scene']});
-  document.addEventListener('visibilitychange',refresh);
-  return()=>{clearInterval(timer);observer.disconnect();document.removeEventListener('visibilitychange',refresh);};
+  document.addEventListener('visibilitychange',refresh);window.addEventListener('portfolio-season',refresh);
+  return()=>{clearInterval(timer);observer.disconnect();document.removeEventListener('visibilitychange',refresh);window.removeEventListener('portfolio-season',refresh);};
  },[]);
  return entries;
 }

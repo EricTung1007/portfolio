@@ -4,6 +4,21 @@ export const ORACLE_ANSWERS=[
  ['Reply hazy, try again','答案不明，請再試'],['Ask again later','稍後再問'],['Better not tell you now','現在不宜告訴你'],['Cannot predict now','目前無法預測'],['Concentrate and ask again','專心再問一次'],
  ['Don’t count on it','別太指望'],['My reply is no','我的答案是：否'],['My sources say no','我的消息來源說不'],['Outlook not so good','前景不太好'],['Very doubtful','非常可疑'],['42','42']
 ] as const;
+/** Seasonal readings. They are not on the twenty-face die: the first reading of a visit on a festival day is the greeting. */
+export const SEASON_KINDS=['christmas','newyear','lny','pi'] as const;
+export const SEASON_ANSWERS:Record<typeof SEASON_KINDS[number],readonly [string,string]>={
+ christmas:['Merry Christmas','聖誕快樂'],newyear:['Happy New Year','元旦快樂'],lny:['Happy Lunar New Year','新年快樂'],pi:['3.14159265','3.14159265'],
+};
+export const seasonAnswerIndex=(kind:typeof SEASON_KINDS[number])=>ORACLE_ANSWERS.length+SEASON_KINDS.indexOf(kind);
+export const ANSWER_COUNT=ORACLE_ANSWERS.length+SEASON_KINDS.length;
+/** The pair of words for a reading index: a die face or a seasonal greeting. */
+export function answerPair(index:number):readonly [string,string]{
+ if(index<ORACLE_ANSWERS.length)return ORACLE_ANSWERS[index]??ORACLE_ANSWERS[0];
+ return SEASON_ANSWERS[SEASON_KINDS[index-ORACLE_ANSWERS.length]]??ORACLE_ANSWERS[0];
+}
+const SEASON_NOTES:Record<typeof SEASON_KINDS[number],readonly [string,string]>={christmas:['12/25','12/25'],newyear:['1/1','1/1'],lny:['lunar 1/1','農曆 1/1'],pi:['3/14','3/14']};
+/** The short line under the ball when a seasonal greeting shows, the same place the 42 reading shows its hex. */
+export const seasonNote=(index:number,zh:boolean)=>index<ORACLE_ANSWERS.length?null:SEASON_NOTES[SEASON_KINDS[index-ORACLE_ANSWERS.length]]?.[zh?1:0]??null;
 export const AIM_DWELL=550;
 export const AIM_DOT=Math.cos(45*Math.PI/180);
 export const REARM_DOT=Math.cos(65*Math.PI/180);
@@ -111,7 +126,7 @@ export function sampleAngular(v:Vec3,delta:Vec3,seconds:number):Vec3{
 
 // The shell and visible oracle share the same actual reading, not parallel random answers.
 let lastReading:number|null=null;
-export function recordReading(index:number){if(Number.isInteger(index)&&index>=0&&index<ORACLE_ANSWERS.length)lastReading=index;}
+export function recordReading(index:number){if(Number.isInteger(index)&&index>=0&&index<ANSWER_COUNT)lastReading=index;}
 export function currentReading(){return lastReading;}
 export function shellReading(draw?:()=>number){if(lastReading===null)recordReading(randomAnswerIndex(draw));return lastReading!;}
 

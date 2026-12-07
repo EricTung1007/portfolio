@@ -5,7 +5,9 @@ import {knowledge} from './data.js';
 import {moonPhase,MOON_NAMES,suggestRoute} from './hidden-helpers.js';
 import {manPage,manPageNames,hasManPage} from './man-pages.js';
 import {deviceFilename} from './platform-filename.js';
-import {ORACLE_ANSWERS,shellReading} from './ball-behavior.js';
+import {answerPair,currentReading,recordReading} from './ball-behavior.js';
+import {GREETING_IDS,parsePreview} from './seasons.js';
+import {activeGreeting,nextReading,setPreview} from './season-state.js';
 type Lang='en'|'zh';
 export type ShellResult={text:string;action?:'clear'|'exit'|'gravity'|'moon'|'zero'|'reverse'|'gravity-reset'|'morse'|'billiards'|'disassemble'|'blame'|'sbar'|'instrument' |'reboot'|'forty-two';cwd?:string;href?:string;label?:string};
 export function publicChecksum(){
@@ -34,6 +36,16 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
   const guess=suggestRoute(man[1],manPageNames.map(name=>({name})));
   return {text:t('No manual entry for ','沒有這一頁手冊：')+man[1]+'\n'+(guess?t('did you mean: man ','你是不是想找：man ')+guess.name:t('try man portfolio','試試 man portfolio'))};
  }
+ // Secret: preview a seasonal greeting on any day. No manual page, no help line. Nothing is saved.
+ const season=q.match(/^season(?: (.+))?$/);
+ if(season){
+  const arg=season[1],id=parsePreview(arg);
+  if(chat&&!explicit&&arg&&!id&&arg!=='off')return null;
+  if(arg==='off'){setPreview(null);return {text:t('preview ended · the calendar decides again','預覽結束 · 回到依日期決定')};}
+  if(id){setPreview(id);return {text:t('preview: ','預覽：')+id+'\n'+t('sent to the log · the next oracle reading is the greeting · nothing is saved\nseason off ends the preview','已送到紀錄 · 下一次八號球答案是祝福 · 不會儲存\nseason off 結束預覽')};}
+  const today=activeGreeting(now);
+  return {text:(arg?t('unknown season: ','不認得的節日：')+arg:today?t('today: ','今天：')+today.id:t('no festival today','今天不是節日'))+'\nseason '+['christmas','newyear','lny','pi'].join(' | ')+'\n'+t('also: ','還有：')+GREETING_IDS.filter(g=>!['christmas','newyear','lny','pi'].includes(g)).join(' ')+'\n'+t('URL: ?season=pi · season off ends a preview','網址：?season=pi · season off 結束預覽')};
+ }
  const names:Record<string,string>={'cat .plan':'plan','cat .sig':'signature','cat .gravity':'gravity','cat .morse':'morse','morse':'morse','sudo':'sudo','uname':'platform'};if(names[q])discover(names[q]);
  switch(q){
  case 'help':return {text:'whoami  pwd  cd  ls  tree  uptime  date  fortune\nls -a  cat <file>  grep  wc -l  diff  checksum  clear  exit\nls .eggs  cat .eggs/ID  [spoilers gated]\ncat experience | grep AI | wc -l\n'+t('man <command>  how a command works · man portfolio lists the pages\nrss  subscribe to the weekly articles','man <指令>  指令怎麼用 · man portfolio 列出所有頁面\nrss  訂閱週刊文章')};
@@ -57,7 +69,7 @@ export function shellCommand(input:string,lang:Lang,chat=false,elapsed=performan
  case 'cat .morse':case 'morse':return {text:'.... . .-.. .-.. --- / transmitting HELLO',action:'morse'};
  case 'sudo':return {text:'You are already free.'};
  case 'uname':return {text:deviceFilename()};
- case 'fortune':{const i=shellReading();if(ORACLE_ANSWERS[i][0]==='42')discover('answer');return {text:ORACLE_ANSWERS[i][zh?1:0]};}
+ case 'fortune':{let i=currentReading();if(i===null){i=nextReading();recordReading(i);}if(answerPair(i)[0]==='42')discover('answer');return {text:answerPair(i)[zh?1:0]};}
  case 'moon':{const m=moonPhase(now);discover('moon');return {text:MOON_NAMES[lang][m.index]+' · '+Math.round(m.illumination*100)+'%'};}
  case 'date':return {text:now.toLocaleString(zh?'zh-TW':'en-GB',{dateStyle:'medium',timeStyle:'medium'})};
  case 'uptime':{const seconds=Math.max(0,Math.floor(elapsed/1000));return {text:t('page session','本頁工作階段')+' '+Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m '+seconds%60+'s'};}

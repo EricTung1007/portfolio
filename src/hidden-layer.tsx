@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode,type KeyboardEvent as ReactKeyboardEvent} from 'react';
 import {discover} from './visitor-memory.js';
+import {mul,type Q} from './ball-geometry.js';
+import {SCROLL_REVOLUTION} from './ball-scroll.js';
 import {tabTitle,writeTabTitle} from './tab-title.js';
 import {BuildText} from './build-text.js';
 import {localizedKnowledge} from './localization.js';
@@ -158,22 +160,47 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
 
  /* 1, 8, 14, 15, 17. Keyboard and pointer details. */
  useEffect(()=>{
-  let buffer='',bufferAt=0,gAt=0,hoverBall:HTMLCanvasElement|null=null,probe:{stop:()=>void}|null=null,clicks=0,clickAt=0;
-  const stopProbe=()=>{probe?.stop();probe=null;};
-  const startProbe=(canvas:HTMLCanvasElement)=>{discover('instrument');
+  let buffer='',bufferAt=0,gAt=0,hoverBall:HTMLCanvasElement|null=null,probe:{stop:()=>void;sticky:boolean}|null=null,clicks=0,clickAt=0;
+  // Holding d is momentary. The `instrument` command stays on until Esc or the same command again.
+  const stopProbe=(keepSticky=false)=>{if(keepSticky&&probe?.sticky)return;probe?.stop();probe=null;};
+  // The instrument reads the real mounted ball, wherever it is: in the empty window, or behind the text.
+  // It draws what it measures (the ring is the ball, the arrow is where the face is moving) beside the numbers.
+  const startProbe=(first:HTMLCanvasElement,sticky=false)=>{discover('instrument');
    stopProbe();
    const out=document.createElement('div');out.className='ball-readout';out.setAttribute('aria-hidden','true');document.body.appendChild(out);
-   let frame=0,prev:number[]|null=null,prevAt=0,omega=0;
+   const gauge=document.createElementNS('http://www.w3.org/2000/svg','svg');gauge.setAttribute('class','ball-probe');gauge.setAttribute('aria-hidden','true');
+   gauge.innerHTML='<circle class="probe-ring"/><path class="probe-cross"/><path class="probe-arrow"/>';document.body.appendChild(gauge);
+   const ring=gauge.querySelector('.probe-ring')!,cross=gauge.querySelector('.probe-cross')!,arrow=gauge.querySelector('.probe-arrow')!;
+   requestAnimationFrame(()=>{gauge.classList.add('on');out.classList.add('on');});
+   let frame=0,prev:Q|null=null,prevKey='',prevAt=0,w:[number,number,number]=[0,0,0];
    const tick=(now:number)=>{
-    if(!canvas.isConnected||document.hidden||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene||canvas.closest('[hidden],.persistent-ball[data-background=true]')){stopProbe();return;}
-    const q=(canvas.dataset.q||'0,0,0,1').split(',').map(Number),theta=2*Math.acos(Math.min(1,Math.abs(q[3])))*180/Math.PI;
-    if(prev&&now>prevAt){const dot=Math.min(1,Math.abs(q.reduce((s,v,i)=>s+v*prev![i],0)));const w=2*Math.acos(dot)/((now-prevAt)/1000);omega=omega*.6+w*.4;prev=q;prevAt=now;}else if(!prev){prev=q;prevAt=now;}
-    const r=canvas.getBoundingClientRect();out.style.left=Math.max(8,r.left+8)+'px';out.style.top=Math.max(8,r.bottom-48)+'px';
-    out.textContent='θ '+theta.toFixed(1)+'°  ω '+(omega<.005?0:omega).toFixed(3)+' rad/s\nq '+q.map(v=>v.toFixed(3)).join(' ')+'\nspin '+Number(canvas.dataset.spinSpeed??0).toFixed(3)+' · axial '+Number(canvas.dataset.axialSpin??0).toFixed(3)+'\nglow '+(canvas.dataset.contactGlow||'0')+'  frames '+(canvas.dataset.paintCount||'0');
+    const canvas=sticky?document.querySelector<HTMLCanvasElement>('.persistent-ball .ball-canvas'):first,flags=document.documentElement.dataset;
+    if(!canvas||!canvas.isConnected||flags.gravity||flags.secretScene||(!sticky&&(document.hidden||canvas.closest('[hidden],.persistent-ball[data-background=true]')))){stopProbe();return;}
     frame=requestAnimationFrame(tick);
+    if(document.hidden||!canvas.getClientRects().length||canvas.closest('[hidden]')){out.style.visibility=gauge.style.visibility='hidden';prev=null;prevKey='';return;}
+    out.style.visibility=gauge.style.visibility='';
+    const qs=canvas.dataset.q||'0,0,0,1',q=qs.split(',').map(Number) as Q,theta=2*Math.acos(Math.min(1,Math.abs(q[3])))*180/Math.PI;
+    // Angular velocity of the real quaternion, as a vector (rad/s). It is only recomputed when the ball has actually repainted.
+    if(qs!==prevKey){
+     if(prev&&now>prevAt){const d=mul(q,[-prev[0],-prev[1],-prev[2],prev[3]]),sign=d[3]<0?-1:1,s=Math.hypot(d[0],d[1],d[2]),angle=2*Math.acos(Math.min(1,Math.abs(d[3]))),dt=(now-prevAt)/1000;
+      const raw=s>1e-9?[d[0]/s*sign*angle/dt,d[1]/s*sign*angle/dt,d[2]/s*sign*angle/dt]:[0,0,0];w=[0,1,2].map(i=>w[i]*.5+raw[i]*.5) as [number,number,number];}
+     prev=q;prevKey=qs;prevAt=now;
+    }else if(now-prevAt>140)w=w.map(v=>v*.7) as [number,number,number];
+    const omega=Math.hypot(...w),speed=omega<.005?0:omega;
+    const r=canvas.getBoundingClientRect(),R=(Number(canvas.dataset.ballDiameter)||Math.min(r.width,r.height))/2,cx=r.left+(Number(canvas.dataset.ballCenterX)||r.width/2),cy=r.top+(Number(canvas.dataset.ballCenterY)||r.height/2);
+    ring.setAttribute('cx',String(cx));ring.setAttribute('cy',String(cy));ring.setAttribute('r',String(R));
+    cross.setAttribute('d','M'+(cx-7)+' '+cy+'H'+(cx+7)+'M'+cx+' '+(cy-7)+'V'+(cy+7));
+    // The face is moving at (w_y, -w_x) in screen units: the arrow shows the direction the surface under the eye is going.
+    const vx=w[1],vy=-w[0],vm=Math.hypot(vx,vy);
+    if(vm<.03)arrow.setAttribute('d','');
+    else{const len=R*.95*(1-Math.exp(-vm/2.5)),ux=vx/vm,uy=vy/vm,ex=cx+ux*len,ey=cy+uy*len,h=Math.min(12,len*.4);
+     arrow.setAttribute('d','M'+cx+' '+cy+'L'+ex+' '+ey+'M'+(ex-ux*h-uy*h*.5)+' '+(ey-uy*h+ux*h*.5)+'L'+ex+' '+ey+'L'+(ex-ux*h+uy*h*.5)+' '+(ey-uy*h-ux*h*.5));}
+    const dist=Number((canvas.closest('.persistent-ball') as HTMLElement|null)?.dataset.scrollDistance),dial=Number.isFinite(dist)?'dial '+(dist>=0?'+':'')+(dist/SCROLL_REVOLUTION).toFixed(3)+' rev · ':'';
+    out.textContent=t(live.current.lang,'INSTRUMENT · read from the ball, live','儀表 · 即時取自這顆球')+'\nθ '+theta.toFixed(1)+'°  ω '+speed.toFixed(3)+' rad/s\nq '+q.map(v=>v.toFixed(3)).join(' ')+'\nspin '+Number(canvas.dataset.spinSpeed??0).toFixed(3)+' · axial '+Number(canvas.dataset.axialSpin??0).toFixed(3)+'\n'+dial+'glow '+(canvas.dataset.contactGlow||'0')+' · frames '+(canvas.dataset.paintCount||'0');
+    out.style.left=Math.max(8,Math.min(innerWidth-out.offsetWidth-8,cx-R*.95))+'px';out.style.top=Math.max(8,Math.min(innerHeight-out.offsetHeight-8,cy+R*.8))+'px';
    };
    frame=requestAnimationFrame(tick);
-   probe={stop:()=>{cancelAnimationFrame(frame);out.remove();}};
+   probe={sticky,stop:()=>{cancelAnimationFrame(frame);out.remove();gauge.remove();}};
   };
   const keydown=(e:KeyboardEvent)=>{
    if(document.querySelector('.hl-dialog')||e.isComposing||e.metaKey||e.ctrlKey||e.altKey||typing(e.target)||document.documentElement.dataset.gravity||document.documentElement.dataset.secretScene)return;
@@ -194,21 +221,28 @@ export function HiddenLayer({lang,view,theme,filename}:{lang:Lang;view:string;th
    }
   };
   const openSbar=()=>{discover('handover');setSbar(true);};
-  const openInstrument=()=>{const c=document.querySelector<HTMLCanvasElement>('.persistent-ball[data-background=false] .ball-canvas');if(probe){stopProbe();return;}if(c&&c.getClientRects().length){c.scrollIntoView({block:'center',behavior:'instant'});startProbe(c);}};
+  const openInstrument=()=>{
+   if(probe){stopProbe();show({text:t(live.current.lang,'instrument off','儀表已關閉')},2200);return;}
+   const c=document.querySelector<HTMLCanvasElement>('.persistent-ball .ball-canvas');if(!c||!c.getClientRects().length)return;
+   // A ball that is in the empty window is brought to the middle; one behind the text is read where it is.
+   if(!c.closest('.persistent-ball[data-background=true]'))c.scrollIntoView({block:'center',behavior:'instant'});
+   startProbe(c,true);
+   show({text:t(live.current.lang,'instrument on · turn the ball, or scroll, and read it','儀表開啟 · 轉動球或捲動頁面，讀取它'),action:{label:t(live.current.lang,'[esc] close','[esc] 關閉'),run:()=>stopProbe()}},7000);
+  };
   addEventListener('portfolio-sbar',openSbar);addEventListener('portfolio-instrument',openInstrument);
-  const keyup=(e:KeyboardEvent)=>{if(e.key==='d'||e.key==='Escape')stopProbe();};
+  const keyup=(e:KeyboardEvent)=>{if(e.key==='Escape')stopProbe();else if(e.key==='d')stopProbe(true);};
   const over=(e:Event)=>{const c=(e.target as Element|null)?.closest?.('canvas.ball-canvas');if(c)hoverBall=c as HTMLCanvasElement;};
-  const out=(e:Event)=>{const c=(e.target as Element|null)?.closest?.('canvas.ball-canvas');if(c&&c===hoverBall){hoverBall=null;stopProbe();}};
+  const out=(e:Event)=>{const c=(e.target as Element|null)?.closest?.('canvas.ball-canvas');if(c&&c===hoverBall){hoverBall=null;stopProbe(true);}};
   const click=(e:MouseEvent)=>{
    if(!(e.target as Element|null)?.closest?.('.brand'))return;
    const now=performance.now();clicks=now-clickAt<800?clicks+1:1;clickAt=now;
    if(clicks===3){discover('platform');clicks=0;show({text:t(live.current.lang,'browser reports: ','瀏覽器回報：')+(navigator.platform||'unknown')+' · '+t(live.current.lang,'inferred file: ','推測檔名：')+live.current.filename});}
   };
-  addEventListener('keydown',keydown);addEventListener('keyup',keyup);addEventListener('blur',stopProbe);
+  addEventListener('keydown',keydown);addEventListener('keyup',keyup);const blurProbe=()=>stopProbe(true);addEventListener('blur',blurProbe);
   document.addEventListener('pointerover',over);document.addEventListener('pointerout',out);
   document.addEventListener('focusin',over);document.addEventListener('focusout',out);document.addEventListener('click',click);
   return()=>{
-   stopProbe();removeEventListener('portfolio-sbar',openSbar);removeEventListener('portfolio-instrument',openInstrument);removeEventListener('keydown',keydown);removeEventListener('keyup',keyup);removeEventListener('blur',stopProbe);
+   stopProbe();removeEventListener('portfolio-sbar',openSbar);removeEventListener('portfolio-instrument',openInstrument);removeEventListener('keydown',keydown);removeEventListener('keyup',keyup);removeEventListener('blur',blurProbe);
    document.removeEventListener('pointerover',over);document.removeEventListener('pointerout',out);
    document.removeEventListener('focusin',over);document.removeEventListener('focusout',out);document.removeEventListener('click',click);
   };

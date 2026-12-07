@@ -1,7 +1,7 @@
 // Seasonal greetings. Pure date logic: no DOM, no React, tested in Node.
 // Four seasons: Christmas, New Year, Lunar New Year, Pi Day. The visitor's own calendar date decides.
 export type Lang='en'|'zh';
-export type SeasonKind='christmas'|'newyear'|'lny'|'pi';
+export type SeasonKind='christmas'|'newyear'|'lny'|'pi'|'birthday';
 export type Greeting={id:string;kind:SeasonKind;label:string;en:string;zh:string};
 
 // Lunar New Year (month 1, day 1) for 2000-2100, as days after January 21, in base 36.
@@ -43,6 +43,9 @@ export function makeGreeting(id:string,year:number):Greeting|null{
  case 'lny':return {id,kind:'lny',label:'lunar new year',
   en:'Happy Lunar New Year. Year of the '+animal+'. Health and good luck to you and yours.',
   zh:'新年快樂，'+tier+'年大吉。祝你和家人平安健康。'};
+ case 'birthday':return {id,kind:'birthday',label:'birthday',
+  en:'Today is my birthday. Thank you for spending a little of it here.',
+  zh:'今天是我的生日。謝謝你把一小段時間留在這裡。'};
  case 'pi':return {id,kind:'pi',label:'pi day',
   en:'Happy Pi Day. '+PI+', and the digits keep going.',
   zh:'圓周率日快樂。'+PI+'，後面還有很多位。'};
@@ -52,7 +55,7 @@ export function makeGreeting(id:string,year:number):Greeting|null{
   en:'Lunar New Year, day '+n+'. Rest well.',zh:'大年初'+ZH_DAY[n]+'。好好休息。'};}
  return null;
 }
-export const GREETING_IDS=['christmas-eve','christmas','newyear','lny-eve','lny','lny-2','lny-3','lny-4','lny-5','pi'] as const;
+export const GREETING_IDS=['christmas-eve','christmas','newyear','lny-eve','lny','lny-2','lny-3','lny-4','lny-5','pi','birthday'] as const;
 
 /** What the calendar says on this local date. Always a real date, never a preview. */
 export function greetingOn(date:Date):Greeting|null{
@@ -61,6 +64,7 @@ export function greetingOn(date:Date):Greeting|null{
  if(m===12&&d===25)return makeGreeting('christmas',y);
  if(m===1&&d===1)return makeGreeting('newyear',y);
  if(m===3&&d===14)return makeGreeting('pi',y);
+ if(m===10&&d===7)return makeGreeting('birthday',y);
  const lny=lunarNewYear(y);
  if(lny){
   const offset=day(y,m,d)-day(y,lny.month,lny.day);
@@ -76,6 +80,7 @@ const ALIASES:Record<string,string>={
  ny:'newyear','new-year':'newyear',jan1:'newyear','1/1':'newyear',
  cny:'lny','lunar-new-year':'lny','lunar':'lny',chuxi:'lny-eve','lny-1':'lny',
  'pi-day':'pi','3.14':'pi','3/14':'pi',
+ bday:'birthday','birth-day':'birthday','10/7':'birthday','oct-7':'birthday',oct7:'birthday',
 };
 /** A typed name, or the `season` URL value, to a greeting id. */
 export function parsePreview(text:string|null|undefined):string|null{
@@ -97,6 +102,7 @@ export function trailGlyphs(kind:SeasonKind,year:number):readonly [string,string
  if(kind==='christmas')return ['*','+','.'];
  if(kind==='lny')return ['8','*','.'];// 8 sounds like 發, fortune: and this is an eight ball
  if(kind==='pi')return ['3','1','4'];
+ if(kind==='birthday')return ['i','^','.'];// a candle, its flame, a spark
  const digits=[...new Set(String(year))];
  return [digits[0]??'2',digits[1]??'0',digits[2]??'1'];
 }

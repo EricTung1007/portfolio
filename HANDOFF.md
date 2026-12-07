@@ -2,6 +2,10 @@
 
 Updated 2026-12-04. PR #64 merged; active work: PR #65, branch `feat/bidirectional-billiards-pose`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
+## Boot warm-up (2026-12-07)
+
+The boot animation uses its idle time to fill caches (`src/warmup.ts`, started from `src/boot-screen.tsx`). Both fonts have `<link rel="preload">` in `index.html`. During boot, idle callbacks fetch and decode the three portrait images and load the gravity chunk. Billiards, oracle and article chunks already load by themselves. Rules: boot never waits for the warm-up; the PREFETCH boot line only reads its true state; data saver skips the chunk; WebLLM is never warmed (it loads only after START LOCAL AI).
+
 ## Whole-site transition audit (2026-12-04)
 
 See [TRANSITIONS.md](TRANSITIONS.md) for the finite route/physical-state families, all stable physical pairs, five acceptance dimensions, source review of interaction families, verification matrix and open visual/runtime boundaries. This audit repairs interrupted route retraction (resume from current cut), restores previous-visit scroll at the actual route commit, and defers route changes until the current physical scene closes or gravity repairs. Pending summons cancel on route change; lazy gravity import cannot acquire ownership while a scene is pending/active. Escape/scene close retains the original route and input. Automatic AI idle orientation now excludes competing oracle dwell alignment. The discovery hint uses the actual single-click portrait gesture.

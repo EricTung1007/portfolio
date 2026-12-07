@@ -39,6 +39,9 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   const top=Math.max(...opening);assert(opening.some(v=>v>0&&v<top*.5)&&opening.some(v=>v>=top*.5&&v<top-.001),tag+'the opening is animated through the middle');
   assert(await page.evaluate(()=>+getComputedStyle(document.querySelector('.persistent-ball')).opacity)>.43,tag+'the open ball is lit above the backdrop level');
 
+  // The way back stays reachable while the ball is open: on wide screens the link sits above the cover window, never under the ball.
+  if(!phone)assert(await page.evaluate(()=>{const l=document.querySelector('.prompt').getBoundingClientRect();const el=document.elementFromPoint(l.left+8,l.top+l.height/2);return !!el&&!!el.closest('.prompt');}),tag+'the back link is not covered by the open ball');
+
   // 3. While open the shell is frozen and the sculpture takes the scroll, at the ball's own rate.
   const before=await read();
   await page.mouse.wheel(0,300);await page.waitForTimeout(800);

@@ -89,18 +89,22 @@ I want intelligence that is dependable in ordinary use, resilient under disrupti
 
 I will continue using frontier cloud models because they are useful. I will continue investing in local AI because I want the freedom to keep working when the conditions of that usefulness change.
 
-George Orwell's *1984* imagined a world in which language itself became an instrument of control. Through Newspeak, the boundaries of expression were gradually narrowed until certain thoughts became increasingly difficult to articulate.
+George Orwell's *1984* was not merely a warning about surveillance. It was a warning about the concentration of power over language, knowledge, and ultimately, thought itself.
 
-I sometimes wonder what this means in an age of artificial intelligence.
+As artificial intelligence becomes increasingly integrated into human cognition, I find myself returning to a fundamental question: **Who gets to decide what is right?**
 
-Today, an AI provider may decide that certain content is inappropriate, certain requests should be refused, or certain capabilities should be restricted. Some restrictions have legitimate safety purposes. But the authority to determine what can be discussed, questioned, or explored deserves scrutiny, especially when the same systems are becoming extensions of our own cognition.
+Who decides which questions are legitimate, which ideas are acceptable, and which subjects are beyond intellectual exploration? What gives them that authority, and what happens when their judgment changes?
 
-What happens when the boundaries of acceptable inquiry begin to change? What happens when an unpopular question is treated as an unacceptable one?
+History is full of ideas that were once considered dangerous, inappropriate, or unacceptable, only to become foundations of human progress.
 
-And what if, someday, the act of questioning itself becomes undesirable?
+Safety is a legitimate concern. But so is the concentration of authority over the boundaries of human inquiry.
 
-I am less concerned about whether corporations have opinions than I am about whether I retain the technological freedom to disagree with them.
+Today, someone may decide that a particular subject is too dangerous to discuss. Tomorrow, someone may decide that questioning certain assumptions is itself dangerous.
 
-If AI is to become my second brain, I want it to belong to me. I do not want the boundaries of my intellectual exploration to be determined by a corporate policy that I neither wrote nor control.
+What if, one day, thinking differently becomes the problem?
+
+This is why AI sovereignty matters to me on a level that extends far beyond engineering. It is about preserving the ability to question, to disagree, to explore, and to arrive at conclusions independently, even when those conclusions are unpopular.
+
+If AI is to become my second brain, I want the same sovereignty over it that I expect to have over my first.
 
 I am willing to rent computing power. I am not willing to outsource my freedom of thought.

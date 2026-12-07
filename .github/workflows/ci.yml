@@ -231,6 +231,7 @@ jobs:
           node scripts/run-with-retry.mjs scripts/test-billiards-responsive.mjs
           node scripts/run-with-retry.mjs scripts/test-theme-shift.mjs
           node scripts/run-with-retry.mjs scripts/test-tab-identity.mjs
+          node scripts/run-with-retry.mjs scripts/test-portrait-hat.mjs
           node scripts/run-with-retry.mjs scripts/test-language-anchor.mjs
           node scripts/run-with-retry.mjs scripts/test-terminal-transmission.mjs
           node scripts/run-with-retry.mjs scripts/test-route-builders.mjs

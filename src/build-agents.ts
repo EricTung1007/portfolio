@@ -83,8 +83,11 @@ function parkingPoint(w:Worker):Point{
  // Idle builders wait in the empty header space, right of the brand, close together.
  // If the labels do not fit (phones), they wait as bare arrows there; the label opens when they start work.
  const brand=document.querySelector<HTMLElement>('.brand')?.getBoundingClientRect(),nav=document.querySelector<HTMLElement>('.header-inner nav')?.getBoundingClientRect(),prefs=document.querySelector<HTMLElement>('.preferences')?.getBoundingClientRect();
- const zh=document.documentElement.lang.startsWith('zh'),i=agents.indexOf(w.agent),gap=10,arrow=14;
- const estimate=agents.map(a=>agentLabel(a,zh?'zh':'en').length*(zh?10:6.2)+28),total=estimate.reduce((n,v)=>n+v,0)+gap*(agents.length-1);
+ const zh=document.documentElement.lang.startsWith('zh'),i=agents.indexOf(w.agent),gap=8,arrow=14;
+ // Measured at 10px mono: a Latin glyph is 6px, a Chinese glyph 10px; arrow, gap, padding and border add 24px.
+ // An older estimate (6.2px + 28px) was too wide: the English names ("engineering") never fitted and the
+ // dock fell back to bare arrows on desktop, while the Chinese names fitted.
+ const estimate=agents.map(a=>[...agentLabel(a,zh?'zh':'en')].reduce((n,ch)=>n+(ch.charCodeAt(0)>255?10:6),0)+24),total=estimate.reduce((n,v)=>n+v,0)+gap*(agents.length-1);
  if(brand){
   const start=brand.right+26,stop=nav&&nav.top<brand.bottom?nav.left:prefs?prefs.left:innerWidth,y=brand.top+brand.height/2-9;
   if(start+total<stop-10){compactPark=false;const widths=agents.map((a,k)=>workers.find(x=>x.agent===a)?.cursor?.offsetWidth||estimate[k]);return {x:start+widths.slice(0,i).reduce((n,v)=>n+v+gap,0),y};}

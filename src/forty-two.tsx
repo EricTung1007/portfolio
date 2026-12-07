@@ -178,7 +178,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   const bar=scene.querySelector<HTMLElement>('.scene-bar'),narrative=scene.querySelector<HTMLElement>('.forty-two-narrative');
   const v:number[]=[0,0,0],mo:Vec=[0,0,0],md:Vec=[0,0,0];
   const agentAt=agents.map(()=>({x:0,y:0}));
-  let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false,lastTarget:Target|'' ='',work=0;
+  let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false,lastTarget:Target|'' ='';
   function draw(now:number){
    if(!c||!ctx||!source)return;raf=requestAnimationFrame(draw);
    if(document.hidden){last=0;return;}
@@ -313,17 +313,11 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
      });ctx.restore();
     }
    }
-   // The four builders hold the ball while it opens and closes, and the Earth while it turns.
-   // With nothing to hold (Deep Thought thinking, the finished Earth) they walk back to their rest spots.
-   const workTarget=visual>=OPEN_AT&&visual<11.5||visual>=CLOSE_AT&&visual<STORY_END?1:0;
-   work=motion.matches?workTarget:work+(workTarget-work)*(1-Math.exp(-dt*2.6));
+   // The page's work cursors do not work in this scene: they walk back to their docks and stay there.
    agents.forEach((agent,i)=>{
-    const angle=(i/4)*Math.PI*2+.7,f=mix(1.13,.85,work*(1-open)),ex=R*f+(vertical?0:spread),ey=R*f+(vertical?spread:0);
-    const hold={x:rect.left+clamp(x+Math.cos(angle)*ex,18,w-18),y:rect.top+clamp(y+Math.sin(angle)*ey,18,h-18)};
-    const dock=lease.dock(agent),home=origins[i],leave=ease(s/1.5);
-    const rest={x:mix(home.x,dock.x,leave),y:mix(home.y,dock.y,leave)},at={x:mix(rest.x,hold.x,work),y:mix(rest.y,hold.y,work)};
+    const dock=lease.dock(agent),home=origins[i],leave=ease(s/1.5),at={x:mix(home.x,dock.x,leave),y:mix(home.y,dock.y,leave)};
     const moving=Math.hypot(at.x-agentAt[i].x,at.y-agentAt[i].y)>.4;agentAt[i]=at;
-    lease.move(agent,at,work>.1?'carry':'travel',work>.02||moving);
+    lease.move(agent,at,'travel',moving);
    });
    c.dataset.storyTime=s.toFixed(2);c.dataset.storyChapter=String(stage);c.dataset.open=open.toFixed(3);c.dataset.earth=conv.toFixed(3);c.dataset.spinTarget=tgt;
    c.dataset.shellPose=shellQ.map(n=>n.toFixed(3)).join(',');c.dataset.machinePose=mb.q.map(n=>n.toFixed(3)).join(',');

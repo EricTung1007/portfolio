@@ -34,17 +34,17 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   await page.mouse.up();
   // arrow keys turn the same object
   await canvas.focus();a=await read();await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowDown');await page.waitForTimeout(60);b=await read();assert(angle(a.machine,b.machine)>.1,name+': arrow keys turn Deep Thought');
-  // The builders work while the ball opens or closes and rest when there is nothing to hold.
+  // The page's work cursors do nothing here: they stay at their docks for the whole story.
   const phases=()=>page.evaluate(()=>[...document.querySelectorAll('.build-agent-cursor')].map(c=>c.dataset.phase));
   await jump(3);await page.waitForTimeout(1200);
-  assert((await phases()).every(p=>p==='waiting'),name+': builders rest while Deep Thought thinks');
+  assert((await phases()).every(p=>p==='waiting'),name+': cursors rest while Deep Thought thinks');
   // 3. Closing comes first: the ball is sealed before any Earth appears.
   await jump(5);await page.waitForFunction(()=>+document.querySelector('.forty-two-canvas').dataset.storyTime>=35.2,null,{timeout:12000});
   a=await read();assert.equal(a.open,0,name+': sealed again by 35.2 s');assert.equal(a.earth,0,name+': no Earth before the bowls are closed');
   // 4. Earth grows slowly from the sealed ball and can be turned.
   await page.waitForFunction(()=>+document.querySelector('.forty-two-canvas').dataset.earth>.05,null,{timeout:12000});
   a=await read();assert.equal(a.open,0);assert.equal(a.target,'earth');
-  assert((await phases()).some(p=>p!=='waiting'),name+': builders work while the ball turns into Earth');
+  assert((await phases()).every(p=>p==='waiting'),name+': cursors stay docked while the ball turns into Earth');
   await page.mouse.move(cx,cy);await page.mouse.down();for(let i=1;i<=10;i++){await page.mouse.move(cx-i*10,cy+i*4);await page.waitForTimeout(16);}
   await page.waitForTimeout(40);b=await read();assert(angle(a.shell,b.shell)>.12,name+': dragging the Earth turns it');await page.mouse.up();
   const rec=await page.evaluate(()=>window.__rec);

@@ -206,7 +206,8 @@ if __name__=='__main__':
                 raise RuntimeError(f'{code} CV must fit on one page; got {pages}')
             images=subprocess_run(['pdfimages','-list',str(output)],capture_output=True,text=True,check=True)
             rows=[line.split() for line in images.stdout.splitlines()[2:]]
-            if not any(len(row)>=5 and row[0]=='1' and row[2]=='image' and row[3:5]==['480','600'] for row in rows):
+            # LibreOffice resamples the 480 x 600 source to about 300 ppi, so match the 4:5 ratio, not the pixel size.
+            if not any(len(row)>=5 and row[0]=='1' and row[2]=='image' and int(row[3])>=200 and abs(int(row[3])/int(row[4])-0.8)<0.02 for row in rows):
                 raise RuntimeError(f'{code} CV is missing its 4:5 portrait on page one')
             output.rename(OUT/('CV_zh_TW.pdf' if zh else 'CV.pdf'))
             print('Created', 'CV_zh_TW.pdf' if zh else 'CV.pdf')

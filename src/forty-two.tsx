@@ -304,7 +304,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
     ctx.restore();
     // The answer window's text lives on the shell, so each bowl carries its own half of it.
     if(tex.window)for(const H of halves){
-     ctx.save();
+     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
      drawBallWindow(ctx,tex.window,H.wq,x+H.ux*R,y+H.uy*R,R,accent,1,1,1,(u,vv,depth)=>{
       if(conv>0&&Math.acos(depth)<wave)return false;
       const n=forwardRotate(shellQ,-u,vv,-depth),side=H.sd*(ax*n[0]+ay*n[1]);return H.sd<0?side>=0:side>0;

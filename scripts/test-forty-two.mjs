@@ -54,7 +54,23 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   await page.evaluate(()=>{window.__rec=[];const tick=()=>{requestAnimationFrame(tick);const c=document.querySelector('.forty-two-canvas');if(c)window.__rec.push(+c.dataset.open);};tick();});
   await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.secret-scene'),null,{timeout:8000});
   const closing=await page.evaluate(()=>window.__rec);assert(closing[0]>.9&&closing.some(o=>o>.2&&o<.8),name+': the open bowls visibly close while leaving');
+  // 7. 0x2A opens one bit wrong. A wrong click answers truthfully and plays nothing; the right byte plays 42.
+  await page.evaluate(()=>{location.hash='#/writing/.answer';});
+  await page.locator('.byte-lattice').waitFor();
+  const byte=async()=>parseInt((await page.locator('.byte-lattice button span').allTextContents()).join(''),2);
+  const ones=n=>n.toString(2).replace(/0/g,'').length;
+  const start=await byte();assert.notEqual(start,42,name+': 0x2A does not open as 42');assert.equal(ones(start^42),1,name+': exactly one bit is wrong');
+  assert.match(await page.locator('.byte-note').textContent(),/One bit is wrong/);assert.notEqual(await page.locator('h1').textContent(),'0x2A');
+  const pick=bit=>page.getByRole('button',{name:'Bit '+bit,exact:true});
+  const wrong=[0,1,2,3,4,5,6,7].find(k=>!((start^42)>>k&1)),right=[0,1,2,3,4,5,6,7].find(k=>(start^42)>>k&1);
+  await pick(wrong).click();assert.match(await page.locator('.byte-note').textContent(),/Farther · 2 bits/,name+': a wrong digit says it is farther');
+  await page.waitForTimeout(1200);assert(await page.evaluate(()=>!document.documentElement.dataset.secretScene),name+': a wrong byte plays nothing');
+  await pick(wrong).click();assert.match(await page.locator('.byte-note').textContent(),/Closer · 1 bit /,name+': undoing it is closer');
+  await pick(right).click();assert.equal(await byte(),42);assert.equal(await page.locator('h1').textContent(),'0x2A');assert.match(await page.locator('.byte-note').textContent(),/The universe answers/);
+  await page.waitForFunction(()=>document.documentElement.dataset.secretScene==='forty-two'&&!!document.querySelector('.forty-two-canvas'),null,{timeout:6000});
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('.secret-scene'),null,{timeout:8000});
+  assert.equal(await page.locator('h1').textContent(),'0x2A');assert(await page.locator('.byte-replay').isVisible(),name+': the solved page offers a replay');
   assert.deepEqual(errors,[]);
-  console.log('PASS',name,'42 scene: open, close, Earth, turn, leave');
+  console.log('PASS',name,'42 scene: open, close, Earth, turn, leave, 0x2A byte puzzle');
  }finally{await browser.close();}
 }

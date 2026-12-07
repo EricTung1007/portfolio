@@ -21,6 +21,11 @@ const P: Record<string, Page> = {
     zh: {sum: '訂閱週刊文章', use: 'rss', desc: ['印出 RSS 摘要網址，並附上摘要連結。', '摘要依日期列出所有已發布文章，新的在前。', '中文摘要（feed.zh.xml）有翻譯時用翻譯。'], ex: ['rss']},
     see: ['ls', 'cat'],
   },
+  haptics: {
+    en: {sum: 'feel the ball turn like a safe dial', use: 'haptics\nhaptics on\nhaptics off', desc: ['Scrolling, dragging and the arrow keys turn the ball like a safe dial. It clicks every 60 px of scroll, marks every 300 px and sets a zero every 1800 px. The page ends meet a stop.', 'Phones that can vibrate (Android with Chrome or Firefox) feel each click. Chrome needs one tap on the page first. iOS Safari and desktop browsers cannot vibrate, so the rail needle clicks on screen.', '"haptics" shows the state. "haptics off" stops the vibration and keeps the needle.'], ex: ['haptics', 'haptics off']},
+    zh: {sum: '像保險箱轉盤一樣感覺球轉動', use: 'haptics\nhaptics on\nhaptics off', desc: ['捲動、拖曳和方向鍵會像保險箱轉盤一樣轉動球。每捲 60 px 一個刻痕，每 300 px 一個記號，每 1800 px 一個零點。到頁面頂端或底端有擋點。', '能震動的手機（Android 的 Chrome 或 Firefox）會感覺到每個刻痕。Chrome 需要先點一下頁面。iOS Safari 與桌面瀏覽器不能震動，轉盤指針會在畫面上點動。', '"haptics" 顯示狀態。"haptics off" 停止震動，指針仍會點動。'], ex: ['haptics', 'haptics off']},
+    see: ['instrument', 'disassemble'],
+  },
   whoami: {
     en: {sum: 'print the owner of this site', use: 'whoami', desc: ['Print the name and the tagline from the public profile.'], ex: ['whoami']},
     zh: {sum: '顯示本站主人', use: 'whoami', desc: ['印出公開簡介中的名字與標語。'], ex: ['whoami']},
@@ -161,7 +166,7 @@ const P: Record<string, Page> = {
 // '' means the index page.
 const ALIASES: Record<string, string> = {portfolio: '', help: '', pool: 'billiards', 'time travel': 'time-travel', time: 'time-travel', 'git blame': 'git', 'git diff': 'git', '.eggs': 'eggs', 'ls .eggs': 'eggs'};
 /** Pages in the index. Egg commands have pages but are not listed. */
-const EVERYDAY = ['man', 'shell', 'rss', 'whoami', 'pwd', 'cd', 'ls', 'tree', 'cat', 'grep', 'wc', 'diff', 'checksum', 'find', 'eggs', 'uptime', 'date', 'fortune', 'clear', 'exit', 'forget'];
+const EVERYDAY = ['man', 'shell', 'rss', 'whoami', 'pwd', 'cd', 'ls', 'tree', 'cat', 'grep', 'wc', 'diff', 'checksum', 'find', 'eggs', 'uptime', 'date', 'fortune', 'haptics', 'clear', 'exit', 'forget'];
 /** Every page name, for Tab completion. */
 export const manPageNames = Object.keys(P);
 /** True for a topic that has a page, so the AI route can tell "man ls" from a question. */

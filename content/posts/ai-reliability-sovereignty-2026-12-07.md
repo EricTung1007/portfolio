@@ -89,6 +89,18 @@ I want intelligence that is dependable in ordinary use, resilient under disrupti
 
 I will continue using frontier cloud models because they are useful. I will continue investing in local AI because I want the freedom to keep working when the conditions of that usefulness change.
 
-If AI is to become my second brain, I want the same sovereignty over it that I expect to have over my first.
+George Orwell's *1984* imagined a world in which language itself became an instrument of control. Through Newspeak, the boundaries of expression were gradually narrowed until certain thoughts became increasingly difficult to articulate.
 
-I am willing to rent computing power. I am not willing to outsource my autonomy.
+I sometimes wonder what this means in an age of artificial intelligence.
+
+Today, an AI provider may decide that certain content is inappropriate, certain requests should be refused, or certain capabilities should be restricted. Some restrictions have legitimate safety purposes. But the authority to determine what can be discussed, questioned, or explored deserves scrutiny, especially when the same systems are becoming extensions of our own cognition.
+
+What happens when the boundaries of acceptable inquiry begin to change? What happens when an unpopular question is treated as an unacceptable one?
+
+And what if, someday, the act of questioning itself becomes undesirable?
+
+I am less concerned about whether corporations have opinions than I am about whether I retain the technological freedom to disagree with them.
+
+If AI is to become my second brain, I want it to belong to me. I do not want the boundaries of my intellectual exploration to be determined by a corporate policy that I neither wrote nor control.
+
+I am willing to rent computing power. I am not willing to outsource my freedom of thought.

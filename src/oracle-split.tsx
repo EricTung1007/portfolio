@@ -12,7 +12,7 @@ import {normalized,slerp,seamPresentationPose,shellSeamNormal,prefersVerticalOpe
 import {canvasBallState} from './ball-state.js';
 import {readSurface,drawTransitionSphere,type AsciiSurface} from './ascii-snapshot.js';
 import {drawBallWindow} from './ball-material.js';
-import {makeBowls,castShell,newShellHit,shellGlyph,keepForBowl,type Layout} from './open-ball.js';
+import {makeBowls,castShell,newShellHit,shellGlyph,keepForBowl,bowlSwing,bowlFacing,type Layout} from './open-ball.js';
 
 type Lang='en'|'zh';
 type Vec=[number,number,number];
@@ -73,7 +73,7 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
   function drawShell(p:number,accent:string,ink:string,lightShift:number){
    shell!.setTransform(sdpr,0,0,sdpr,0,0);shell!.clearRect(0,0,screenW,screenH);
    const spread=maxSpread*separation(p),q=slerp(saved,aligned,smooth(p/.14)),normal=shellSeamNormal(q);
-   const layout:Layout={radius:originalR,vertical,spread,swing:0,reachX:Math.abs(normal[0])*spread,reachY:Math.abs(normal[1])*spread};
+   const layout:Layout={radius:originalR,vertical,spread,swing:bowlSwing(separation(p)),reachX:Math.abs(normal[0])*spread,reachY:Math.abs(normal[1])*spread};
    const bowls=makeBowls(layout,q),R=originalR,cw=surface.cellWidth,ch=surface.size*1.14;
    if(p===0){shell!.drawImage(original,sr.left,sr.top,sr.width,sr.height);}
    else if(spread===0){drawTransitionSphere(shell!,surface,q,cenX,cenY,R,1,ink,accent,lightShift,screenW,screenH);}
@@ -88,7 +88,7 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
     shell!.restore();
     if(surface.window)for(const H of bowls)drawBallWindow(shell!,surface.window,H.wq,cenX+H.ux*R,cenY+H.uy*R,R,accent,1,1,1,keepForBowl(layout,H,q));
    }
-   source!.dataset.splitAmount=String(p);source!.dataset.splitSpread=String(spread);source!.dataset.splitPose=q.map(n=>n.toFixed(6)).join(',');source!.dataset.splitSeamNormal=normal.map(n=>n.toFixed(6)).join(',');
+   source!.dataset.bowlFacing=bowlFacing(bowls);source!.dataset.splitAmount=String(p);source!.dataset.splitSpread=String(spread);source!.dataset.splitPose=q.map(n=>n.toFixed(6)).join(',');source!.dataset.splitSeamNormal=normal.map(n=>n.toFixed(6)).join(',');
   }
   const initialStyle=getComputedStyle(root);drawShell(0,initialStyle.getPropertyValue('--accent').trim(),initialStyle.getPropertyValue('--ink').trim(),root.dataset.theme==='dark'?1:0);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');let frame=0,last=0,paintKey='',light=0,chrome=0;
@@ -178,7 +178,7 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    ctx.globalAlpha=1;c.dataset.splitAmount=String(p);c.dataset.renderer='live-source-canvas';c.dataset.sourceFacing=facing;c.dataset.sourceCenter=worldX.toFixed(2)+','+worldY.toFixed(2);c.dataset.center=cenX.toFixed(1)+','+cenY.toFixed(1)+','+R.toFixed(1)+','+spread.toFixed(1)+','+(vertical?'y':'x');
    if(closed.current&&amount.current===0&&chrome===0){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>callback.current(destination.current));}
   }
-  frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);assembly.restore();root.style.removeProperty('--split-source');if(savedStyle===null)source.removeAttribute('style');else source.setAttribute('style',savedStyle);source.width=originalWidth;source.height=originalHeight;source.getContext('2d')?.drawImage(original,0,0);const holder=source.closest<HTMLElement>('.persistent-ball'),rect=source.getBoundingClientRect(),cuts=holder?.dataset.background==='true'?protectedRects(false,true).map(b=>({x:b.left-rect.left-3,y:b.top-rect.top-2,width:b.width+6,height:b.height+4})):[];prepareBallReturn(source,cuts);delete source.dataset.splitAmount;delete source.dataset.splitSpread;delete source.dataset.splitFacing;delete source.dataset.splitCenter;delete source.dataset.splitAxis;delete source.dataset.splitPose;delete source.dataset.splitSeamNormal;delete root.dataset.splitLive;};
+  frame=requestAnimationFrame(draw);return()=>{cancelAnimationFrame(frame);assembly.restore();root.style.removeProperty('--split-source');if(savedStyle===null)source.removeAttribute('style');else source.setAttribute('style',savedStyle);source.width=originalWidth;source.height=originalHeight;source.getContext('2d')?.drawImage(original,0,0);const holder=source.closest<HTMLElement>('.persistent-ball'),rect=source.getBoundingClientRect(),cuts=holder?.dataset.background==='true'?protectedRects(false,true).map(b=>({x:b.left-rect.left-3,y:b.top-rect.top-2,width:b.width+6,height:b.height+4})):[];prepareBallReturn(source,cuts);delete source.dataset.splitAmount;delete source.dataset.splitSpread;delete source.dataset.splitFacing;delete source.dataset.splitCenter;delete source.dataset.splitAxis;delete source.dataset.splitPose;delete source.dataset.splitSeamNormal;delete source.dataset.bowlFacing;delete root.dataset.splitLive;};
  },[source]);
  // Scrolling turns the die the way it turns the ball: one revolution per SCROLL_REVOLUTION px about the same tilted axis
  // (scrollRotate). Scrolling down moves the near surface right and up. The page itself cannot scroll while the scene is open.

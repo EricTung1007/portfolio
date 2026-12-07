@@ -46,7 +46,7 @@ try{
  assert.equal(stepTopic({shown:'novel',open:.4,turn:2},'novel',.01).turn,2,'turning is kept across opening and closing');
 
  // The bowls: never larger than the closed ball, never off the canvas, vertical only when the width really lacks room.
- const {bowlLayout,makeBowls,keepForBowl,castShell,newShellHit,shellGlyph}=open;
+ const {bowlLayout,makeBowls,keepForBowl,castShell,newShellHit,shellGlyph,bowlMouthNormal,bowlSwing}=open;
  const geom=await build('src/ball-geometry.ts');
  const near=(a,b,eps=1e-8)=>assert(Math.abs(a-b)<eps,`${a} != ${b}`);
  const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
@@ -73,6 +73,22 @@ try{
  assert.equal(geom.prefersVerticalOpening(740,390),false,'landscape opens horizontally');
  const mobile=geom.seamPresentationPose(geom.identity,geom.prefersVerticalOpening(390,740));
  const tall=bowlLayout(384,576,188,1,mobile);assert.equal(tall.vertical,true);assert(tall.spread>0);assert(tall.radius+tall.spread<=576/2);
+ // The opening must reveal both concave bowls from the camera, irrespective
+ // of the original material roll. Test the rendered inner surface, not just
+ // the seam direction or the slider state.
+ for(const vertical of [false,true])for(const angle of [0,.7,Math.PI/2,Math.PI,4.8]){
+  const q=geom.seamPresentationPose(geom.rotation(Math.SQRT1_2,0,Math.SQRT1_2,angle),vertical);
+  const layout={radius:100,vertical,spread:125,swing:0,reachX:vertical?0:125,reachY:vertical?125:0};
+  let previous=[-1,-1];
+  for(const p of [0,.2,.4,.6,.8,1]){
+   const halves=makeBowls({...layout,swing:bowlSwing(p)},q);
+   halves.forEach((h,i)=>{const mouth=bowlMouthNormal(h);near(Math.hypot(...mouth),1);assert(mouth[2]>=previous[i]-1e-8,'mouth turns monotonically toward viewer');previous[i]=mouth[2];
+    if(p===0)near(Math.abs(mouth[2]),0);
+    if(p===1){near(mouth[2],1);assert(castShell(halves,h.ux,h.uy,hit));assert.equal(hit.kind,2,'camera sees the inside at the center of each bowl');assert.equal(hit.bh,i);}
+   });
+  }
+ }
+ for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI]){const q=geom.rotation(0,1,0,angle),halves=makeBowls({...closedLayout,swing:bowlSwing(1)},q);for(const h of halves)near(bowlMouthNormal(h)[2],1);}
  const rotated=geom.rotation(0,0,1,Math.PI/2);near(geom.shellSeamDistance(rotated,.5,0,Math.sqrt(.75)),0);near(geom.shellSeamDistance(rotated,0,.5,Math.sqrt(.75)),.5);
  for(const [w,h,R] of [[1200,760,311],[384,403,188],[814,760,365],[838,138,66],[300,900,140],[1920,1080,365]]){
   const closed=bowlLayout(w,h,R,0);assert.equal(closed.radius,R);assert.equal(closed.spread,0);
@@ -107,6 +123,12 @@ try{
  assert(worst<.03,'the baked field stays within 3 cm of the exact one near the surface ('+worst.toFixed(3)+')');
  assert(sculptureFor('ouroboros')&&sculptureFor('novel'),'analytic sculptures need no bake');
  // the Thinker's sparks and the Ouroboros' pulse are alive: they depend on the clock
+ const {projectResearchSculpture,researchSparks}=await build('src/research-sculpture.ts');
+ const sculptureFront=projectResearchSculpture(baked,geom.identity,180,3,5,.68),sculptureSide=projectResearchSculpture(baked,geom.rotation(0,1,0,Math.PI/2),180,3,5,.68);
+ for(const frame of [sculptureFront,sculptureSide]){assert(frame.length>150,'gallery renders actual 3D sculpture cells');assert(frame.every(c=>Number.isFinite(c.z)&&Math.abs(c.z)<=.72),'finite model depths');assert(new Set(frame.map(c=>c.z.toFixed(3))).size>30,'real depth variation');assert(frame.some(c=>c.accent)&&frame.some(c=>!c.accent),'figure and stone are both present');}
+ assert.notDeepEqual(sculptureFront.map(c=>[c.x,c.y,c.z]),sculptureSide.map(c=>[c.x,c.y,c.z]),'rotating changes the real projected sculpture');
+ assert(projectResearchSculpture(baked,geom.identity,180,3,5,.94).length>sculptureFront.length,'focus enlarges the same model');
+ assert.notDeepEqual(researchSparks(baked,geom.identity,180,.68,0),researchSparks(baked,geom.identity,180,.68,1));
  const sp0=sculptures.minerva.sparks(0),sp1=sculptures.minerva.sparks(1);assert.equal(sp0.length,3);assert(sp0.some((p,i)=>Math.abs(p.x-sp1[i].x)>.01));
  console.log('PASS ball topics: rules, open/close clock, bowl layout, three sculptures, baked field');
 }finally{rmSync(dir,{recursive:true,force:true});}

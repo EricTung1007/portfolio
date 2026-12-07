@@ -16,7 +16,7 @@ import {borrowRouteBuilders} from './build-agents.js';
 import {discover} from './visitor-memory.js';
 import {captureSceneAssembly} from './route-assembly.js';
 import {makeBowls,keepForBowl,castShell,newShellHit,type Layout} from './open-ball.js';
-import {shellSeamNormal,SHELL_SEAM_WIDTH} from './ball-geometry.js';
+import {shellSeamNormal,seamPresentationPose,prefersVerticalOpening,SHELL_SEAM_WIDTH} from './ball-geometry.js';
 
 type Lang='en'|'zh';
 type Vec=[number,number,number];
@@ -198,7 +198,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const visual=motion.matches?(stage===0?1.6:stage===1?OPEN_AT+OPEN_FOR:stage===2?15.9:stage===3?24.9:stage===4?29.9:stage===5?35.9:stage===6?47.9:48):s;
    const openRaw=openAt(visual),open=closing.current?Math.min(openRaw,cap.current??1):openRaw,conv=earthAt(visual);
    // Layout. A narrow screen splits the ball top and bottom, between the title bar and the narration.
-   const Rend0=Math.min(w*.31,h*.28),vertical=w<Rend0*4.5;
+   const Rend0=Math.min(w*.31,h*.28),vertical=prefersVerticalOpening(window.innerWidth,window.innerHeight);
    const top=bar?bar.getBoundingClientRect().bottom-rect.top+8:56,bottom=narrative?narrative.getBoundingClientRect().top-rect.top-6:h*.72;
    const Rend=vertical?Math.max(20,Math.min(Rend0,(bottom-top-8)/3.24)):Rend0;
    const current=source.getBoundingClientRect(),homeX=current.left+(Number(source.dataset.ballCenterX)||current.width/2)-rect.left,homeY=current.top+(Number(source.dataset.ballCenterY)||current.height/2)-rect.top;
@@ -220,8 +220,8 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const spinW=closing.current?ease(visual/1.6):1;
    const basePose=normalized(mul(spinW<1?slerp(identity,sb.q,spinW):sb.q,storyPose(saved,visual)));
    // Rotate the whole closed ball before a vertical opening; undo the turn after sealing.
-   const presentation=vertical?Math.PI/2*ease((visual-2.5)/1)*(1-ease((visual-(CLOSE_AT+CLOSE_FOR))/.9)):0;
-   const shellQ=normalized(mul(rotation(0,0,1,presentation),basePose));
+   const presentation=ease((visual-2.5)/1)*(1-ease((visual-(CLOSE_AT+CLOSE_FOR))/.9));
+   const shellQ=slerp(basePose,seamPresentationPose(basePose,vertical),presentation);
    const normal=shellSeamNormal(shellQ),nx=Math.abs(normal[0]),ny=Math.abs(normal[1]);
    const roomX=nx>1e-6?(w/2-R-8)/nx:Infinity,roomY=ny>1e-6?Math.min(y-top-R-4,bottom-y-R-4)/ny:Infinity;
    const spread=Math.max(0,Math.min(R*1.12,roomX,roomY))*open;

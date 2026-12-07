@@ -69,6 +69,10 @@ try{
   assert(!castShell(halves,1.2,1.2,hit));
  }
  // Rotate the entire cut plane, including its rim, by 90 degrees.
+ assert.equal(geom.prefersVerticalOpening(390,740),true,'portrait opens vertically regardless of square canvas');
+ assert.equal(geom.prefersVerticalOpening(740,390),false,'landscape opens horizontally');
+ const mobile=geom.seamPresentationPose(geom.identity,geom.prefersVerticalOpening(390,740));
+ const tall=bowlLayout(384,576,188,1,mobile);assert.equal(tall.vertical,true);assert(tall.spread>0);assert(tall.radius+tall.spread<=576/2);
  const rotated=geom.rotation(0,0,1,Math.PI/2);near(geom.shellSeamDistance(rotated,.5,0,Math.sqrt(.75)),0);near(geom.shellSeamDistance(rotated,0,.5,Math.sqrt(.75)),.5);
  for(const [w,h,R] of [[1200,760,311],[384,403,188],[814,760,365],[838,138,66],[300,900,140],[1920,1080,365]]){
   const closed=bowlLayout(w,h,R,0);assert.equal(closed.radius,R);assert.equal(closed.spread,0);

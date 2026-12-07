@@ -4,7 +4,7 @@ import {protectedRects} from './trace-protection.js';
 import {unmaskedBall} from './ball-composite.js';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {ORACLE_ANSWERS} from './ball-behavior.js';
-import {normalized,slerp,seamPresentationPose,shellSeamNormal} from './ball-geometry.js';
+import {normalized,slerp,seamPresentationPose,shellSeamNormal,prefersVerticalOpening} from './ball-geometry.js';
 import {canvasBallState} from './ball-state.js';
 import {readSurface,drawTransitionSphere,type AsciiSurface} from './ascii-snapshot.js';
 import {drawBallWindow} from './ball-material.js';
@@ -42,7 +42,7 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
   const size=Math.max(6,Math.min(9.6,sr.width/91));
   const surface:AsciiSurface=readSurface(source)??{radius:originalR,size,cellWidth:size*.61,font:'"Geist Mono",monospace',cells:[]};
   root.dataset.splitLive='true';source.dataset.splitFacing=facing;
-  const screenW=innerWidth,screenH=innerHeight,vertical=screenW<originalR*3.2;
+  const screenW=innerWidth,screenH=innerHeight,vertical=prefersVerticalOpening(screenW,screenH);
   source.dataset.splitAxis=vertical?'y':'x';source.dataset.splitCenter=worldX.toFixed(2)+','+worldY.toFixed(2);
   Object.assign(source.style,{position:'absolute',left:-parent.left+'px',top:-parent.top+'px',width:screenW+'px',height:screenH+'px',maxWidth:'none',maskImage:'none',webkitMaskImage:'none'});
   const sdpr=Math.min(2,devicePixelRatio||1);source.width=Math.round(screenW*sdpr);source.height=Math.round(screenH*sdpr);

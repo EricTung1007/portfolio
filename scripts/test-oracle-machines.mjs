@@ -21,6 +21,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   // Every scene shows real, changing state, and pause freezes it.
   for(const s of ['pong','pendulum','minerva','ouroboros']){
    await open(s);
+   if(s==='minerva'||s==='ouroboros'){const canvas=page.locator('.oracle-machine-canvas');assert.equal(await canvas.getAttribute('data-split-axis'),phone?'y':'x');const n=(await canvas.getAttribute('data-seam-normal')).split(',').map(Number);assert(Math.abs(n[phone?1:0])>.99,tag(s)+'physical seam follows viewport orientation');}
    const a=await read();await page.waitForTimeout(1600);const b=await read();assert.notEqual(a,b,tag(s)+'the readout follows the running simulation');
    await page.keyboard.press('Escape');
    // Escape from the [esc] button focus must still leave; reopen to continue.
@@ -30,11 +31,11 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   await open('minerva');
   // Space on a focused button is that button's own click, handled once (not also as the scene's pause key).
   await page.locator('.research-toolbar button').nth(1).focus();await page.keyboard.press(' ');await page.waitForTimeout(250);
-  assert.match(await page.locator('.research-toolbar button').nth(1).innerText(),/resume|繼續/,name+': Space on [pause] pauses once');
+  assert.match(await page.locator('.research-toolbar button').nth(1).innerText(),/resume|play|繼續|播放/,name+': Space on [pause] pauses once');
   await page.keyboard.press(' ');await page.waitForTimeout(250);
   assert.match(await page.locator('.research-toolbar button').nth(1).innerText(),/pause|暫停/,name+': Space on [resume] resumes once');
   await page.evaluate(()=>document.activeElement?.blur?.());await page.keyboard.press(' ');
-  await page.waitForFunction(()=>/resume|繼續/.test(document.querySelector('.research-toolbar button:nth-child(2)')?.textContent||''));
+  await page.waitForFunction(()=>/resume|play|繼續|播放/.test(document.querySelector('.research-toolbar button:nth-child(2)')?.textContent||''));
   await page.waitForTimeout(400);const frozen=await read();await page.waitForTimeout(1200);assert.equal(await read(),frozen,'paused scene does not advance');
   await page.locator('.research-toolbar button').filter({hasText:/inspect|檢視/}).click();await page.locator('.scene-controls button',{hasText:/step|單步/}).click();await page.waitForTimeout(400);assert.notEqual(await read(),frozen,'[step] advances a paused scene');
   await page.keyboard.press('Escape');await gone();
@@ -46,7 +47,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   const q=split.q.split(',').map(Number),n=split.n.split(',').map(Number);
   const [x,y,z,w]=q,expected=[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)];
   assert(expected.every((v,i)=>Math.abs(v-n[i])<1e-4),'material seam uses the actual rendered quaternion');
-  assert(Math.abs(n[split.axis==='y'?1:0])>.99,'presentation aligns the seam to available space');
+  assert.equal(split.axis,phone?'y':'x');assert(Math.abs(n[split.axis==='y'?1:0])>.99,'presentation aligns the seam to available space');
   await page.keyboard.press('Escape');await gone();
   assert.equal(await page.locator('.persistent-ball canvas').getAttribute('data-split-pose'),null,'split ownership released');
   // Pong: the paddle follows a drag; keys move it; the ball is returned or scored.

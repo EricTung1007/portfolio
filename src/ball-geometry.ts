@@ -34,3 +34,6 @@ export function seamPresentationPose(q:Q,vertical:boolean):Q{
  const cross:[number,number,number]=[n[1]*z-n[2]*y,n[2]*x-n[0]*z,n[0]*y-n[1]*x],len=Math.hypot(...cross);
  return len<1e-9?q:normalized(mul(rotation(cross[0]/len,cross[1]/len,cross[2]/len,Math.atan2(len,Math.abs(d))),q));
 }
+
+/** Opening direction follows the viewport, not the aspect ratio of the ball canvas. */
+export const prefersVerticalOpening=(viewportWidth:number,viewportHeight:number)=>viewportHeight>viewportWidth;

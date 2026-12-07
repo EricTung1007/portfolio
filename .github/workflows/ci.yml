@@ -114,6 +114,9 @@ jobs:
         name: Test build-time post index
         run: node scripts/test-post-index.mjs
       - if: steps.scope.outputs.scope != 'docs'
+        name: Test RSS feeds
+        run: node scripts/test-feed.mjs
+      - if: steps.scope.outputs.scope != 'docs'
         name: Build once, including historical revisions
         env:
           PORTFOLIO_ARCHIVE: '1'

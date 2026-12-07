@@ -23,7 +23,7 @@ interface SourcePost extends Omit<Post, 'translated'> {
 }
 
 import postIndex from 'virtual:post-index';
-import {parseFrontmatter,type PostIndexEntry} from './post-parse.js';
+import {parseFrontmatter,isReleased,type PostIndexEntry} from './post-parse.js';
 
 // Bodies live in their own chunk. Loading starts as soon as this module runs,
 // so it is normally finished before any visitor can open an article.
@@ -43,9 +43,7 @@ function readFiles(files: PostIndexEntry[], language: PublicationLanguage): Map<
   for (const { path, slug, meta, excerpt, minutes } of files) {
     const date = String(meta.date ?? '');
     // Schedule works without a server: only release once the daily build reaches publish_on.
-    const publishOn = String(meta.publish_on ?? '').trim();
-    const todayUTC = new Date().toISOString().slice(0, 10);
-    if (String(meta.draft ?? '').toLowerCase() === 'true' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || (publishOn && (!/^\d{4}-\d{2}-\d{2}$/.test(publishOn) || publishOn > todayUTC))) continue;
+    if (!isReleased(meta, new Date().toISOString().slice(0, 10))) continue;
     const rawSources = Array.isArray(meta.sources) ? meta.sources : [];
     const sources = rawSources.filter(s => /^(https?:\/\/)/i.test(s));
     const requestedStamp = String(meta.stamp ?? 'FIELD NOTES').toUpperCase();

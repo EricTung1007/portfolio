@@ -2,6 +2,7 @@ import {suggestRoute,fnv1a} from './hidden-helpers.js';
 import {folders,resolvePath,lineDiff} from './shell-paths.js';
 import {localizedKnowledge} from './localization.js';
 import {compareVisit,lastVisit,spoilerFile,previousVisit,discovered,eggs,clearVisitMemory} from './visitor-memory.js';
+import {manPageNames} from './man-pages.js';
 import type {ShellResult} from './easter-eggs.js';
 type Lang='en'|'zh';
 type WeeklyFile={slug:string;title:string;date:string;body:string};
@@ -11,7 +12,7 @@ export const registerWeeklyRows=(fn:(lang:Lang)=>string)=>{weeklyRows=fn;};
 export const registerWeeklyFiles=(fn:(lang:Lang)=>WeeklyFile[])=>{weeklyFiles=fn;};
 const root=['projects/','experience/','research/','weekly/','CV.pdf','profile.en','profile.zh','.eggs/','.answer','.plan','.sig','.gravity','.dream','.morse','.history','.visit'];
 const aggregate=['projects','experience','research','weekly','profile.en','profile.zh'];
-export const shellWords=['help','whoami','pwd','cd ','ls','ls -a','ls .eggs','cat ','cat .eggs/','tree','grep ','wc -l','checksum ','diff profile.en profile.zh','find . -name \'.*\'','git blame','git diff --since-last-visit','cat .visit','billiards','disassemble','time travel','clear','exit','sbar','instrument','moon','forget','gravity enabled','gravity moon','gravity zero','gravity space','gravity reverse','gravity australia','gravity aus','gravity reset','gravity off',...aggregate.map(f=>'cat '+f)];
+export const shellWords=['help','man ','man portfolio','rss','whoami','pwd','cd ','ls','ls -a','ls .eggs','cat ','cat .eggs/','tree','grep ','wc -l','checksum ','diff profile.en profile.zh','find . -name \'.*\'','git blame','git diff --since-last-visit','cat .visit','billiards','disassemble','time travel','clear','exit','sbar','instrument','moon','forget','gravity enabled','gravity moon','gravity zero','gravity space','gravity reverse','gravity australia','gravity aus','gravity reset','gravity off',...aggregate.map(f=>'cat '+f)];
 const slug=(s:string)=>s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function records(lang:Lang){
  const k=localizedKnowledge(lang),canonical=localizedKnowledge('en'),out=new Map<string,string>();
@@ -45,7 +46,7 @@ function pipeline(s:string){const parts:string[]=[];let quote='',part='';for(con
 export function completeShell(input:string,cwd='~',lang:Lang='en'){
  const names=[...root,...records(lang).keys(),...eggs.map(e=>'.eggs/'+e.id)];
  const local=names.map(n=>cwd==='~'?n:n.startsWith(cwd.slice(2)+'/')?n.slice(cwd.length-1):'../'+n);
- const verbs=['cat ','ls ','cd ','grep ','checksum '];return [...new Set([...shellWords,...verbs.flatMap(v=>local.map(n=>v+n)),...verbs.flatMap(v=>names.map(n=>v+'~/'+n))])].filter(w=>w.startsWith(input));
+ const verbs=['cat ','ls ','cd ','grep ','checksum '];return [...new Set([...shellWords,...manPageNames.map(n=>'man '+n),...verbs.flatMap(v=>local.map(n=>v+n)),...verbs.flatMap(v=>names.map(n=>v+'~/'+n))])].filter(w=>w.startsWith(input));
 }
 export function virtualCommand(input:string,lang:Lang,cwd='~'):ShellResult|null{
  const q=input.trim().replace(/^\$\s+/,'');const zh=lang==='zh',err=(s:string)=>({text:s});

@@ -4,6 +4,7 @@ import {lastVisit} from './visitor-memory.js';
 import {inspectBrowserCapability} from './browser-capability.js';
 import {publicChecksum} from './easter-eggs.js';
 import {warmUp,warmStatus} from './warmup.js';
+import {activeGreeting} from './season-state.js';
 type Lang='en'|'zh';
 export const BOOT_KEY='eric_boot_v1';
 /** First visit only, on the home route, for a real person who accepts motion. The reboot command clears the key. */
@@ -33,7 +34,7 @@ export function BootScreen({lang,lead=0,onHandoff,onDone}:{lang:Lang;lead?:numbe
   warmUp();
   const cached=(async()=>{try{return (await caches.keys()).some(k=>/webllm/i.test(k));}catch{return null;}})();
   const mem=(navigator as Navigator&{deviceMemory?:number}).deviceMemory;
-  const visit=lastVisit(),dpr=Math.round((devicePixelRatio||1)*100)/100;
+  const festival=activeGreeting(),visit=lastVisit(),dpr=Math.round((devicePixelRatio||1)*100)/100;
   const steps:Step[]=[
    {label:'CPU',run:()=>({value:(navigator.hardwareConcurrency||1)+' threads',mark:'OK'})},
    {label:'MEMORY',count:mem?mem*1024:0,run:()=>mem?{value:mem+' GB',mark:'OK'}:{value:'not reported',mark:'--'}},
@@ -48,6 +49,8 @@ export function BootScreen({lang,lead=0,onHandoff,onDone}:{lang:Lang;lead?:numbe
    {label:'ORACLE',run:()=>({value:'0x2A',mark:'OK'})},
    {label:'VISITOR',run:()=>visit?{value:days(Date.now()-visit.at)<1?'back today':'back after '+days(Date.now()-visit.at)+' d',mark:'OK'}:{value:'first boot',mark:'OK'}},
   ];
+  // Only on a festival, and only the real calendar's word for it. Other days print no line.
+  if(festival)steps.push({label:'CALENDAR',run:()=>({value:festival.label,mark:'OK'})});
   const cw=meter.getBoundingClientRect().width||7.2,cols=Math.max(34,Math.min(64,Math.floor((host.clientWidth-56)/cw)));
   pre.style.width=cols+'ch';
   // Wide line spacing lets the ball show between the lines. The spacing is the largest that still fits every line on this screen.

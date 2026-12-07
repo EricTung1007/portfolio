@@ -7,13 +7,14 @@ import {useEffect,useId,useRef,useState} from 'react';
 import {discover,loadPose,savePose} from './visitor-memory.js';
 import {armPortrait} from './portrait-memory.js';
 import type {OrbitGeometry} from './orbit-transition.js';
+import {nextReading} from './season-state.js';
 import {ballSnapshot,readBallState,writeBallState,type BallSnapshot} from './ball-state.js';
 import {scrollRotate,type BallScroll} from './ball-scroll.js';
 import {rememberSurface} from './ascii-snapshot.js';
 import {surfaceTravel,stepRail,spinKnown,rememberSpin,RAIL_REST,RAIL_PERIOD} from './spin-cue.js';
 import {stepAIOrientation,AI_WINDOW,type AngularVelocity} from './ai-ball-motion.js';
 import {ballBacking,publishBallFrame,type TrailGuard} from './ball-composite.js';
-import {advanceOracle,ORACLE_ANSWERS,randomAnswerIndex,recordReading,tapeHead,drainHead,tapePosition,visibleTapeCell,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,tokenFlowOwnsSurface,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
+import {advanceOracle,answerPair,seasonNote,recordReading,tapeHead,drainHead,tapePosition,visibleTapeCell,DRAIN_MS,instrumentStatus,aimStep,AIM_DWELL,contactGlow,contactEase,tokenFlowOwnsSurface,loadRim,trackballDelta,angularStep,sampleAngular,releaseSpin,type OracleGate} from './ball-behavior.js';
 type Lang='en'|'zh';
 type BallState='idle'|'loading'|'thinking'|'ready'|'error';
 export type BallStream={glyphs:string[];chunks:number;characters:number};
@@ -176,7 +177,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const blocked=quiet||automatic||orbital||(!isInstrument&&(active||loading||draining))||p.active||!!p.rollStart||p.reset||stop.current;
    const previous=o.gate;if(!quiet&&!routeFrozen)o.gate=advanceOracle(previous,now,backDot,Math.hypot(p.vx,p.vy,p.vz),blocked);
    if(previous.revealed&&!o.gate.revealed){o.answer=null;o.align=false;setFortune(null);}
-   if(!previous.revealed&&o.gate.revealed){if(!isInstrument){o.answer=randomAnswerIndex();recordReading(o.answer);setFortune(o.answer);if(ORACLE_ANSWERS[o.answer][0]==='42')discover('answer');}o.at=now;o.align=true;p.vx=0;p.vy=0;p.vz=0;}
+   if(!previous.revealed&&o.gate.revealed){if(!isInstrument){o.answer=nextReading();recordReading(o.answer);setFortune(o.answer);if(answerPair(o.answer)[0]==='42')discover('answer');}o.at=now;o.align=true;p.vx=0;p.vy=0;p.vz=0;}
    if(o.align&&!blocked&&!routeFrozen){p.q=reduced.matches?back:slerp(p.q,back,aimStep(dt));if(Math.abs(p.q[1])>.99998){p.q=back;o.align=false;}}
    if(blocked&&o.align&&!routeFrozen)o.align=false;
    const front=frontAim.current,wasFront=front.gate.revealed;
@@ -206,7 +207,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const guard:TrailGuard|undefined=persistent&&(active||loading||draining)?{cx,cy,cw,ch,keys:new Set<string>()}:undefined;
    const protect=(x:number,y:number)=>guard?.keys.add(Math.round((x-cx)/cw)+','+Math.round((y-cy)/ch));
    const hasFortune=!isInstrument&&o.answer!==null&&!active&&!loading&&!draining;
-   const surfaceText=isInstrument?instrumentStatus(live.current.state,draining,lang==='zh'):hasFortune&&o.answer!==null?ORACLE_ANSWERS[o.answer][lang==='zh'?1:0]:'';
+   const surfaceText=isInstrument?instrumentStatus(live.current.state,draining,lang==='zh'):hasFortune&&o.answer!==null?answerPair(o.answer)[lang==='zh'?1:0]:'';
    const reveal=isInstrument?1:hasFortune?(still?1:clamp((now-o.at)/650,0,1)*clamp((backDot-.65)/.3,0,1)*Math.exp(-Math.hypot(p.vx,p.vy,p.vz)*.3)):0;
    const stress=p.active&&!still&&!tapePriority?Math.min(.035,Math.hypot(p.dx,p.dy)/R*.014)*(.75+.5*glow.pressure):0;
    const direction=Math.hypot(p.dx,p.dy)||1,axisX=Math.abs(p.dx)/direction,axisY=Math.abs(p.dy)/direction;
@@ -336,7 +337,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
      const delta=trackballDelta((p.lastX-cx)/p.r,(p.lastY-cy)/p.r,(point.clientX-cx)/p.r,(point.clientY-cy)/p.r);p.q=applyAngular(p.q,delta);[p.vx,p.vy,p.vz]=sampleAngular([p.vx,p.vy,p.vz],delta,dt);p.dx+=dx;p.dy+=dy;p.lastX=point.clientX;p.lastY=point.clientY;p.lastT=at;}
    }}
    onPointerUp={e=>{const p=pose.current;if(e.pointerId===p.id){const short=p.active&&Math.hypot(p.dx,p.dy)<9;finish();e.currentTarget.style.cursor='grab';if(e.pointerType==='touch'&&short){const now=performance.now(),previous=tap.current;if(previous&&now-previous.at<380&&Math.hypot(e.clientX-previous.x,e.clientY-previous.y)<35){alignFace();tap.current={at:now,x:Infinity,y:Infinity};}else tap.current={at:now,x:e.clientX,y:e.clientY};}}}} onPointerCancel={e=>{if(e.pointerId===pose.current.id)finish(true);}} onLostPointerCapture={e=>{if(e.pointerId===pose.current.id)finish(true);}}/>
-  <span className="sr-only" role="status">{instrument?modelLabel:fortune!==null?ORACLE_ANSWERS[fortune][lang==='zh'?1:0]:''}</span>
+  <span className="sr-only" role="status">{instrument?modelLabel:fortune!==null?answerPair(fortune)[lang==='zh'?1:0]:''}</span>
   {!orbital&&<div className="ball-controls"><span>{instrument?(lang==='zh'?'本地 AI':'local AI'):(lang==='zh'?'八號球 / ASCII':'8ball / ASCII')}</span><div className="ball-actions"><button onClick={()=>rotateBy(-.55,0)} aria-label={lang==='zh'?'左轉':'Rotate left'} disabled={rolling}>[&lt;]</button><button onClick={()=>rotateBy(.55,0)} aria-label={lang==='zh'?'右轉':'Rotate right'} disabled={rolling}>[&gt;]</button><button onClick={reset} disabled={rolling} aria-label={instrument?(lang==='zh'?'查看模型狀態':'Show model status'):undefined}>{instrument?(lang==='zh'?'狀態':'status'):(lang==='zh'?'復位':'reset')}</button><button aria-pressed={paused} onClick={()=>setPaused(v=>!v)}>{paused?(lang==='zh'?'繼續':'resume'):(lang==='zh'?'暫停':'pause')}</button></div></div>}
   {!orbital&&!instrument&&<div ref={cueRef} className="spin-cue" aria-hidden="true" data-spun={spun?'1':'0'} data-keys={keys?'1':'0'} data-dragging={dragging?'1':'0'} data-paused={paused?'1':'0'}>
    <span className="spin-cue-end" data-side="l">&lt;</span>
@@ -345,6 +346,6 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    <span className="spin-cue-label">{keys?(lang==='zh'?'方向鍵轉動':'arrow keys to turn'):(lang==='zh'?'拖曳旋轉':'drag to spin')}</span>
   </div>}
   {!orbital&&!instrument&&<span id={cueHelp} className="sr-only">{lang==='zh'?'拖曳旋轉。使用鍵盤時，方向鍵轉動，Enter 對準最近的面，Home 復位。':'Drag to spin. With a keyboard, arrow keys turn it, Enter aligns the nearest face, Home resets.'}</span>}
-  {!orbital&&!instrument&&<p className="ball-help" aria-live="polite">{paused?(lang==='zh'?'已暫停':'paused'):dragging?feedback:hint==='aiming'?(lang==='zh'?'正在對準…':'aligning…'):hint==='spinning'?(lang==='zh'?'慣性旋轉中':'coasting'):fortune!==null?(ORACLE_ANSWERS[fortune][0]==='42'?'0x2A · 101010':lang==='zh'?'答案已浮現於球面':'answer revealed on surface'):(spun?(lang==='zh'?'翻向背面，短暫停留即可查看答案':'turn toward the window · pause briefly'):'')}</p>}
+  {!orbital&&!instrument&&<p className="ball-help" aria-live="polite">{paused?(lang==='zh'?'已暫停':'paused'):dragging?feedback:hint==='aiming'?(lang==='zh'?'正在對準…':'aligning…'):hint==='spinning'?(lang==='zh'?'慣性旋轉中':'coasting'):fortune!==null?(answerPair(fortune)[0]==='42'?'0x2A · 101010':seasonNote(fortune,lang==='zh')??(lang==='zh'?'答案已浮現於球面':'answer revealed on surface')):(spun?(lang==='zh'?'翻向背面，短暫停留即可查看答案':'turn toward the window · pause briefly'):'')}</p>}
  </div>;
 }

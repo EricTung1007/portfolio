@@ -32,6 +32,7 @@ export const eggs:Egg[]=[
  {id:'28',name:'resume',hint:'Leave an article midway and return later.',zh:'離開未讀完的文章並稍後返回。',command:'return to article'},
  {id:'29',name:'not-found',hint:'Try a nonexistent route.',zh:'嘗試不存在的路徑。',command:'#/nonexistent'},
  {id:'30',name:'print',hint:'Print the home page.',zh:'列印首頁。',command:'browser print'},
+ {id:'31',name:'forty-two',hint:'An answer without a question.',zh:'沒有問題的答案。',command:'42'},
 ];
 export type Visit={commit:string;route:string;scroll:number;at:number;read:string[];pose?:number[]};
 const key='eric_visit_v2',foundKey='eric_eggs_v1';

@@ -107,3 +107,16 @@
 /* Preserve the visible portrait's height and native 3:4 frame, rather than letterbox it in a square. All three assets share this frame. */
 .portrait-wrap .portrait{width:auto;aspect-ratio:3/4;max-width:none}
 .portrait-wrap .portrait-son,.portrait-wrap .portrait-selected{width:100%;height:100%}
+
+/* Seasonal hat on the portrait. It is positioned in percent of the portrait frame, so it scales with every size
+   and stays on the head through every face (drawing, photo, ball). All three faces share one 174x232 frame, and the
+   hair top sits at the same place in each. The hat rises above the frame, so the frame must not clip it. */
+.portrait-wrap:has(.portrait-hat){overflow:visible}
+.portrait-wrap .portrait-hat{position:absolute;left:28%;bottom:81.5%;width:57%;height:auto;pointer-events:none;user-select:none;transform-origin:35% 100%;transition:transform .12s ease-out}
+/* Pressing the portrait presses the hat with it. */
+.portrait-wrap:active .portrait-hat{transform:translateY(3%) scale(.98)}
+@media (prefers-reduced-motion:reduce){.portrait-wrap .portrait-hat{transition:none}}
+
+.footer-credit{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;max-width:100%}
+.footer-commit{font:inherit;color:inherit;text-decoration:none;font-variant-numeric:tabular-nums}
+a.footer-commit:is(:hover,:focus-visible){color:var(--accent);text-decoration:underline}

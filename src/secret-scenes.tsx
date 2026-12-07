@@ -1,5 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
+import {type GravityMode,gravityModes} from './gravity-mode.js';
+import {isMachineScene} from './oracle-machine-engine.js';
 type SceneModules={Billiards:typeof import('./billiards.js').Billiards;OracleSplit:typeof import('./oracle-split.js').OracleSplit};
 // Both scenes leave the main chunk. They are fetched right after first paint, so the
 // ball summon below normally finds them ready; if not, its locate loop keeps waiting.
@@ -11,7 +13,10 @@ function loadScenes(){
 if(typeof window!=='undefined'){const idle=()=>{loadScenes().catch(()=>{});};const w=window as Window&{requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number};if(document.readyState==='complete')(w.requestIdleCallback?w.requestIdleCallback(idle,{timeout:1500}):setTimeout(idle,200));else addEventListener('load',()=>w.requestIdleCallback?w.requestIdleCallback(idle,{timeout:1500}):setTimeout(idle,200),{once:true});}
 import {discover,saveVisit} from './visitor-memory.js';
 import './secret-scenes.css';
-type Lang='en'|'zh';type Scene='billiards'|'disassemble'|'forty-two';
+type Lang='en'|'zh';type Scene='billiards'|'disassemble'|'forty-two'|'pong'|'pendulum'|'minerva'|'ouroboros';
+let machines:typeof import('./oracle-machines.js')|null=null;
+let machinesLoad:Promise<typeof import('./oracle-machines.js')>|null=null;
+function loadMachines(){return machinesLoad??=import('./oracle-machines.js').then(m=>machines=m).catch(e=>{machinesLoad=null;throw e;});}
 let storyModule:typeof import('./forty-two.js')|null=null;
 let storyLoad:Promise<typeof import('./forty-two.js')>|null=null;
 function loadStory(){return storyLoad??=import('./forty-two.js').then(m=>storyModule=m).catch(e=>{storyLoad=null;throw e;});}
@@ -19,6 +24,8 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
  const [scene,setScene]=useState<Scene|null>(null),[source,setSource]=useState<HTMLCanvasElement|null>(null);
  const [,setScenesReady]=useState(!!sceneModules);
  useEffect(()=>{if(!sceneModules)loadScenes().then(()=>setScenesReady(true),()=>{});},[]);
+ const initialGravity=useRef<GravityMode>('earth');
+ const [documents,setDocuments]=useState(false);const topicDocuments=useRef(false);
  const pending=useRef<Scene|null>(null),running=useRef(false),route=useRef(view);route.current=view;
  const frame=useRef(0),priorFocus=useRef<HTMLElement|null>(null),sceneHash=useRef(''),gravityReturn=useRef<(()=>void)|null>(null);
  useEffect(()=>{
@@ -26,10 +33,15 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
   const html=document.documentElement;
   const clearHandoff=()=>{delete html.dataset.sceneHandoff;delete html.dataset.ballSummon;delete html.dataset.poolPending;};
  const activate=(e:Event)=>{
-   const mode=(e as CustomEvent<string>).detail;
-   if(running.current||pending.current||deferred)return;
-   if(mode!=='billiards'&&mode!=='disassemble'&&mode!=='forty-two')return;
-   if(mode==='forty-two')loadStory().catch(()=>{});else loadScenes().catch(()=>{});
+   const request=(e as CustomEvent<string>).detail;
+   const docs=request==='minerva-documents'||request==='ouroboros-documents';
+   const mode=docs?request.slice(0,-10):request;
+   if(running.current){if((mode==='minerva'||mode==='ouroboros')&&html.dataset.secretScene===mode){topicDocuments.current=docs;setDocuments(docs);}return;}
+   if(pending.current||deferred)return;
+   if(html.dataset.sceneHandoff!==mode){topicDocuments.current=docs;setDocuments(docs);}
+   if(mode!=='billiards'&&mode!=='disassemble'&&mode!=='forty-two'&&!isMachineScene(mode))return;
+   if(html.dataset.sceneHandoff!==mode){const g=html.dataset.gravity as GravityMode;initialGravity.current=gravityModes.includes(g)?g:'earth';}
+   if(isMachineScene(mode))loadMachines().catch(()=>{});else if(mode==='forty-two')loadStory().catch(()=>{});else loadScenes().catch(()=>{});
    if(html.dataset.gravity&&mode==='billiards'){
     priorFocus.current=document.activeElement as HTMLElement|null;if(priorFocus.current?.matches('input,textarea,[contenteditable]'))priorFocus.current.blur();
     let accepted=false;window.dispatchEvent(new CustomEvent('portfolio-gravity-pool',{detail:{accept:(ball:HTMLCanvasElement,resume:()=>void)=>{accepted=true;gravityReturn.current=resume;sceneHash.current=location.hash;running.current=true;html.dataset.sceneHandoff=mode;html.style.setProperty('--pool-source','1');setSource(ball);setScene(mode);discover(mode);}}}));if(accepted)return;
@@ -47,16 +59,18 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
     const ball=document.querySelector<HTMLCanvasElement>('.persistent-ball .ball-canvas');
     if(!ball){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else{pending.current=null;clearHandoff();}return;}
     const r=ball.getBoundingClientRect(),cy=r.top+(Number(ball.dataset.ballCenterY)||r.height*.49),radius=Number(ball.dataset.ballDiameter)/2||r.height*.4,key=[r.left,r.top,r.width,r.height,window.visualViewport?.height].map(n=>Math.round(Number(n)||0)).join(',');if(key===lastRect)stable++;else stable=0;lastRect=key;
-    // An open ball closes first (the topic bowls), so the scene always captures the whole ball.
-    const viewportReady=cy-radius>=0&&cy+radius<=innerHeight&&ball.width>0&&Number(ball.dataset.ballDiameter)>0&&!Number(ball.dataset.topicOpen);
+    // Wait for the persistent topic sculpture to seal before borrowing the sphere.
+    const topicSealed=!Number(ball.dataset.topicOpen);
+    const viewportReady=cy-radius>=0&&cy+radius<=innerHeight&&ball.width>0&&Number(ball.dataset.ballDiameter)>0&&topicSealed;
     const repairedFrame=!handoff||Number(ball.dataset.paintCount)>beforeRepairPaint;
-    if(mode==='forty-two'?!storyModule:!sceneModules){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else{pending.current=null;clearHandoff();}return;}
+    if(isMachineScene(mode)?!machines:mode==='forty-two'?!storyModule:!sceneModules){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else{pending.current=null;clearHandoff();}return;}
+    if(!topicSealed){if(now-start<3500){frame.current=requestAnimationFrame(locate);}else{pending.current=null;clearHandoff();}return;}
     if((viewportReady&&repairedFrame&&stable>=(mode==='billiards'?1:3))||(ball.width>0&&Number(ball.dataset.ballDiameter)>0&&(now-start>1100||matchMedia('(prefers-reduced-motion: reduce)').matches))){
      running.current=true;pending.current=null;if(mode==='billiards')html.style.setProperty('--pool-source','1');setSource(ball);setScene(mode);if(mode!=='forty-two')discover(mode);return;
     }frame.current=requestAnimationFrame(locate);
    };frame.current=requestAnimationFrame(locate);
   };
-  const resume=()=>{const next=deferred;deferred=null;if(next&&location.hash===deferredRoute)activate(new CustomEvent('portfolio-scene',{detail:next}));else if(next)clearHandoff();};window.addEventListener('portfolio-gravity-restored',resume);
+  const resume=()=>{const next=deferred;deferred=null;if(next&&location.hash===deferredRoute)activate(new CustomEvent('portfolio-scene',{detail:topicDocuments.current&& (next==='minerva'||next==='ouroboros')?next+'-documents':next}));else if(next)clearHandoff();};window.addEventListener('portfolio-gravity-restored',resume);
   const cancel=()=>{if(running.current)return;deferred=null;if(pending.current)cancelAnimationFrame(frame.current);pending.current=null;clearHandoff();};
   const cancelPending=(e:KeyboardEvent)=>{
    // Registered before any scene mounts, so it runs before a scene's own Escape. In a scene the terminal stays live:
@@ -85,6 +99,7 @@ export function SecretScenes({lang,view}:{lang:Lang;view:string}){
   return()=>{document.body.style.overflow=old;sealing?.disconnect();sealed.forEach(n=>n.removeAttribute('inert'));const folded=dock?dock.getBoundingClientRect().height:0;delete document.documentElement.dataset.secretScene;const full=dock?dock.getBoundingClientRect().height:0;document.documentElement.style.setProperty('--terminal-footer-height',full+'px');slide(folded,full);window.removeEventListener('keydown',block);window.removeEventListener('wheel',stopWheel,true);};
  },[scene]);
  const close=(href?:string)=>{delete document.documentElement.dataset.sceneHandoff;delete document.documentElement.dataset.ballSummon;delete document.documentElement.dataset.poolPending;setScene(null);setSource(null);running.current=false;requestAnimationFrame(()=>{gravityReturn.current?.();gravityReturn.current=null;const changed=location.hash!==sceneHash.current;if(href&&!changed)location.hash=href;window.dispatchEvent(new Event('portfolio-scene-closed'));if(href||changed)return;const f=priorFocus.current;if(f?.isConnected&&f.getClientRects().length&&f.getBoundingClientRect().top>=0&&f.getBoundingClientRect().bottom<=innerHeight&&!(matchMedia('(pointer: coarse)').matches&&f.matches('input,textarea,[contenteditable]')))f.focus({preventScroll:true});else document.querySelector<HTMLCanvasElement>('.persistent-ball[data-background=false] .ball-canvas')?.focus({preventScroll:true});});};
+ if(scene&&isMachineScene(scene)&&machines){const Machine=machines.OracleMachines;return createPortal(<Machine mode={scene} lang={lang} source={source} initialGravity={initialGravity.current} documents={documents} onDocuments={v=>{topicDocuments.current=v;setDocuments(v);}} onClose={close}/>,document.body);}
  if(scene==='forty-two'&&storyModule){const Story=storyModule.FortyTwo;return createPortal(<Story lang={lang} source={source} onClose={close}/>,document.body);}
  if(!scene||!sceneModules)return null;
  const {Billiards,OracleSplit}=sceneModules;

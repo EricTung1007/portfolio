@@ -12,9 +12,10 @@ import {sampleBallMaterial,windowGlyph,drawBallWindow} from './ball-material.js'
 import {canvasBallState} from './ball-state.js';
 import {unmaskedBall,prepareBallReturn} from './ball-composite.js';
 import {protectedRects} from './trace-protection.js';
-import {borrowRouteBuilders} from './build-agents.js';
 import {discover} from './visitor-memory.js';
 import {captureSceneAssembly} from './route-assembly.js';
+import {makeBowls,keepForBowl,castShell,newShellHit,type Layout} from './open-ball.js';
+import {shellSeamNormal,seamPresentationPose,prefersVerticalOpening,SHELL_SEAM_WIDTH} from './ball-geometry.js';
 
 type Lang='en'|'zh';
 type Vec=[number,number,number];
@@ -32,7 +33,6 @@ export function openAt(t:number){return ease((t-OPEN_AT)/OPEN_FOR)*(1-ease((t-CL
 /** How much of the closed ball has become Earth. */
 export function earthAt(t:number){return ease((t-EARTH_AT)/EARTH_FOR);}
 const font='"Geist Mono", "SFMono-Regular", Consolas, monospace';
-const agents=['profile','eng','care','research'] as const;
 const DEG=Math.PI/180;
 /** Width, in radians, of the ring of digits that carries the ball into Earth. */
 const BAND=.3;
@@ -173,11 +173,10 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   const fallback:AsciiSurface={radius:originalR,size:Math.max(5,originalR*.04),cellWidth:Math.max(5,originalR*.04)*.61,cells:[],font};
   const material=surface??fallback,answer:AsciiSurface={...material,hasFortune:true,instrument:false,window:{text:'42',lang:'en',instrument:false,reveal:1,font:material.font}};
   const original=document.createElement('canvas');original.width=source.width;original.height=source.height;original.getContext('2d')?.drawImage(unmaskedBall(source),0,0);
-  const assembly=captureSceneAssembly(scene),lease=borrowRouteBuilders('in'),origins=agents.map(a=>lease.position(a));
+  const assembly=captureSceneAssembly(scene);
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const bar=scene.querySelector<HTMLElement>('.scene-bar'),narrative=scene.querySelector<HTMLElement>('.forty-two-narrative');
   const v:number[]=[0,0,0],mo:Vec=[0,0,0],md:Vec=[0,0,0];
-  const agentAt=agents.map(()=>({x:0,y:0}));
   let raf=0,last=0,lastChapter=-1,lastYear=-1,lastRevealed=false,lastTarget:Target|'' ='';
   function draw(now:number){
    if(!c||!ctx||!source)return;raf=requestAnimationFrame(draw);
@@ -196,13 +195,14 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const visual=motion.matches?(stage===0?1.6:stage===1?OPEN_AT+OPEN_FOR:stage===2?15.9:stage===3?24.9:stage===4?29.9:stage===5?35.9:stage===6?47.9:48):s;
    const openRaw=openAt(visual),open=closing.current?Math.min(openRaw,cap.current??1):openRaw,conv=earthAt(visual);
    // Layout. A narrow screen splits the ball top and bottom, between the title bar and the narration.
-   const Rend0=Math.min(w*.31,h*.28),vertical=w<Rend0*4.5;
-   const top=bar?bar.getBoundingClientRect().bottom-rect.top+8:56,bottom=narrative?narrative.getBoundingClientRect().top-rect.top-6:h*.72;
+   const top=bar?bar.getBoundingClientRect().bottom-rect.top+8:56,nr=narrative?.getBoundingClientRect();
+   const stacked=!!nr&&nr.left<rect.left+w*.5,bottom=stacked?nr!.top-rect.top-6:h*.72;
+   const Rend0=Math.max(20,Math.min(w*.31,h*.28,(bottom-top-10)/2.15)),vertical=prefersVerticalOpening(window.innerWidth,window.innerHeight);
    const Rend=vertical?Math.max(20,Math.min(Rend0,(bottom-top-8)/3.24)):Rend0;
    const current=source.getBoundingClientRect(),homeX=current.left+(Number(source.dataset.ballCenterX)||current.width/2)-rect.left,homeY=current.top+(Number(source.dataset.ballCenterY)||current.height/2)-rect.top;
    const approach=ease(visual/1.6),x=mix(homeX,w/2,approach),R=mix(originalR,Rend,approach);
-   let y=mix(homeY,h*.43,approach);if(vertical)y=mix(y,(top+bottom)/2,open);
-   const room=vertical?(bottom-top)/2-R-4:w/2-R-8,spread=Math.max(0,Math.min(R*1.12,room))*open,swing=.5*ease((open-.15)/.85);
+   const y=mix(homeY,(top+bottom)/2,approach);
+   const swing=.5*ease((open-.15)/.85);
    assembly.update(1-ease(s/1.1),1);host.dataset.settled=String(s>=1.1);
    // Bodies. The sealed ball and the machine keep their own poses; only the one that is open to view turns.
    const sb=shell.current,mb=machine.current,held=!!drag.current;
@@ -216,7 +216,14 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    }
    if(s<STORY_END)extraTurn.current=0;
    const spinW=closing.current?ease(visual/1.6):1;
-   const shellQ=normalized(mul(spinW<1?slerp(identity,sb.q,spinW):sb.q,storyPose(saved,visual)));
+   const basePose=normalized(mul(spinW<1?slerp(identity,sb.q,spinW):sb.q,storyPose(saved,visual)));
+   // Rotate the whole closed ball before a vertical opening; undo the turn after sealing.
+   const presentation=ease((visual-2.5)/1)*(1-ease((visual-(CLOSE_AT+CLOSE_FOR))/.9));
+   const shellQ=slerp(basePose,seamPresentationPose(basePose,vertical),presentation);
+   const normal=shellSeamNormal(shellQ),nx=Math.abs(normal[0]),ny=Math.abs(normal[1]);
+   const roomX=nx>1e-6?(w/2-R-8)/nx:Infinity,roomY=ny>1e-6?Math.min(y-top-R-4,bottom-y-R-4)/ny:Infinity;
+   const spread=Math.max(0,Math.min(R*1.12,roomX,roomY))*open;
+   const layout:Layout={radius:R,vertical:ny>nx,spread,swing,reachX:spread*nx,reachY:spread*ny};
    const turnLon=mix(180,FINAL_LON,ease((visual-EARTH_AT)/12))+extraTurn.current;
    const tgt:Target=open>.02?'machine':conv>.02?'earth':'oracle';if(tgt!==lastTarget){lastTarget=tgt;setTarget(tgt);}
    geo.current.R=R;geo.current.open=open;geo.current.earth=conv;
@@ -227,29 +234,20 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    }else{
     // One lattice for every object in the scene: the ball's own glyph size.
     const tex=visual<1.3?material:answer,size=Math.max(4,Math.min(R*.2,tex.size*R/tex.radius)),cw=size*tex.cellWidth/tex.size,ch=size*1.14;
-    const ax=vertical?0:1,ay=vertical?1:0,du=spread/R;
-    const halves=[-1,1].map(sd=>{
-     const hq=vertical?rotation(1,0,0,-sd*swing):rotation(0,1,0,sd*swing);
-     return {sd,hq,ux:sd*du*ax,uy:sd*du*ay,inv0:inverseMatrix(hq),invBody:inverseMatrix(normalized(mul(hq,shellQ))),wq:normalized(mul(hq,shellQ))};
-    });
+    const du=spread/R,halves=makeBowls(layout,shellQ);
     const mInv=inverseMatrix(mb.q),ms=MACHINE_SCALE;
     applyMatrix(mInv,0,0,-1,v);md[0]=v[0]/ms;md[1]=-v[1]/ms;md[2]=v[2]/ms;
-    const reachX=Math.ceil((R+(vertical?0:spread)+2)/cw),reachY=Math.ceil((R+(vertical?spread:0)+2)/ch);
+    const reachX=Math.ceil((R+layout.reachX+2)/cw),reachY=Math.ceil((R+layout.reachY+2)/ch);
     const i0=Math.max(-reachX,Math.floor(-x/cw)),i1=Math.min(reachX,Math.ceil((w-x)/cw)),j0=Math.max(-reachY,Math.floor(-y/ch)),j1=Math.min(reachY,Math.ceil((h-y)/ch));
-    const wave=(Math.PI/2+BAND)*Math.min(conv/.88,1)+Math.PI/2*Math.max(0,conv-.88)/.12,RIM=.05;
+    const wave=(Math.PI/2+BAND)*Math.min(conv/.88,1)+Math.PI/2*Math.max(0,conv-.88)/.12,RIM=SHELL_SEAM_WIDTH;
     ctx.save();ctx.font='600 '+size+'px '+tex.font;ctx.textAlign='center';ctx.textBaseline='middle';
     let fill='',alpha=-1;
     const put=(g:string,gx:number,gy:number,color:string,a:number)=>{if(g===' ')return;if(color!==fill){fill=color;ctx.fillStyle=color;}if(a!==alpha){alpha=a;ctx.globalAlpha=a;}ctx.fillText(g,gx,gy,cw*1.02);};
+    const shellHit=newShellHit();
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
      const X=i*cw/R,Y=j*ch/R,gx=x+i*cw,gy=y+j*ch;
-     let bz=-9,kind=0,bh=0,rim=false,bs=0,p0=0,p1=0,p2=0;
-     for(let hi=0;hi<2;hi++){
-      const H=halves[hi],dx=X-H.ux,dy=Y-H.uy,rr=dx*dx+dy*dy;if(rr>=1)continue;
-      const zc=Math.sqrt(1-rr);
-      applyMatrix(H.inv0,dx,dy,zc,v);let side=H.sd*(ax*v[0]+ay*v[1]);
-      if(side>=0){if(zc>bz){bz=zc;kind=1;bh=hi;rim=side<RIM;bs=side;p0=dx;p1=dy;p2=zc;}}
-      else{applyMatrix(H.inv0,dx,dy,-zc,v);side=H.sd*(ax*v[0]+ay*v[1]);if(side>=0&&-zc>bz){bz=-zc;kind=2;bh=hi;rim=side<RIM;bs=side;p0=dx;p1=dy;p2=-zc;}}
-     }
+     castShell(halves,X,Y,shellHit);let bz=shellHit.z,kind:number=shellHit.kind;
+     const bh=shellHit.bh,bs=shellHit.side,rim=bs<RIM,p0=shellHit.dx,p1=shellHit.dy,p2=shellHit.dz;
      let mz=0;
      if(open>.002&&X*X+Y*Y<.72){
       applyMatrix(mInv,X,Y,2,v);mo[0]=v[0]/ms;mo[1]=-v[1]/ms;mo[2]=v[2]/ms;
@@ -257,7 +255,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
      }
      if(kind===0){
       // exploded-view guide through the centers of both bowls
-      if(open>.25&&(vertical?i===0&&j%2===0&&Math.abs(Y)<du+1:j===0&&i%2===0&&Math.abs(X)<du+1))put('.',gx,gy,accent,.34*open);
+      if(open>.25&&Math.hypot(nx,ny)>.1&&Math.abs(X*normal[1]-Y*normal[0])/Math.hypot(nx,ny)<Math.min(cw,ch)*.5/R&&Math.abs(X*normal[0]+Y*normal[1])/Math.hypot(nx,ny)<du+1&&(i+j)%2===0)put('.',gx,gy,accent,.34*open);
       continue;
      }
      if(kind===4){
@@ -282,10 +280,10 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
      applyMatrix(H.invBody,p0,p1,p2,v);
      if(kind===2){
       // inside of a bowl: a ribbed mold with a lip, dense enough to read as a real wall at any cell size
-      const light=clamp(.38-p2*.40+p0*.24+p1*.30),lat=Math.asin(clamp(v[1],-1,1))/DEG/15,lon=Math.atan2(v[0],v[2])/DEG/30;
+      const light=clamp(.38-p2*.40+p0*.24+p1*.30),lat=Math.asin(clamp(v[0],-1,1))/DEG/15,lon=Math.atan2(v[1],v[2])/DEG/30;
       if(bs<.16)put('=',gx,gy,ink,.78);
-      else if(Math.abs(lat-Math.round(lat))<.07)put('-',gx,gy,ink,.9);
-      else if(Math.abs(lon-Math.round(lon))<.05)put('|',gx,gy,ink,.8);
+      else if(Math.abs(lat-Math.round(lat))<.07)put(layout.vertical?'-':'|',gx,gy,ink,.9);
+      else if(Math.abs(lon-Math.round(lon))<.05)put(layout.vertical?'|':'-',gx,gy,ink,.8);
       else put(inner[Math.min(5,Math.round((1-light)*5))],gx,gy,ink,.78);
       continue;
      }
@@ -309,18 +307,13 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
      ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
      drawBallWindow(ctx,tex.window,H.wq,x+H.ux*R,y+H.uy*R,R,accent,1,1,1,(u,vv,depth)=>{
       if(conv>0&&Math.acos(depth)<wave)return false;
-      const n=forwardRotate(shellQ,-u,vv,-depth),side=H.sd*(ax*n[0]+ay*n[1]);return H.sd<0?side>=0:side>0;
+      return keepForBowl(layout,H,shellQ)(u,vv,depth);
      });ctx.restore();
     }
    }
-   // The page's work cursors do not work in this scene: they walk back to their docks and stay there.
-   agents.forEach((agent,i)=>{
-    const dock=lease.dock(agent),home=origins[i],leave=ease(s/1.5),at={x:mix(home.x,dock.x,leave),y:mix(home.y,dock.y,leave)};
-    const moving=Math.hypot(at.x-agentAt[i].x,at.y-agentAt[i].y)>.4;agentAt[i]=at;
-    lease.move(agent,at,'travel',moving);
-   });
+   c.dataset.ball=[x,y,R,spread,top,bottom,w,h,layout.vertical?'y':'x'].join(',');
    c.dataset.storyTime=s.toFixed(2);c.dataset.storyChapter=String(stage);c.dataset.open=open.toFixed(3);c.dataset.earth=conv.toFixed(3);c.dataset.spinTarget=tgt;
-   c.dataset.shellPose=shellQ.map(n=>n.toFixed(3)).join(',');c.dataset.machinePose=mb.q.map(n=>n.toFixed(3)).join(',');
+   c.dataset.seamNormal=normal.map(n=>n.toFixed(6)).join(',');c.dataset.shellPose=shellQ.map(n=>n.toFixed(3)).join(',');c.dataset.machinePose=mb.q.map(n=>n.toFixed(3)).join(',');
    c.dataset.answer=visual>=1.6&&visual<OPEN_AT?'42':'';c.dataset.earthReady=String(s>=STORY_END);
    if(closing.current&&(s===0||motion.matches)){
     cancelAnimationFrame(raf);const holder=source.closest<HTMLElement>('.persistent-ball'),r=source.getBoundingClientRect();
@@ -331,7 +324,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
   const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}};
   window.addEventListener('keydown',key,true);window.addEventListener('portfolio-scene-close',close);
   draw(performance.now());exit.current?.focus({preventScroll:true});
-  return()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',key,true);window.removeEventListener('portfolio-scene-close',close);lease.release();assembly.restore();};
+  return()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',key,true);window.removeEventListener('portfolio-scene-close',close);assembly.restore();};
  },[]);
  const narration=chapter===0&&!revealed?'':lines[chapter][lang==='zh'?1:0];
  const name=names[target][lang==='zh'?1:0];

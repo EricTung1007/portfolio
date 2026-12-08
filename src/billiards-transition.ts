@@ -1,9 +1,9 @@
-import {normalized as norm,mul,slerp,identity,type Q} from './ball-geometry.js';
+import {normalized as norm,mul,slerp,identity,steadyProgress,type Q} from './ball-geometry.js';
 // All camera coordinates are viewport CSS pixels during the transition.
 // Both directions use this same path; the game never changes its physical coordinates.
 export type Focus={x:number;y:number;radius:number};
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
-const smooth=(v:number)=>{const t=clamp(v);return t*t*t*(t*(t*6-15)+10);};
+const smooth=steadyProgress;
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 const between=(a:Focus,b:Focus,t:number):Focus=>({
  x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),

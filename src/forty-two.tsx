@@ -222,6 +222,11 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const presentation=ease((visual-2.5)/1)*(1-ease((visual-(CLOSE_AT+CLOSE_FOR))/.9));
    const shellQ=slerp(basePose,readableSeamPose(basePose,vertical),presentation);
    const normal=shellSeamNormal(shellQ),nx=Math.abs(normal[0]),ny=Math.abs(normal[1]);
+   // The presentation turn lays the seam across the screen. The "42" stays upright, so the window frame must not turn either: sample it as if the
+   // ball were still in the pose before that turn. Only what the seam needs turns; the face the visitor reads does not.
+   const upAngle=(q:Q)=>{const f=forwardRotate(q,0,1,0);return Math.atan2(f[0],f[1]);};
+   let twist=vertical?upAngle(shellQ)-upAngle(basePose):0;twist-=Math.round(twist/(2*Math.PI))*2*Math.PI;
+   const twistCos=Math.cos(twist),twistSin=Math.sin(twist);
    const roomX=nx>1e-6?(w/2-R-8)/nx:Infinity,roomY=ny>1e-6?Math.min(y-top-R-4,bottom-y-R-4)/ny:Infinity;
    const turned=ny>nx,spread=Math.max(0,Math.min(R*(turned?VERTICAL_SPREAD:1.12),roomX,roomY))*open,swing=bowlSwing(open,turned);
    const layout:Layout={radius:R,vertical:turned,spread,swing,reachX:spread*nx,reachY:spread*ny};
@@ -298,7 +303,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
       }
       if(e>0){if((i*7+j*13+Math.floor(visual*20))%3)put('01'[(i+j)&1],gx,gy,accent,.5+.5*e);continue;}
      }
-     const m=sampleBallMaterial(p0,p1,p2,v[0],v[1],v[2],0);
+     const m=twist?sampleBallMaterial(p0,p1,p2,v[0]*twistCos-v[1]*twistSin,v[0]*twistSin+v[1]*twistCos,v[2],0):sampleBallMaterial(p0,p1,p2,v[0],v[1],v[2],0);
      const glyph=m.windowFace?windowGlyph(m,!!tex.instrument,!!tex.hasFortune):m.glyph;
      put(glyph,gx,gy,m.windowFace?accent:ink,m.windowFace?(m.rim?.60:m.triangleEdge?.58:.26):m.alpha);
     }

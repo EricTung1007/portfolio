@@ -86,21 +86,21 @@ try{
    const halves=makeBowls({...layout,swing:bowlSwing(p)},q);
    halves.forEach((h,i)=>{const mouth=bowlMouthNormal(h);near(Math.hypot(...mouth),1);assert(mouth[2]>=previous[i]-1e-8,'mouth turns monotonically toward viewer');previous[i]=mouth[2];
     if(p===0)near(Math.abs(mouth[2]),0);
-    if(p===1){near(mouth[2],1);assert(castShell(halves,h.ux,h.uy,hit));assert.equal(hit.kind,2,'camera sees the inside at the center of each bowl');assert.equal(hit.bh,i);}
+    if(p===1){near(mouth[2],.43);assert(castShell(halves,h.ux,h.uy,hit));assert.equal(hit.kind,2,'camera sees the inside at the center of each bowl');assert.equal(hit.bh,i);}
    });
   }
  }
- for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI]){const q=geom.rotation(0,1,0,angle),halves=makeBowls({...closedLayout,swing:bowlSwing(1)},q);for(const h of halves)near(bowlMouthNormal(h)[2],1);}
+ for(const angle of [0,Math.PI/2,-Math.PI/2,Math.PI]){const q=geom.rotation(0,0,1,angle),halves=makeBowls({...closedLayout,swing:bowlSwing(1)},q);for(const h of halves)near(bowlMouthNormal(h)[2],.43);}
  const rotated=geom.rotation(0,0,1,Math.PI/2);near(geom.shellSeamDistance(rotated,.5,0,Math.sqrt(.75)),0);near(geom.shellSeamDistance(rotated,0,.5,Math.sqrt(.75)),.5);
  for(const [w,h,R] of [[1200,760,311],[384,403,188],[814,760,365],[838,138,66],[300,900,140],[1920,1080,365]]){
   const closed=bowlLayout(w,h,R,0);assert.equal(closed.radius,R);assert.equal(closed.spread,0);
   const full=bowlLayout(w,h,R,1);
   assert(full.radius<=R+1e-9&&full.radius>=R*.3-1e-9,w+'x'+h+' radius '+full.radius);
   // the 42's opening: each bowl sits 1.12 radii from the centre, so the two bowls never overlap, on every screen
-  // (a vertical opening is the phone reference instead: .66 radii, the bowl tilted until its mouth faces the visitor by .43)
+  // (a vertical opening is the phone reference instead: .66 radii; every opening tilts the bowl until its mouth faces the visitor by .43)
   const gapK=full.vertical?.66:1.12;
   assert(Math.abs(full.spread-gapK*full.radius)<1e-6||full.radius<=R*.3+1e-9,w+'x'+h+' gap '+full.spread/full.radius);
-  assert(Math.abs(full.swing-(full.vertical?Math.asin(.43):Math.PI/2))<1e-9,w+'x'+h+' swing '+full.swing);
+  assert(Math.abs(full.swing-Math.asin(.43))<1e-9,w+'x'+h+' swing '+full.swing);
   const reach=full.vertical?full.radius+full.spread:full.radius+full.spread;
   assert(reach<=(full.vertical?h/2:w/2)+1,w+'x'+h+': both bowls stay on the canvas ('+reach+')');
   let last=0;for(let k=0;k<=20;k++){const l=bowlLayout(w,h,R,k/20);assert(l.spread>=last-1e-9,'spread grows monotonically');last=l.spread;}

@@ -121,7 +121,7 @@ One more state on the persistent ball: `topic.shown` and its openness (0 closed,
 | open | page turn (route transition), boot, local AI generation | closing (0.8 s; 0.4 s for a scene) | the ball is whole for the turn; it still turns with the route spin |
 | open | any exclusive scene | closing fast, then the scene starts | the scene's locate loop waits for `data-topic-open` = 0, so it captures the whole ball |
 | open | gravity | closing fast, then gravity starts | `sealBall()` awaited before `startGravity` (1.5 s fallback) |
-| closed after open | latch | seam glint 0.8 s | none with reduced motion or when a scene asked for the ball |
+| closed after open | latch | seam glint 0.8 s | none with reduced motion, when a scene asked for the ball, or when a page turn hid it (the latch is dropped, never postponed, so no stray flash after article to writing) |
 | any | reduced motion | instant | same states, no animation, no glint |
 
 Hard cut: none. Every change of the ball's contents passes through openness 0.

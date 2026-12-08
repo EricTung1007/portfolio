@@ -14,7 +14,7 @@ import {unmaskedBall,prepareBallReturn} from './ball-composite.js';
 import {protectedRects} from './trace-protection.js';
 import {discover} from './visitor-memory.js';
 import {captureSceneAssembly} from './route-assembly.js';
-import {makeBowls,keepForBowl,castShell,newShellHit,bowlSwing,bowlFacing,type Layout} from './open-ball.js';
+import {makeBowls,keepForBowl,castShell,newShellHit,bowlSwing,bowlFacing,VERTICAL_SPREAD,type Layout} from './open-ball.js';
 import {shellSeamNormal,readableSeamPose,prefersVerticalOpening,SHELL_SEAM_WIDTH} from './ball-geometry.js';
 
 type Lang='en'|'zh';
@@ -33,6 +33,7 @@ export function openAt(t:number){return ease((t-OPEN_AT)/OPEN_FOR)*(1-ease((t-CL
 /** How much of the closed ball has become Earth. */
 export function earthAt(t:number){return ease((t-EARTH_AT)/EARTH_FOR);}
 const font='"Geist Mono", "SFMono-Regular", Consolas, monospace';
+const faceQ=rotation(0,1,0,Math.PI);
 const DEG=Math.PI/180;
 /** Width, in radians, of the ring of digits that carries the ball into Earth. */
 const BAND=.3;
@@ -198,12 +199,11 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const top=bar?bar.getBoundingClientRect().bottom-rect.top+8:56,nr=narrative?.getBoundingClientRect();
    const stacked=!!nr&&nr.left<rect.left+w*.5,bottom=stacked?nr!.top-rect.top-6:h*.72;
    const Rend0=Math.max(20,Math.min(w*.31,h*.28,(bottom-top-10)/2.15)),vertical=prefersVerticalOpening(window.innerWidth,window.innerHeight);
-   // Two bowls and the gap between them (1.12 radii each side of the centre) must fit: 2R + 2 x 1.12R = 4.24R.
-   const Rend=vertical?Math.max(20,Math.min(Rend0,(bottom-top-8)/4.3)):Rend0;
+   // A vertical opening is the phone reference: bowls .66 radii either side of the centre, so 2R + 2 x .66R = 3.32R of height.
+   const Rend=vertical?Math.max(20,Math.min(Rend0,(bottom-top-8)/3.4)):Rend0;
    const current=source.getBoundingClientRect(),homeX=current.left+(Number(source.dataset.ballCenterX)||current.width/2)-rect.left,homeY=current.top+(Number(source.dataset.ballCenterY)||current.height/2)-rect.top;
    const approach=ease(visual/1.6),x=mix(homeX,w/2,approach),R=mix(originalR,Rend,approach);
    const y=mix(homeY,(top+bottom)/2,approach);
-   const swing=bowlSwing(open);
    assembly.update(1-ease(s/1.1),1);host.dataset.settled=String(s>=1.1);
    // Bodies. The sealed ball and the machine keep their own poses; only the one that is open to view turns.
    const sb=shell.current,mb=machine.current,held=!!drag.current;
@@ -223,8 +223,8 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const shellQ=slerp(basePose,readableSeamPose(basePose,vertical),presentation);
    const normal=shellSeamNormal(shellQ),nx=Math.abs(normal[0]),ny=Math.abs(normal[1]);
    const roomX=nx>1e-6?(w/2-R-8)/nx:Infinity,roomY=ny>1e-6?Math.min(y-top-R-4,bottom-y-R-4)/ny:Infinity;
-   const spread=Math.max(0,Math.min(R*1.12,roomX,roomY))*open;
-   const layout:Layout={radius:R,vertical:ny>nx,spread,swing,reachX:spread*nx,reachY:spread*ny};
+   const turned=ny>nx,spread=Math.max(0,Math.min(R*(turned?VERTICAL_SPREAD:1.12),roomX,roomY))*open,swing=bowlSwing(open,turned);
+   const layout:Layout={radius:R,vertical:turned,spread,swing,reachX:spread*nx,reachY:spread*ny};
    const turnLon=mix(180,FINAL_LON,ease((visual-EARTH_AT)/12))+extraTurn.current;
    const tgt:Target=open>.02?'machine':conv>.02?'earth':'oracle';if(tgt!==lastTarget){lastTarget=tgt;setTarget(tgt);}
    geo.current.R=R;geo.current.open=open;geo.current.earth=conv;
@@ -304,7 +304,13 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
     }
     ctx.restore();
     // The answer window's text lives on the shell, so each bowl carries its own half of it.
-    if(tex.window)for(const H of halves){
+    // A vertical opening keeps the answer upright and whole: "42" is read horizontally from the first turn to the last. It stays where the window
+    // is on the ball and rides up with the upper bowl, half a radius above that bowl's centre (the phone reference).
+    if(tex.window&&vertical){
+     const wp=forwardRotate(shellQ,0,0,-1),fade=clamp(wp[2]*2,0,1)*(1-clamp(conv*6));
+     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+     drawBallWindow(ctx,tex.window,faceQ,x+wp[0]*R,y+wp[1]*R-open*(spread+.5*R),R,accent,1,1,fade,undefined,true);ctx.restore();
+    }else if(tex.window)for(const H of halves){
      ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
      drawBallWindow(ctx,tex.window,H.wq,x+H.ux*R,y+H.uy*R,R,accent,1,1,1,(u,vv,depth)=>{
       if(conv>0&&Math.acos(depth)<wave)return false;

@@ -14,7 +14,11 @@ export const ease=(n:number)=>{const t=clamp(n);return t*t*t*(t*(t*6-15)+10);};
 const inner='.:-=+*';
 /** Full presentation: the two apertures face the orthographic camera (+z). */
 export const BOWL_OPEN_ANGLE=Math.PI/2;
-export const bowlSwing=(open:number)=>BOWL_OPEN_ANGLE*ease((open-.15)/.85);
+/** A vertical opening (a phone held upright, no room for two full discs on top of each other) follows the 42's phone picture the visitor
+ * chose as the reference: each bowl stays tilted about 25 degrees toward the visitor (its mouth faces them by sin 25 = .43, so the dome
+ * of the shell stays visible) and its centre sits only .66 radii from the ball's centre, which is 3.32 radii of height in all. */
+export const VERTICAL_SPREAD=.66,VERTICAL_SWING=Math.asin(.43);
+export const bowlSwing=(open:number,vertical=false)=>(vertical?VERTICAL_SWING:BOWL_OPEN_ANGLE)*ease((open-.15)/.85);
 
 export type Layout={
  /** Radius of the shell while open (the ball gives up a little size when the screen has no room to split it). */
@@ -30,21 +34,22 @@ export type Layout={
  * The pair splits left and right when the width allows, otherwise top and bottom; the ball shrinks only as much as it must
  * to keep both bowls on screen, and shrinks and grows with the same clock as the swing. */
 export function bowlLayout(w:number,h:number,R:number,open:number,shell?:Q):Layout{
- // Each bowl's centre moves 1.12 radii from the ball's centre on every screen (the 42's gap, so the bowls never overlap); the ball shrinks to make room.
- const gapAt=(_k:number)=>1.12;
- const fit=(avail:number)=>{for(let k=1;k>.3;k-=.02)if(k*R*(1+gapAt(k))<=avail)return k;return .3;};
- const fitH=fit(w/2-8),fitV=fit(h/2-4);
+ // Horizontal openings: each bowl's centre moves 1.12 radii from the ball's centre (the 42's gap, so the bowls never overlap) and the
+ // ball shrinks to make room. Vertical openings use the phone reference (see VERTICAL_SPREAD): a smaller gap and a partly turned bowl.
+ const gapOf=(vertical:boolean)=>vertical?VERTICAL_SPREAD:1.12;
+ const fit=(avail:number,gap:number)=>{for(let k=1;k>.3;k-=.02)if(k*R*(1+gap)<=avail)return k;return .3;};
+ const fitH=fit(w/2-8,gapOf(false)),fitV=fit(h/2-4,gapOf(true));
 
  // When a shell pose is supplied, fit its actual projected separation axis.
  // The old layout preference is only used to choose the pre-opening pose.
  const n=shell?shellSeamNormal(shell):fitV>fitH+.08?[0,1,0]:[1,0,0];
- const nx=Math.abs(n[0]),ny=Math.abs(n[1]),vertical=ny>nx;
+ const nx=Math.abs(n[0]),ny=Math.abs(n[1]),vertical=ny>nx,gap=gapOf(vertical);
  let fullFit=vertical?fitV:fitH;
- if(shell){fullFit=.3;for(let k=1;k>.3;k-=.02){const r=R*k,spread=r*gapAt(k);if(r+spread*nx<=w/2-8&&r+spread*ny<=h/2-4){fullFit=k;break;}}}
+ if(shell){fullFit=.3;for(let k=1;k>.3;k-=.02){const r=R*k,spread=r*gap;if(r+spread*nx<=w/2-8&&r+spread*ny<=h/2-4){fullFit=k;break;}}}
  const k=mix(1,fullFit,open),radius=R*k;
  const roomX=nx>1e-6?(w/2-radius-8)/nx:Infinity,roomY=ny>1e-6?(h/2-radius-4)/ny:Infinity;
- const spread=Math.max(0,Math.min(radius*gapAt(fullFit),roomX,roomY))*open;
- const swing=bowlSwing(open);
+ const spread=Math.max(0,Math.min(radius*gap,roomX,roomY))*open;
+ const swing=bowlSwing(open,vertical);
  return {radius,vertical,spread,swing,reachX:spread*nx,reachY:spread*ny};
 }
 

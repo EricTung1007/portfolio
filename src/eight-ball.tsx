@@ -131,13 +131,14 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     if(topic.vertical!==portrait){topic.vertical=portrait;topic.presentation=seamPresentationPose(position.q,portrait);}
     if(topic.presentation){const goal=topic.presentation;position.q=pausedNow?goal:slerp(position.q,goal,1-Math.exp(-dt*12));if(Math.abs(position.q.reduce((s,v,i)=>s+v*goal[i],0))>.99998){position.q=goal;topic.presentation=null;}}
    }else{topic.presentation=null;topic.vertical=null;}
+   let turnFromScroll=false,firstOpen=false;
    if(owner){
-    topic.s=stepTopic(topic.s,topicTarget,waitForSeam?0:dt,{fast:handedOver||topicHeld()||!!roots.routeTransition,instant:reduced.matches,level:wantedLevel()*(scrollMotion?.cover&&scrollMotion.decorative?0:1)});
+    topic.s=stepTopic(topic.s,topicTarget,waitForSeam?0:dt,{fast:handedOver||topicHeld()||!!roots.routeTransition,instant:reduced.matches,level:wantedLevel()*(scrollMotion?.cover&&scrollMotion.coverGone?0:1)});
     if(topic.s.shown)topic.sculpture=topic.s.shown;
     const now0=topic.s.open>0;if(topic.wasOpen&&!now0&&!handedOver&&!topicHeld()&&!reduced.matches)topic.latchAt=now;
     // Shut, the sculpture waits at the angle the page's scroll gives it; opening starts from there and the scroll goes on turning it.
-    if(!now0||!topic.wasOpen){const showAt=scrollMotion?.showAt,y=scrollMotion?.y;topic.s.turn=showAt!==undefined&&y!==undefined?(y-showAt)/SCROLL_REVOLUTION*Math.PI*2:0;}
-    topic.wasOpen=now0;
+    if(!now0||!topic.wasOpen){const showAt=scrollMotion?.showAt,y=scrollMotion?.y;topic.s.turn=showAt!==undefined&&y!==undefined?(y-showAt)/SCROLL_REVOLUTION*Math.PI*2:0;turnFromScroll=true;}
+    firstOpen=now0&&!topic.wasOpen;topic.wasOpen=now0;
    }
    const openNow=owner?openEase(topic.s.open):0,shellLocked=preparing||openNow>0;
    if(openNow>0){const d=Math.exp(-dt*9);position.vx*=d;position.vy*=d;position.vz*=d;}
@@ -145,7 +146,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const turned=spinTurns!==Math.round(spinTurns);
    const startPhase=phase.current;
    if(startPhase.last&&position.q!==startPhase.last)startPhase.untouched=false; // a drag, roll, alignment, motor or scene wrote the pose: it is the visitor's now
-   if(scrollDelta){const step=pausedNow||position.active?scrollDelta:Math.abs(scrollDelta)<.2?scrollDelta:scrollDelta*(1-Math.exp(-dt*22));scrollApplied+=step;if(!pausedNow&&!position.active){if(!shellLocked)position.q=scrollRotate(position.q,step);if(owner)topic.s.turn=(topic.s.turn+step/SCROLL_REVOLUTION*Math.PI*2)%(Math.PI*2);clickDial(step/SCROLL_REVOLUTION*Math.PI*2);suppressAim.current=true;interruptAim();}}
+   if(scrollDelta){const step=pausedNow||position.active||firstOpen?scrollDelta:Math.abs(scrollDelta)<.2?scrollDelta:scrollDelta*(1-Math.exp(-dt*22));scrollApplied+=step;if(!pausedNow&&!position.active){if(!shellLocked)position.q=scrollRotate(position.q,step);if(owner&&!turnFromScroll)topic.s.turn=(topic.s.turn+step/SCROLL_REVOLUTION*Math.PI*2)%(Math.PI*2);clickDial(step/SCROLL_REVOLUTION*Math.PI*2);suppressAim.current=true;interruptAim();}}
    {const at=persistent&&startPhase.untouched&&!shellLocked&&!stop.current&&!position.active&&!routeFrozen&&!sceneHandoff&&!document.documentElement.dataset.gravity&&!document.documentElement.dataset.secretScene?scrollMotion?.uprightAt:undefined,y=scrollMotion?.y;
     if(at!==undefined&&y!==undefined){
      // Where the pose must be now so that, once the pending scroll has been applied, it is the phase pose for this scroll position.
@@ -273,7 +274,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    // The open ball uses two material bowls; once shut the ordinary sphere owns the latch glint.
    const latch=owner&&openNow===0&&!handedOver&&!routeFrozen?clamp(1-(now-topic.latchAt)/800,0,1):0;
    const sculpted=owner&&!isInstrument&&openNow>0;
-   const sculpture=sculpted?sculptureFor(topic.sculpture):null,bowl=sculpted&&sculpture?bowlLayout(w,h,R,openNow,drawn):null,Re=bowl?bowl.radius:R;
+   const sculpture=sculpted?sculptureFor(topic.sculpture):null,bowl=sculpted&&sculpture?bowlLayout(w,Math.min(h,Number(c!.closest<HTMLElement>('.persistent-ball')?.dataset.coverRoom)||h),R,openNow,drawn):null,Re=bowl?bowl.radius:R;
    const reachX=Re*1.10+(bowl?bowl.reachX:0),reachY=Re*1.10+(bowl?bowl.reachY:0);
    const startX=cx-Math.ceil(reachX/cw)*cw,endX=cx+reachX,startY=cy-Math.ceil(reachY/ch)*ch,endY=cy+reachY;
    ctx.fillStyle=ink;
@@ -379,7 +380,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    c!.dataset.oraclePhase=oracle.current.gate.revealed?'revealed':oracle.current.gate.since!==null?'aiming':'idle';
    if(owner){
     reportSealed(!bowl);
-    c!.dataset.topic=bowl||topic.s.shown?topic.s.shown??'':'';c!.dataset.topicOpen=openNow.toFixed(3);if(openNow>.02)c!.dataset.topicStill='1';else delete c!.dataset.topicStill;c!.dataset.topicRest=openEase(wantedLevel()*(scrollMotion?.cover&&scrollMotion.decorative?0:1)).toFixed(3);c!.dataset.topicTurn=topic.s.turn.toFixed(4);c!.dataset.topicLatch=latch.toFixed(2);
+    c!.dataset.topic=bowl||topic.s.shown?topic.s.shown??'':'';c!.dataset.topicOpen=openNow.toFixed(3);if(openNow>.02)c!.dataset.topicStill='1';else delete c!.dataset.topicStill;c!.dataset.topicRest=openEase(wantedLevel()*(scrollMotion?.cover&&scrollMotion.coverGone?0:1)).toFixed(3);c!.dataset.topicTurn=topic.s.turn.toFixed(4);c!.dataset.topicLatch=latch.toFixed(2);
     // The opened ball is lit: the page's backdrop ball rises toward full strength with the bowls, so what is inside can be read through the lines of text.
     const lift=(openNow*.55).toFixed(2),holder=c!.closest<HTMLElement>('.persistent-ball');if(holder&&holder.style.getPropertyValue('--topic-lift')!==lift)holder.style.setProperty('--topic-lift',lift);
     c!.dataset.seamNormal=shellSeamNormal(drawn).map(v=>v.toFixed(6)).join(',');

@@ -51,7 +51,8 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   await jump(2);await page.waitForTimeout(500);
   a=await read();assert.equal(a.open,1);assert.equal(a.target,'machine');
   const seam=quat(await canvas.getAttribute('data-seam-normal'));assert(Math.abs(seam[height>width?1:0])>.99,name+': opening axis follows orientation');
-  assert(quat(await canvas.getAttribute('data-bowl-facing')).every(v=>v>.99),name+': both open bowls face the viewer');
+  {const tilt=height>width?.43:1;assert(quat(await canvas.getAttribute('data-bowl-facing')).every(v=>Math.abs(v-tilt)<(tilt===1?.01:.02)),name+': both open bowls face the viewer'+(tilt===1?'':' by the phone reference tilt (.43), the shell dome stays visible'));}
+  {const [,,R,spread]=(await canvas.getAttribute('data-ball')).split(',').map(Number);if(height>width)assert(Math.abs(spread/R-.66)<.02,name+': the phone opening keeps the bowls .66 radii from the centre ('+(spread/R).toFixed(2)+')');else assert(Math.abs(spread/R-1.12)<.03||spread/R<1.12,name+': the bowls never open wider than 1.12 radii');}
   await page.mouse.move(cx,cy);await page.mouse.down();for(let i=1;i<=10;i++){await page.mouse.move(cx+i*12,cy-i*3);await page.waitForTimeout(16);}
   await page.waitForTimeout(40);b=await read();assert(angle(a.machine,b.machine)>.2,name+': dragging the open ball turns Deep Thought');assert.equal(b.shell,a.shell,name+': the open bowls stay put');
   await page.mouse.up();

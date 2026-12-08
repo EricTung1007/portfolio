@@ -97,7 +97,10 @@ try{
   const full=bowlLayout(w,h,R,1);
   assert(full.radius<=R+1e-9&&full.radius>=R*.3-1e-9,w+'x'+h+' radius '+full.radius);
   // the 42's opening: each bowl sits 1.12 radii from the centre, so the two bowls never overlap, on every screen
-  assert(Math.abs(full.spread-1.12*full.radius)<1e-6||full.radius<=R*.3+1e-9,w+'x'+h+' gap '+full.spread/full.radius);
+  // (a vertical opening is the phone reference instead: .66 radii, the bowl tilted until its mouth faces the visitor by .43)
+  const gapK=full.vertical?.66:1.12;
+  assert(Math.abs(full.spread-gapK*full.radius)<1e-6||full.radius<=R*.3+1e-9,w+'x'+h+' gap '+full.spread/full.radius);
+  assert(Math.abs(full.swing-(full.vertical?Math.asin(.43):Math.PI/2))<1e-9,w+'x'+h+' swing '+full.swing);
   const reach=full.vertical?full.radius+full.spread:full.radius+full.spread;
   assert(reach<=(full.vertical?h/2:w/2)+1,w+'x'+h+': both bowls stay on the canvas ('+reach+')');
   let last=0;for(let k=0;k<=20;k++){const l=bowlLayout(w,h,R,k/20);assert(l.spread>=last-1e-9,'spread grows monotonically');last=l.spread;}

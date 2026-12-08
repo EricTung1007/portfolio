@@ -1,7 +1,7 @@
 import {THEME_SHIFT_MS} from './theme-shift.js';
 import {sampleBallMaterial,windowGlyph,drawBallWindow} from './ball-material.js';
 import {bootLevel,bootPose,bootActive} from './boot-state.js';
-import {identity,back,normalized,forwardRotate,inverseRotate,inverseMatrix,applyMatrix,slerp,roll,applyAngular,mul,rotation,shellSeamNormal,seamPresentationPose,prefersVerticalOpening,SHELL_SEAM_WIDTH,type Q} from './ball-geometry.js';
+import {identity,back,normalized,forwardRotate,inverseRotate,inverseMatrix,applyMatrix,slerp,alignAtSpeed,moveToward,roll,applyAngular,mul,rotation,shellSeamNormal,seamPresentationPose,prefersVerticalOpening,SHELL_SEAM_WIDTH,type Q} from './ball-geometry.js';
 import {routeSpinTarget,setRouteSpinAngle,routeSpinAngle} from './route-assembly.js';
 import {useEffect,useId,useRef,useState} from 'react';
 import {discover,loadPose,savePose} from './visitor-memory.js';
@@ -120,7 +120,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     // The same shell quaternion drives the visible turn; no seam is reassigned.
     if(!topic.presentation||topic.vertical!==portrait){topic.vertical=portrait;topic.presentation=seamPresentationPose(position.q,portrait);}
     const goal=topic.presentation;
-    position.q=pausedNow?goal:slerp(position.q,goal,1-Math.exp(-dt*15));
+    position.q=pausedNow?goal:alignAtSpeed(position.q,goal,dt);
     const dot=Math.abs(position.q.reduce((sum,x,i)=>sum+x*goal[i],0));
     waitForSeam=dot<.99998;
     if(!waitForSeam)position.q=goal;
@@ -129,7 +129,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
     // Orientation changes rotate the same open shell smoothly. The sculpture's
     // turntable remains independent, and the layout fits each intermediate pose.
     if(topic.vertical!==portrait){topic.vertical=portrait;topic.presentation=seamPresentationPose(position.q,portrait);}
-    if(topic.presentation){const goal=topic.presentation;position.q=pausedNow?goal:slerp(position.q,goal,1-Math.exp(-dt*12));if(Math.abs(position.q.reduce((s,v,i)=>s+v*goal[i],0))>.99998){position.q=goal;topic.presentation=null;}}
+    if(topic.presentation){const goal=topic.presentation;position.q=pausedNow?goal:alignAtSpeed(position.q,goal,dt);if(Math.abs(position.q.reduce((s,v,i)=>s+v*goal[i],0))>.99998){position.q=goal;topic.presentation=null;}}
    }else{topic.presentation=null;topic.vertical=null;}
    let turnFromScroll=false,firstOpen=false;
    if(owner){
@@ -142,7 +142,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    }
    const openNow=owner?openEase(topic.s.open):0,shellLocked=preparing||openNow>0;
    if(openNow>0){const d=Math.exp(-dt*9);position.vx*=d;position.vy*=d;position.vz*=d;}
-   if(persistent){const goal=reduced.matches?Math.round(spinTurns):spinGoal;spinTurns=Math.abs(goal-spinTurns)<1e-4||reduced.matches?goal:spinTurns+(goal-spinTurns)*(1-Math.exp(-dt/.045));setRouteSpinAngle(spinTurns);c!.dataset.routeSpin=spinTurns.toFixed(4);}
+   if(persistent){const goal=reduced.matches?Math.round(spinTurns):spinGoal;spinTurns=Math.abs(goal-spinTurns)<1e-4||reduced.matches?goal:moveToward(spinTurns,goal,dt*.95);setRouteSpinAngle(spinTurns);c!.dataset.routeSpin=spinTurns.toFixed(4);}
    const turned=spinTurns!==Math.round(spinTurns);
    const startPhase=phase.current;
    if(startPhase.last&&position.q!==startPhase.last)startPhase.untouched=false; // a drag, roll, alignment, motor or scene wrote the pose: it is the visitor's now

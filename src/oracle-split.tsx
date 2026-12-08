@@ -3,12 +3,12 @@ import {prepareBallReturn} from './ball-composite.js';
 import {protectedRects} from './trace-protection.js';
 import {unmaskedBall} from './ball-composite.js';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {ORACLE_ANSWERS,answerPair,currentReading,oracleLines,recordReading} from './ball-behavior.js';
+import {ORACLE_ANSWERS,answerPair,currentReading,oracleLines,recordReading,trackballDelta,angularStep,sampleAngular} from './ball-behavior.js';
 import {nextReading} from './season-state.js';
 import {discover} from './visitor-memory.js';
 import {buzz} from './haptics.js';
-import {SCROLL_REVOLUTION} from './ball-scroll.js';
-import {normalized,slerp,readableSeamPose,shellSeamNormal,prefersVerticalOpening} from './ball-geometry.js';
+import {scrollRotate} from './ball-scroll.js';
+import {normalized,slerp,readableSeamPose,shellSeamNormal,prefersVerticalOpening,applyAngular,forwardRotate,mul,rotation,roll,type Q} from './ball-geometry.js';
 import {canvasBallState} from './ball-state.js';
 import {readSurface,drawTransitionSphere,type AsciiSurface} from './ascii-snapshot.js';
 import {drawBallWindow} from './ball-material.js';
@@ -29,20 +29,21 @@ const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 /** Faces rolled so far in this page load. They stay lit on the die when it is opened again. */
 const seen=new Set<number>();
 /** The two angles that bring a face to the front: the same turn for a click, a step button and a rolled result. */
-function faceTarget(i:number){const f=faces[i],v=f.reduce((sum,j)=>[sum[0]+verts[j][0],sum[1]+verts[j][1],sum[2]+verts[j][2]] as Vec,[0,0,0] as Vec);return {x:Math.atan2(v[1],Math.hypot(v[0],v[2])),y:Math.atan2(-v[0],v[2])};}
+function faceTarget(i:number){const f=faces[i],v=f.reduce((sum,j)=>[sum[0]+verts[j][0],sum[1]+verts[j][1],sum[2]+verts[j][2]] as Vec,[0,0,0] as Vec);return normalized(mul(rotation(1,0,0,Math.atan2(v[1],Math.hypot(v[0],v[2]))),rotation(0,1,0,Math.atan2(-v[0],v[2]))));}
 type Status='idle'|'rolling'|'landed'|'inspect'|'off';
 export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasElement|null;onClose:(href?:string)=>void}){
- const canvas=useRef<HTMLCanvasElement>(null),angle=useRef({x:-.25,y:.4}),target=useRef(1),amount=useRef(0),closed=useRef(false),callback=useRef(onClose);callback.current=onClose;
+ const canvas=useRef<HTMLCanvasElement>(null),pose=useRef<Q>(normalized(mul(rotation(1,0,0,-.25),rotation(0,1,0,.4)))),target=useRef(1),amount=useRef(0),closed=useRef(false),callback=useRef(onClose);callback.current=onClose;
  const destination=useRef<string|undefined>(undefined);
- const alignFace=useRef<{x:number;y:number}|null>(null);
+ const alignFace=useRef<Q|null>(null);
  const hitFaces=useRef<{index:number;points:Vec[];depth:number}[]>([]);
  const drag=useRef<{x:number;y:number;startX:number;startY:number;id:number;t:number}|null>(null),[slider,setSlider]=useState(1),[closing,setClosing]=useState(false);
  // The die inside is the mechanism: it shows the answer the ball last gave, and rolling it is a real reading (the same draw as the ball and the shell).
  const opened=useRef(currentReading()).current;
  const [face,setFace]=useState(opened!==null&&opened<20?opened:-1),[reading,setReading]=useState<number|null>(opened),[restored,setRestored]=useState(opened!==null),[seenN,setSeenN]=useState(seen.size);
  const [status,setStatus]=useState<Status>(opened===null?'idle':opened<20?'landed':'off');
- const tile=useRef({x:0,y:0,half:20,tilt:0,rise:0}),tileHot=useRef(0),tileOverRef=useRef(false),tileOutRef=useRef(false),[tileOut,setTileOut]=useState(false);
- const spin=useRef({x:0,y:0}),vel=useRef({x:0,y:0}),lastMove=useRef(0),pending=useRef<number|null>(null),offTarget=useRef(opened!==null&&opened>=20?1:0),offAmount=useRef(0),landedAt=useRef(-1e9);
+ const dieBounds=useRef({x:0,y:0,r:1}),idleSpin=useRef(true),scrollPending=useRef(0);
+ const tile=useRef<{x:number;y:number;half:number;points:Vec[];rise:number}>({x:0,y:0,half:20,points:[],rise:0}),tileHot=useRef(0),tileOverRef=useRef(false),tileOutRef=useRef(false),[tileOut,setTileOut]=useState(false);
+ const spin=useRef<Vec>([0,0,0]),vel=useRef<Vec>([0,0,0]),lastMove=useRef(0),pending=useRef<number|null>(null),offTarget=useRef(opened!==null&&opened>=20?1:0),offAmount=useRef(0),landedAt=useRef(-1e9);
  const readingRef=useRef(reading),statusRef=useRef(status);readingRef.current=reading;statusRef.current=status;
  const zh=lang==='zh',t=(en:string,cn:string)=>zh?cn:en,faceRef=useRef(face);faceRef.current=face;const zhRef=useRef(zh);zhRef.current=zh;
  const close=()=>{if(closed.current)return;drag.current=null;closed.current=true;target.current=0;setClosing(true);};
@@ -97,14 +98,16 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    if(!c||!ctx)return;frame=requestAnimationFrame(draw);if(document.hidden){last=0;return;}const dt=Math.min(.05,last?(now-last)/1000:.016);last=now;
    amount.current=reduced.matches?target.current:amount.current+(target.current-amount.current)*(1-Math.exp(-dt*4.6));
    if(Math.abs(amount.current-target.current)<.001)amount.current=target.current;
-   if(alignFace.current){const a=alignFace.current,deltaX=Math.atan2(Math.sin(a.x-angle.current.x),Math.cos(a.x-angle.current.x)),deltaY=Math.atan2(Math.sin(a.y-angle.current.y),Math.cos(a.y-angle.current.y));if(reduced.matches||Math.abs(deltaX)+Math.abs(deltaY)<.003){angle.current=a;alignFace.current=null;}else{const f=1-Math.exp(-dt*8);angle.current.x+=deltaX*f;angle.current.y+=deltaY*f;}}
+   if(alignFace.current){const a=alignFace.current,d=Math.abs(a.reduce((n,v,i)=>n+v*pose.current[i],0));if(reduced.matches||d>1-1e-6){pose.current=a;alignFace.current=null;}else pose.current=slerp(pose.current,a,1-Math.exp(-dt*8));}
+   if(scrollPending.current){const step=reduced.matches||Math.abs(scrollPending.current)<.2?scrollPending.current:scrollPending.current*(1-Math.exp(-dt*22));scrollPending.current-=step;pose.current=scrollRotate(pose.current,step);}
+   if(idleSpin.current&&!alignFace.current&&!drag.current&&!closed.current&&!reduced.matches&&pending.current===null&&offTarget.current===0)pose.current=scrollRotate(pose.current,dt*42);
    
    // Rolling and coasting: one angular velocity that decays. A roll lands on its drawn face once it is slow enough; a throw only turns.
-   {const sv=spin.current,speed=Math.hypot(sv.x,sv.y);
-    if(speed>0){angle.current.x+=sv.x*dt;angle.current.y+=sv.y*dt;const k=Math.exp(-dt*(pending.current!==null?1.7:2.4));sv.x*=k;sv.y*=k;
-     if(pending.current!==null&&speed<1.15)land(pending.current);else if(speed<.02){sv.x=0;sv.y=0;}}
+   {const speed=Math.hypot(...spin.current);
+    if(speed>0){if(pending.current!==null){const decay=Math.exp(-dt*1.7),travel=(1-decay)/1.7;pose.current=applyAngular(pose.current,spin.current.map(v=>v*travel) as Vec);spin.current=spin.current.map(v=>v*decay) as Vec;if(Math.hypot(...spin.current)<1.15||reduced.matches)land(pending.current);}
+     else if(reduced.matches)spin.current=[0,0,0];else{const step=angularStep(spin.current,dt);pose.current=applyAngular(pose.current,step.delta);spin.current=step.velocity;}}
     offAmount.current=reduced.matches?offTarget.current:offAmount.current+(offTarget.current-offAmount.current)*(1-Math.exp(-dt*3.2));if(Math.abs(offAmount.current-offTarget.current)<.002)offAmount.current=offTarget.current;
-    c.dataset.face=String(faceRef.current);c.dataset.status=statusRef.current;c.dataset.reading=readingRef.current===null?'':String(readingRef.current);c.dataset.spin=Math.hypot(sv.x,sv.y).toFixed(3);}
+    c.dataset.face=String(faceRef.current);c.dataset.status=statusRef.current;c.dataset.reading=readingRef.current===null?'':String(readingRef.current);c.dataset.spin=Math.hypot(...spin.current).toFixed(3);}
    chrome=reduced.matches?(closed.current?0:1):chrome+((closed.current?0:1)-chrome)*(1-Math.exp(-dt*5));if(chrome<.001)chrome=0;if(chrome>.999)chrome=1;
    assembly.update(1-smooth(chrome/.65),smooth((chrome-.2)/.8));
    const holder=source!.closest<HTMLElement>('.persistent-ball'),targetOpacity=Number(holder?.style.getPropertyValue('--ball-opacity')||1);root.style.setProperty('--split-source',String(closed.current?1+(targetOpacity-1)*(1-smooth(chrome/.22)):1));
@@ -118,14 +121,15 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    const style=getComputedStyle(document.documentElement),ink=style.getPropertyValue('--ink').trim(),paper=style.getPropertyValue('--paper').trim(),accent=style.getPropertyValue('--accent').trim(),line=style.getPropertyValue('--line').trim();
    const targetLight=document.documentElement.dataset.theme==='dark'?1:0;light=reduced.matches?targetLight:light+(targetLight-light)*(1-Math.exp(-dt*10));if(Math.abs(light-targetLight)<.003)light=targetLight;
    tileHot.current+=((tileOverRef.current&&!closed.current?1:0)-tileHot.current)*(1-Math.exp(-dt*10));if(tileHot.current<.003)tileHot.current=0;
-   const pulse=Math.max(0,1-(now-landedAt.current)/450),key=[tile.current.rise>.02||p>.8?Math.round(now/33):0,tileHot.current.toFixed(2),w,h,dpr,ink,paper,accent,p,closed.current,angle.current.x,angle.current.y,faceRef.current,light,chrome,offAmount.current,pulse.toFixed(2),seen.size,readingRef.current].join('|');if(key===paintKey)return;paintKey=key;
+   const pulse=Math.max(0,1-(now-landedAt.current)/450),key=[tile.current.rise>.02||p>.8?reduced.matches?0:Math.round(now/33):0,tileHot.current.toFixed(2),w,h,dpr,ink,paper,accent,p,closed.current,pose.current.join(','),faceRef.current,light,chrome,offAmount.current,pulse.toFixed(2),seen.size,readingRef.current].join('|');if(key===paintKey)return;paintKey=key;
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.globalAlpha=1;drawShell(p,accent,ink,light);
    const cx=cenX-r.left,cy=cenY-r.top,R=lerp(originalR,fitR,separation(p)),spread=maxSpread*separation(p),font=Math.max(7,Math.min(14,R/12)),cw=font*.61,ch=font;
    function glyph(g:string,x:number,y:number,col=ink,a=1,size=font){ctx!.font='600 '+size+'px "Geist Mono",monospace';ctx!.textAlign='center';ctx!.textBaseline='middle';ctx!.fillStyle=col;ctx!.globalAlpha=a;ctx!.fillText(g,x,y);}
    const open=smooth((p-.16)/.84),vis=open*(1-.8*smooth(offAmount.current)),scale=Math.min(R*.42,spread*.68)*open,rot=(v:Vec)=>{
-    const a=angle.current.x,b=angle.current.y,xx=v[0]*Math.cos(b)+v[2]*Math.sin(b),zz=-v[0]*Math.sin(b)+v[2]*Math.cos(b),yy=v[1]*Math.cos(a)-zz*Math.sin(a);
-    return [cx+xx*scale,cy+yy*scale,v[1]*Math.sin(a)+zz*Math.cos(a)] as Vec;
+    const [x,y,z]=forwardRotate(pose.current,...v);
+    return [cx+x*scale,cy+y*scale,z] as Vec;
    };
+   dieBounds.current={x:r.left+cx,y:r.top+cy,r:Math.max(1,scale*Math.hypot(...verts[0]))};c.dataset.diePose=pose.current.map(v=>v.toFixed(6)).join(',');c.dataset.idleSpin=String(idleSpin.current&&!reduced.matches&&!alignFace.current&&!closed.current&&offTarget.current===0);
    const projected=verts.map(rot);c.dataset.verts=projected.map(v=>v[0].toFixed(1)+','+v[1].toFixed(1)+','+v[2].toFixed(2)).join(';');
    hitFaces.current=faces.map((f,index)=>{const points=f.map(i=>projected[i]);return {index,points,depth:points.reduce((n,v)=>n+v[2],0)/3};}).sort((a,b)=>a.depth-b.depth);
    // Selected face is rendered as a real surface, occluded by nearer faces.
@@ -143,8 +147,8 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
      if(f.depth<=0)continue;const [a,b,c3]=f.points,area=(b[0]-a[0])*(c3[1]-a[1])-(b[1]-a[1])*(c3[0]-a[0]),facingZ=Math.abs(area)/(Math.hypot(b[0]-a[0],b[1]-a[1],(b[2]-a[2])*scale)*Math.hypot(c3[0]-a[0],c3[1]-a[1],(c3[2]-a[2])*scale)||1);
      const show=smooth((facingZ-.3)/.4);if(show<.03)continue;
      const idx=faces[f.index],V=idx.map(i=>verts[i]),g:Vec=[(V[0][0]+V[1][0]+V[2][0])/3,(V[0][1]+V[1][1]+V[2][1])/3,(V[0][2]+V[1][2]+V[2][2])/3];
-     // text stands on the vertex that is highest on screen
-     let top=0;for(let k=1;k<3;k++)if(f.points[k][1]<f.points[top][1])top=k;
+     // Choose the inscription's orientation once in the face's canonical reading pose, never from the current screen angle.
+     const canonical=faceTarget(f.index);let top=0;for(let k=1;k<3;k++)if(forwardRotate(canonical,...V[k])[1]<forwardRotate(canonical,...V[top])[1])top=k;
      const d:Vec=[V[top][0]-g[0],V[top][1]-g[1],V[top][2]-g[2]],dl=Math.hypot(...d),e2:Vec=[d[0]/dl,d[1]/dl,d[2]/dl];
      const n:Vec=[(V[1][1]-V[0][1])*(V[2][2]-V[0][2])-(V[1][2]-V[0][2])*(V[2][1]-V[0][1]),(V[1][2]-V[0][2])*(V[2][0]-V[0][0])-(V[1][0]-V[0][0])*(V[2][2]-V[0][2]),(V[1][0]-V[0][0])*(V[2][1]-V[0][1])-(V[1][1]-V[0][1])*(V[2][0]-V[0][0])],nl=Math.hypot(...n);
      let e1:Vec=[(e2[1]*n[2]-e2[2]*n[1])/nl,(e2[2]*n[0]-e2[0]*n[2])/nl,(e2[0]*n[1]-e2[1]*n[0])/nl];
@@ -161,17 +165,17 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
     }
     ctx.restore();ctx.setTransform(dpr,0,0,dpr,0,0);
    }
-   // The twenty-first answer is not on the die. It is a loose piece that rises out of the die once the shell is open, and
-   // touching it closes the ball and starts the 42 story.
-   {const rise=smooth((open-.8)/.2),half=Math.max(17,R*.17),top=6;
-    const tx=vertical?lerp(cx,Math.min(w-half-8,cx+R*1.02),rise):cx,ty=vertical?cy:lerp(cy,Math.max(top+half+6,cy-R*1.0),rise),bob=Math.sin(now/700)*2*rise,tilt=(Math.sin(now/1100)*.09)*(1-tileHot.current);
-    tile.current={x:tx,y:ty+bob,half,tilt,rise};c.dataset.tile=rise>.9?[tx,ty+bob,half].map(n=>n.toFixed(1)).join(','):'';
-    if(rise>.02){const hot=tileHot.current;ctx.save();ctx.translate(tx,ty+bob);ctx.rotate(tilt);ctx.globalAlpha=rise;
-     const step=Math.max(5,cw*1.05);ctx.font='600 '+Math.max(8,font)+'px "Geist Mono",monospace';ctx.textAlign='center';ctx.textBaseline='middle';
-     ctx.fillStyle=paper;ctx.fillRect(-half,-half*.8,half*2,half*1.6);
-     if(hot>.02){ctx.globalAlpha=rise*hot*.16;ctx.fillStyle=accent;ctx.fillRect(-half,-half*.8,half*2,half*1.6);ctx.globalAlpha=rise;}
-     ctx.fillStyle=accent;for(let k=-half;k<=half;k+=step){ctx.fillText('#',k,-half*.8);ctx.fillText('#',k,half*.8);}for(let k=-half*.8;k<=half*.8;k+=step*1.4){ctx.fillText('#',-half,k);ctx.fillText('#',half,k);}
-     ctx.font='700 '+half*1.05+'px "Geist Mono",monospace';ctx.globalAlpha=rise*(.85+.15*hot);ctx.fillText('42',0,half*.04);ctx.restore();ctx.globalAlpha=1;}
+   // A rogue triangular face, the same geometry as a face of the D20. Its edges shimmer, but the inscription never becomes a different answer.
+   {const rise=smooth((open-.8)/.2),half=Math.max(17,R*.17),top=6,clock=reduced.matches?0:now,hot=tileHot.current;
+    const tx=vertical?lerp(cx,Math.min(w-half-8,cx+R*1.02),rise):cx,ty=vertical?cy:lerp(cy,Math.max(top+half+6,cy-R*1.0),rise),bob=Math.sin(clock/700)*2*rise;
+    const tilt=Math.sin(clock/1600)*.18*(1-hot),yaw=Math.sin(clock/2100)*.34*(1-hot),cs=Math.cos(tilt),sn=Math.sin(tilt);
+    const points:Vec[]=[[-Math.sqrt(3)*half/2,half/2,0],[Math.sqrt(3)*half/2,half/2,0],[0,-half,0]].map(([x,y])=>[tx+x*Math.cos(yaw)*cs-y*sn,ty+bob+x*Math.cos(yaw)*sn+y*cs,0] as Vec);
+    tile.current={x:tx,y:ty+bob,half,points,rise};c.dataset.tile=rise>.9?[tx,ty+bob,half].map(n=>n.toFixed(1)).join(','):'';c.dataset.tileShape='triangle';c.dataset.tilePoints=points.map(v=>v.slice(0,2).join(',')).join(';');
+    if(rise>.02){ctx.save();ctx.globalAlpha=rise;ctx.beginPath();points.forEach((v,i)=>i?ctx.lineTo(v[0],v[1]):ctx.moveTo(v[0],v[1]));ctx.closePath();ctx.fillStyle=paper;ctx.fill();ctx.clip();
+     const step=Math.max(3,cw*.75);for(let y=ty+bob-half;y<=ty+bob+half;y+=step*1.35)for(let x=tx-half;x<=tx+half;x+=step){const wave=Math.sin((x-tx)*.22+(y-ty)*.17-clock/620);glyph(wave>.45?':':'.',x,y,accent,rise*(.12+.12*(wave+1)+hot*.12),Math.max(6,font*.76));}
+     ctx.restore();
+     for(let i=0;i<3;i++){const a=points[i],b=points[(i+1)%3],dist=Math.hypot(b[0]-a[0],b[1]-a[1]),count=Math.max(3,Math.ceil(dist/step));for(let k=0;k<=count;k++){const f=k/count,wave=Math.sin(f*8+i*2-clock/460);glyph(hot>.5?'#':wave>.4?'*':wave<-.4?':':'+',lerp(a[0],b[0],f),lerp(a[1],b[1],f),accent,rise*(.65+.2*(wave+1)/2+.15*hot),Math.max(7,font));}}
+     ctx.save();ctx.translate(tx,ty+bob);ctx.rotate(tilt);ctx.scale(Math.cos(yaw),1);ctx.font='700 '+half*.66+'px "Geist Mono",monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.globalAlpha=rise*(.75+.18*(.5+.5*Math.sin(clock/900))+.07*hot);ctx.strokeStyle=paper;ctx.lineWidth=half*.10;ctx.strokeText('42',0,half*.05);ctx.fillStyle=accent;ctx.fillText('42',0,half*.05);ctx.restore();ctx.globalAlpha=1;}
     if(rise>.9!==tileOutRef.current){tileOutRef.current=rise>.9;setTileOut(rise>.9);}}
    // An answer that is not one of the twenty faces (42, a greeting) is never on the die: it appears in the gap the die leaves behind.
    if(offAmount.current>.01&&readingRef.current!==null&&readingRef.current>=20){const text=answerPair(readingRef.current)[zhNow?1:0],lines=oracleLines(text,zhNow),longest=Math.max(...lines.map(l=>l.length)),size=Math.max(9,Math.min(R*.3,spread*1.7/(longest*(zhNow?1:.62))));
@@ -184,38 +188,37 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
  // Scrolling turns the die the way it turns the ball: one revolution per SCROLL_REVOLUTION px about the same tilted axis
  // (scrollRotate). Scrolling down moves the near surface right and up. The page itself cannot scroll while the scene is open.
  useEffect(()=>{const scene=canvas.current?.closest<HTMLElement>('.secret-scene');if(!scene)return;
-  const wheel=(e:WheelEvent)=>{if(closed.current||e.ctrlKey)return;e.preventDefault();if(pending.current!==null)land(pending.current);alignFace.current=null;spin.current={x:0,y:0};
-   const px=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1),a=px/SCROLL_REVOLUTION*Math.PI*2;
-   angle.current.y+=Math.sqrt(3)/2*a;angle.current.x+=.5*a;};
+  const wheel=(e:WheelEvent)=>{if(closed.current||e.ctrlKey)return;e.preventDefault();if(pending.current!==null)land(pending.current);idleSpin.current=false;alignFace.current=null;spin.current=[0,0,0];
+   scrollPending.current+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);};
   scene.addEventListener('wheel',wheel,{passive:false});return()=>scene.removeEventListener('wheel',wheel);},[]);
  // Opening the ball turns the die to the answer it last gave.
  useEffect(()=>{if(opened!==null&&opened<20){seen.add(opened);setSeenN(seen.size);alignFace.current=faceTarget(opened);}},[]);
- /** Is the pointer on the loose piece (only once it is out of the die)? */
- const overTile=(e:{clientX:number;clientY:number;currentTarget:HTMLCanvasElement})=>{const t0=tile.current;if(t0.rise<.9||closed.current)return false;const r=e.currentTarget.getBoundingClientRect(),dx=e.clientX-r.left-t0.x,dy=e.clientY-r.top-t0.y,cs=Math.cos(-t0.tilt),sn=Math.sin(-t0.tilt),lx=dx*cs-dy*sn,ly=dx*sn+dy*cs;return Math.abs(lx)<=t0.half+6&&Math.abs(ly)<=t0.half*.8+6;};
+ /** Is the pointer on the rogue face (only once it is out of the die)? */
+ const overTile=(e:{clientX:number;clientY:number;currentTarget:HTMLCanvasElement})=>{const t0=tile.current;if(t0.rise<.9||closed.current)return false;const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,[a,b,c]=t0.points;if(!a||!b||!c)return false;const area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),u=((x-a[0])*(c[1]-a[1])-(y-a[1])*(c[0]-a[0]))/area,v=((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))/area;return u>=-.12&&v>=-.12&&u+v<=1.12;};
  const launch=()=>{if(closed.current)return;destination.current='scene:forty-two';close();};
- const select=(n:number)=>{if(closed.current||pending.current!==null)return;const i=(n+20)%20;setFace(i);faceRef.current=i;offTarget.current=0;setStatus(readingRef.current===i?'landed':'inspect');alignFace.current=faceTarget(i);};
+ const select=(n:number)=>{if(closed.current||pending.current!==null)return;idleSpin.current=false;scrollPending.current=0;spin.current=[0,0,0];const i=(n+20)%20;setFace(i);faceRef.current=i;offTarget.current=0;setStatus(readingRef.current===i?'landed':'inspect');alignFace.current=faceTarget(i);};
  const land=(i:number)=>{
-  pending.current=null;setReading(i);setRestored(false);recordReading(i);
-  if(i<20){spin.current={x:0,y:0};seen.add(i);setSeenN(seen.size);faceRef.current=i;setFace(i);alignFace.current=faceTarget(i);landedAt.current=performance.now();offTarget.current=0;setStatus('landed');buzz(2);}
+  pending.current=null;idleSpin.current=false;spin.current=[0,0,0];setReading(i);setRestored(false);recordReading(i);
+  if(i<20){spin.current=[0,0,0];seen.add(i);setSeenN(seen.size);faceRef.current=i;setFace(i);alignFace.current=faceTarget(i);landedAt.current=performance.now();offTarget.current=0;setStatus('landed');buzz(2);}
   else{faceRef.current=-1;setFace(-1);offTarget.current=1;setStatus('off');if(answerPair(i)[0]==='42')discover('answer');buzz(1);}
  };
  const roll=()=>{
   if(closed.current||pending.current!==null)return;
-  const i=nextReading();alignFace.current=null;drag.current=null;offTarget.current=0;
+  const i=nextReading();idleSpin.current=false;scrollPending.current=0;alignFace.current=null;drag.current=null;offTarget.current=0;
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){pending.current=i;land(i);return;}
-  const dir=()=>Math.random()<.5?-1:1;pending.current=i;spin.current={x:dir()*(8+Math.random()*5),y:dir()*(9+Math.random()*6)};setStatus('rolling');
+  const dir=()=>Math.random()<.5?-1:1;pending.current=i;spin.current=[dir()*(8+Math.random()*5),dir()*(9+Math.random()*6),dir()*(2+Math.random()*3)];setStatus('rolling');
  };
  const label=(restored?t('last reading','上一次的答案'):t('reading','答案'))+' · ',nn=String(face+1).padStart(2,'0')+'/20 · ';
  const statusText=status==='rolling'?t('rolling…','擲骰中…'):status==='off'&&reading!==null?label+answerPair(reading)[zh?1:0]+' · '+t('not on the die','不在骰子上'):status==='landed'&&face>=0?label+nn+ORACLE_ANSWERS[face][zh?1:0]:status==='inspect'&&face>=0?t('face ','面 ')+nn+ORACLE_ANSWERS[face][zh?1:0]:t('no reading yet · roll the die','還沒有答案 · 擲骰子');
  return <div className="secret-scene" role="dialog" aria-modal="true" aria-label={t('Oracle exploded view','八號球拆解')} data-closing={closing}>
   <header className="scene-bar"><span>~ $ disassemble 8ball</span><button autoFocus onClick={close}>[esc] {t('return','返回')}</button></header>
   <canvas className="split-canvas" ref={canvas} tabIndex={closing?-1:0} aria-label={t('The die inside the oracle. Drag or arrow keys turn it; Space or Enter rolls it.','八號球裡的骰子。拖曳或方向鍵旋轉；空白鍵或 Enter 擲骰。')}
-    onPointerDown={e=>{if(closed.current||!e.isPrimary||e.button!==0)return;if(pending.current!==null){land(pending.current);return;}alignFace.current=null;spin.current={x:0,y:0};vel.current={x:0,y:0};lastMove.current=0;drag.current={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId,t:e.timeStamp};e.currentTarget.setPointerCapture(e.pointerId);}}
+    onPointerDown={e=>{if(closed.current||!e.isPrimary||e.button!==0)return;if(pending.current!==null){land(pending.current);return;}idleSpin.current=false;scrollPending.current=0;alignFace.current=null;spin.current=[0,0,0];vel.current=[0,0,0];lastMove.current=0;drag.current={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,id:e.pointerId,t:e.timeStamp};e.currentTarget.setPointerCapture(e.pointerId);}}
     onPointerLeave={e=>{tileOverRef.current=false;e.currentTarget.style.cursor='';}}
-    onPointerMove={e=>{if(!drag.current){if(e.pointerType!=='touch'){const o=overTile(e);tileOverRef.current=o;e.currentTarget.style.cursor=o?'pointer':'';}return;}if(drag.current.id!==e.pointerId)return;const ay=(e.clientX-drag.current.x)*.015,ax=-(e.clientY-drag.current.y)*.015,dt=Math.max(.008,(e.timeStamp-drag.current.t)/1000);angle.current.y+=ay;angle.current.x+=ax;vel.current={x:vel.current.x*.5+ax/dt*.5,y:vel.current.y*.5+ay/dt*.5};lastMove.current=e.timeStamp;drag.current={...drag.current,x:e.clientX,y:e.clientY,t:e.timeStamp};}}
-    onPointerUp={e=>{const d=drag.current;drag.current=null;if(!d||d.id!==e.pointerId)return;if(Math.hypot(e.clientX-d.startX,e.clientY-d.startY)>7){if(e.timeStamp-lastMove.current<90&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const v=vel.current,m=Math.hypot(v.x,v.y),f=m>10?10/m:1;spin.current={x:v.x*f,y:v.y*f};}return;}if(overTile(e)){launch();return;}const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;for(const f of [...hitFaces.current].reverse()){if(f.depth<=0)continue;const [a,b,c]=f.points,area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(area)<.1)continue;const u=((x-a[0])*(c[1]-a[1])-(y-a[1])*(c[0]-a[0]))/area,v=((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))/area;if(u>=0&&v>=0&&u+v<=1){select(f.index);break;}}}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
-    onKeyDown={e=>{if(closed.current)return;if(e.key===' '||e.key==='Enter'){e.preventDefault();roll();return;}if(e.key.startsWith('Arrow')){e.preventDefault();alignFace.current=null;spin.current={x:0,y:0};if(pending.current!==null)land(pending.current);if(e.key==='ArrowLeft')angle.current.y-=.16;if(e.key==='ArrowRight')angle.current.y+=.16;if(e.key==='ArrowUp')angle.current.x+=.16;if(e.key==='ArrowDown')angle.current.x-=.16;}}}/>
+    onPointerMove={e=>{if(!drag.current){if(e.pointerType!=='touch'){const o=overTile(e);tileOverRef.current=o;e.currentTarget.style.cursor=o?'pointer':'';}return;}if(drag.current.id!==e.pointerId)return;const b=dieBounds.current,dt=Math.max(.008,(e.timeStamp-drag.current.t)/1000),delta=trackballDelta((drag.current.x-b.x)/b.r,(drag.current.y-b.y)/b.r,(e.clientX-b.x)/b.r,(e.clientY-b.y)/b.r);pose.current=applyAngular(pose.current,delta);vel.current=sampleAngular(vel.current,delta,dt);lastMove.current=e.timeStamp;drag.current={...drag.current,x:e.clientX,y:e.clientY,t:e.timeStamp};}}
+    onPointerUp={e=>{const d=drag.current;drag.current=null;if(!d||d.id!==e.pointerId)return;if(Math.hypot(e.clientX-d.startX,e.clientY-d.startY)>7){if(e.timeStamp-lastMove.current<90&&!matchMedia('(prefers-reduced-motion: reduce)').matches){spin.current=[...vel.current];}return;}if(overTile(e)){launch();return;}const r=e.currentTarget.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;for(const f of [...hitFaces.current].reverse()){if(f.depth<=0)continue;const [a,b,c]=f.points,area=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(Math.abs(area)<.1)continue;const u=((x-a[0])*(c[1]-a[1])-(y-a[1])*(c[0]-a[0]))/area,v=((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))/area;if(u>=0&&v>=0&&u+v<=1){select(f.index);break;}}}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
+    onKeyDown={e=>{if(closed.current)return;if(e.key===' '||e.key==='Enter'){e.preventDefault();roll();return;}if(e.key.startsWith('Arrow')){e.preventDefault();if(pending.current!==null)land(pending.current);idleSpin.current=false;scrollPending.current=0;alignFace.current=null;spin.current=[0,0,0];pose.current=roll(pose.current,e.key==='ArrowLeft'?-.16:e.key==='ArrowRight'?.16:0,e.key==='ArrowUp'?-.16:e.key==='ArrowDown'?.16:0);}}}/>
   <div className="scene-controls"><label>{t('separation','分離程度')} <input disabled={closing} type="range" min=".05" max="1" step=".01" value={slider} onChange={e=>{if(closed.current)return;const v=Number(e.target.value);setSlider(v);target.current=v;}}/></label><button disabled={closing||status==='rolling'} onClick={roll}>[{t('roll','擲骰')}]</button><button disabled={closing} onClick={()=>select(face<0?19:face-1)}>[&lt;]</button><span className="split-status" aria-live="polite">{statusText}{status==='off'&&reading!==null&&answerPair(reading)[0]==='42'?<> · <a href="#/writing/.answer" onClick={e=>{e.preventDefault();destination.current=e.currentTarget.hash;close();}}>0x2A ↗</a></>:null}</span><button disabled={closing} onClick={()=>select(face+1)}>[&gt;]</button></div>
-  <p className="scene-note">{t('Twenty faces, twenty answers. A twenty-first is never on the die.','二十個面，二十個答案。第二十一個從不在骰子上。')} <span style={{opacity:.65}}>{seenN}/20 {t('rolled','已擲出')}</span> {tileOut?<button className="scene-link" disabled={closing} onClick={launch}>{t('[42 ↗] the loose piece','[42 ↗] 鬆脫的那一片')}</button>:null}</p>
+  <p className="scene-note">{t('Twenty faces, twenty answers. A twenty-first is never on the die.','二十個面，二十個答案。第二十一個從不在骰子上。')} <span style={{opacity:.65}}>{seenN}/20 {t('rolled','已擲出')}</span> {tileOut?<button className="scene-link" disabled={closing} onClick={launch}>{t('[42 ↗] the loose piece','[42 ↗] 異常面')}</button>:null}</p>
  </div>;
 }

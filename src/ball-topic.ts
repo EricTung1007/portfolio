@@ -53,8 +53,8 @@ export function parseTopic(value:string|null|undefined):Topic|'off'|null{
  return null;
 }
 
-// --- Timing. The ball opens like the 42 scene's bowls: a smooth swing, slower to open than to close. ---
-export const OPEN_SECONDS=1.15,CLOSE_SECONDS=.8,FAST_CLOSE_SECONDS=.4;
+// --- Timing. Normal opening and closing use the same speed; scene handoff retains a shorter bounded close. ---
+export const OPEN_SECONDS=1.25,CLOSE_SECONDS=1.25,FAST_CLOSE_SECONDS=.4;
 export type TopicState={shown:Topic|null;open:number;turn:number};
 export const newTopicState=():TopicState=>({shown:null,open:0,turn:0});
 /** Advance the one open/close clock. `open` is the linear progress 0..1 (the ball applies its own ease).

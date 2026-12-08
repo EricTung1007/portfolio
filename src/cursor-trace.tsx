@@ -38,15 +38,17 @@ export function CursorTrace({enabled}:{enabled:boolean}){
    const mod=(n:number,d:number)=>((n%d)+d)%d;
    const left=mod(ox-x/2,x),top=mod(oy-y/2,y);
    const key=[x,y,size,left,top,dpr].map(v=>v.toFixed(4)).join('|')+'|'+glyphs.join('');
-   if(key===gridKey)return;
-   if(gridKey&&!world){
+   const color=getComputedStyle(document.documentElement).getPropertyValue('--trace-ink').trim()||'#292929';
+   const geometryChanged=key!==gridKey;
+   if(!geometryChanged&&color===traceColor)return;
+   if(geometryChanged&&gridKey&&!world){
     const old=[...cells.values()];cells.clear();
     for(const c of old){const i=Math.round((c.x+cellX/2-left-x/2)/x),j=Math.round((c.y+cellY/2-top-y/2)/y),k=i+','+j;
      const next={...c,x:left+i*x,y:top+j*y},previous=cells.get(k);if(!previous||previous.birth<next.birth)cells.set(k,next);}
    }
    gridKey=key;cellX=x;cellY=y;gridSize=size;originX=left;originY=top;
    tileX=Math.max(1,Math.ceil(cellX*dpr));tileY=Math.max(1,Math.ceil(cellY*dpr));atlas.width=tileX*glyphs.length;atlas.height=tileY;
-   a!.font='600 '+(gridSize*dpr)+'px "Geist Mono", "SFMono-Regular", Consolas, monospace';a!.textAlign='center';a!.textBaseline='middle';traceColor=getComputedStyle(document.documentElement).getPropertyValue('--trace-ink').trim()||'#292929';a!.fillStyle=traceColor;
+   a!.font='600 '+(gridSize*dpr)+'px "Geist Mono", "SFMono-Regular", Consolas, monospace';a!.textAlign='center';a!.textBaseline='middle';traceColor=color;a!.fillStyle=traceColor;canvas.dataset.traceColor=traceColor;
    glyphs.forEach((glyph,i)=>a!.fillText(glyph,i*tileX+tileX/2,tileY/2,cellX*dpr*1.02));
    canvas.dataset.gridSize=String(gridSize);canvas.dataset.gridWidth=String(cellX);canvas.dataset.gridHeight=String(cellY);canvas.dataset.gridOriginX=String(originX+cellX/2);canvas.dataset.gridOriginY=String(originY+cellY/2);
   }
@@ -127,7 +129,7 @@ export function CursorTrace({enabled}:{enabled:boolean}){
   refresh();const layout=new ResizeObserver(invalidate);layout.observe(document.body);
   const mutations=new MutationObserver(invalidate);mutations.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden','class','lang','open','data-build-phase','aria-expanded']});
   window.addEventListener('scroll',invalidate,{passive:true,capture:true});
-  const theme=new MutationObserver(records=>{if(document.documentElement.dataset.secretScene==='billiards'){clear();return;}if(records.some(r=>r.attributeName==='data-theme'))refresh();else{invalidate();last=null;syncWorld();}});theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-secret-scene','data-gravity']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
+  const theme=new MutationObserver(records=>{if(document.documentElement.dataset.secretScene==='billiards'){clear();return;}if(records.some(r=>r.attributeName==='data-theme')){invalidate();syncGrid();if(cells.size&&!frame)frame=requestAnimationFrame(draw);}if(records.some(r=>r.attributeName!=='data-theme')){invalidate();last=null;syncWorld();}});theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-secret-scene','data-gravity']});void document.fonts.ready.then(()=>{if(!disposed)refresh();});
   const season=()=>{glyphs=activeTrail()??GLYPHS;invalidate();syncGrid();};window.addEventListener('portfolio-season',season);
   window.addEventListener('portfolio-route-frame',invalidate);window.addEventListener('pointermove',move,{passive:true});window.addEventListener('pointerout',leave,{passive:true});window.addEventListener('resize',refresh);document.addEventListener('visibilitychange',visibility);fine.addEventListener('change',change);reduced.addEventListener('change',change);
   return()=>{disposed=true;clear();window.removeEventListener('portfolio-season',season);theme.disconnect();layout.disconnect();mutations.disconnect();window.removeEventListener('portfolio-route-frame',invalidate);window.removeEventListener('scroll',invalidate,true);window.removeEventListener('pointermove',move);window.removeEventListener('pointerout',leave);window.removeEventListener('resize',refresh);document.removeEventListener('visibilitychange',visibility);fine.removeEventListener('change',change);reduced.removeEventListener('change',change);};

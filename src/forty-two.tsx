@@ -6,7 +6,7 @@
 // the closed ball slowly turn into Earth, starting from its own answer window.
 // Every object has one pose that the visitor can turn at any time.
 import {useLayoutEffect,useRef,useState} from 'react';
-import {back,normalized,slerp,roll,inverseMatrix,applyMatrix,forwardRotate,rotation,mul,identity,type Q} from './ball-geometry.js';
+import {back,normalized,slerp,steadyProgress,roll,inverseMatrix,applyMatrix,forwardRotate,rotation,mul,identity,type Q} from './ball-geometry.js';
 import {readSurface,type AsciiSurface} from './ascii-snapshot.js';
 import {sampleBallMaterial,windowGlyph,drawBallWindow} from './ball-material.js';
 import {canvasBallState} from './ball-state.js';
@@ -20,7 +20,7 @@ import {shellSeamNormal,readableSeamPose,prefersVerticalOpening,SHELL_SEAM_WIDTH
 type Lang='en'|'zh';
 type Vec=[number,number,number];
 const clamp=(n:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
-const ease=(n:number)=>{const t=clamp(n);return t*t*t*(t*(t*6-15)+10);};
+const ease=steadyProgress;
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 export const STORY_END=48;
 export const CHAPTERS=[0,3.5,11,16,25,30,36,48] as const;

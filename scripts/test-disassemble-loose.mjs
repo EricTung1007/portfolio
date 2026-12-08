@@ -14,6 +14,16 @@ for(const [name,width,height] of [['desktop',1440,900],['laptop',1366,768],['lan
   const enter=async()=>{await page.evaluate(()=>window.dispatchEvent(new CustomEvent('portfolio-scene',{detail:'disassemble'})));await page.locator('.split-canvas').waitFor();};
   const ready=async()=>{await page.waitForFunction(()=>{const c=document.querySelector('.split-canvas');return c&&+c.dataset.splitAmount>.99&&c.dataset.tile;},null,{timeout:15000});};
   await enter();await ready();
+  // The idle motor turns the actual three-dimensional die, not a canvas overlay.
+  const die=page.locator('.split-canvas'),pose=()=>die.evaluate(c=>c.dataset.diePose);
+  const initial=await pose();await page.waitForFunction(p=>document.querySelector('.split-canvas')?.dataset.diePose!==p,initial);
+  assert.equal(await die.getAttribute('data-idle-spin'),'true',name+': idle spin is active');
+  await die.focus();await die.press('ArrowRight');
+  await page.waitForFunction(()=>document.querySelector('.split-canvas')?.dataset.idleSpin==='false');
+  const stopped=await pose();await page.waitForTimeout(300);assert.equal(await pose(),stopped,name+': manual turn takes ownership');
+  assert.equal(await die.getAttribute('data-tile-shape'),'triangle');
+  const tri=(await die.getAttribute('data-tile-points')).split(';').map(p=>p.split(',').map(Number));
+  assert.equal(tri.length,3);assert(tri.every(p=>p.every(Number.isFinite)));
   // 1. The pair sits inside the band between the title bar and the controls: nothing runs under a bar.
   const m=await page.evaluate(()=>{const c=document.querySelector('.split-canvas'),r=c.getBoundingClientRect(),[x,y,R,spread,axis]=c.dataset.center.split(',').map((v,i)=>i<4?+v:v),bar=document.querySelector('.scene-bar').getBoundingClientRect(),ctl=document.querySelector('.scene-controls').getBoundingClientRect();
    const v=axis==='y';return {top:y-R-(v?spread:0),bottom:y+R+(v?spread:0),left:x-R-(v?0:spread),right:x+R+(v?0:spread),bar:bar.bottom,ctl:ctl.top,w:innerWidth};});

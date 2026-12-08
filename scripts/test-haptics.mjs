@@ -136,7 +136,7 @@ assert(ringAt(half,Math.PI/2)<ringAt(half,Math.PI*1.5)-30,'finished side of the 
 assert.deepEqual([...renderBall(identity,light,{lightShift:0,progress:null})],[...front]);
 assert.deepEqual([...renderBall(identity,light,{lightShift:0})],[...renderBall(identity,light,{lightShift:0})],'rendering is deterministic');
 // Pose the icon shows.
-assert.deepEqual(faceFor(true,[0,0,0,1]),back);assert.deepEqual(faceFor(false,[.1,.2,.3,.9]),[.1,.2,.3,.9]);assert.deepEqual(faceFor(false,null),identity);
+assert.deepEqual(faceFor(back),back);assert.deepEqual(faceFor([.1,.2,.3,.9]),[.1,.2,.3,.9]);assert.deepEqual(faceFor(null),identity);
 
 // Where the live icon runs: Chromium and Firefox on a fine pointer; not Safari, not touch-only devices.
 const CHROME='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',SAFARI='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',FIREFOX='Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',IOSCHROME='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1';

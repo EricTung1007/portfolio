@@ -4,19 +4,26 @@ import {portraitEncounter,consumePortrait,PORTRAIT_DWELL,PORTRAIT_FLASH,PORTRAIT
 import {SON_SRC} from './hidden-layer.js';
 import {scrambleRolePhrase,rolePhrase,roleLead,roleLabel,roleBoth,ROLE_TRANSITION_MS,type Profession} from './role-scramble.js';
 import {startRewrite} from './rewrite-text.js';
-import {currentPreview} from './season-state.js';
 type Lang='en'|'zh';
 const EN='Eric Tung',REAL_EN='Che-Hao,Tung',ZH='董哲豪';let rememberedChinese=false;
 const plainRole=(lang:Lang)=>lang==='zh'?'軟體工程師 / 護理師':'Software engineer / Registered nurse';
-/** The Santa hat sits on Eric's head all of December. A season preview wins: ?season=christmas shows it, any other preview takes it off. */
-const wearsHat=()=>{const p=currentPreview();return p?p.id.startsWith('christmas'):new Date().getMonth()===11;};
+/** The portrait accessory follows the visitor's actual local calendar, independently of festival previews. */
+const wearsHat=(now=new Date())=>now.getMonth()===11;
 /** The first phrase of the covered subtitle, which is where its rewrite ends. */
 const coveredRole=(lang:Lang)=>roleLead(lang)+rolePhrase('ENGINEER',lang);
 export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
  const realName=lang==='zh'?ZH:REAL_EN,latestReal=useRef(realName);latestReal.current=realName;
  const portrait=useRef<HTMLButtonElement>(null),alternate=useRef<HTMLImageElement>(null);
  const [flash,setFlash]=useState(false),[covered,setCovered]=useState(rememberedChinese),[chinese,setChinese]=useState(rememberedChinese),[typing,setTyping]=useState(false),[name,setName]=useState(rememberedChinese?realName:EN);
- const [hat,setHat]=useState(wearsHat);useEffect(()=>{const sync=()=>setHat(wearsHat());window.addEventListener('portfolio-season',sync);return()=>window.removeEventListener('portfolio-season',sync);},[]);
+ const [hat,setHat]=useState(wearsHat);
+ useEffect(()=>{
+  let timer=0;
+  const sync=()=>{clearTimeout(timer);const now=new Date();setHat(wearsHat(now));
+   const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+   timer=window.setTimeout(sync,Math.max(1,midnight.getTime()-now.getTime()));};
+  sync();window.addEventListener('focus',sync);document.addEventListener('visibilitychange',sync);
+  return()=>{clearTimeout(timer);window.removeEventListener('focus',sync);document.removeEventListener('visibilitychange',sync);};
+ },[]);
  const rewrite=useRef(0),busy=useRef(false),current=useRef(rememberedChinese?realName:EN);
  // The subtitle is rewritten with the name: same phases, same end. These hold what it shows right now.
  const [roleText,setRoleText]=useState(''),roleCur=useRef(''),roleStop=useRef<()=>void>(()=>{}),ambient=useRef(coveredRole(lang));

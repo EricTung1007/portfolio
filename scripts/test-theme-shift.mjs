@@ -56,5 +56,23 @@ try{
  const after=await glyphInk();
  assert.ok(before>=0&&after>=0&&after>before+60,`ball glyphs turn light with the dark page (${before.toFixed(0)} -> ${after.toFixed(0)})`);
  await ball.close();
+ // 5. Existing trail pixels recolour while the same theme clock runs, without a new pointer stroke.
+ const trail=await open();
+ const samples=await trail.evaluate(async()=>{
+  const c=document.querySelector('.cursor-trace'),root=document.documentElement;
+  const stroke=(x,y)=>document.body.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:x,clientY:y,pointerType:'mouse'}));
+  stroke(35,240);for(let i=1;i<=5;i++){await new Promise(r=>setTimeout(r,32));stroke(35+i*5,240);}
+  const read=()=>{const d=c.getContext('2d').getImageData(0,0,Math.ceil(c.width*.15),c.height).data;let sum=0,n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>35){sum+=d[i];n++;}return {ink:n?sum/n:-1,cells:+c.dataset.cells,palette:getComputedStyle(root).getPropertyValue('--trace-ink').trim()};};
+  await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
+  const out=[read()];document.querySelector('button[aria-label="Switch theme"]').click();
+  const start=performance.now();while(performance.now()-start<470){await new Promise(requestAnimationFrame);out.push(read());}
+  return out;
+ });
+ assert(samples[0].cells>0&&samples[0].ink>=0,'real trail pixels exist before toggle');
+ assert(samples.slice(1).every(s=>s.cells>0),'theme switch preserves existing trail cells');
+ const colored=samples.filter(s=>s.ink>=0);
+ assert(colored.some(s=>s.ink>samples[0].ink+30&&s.ink<180),'trail uses intermediate palette colors');
+ assert(colored.some(s=>s.ink>210),'the same existing trail becomes light');
+ await trail.close();
  console.log('PASS theme travels as one palette on the lamp clock, reverses from the screen, and snaps under reduced motion');
 }finally{await browser.close();}

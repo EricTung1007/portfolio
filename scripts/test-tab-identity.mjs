@@ -37,17 +37,34 @@ try{
   assert(route.some(s=>/^eric\.\w+ \| Software/.test(s)&&s.endsWith('_')&&s.length<40),'the old title is backspaced: '+route.slice(0,3));
   assert(route.some(s=>/^Local A_?$|^Local AI \| er_?$/.test(s)||/^Local AI \| eri_$/.test(s)),'the new title is typed');
   // ---- Hidden: the line is set at once. Back: the real title is written again.
-  await page.evaluate(()=>window.__hide(true));
+  const frozenIcon=await page.evaluate(()=>{const state=[document.documentElement.dataset.faviconKey,document.querySelector('link[rel~=icon]').href];window.__hide(true);return state;});
   assert.equal(await page.title(),'ceci n’est pas un portfolio');
   await page.waitForTimeout(350);
-  assert.equal(qOf(await key(page)).map(v=>v.toFixed(3)).join(','),'0.000,1.000,0.000,0.000','hidden: the icon shows the answer window');
+  assert.deepEqual(await page.evaluate(()=>[document.documentElement.dataset.faviconKey,document.querySelector('link[rel~=icon]').href]),frozenIcon,'hidden: the actual icon and pose stay unchanged');
   await page.evaluate(()=>{window.__t.length=0;window.__hide(false);});
   await page.waitForFunction(()=>/^Local AI \| eric\./.test(document.title)&&!document.title.endsWith('_'),null,{timeout:8000});
   const back=await page.evaluate(()=>window.__t.slice());
   assert(back.some(s=>s.startsWith('ceci')&&s.endsWith('_')),'coming back backs out of the hidden line');
   await page.waitForTimeout(350);
-  assert.notEqual(qOf(await key(page)).map(v=>v.toFixed(3)).join(','),'0.000,1.000,0.000,0.000','visible: the icon is the live ball again');
+  await page.waitForFunction(before=>document.documentElement.dataset.faviconKey!==before,frozenIcon[0]);
+  assert((await key(page)).length>0,'visible: the icon resumes the live ball');
   assert.deepEqual(errors,[]);await ctx.close();
+ }
+ // ---- The portrait hat uses the actual local December, including both midnight boundaries.
+ {
+  const ctx=await browser.newContext({timezoneId:'Asia/Taipei',reducedMotion:'reduce'});
+  const page=await ctx.newPage();
+  await page.clock.setFixedTime(new Date('2026-11-30T15:59:59Z'));
+  await page.goto(base+'?season=christmas');await page.locator('.portrait').waitFor();
+  assert.equal(await page.locator('.portrait-hat').count(),0,'November: Christmas preview cannot show the hat');
+  await page.clock.setFixedTime(new Date('2026-11-30T16:00:00Z'));
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await page.locator('.portrait-hat').waitFor({state:'attached'});
+  await page.goto(base+'?season=pi');await page.locator('.portrait-hat').waitFor({state:'attached'});
+  await page.clock.setFixedTime(new Date('2026-12-31T16:00:00Z'));
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await page.locator('.portrait-hat').waitFor({state:'detached'});
+  await ctx.close();
  }
  // ---- Favicon is the real ball: scrolling turns the icon with the page's ball.
  {

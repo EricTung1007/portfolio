@@ -41,7 +41,7 @@ Updated 2026-12-07. This is a maintainer-facing inventory, not the public easter
 
 | Egg | Name | Trigger / feature | Source and verification |
 |---|---|---|---|
-| 01 | answer | `cat .answer`, oracle or search `0x2a`; interactive byte lattice and real decimal/hex/bin/ASCII delta | hidden-terminal, ball-behavior; smoke/polish |
+| 01 | answer | `cat .answer`, oracle (the 42 reading's `0x2A · 101010` line is a link), grep `0x2a`/`42`/`2a`/`101010`/`answer`/`byte`/`位元`/`答案` (an idle empty grep line suggests `0x2a`, Tab takes it), address `#/0x2a` `#/42` `#/answer`, shell `echo $((0x2A))` `printf %x 42`; the 42 scene has no link back; interactive byte lattice and real decimal/hex/bin/ASCII delta | hidden-terminal, ball-behavior; smoke/polish |
 | 02 | plan | `cat .plan` | easter-eggs; unit |
 | 03 | signature | `cat .sig`, FNV-1a of actual public profile | easter-eggs; unit |
 | 04 | gravity | `gravity enabled`, moon, zero/space, reverse/australia/aus, reset/off | C10-C13 |

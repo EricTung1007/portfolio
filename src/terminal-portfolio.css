@@ -909,3 +909,10 @@ html[data-gravity] .terminal-panel-close,.ai-terminal .terminal-panel-close{disp
 /* An open topic ball is still: no grab cursor, and no drag cue (only the page's scroll turns the art). */
 .persistent-ball .ball-canvas[data-topic-still]{cursor:default!important}
 .persistent-ball:has(.ball-canvas[data-topic-still]) .spin-cue{visibility:hidden}
+/* The 42 reading's hex line is a quiet way in to the 0x2A byte: it looks like text, lights on hover and focus, and the hit area is larger than the glyphs. */
+.ball-byte{position:relative;z-index:3;color:inherit;text-decoration:none;display:inline-block;padding:7px 8px;margin:-7px -8px;border-bottom:1px solid transparent;cursor:pointer;transition:color .2s,border-color .2s}
+.ball-byte:hover,.ball-byte:focus-visible{color:var(--accent);border-color:var(--accent)}
+.ball-byte:focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+/* An idle grep line suggests the hidden word in the field, like a shell history suggestion. */
+.search-line input[data-ghost]::placeholder{color:var(--accent);opacity:.55}
+.persistent-ball[data-background=false] .ball-byte{pointer-events:auto}

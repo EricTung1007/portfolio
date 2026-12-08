@@ -58,6 +58,8 @@ Limits: iOS Safari has no web haptics (the Vibration API is absent; the checkbox
 
 ## 0x2A byte puzzle (2026-12-07)
 
+
+Entrances (intention: 0x2A is the way in, 42 is the reward, so the 42 scene holds no link to 0x2A and the entrances are things a curious visitor already does, never a nav button): the ball's 42 reading line (`.ball-byte`, looks like text, lights on hover, needs `pointer-events:auto` because `.persistent-ball` blocks them), grep aliases (`HIDDEN_QUERIES` in `App.tsx`), address aliases (`HIDDEN_ROUTES`, `getView`), a dim `0x2a` suggestion in an idle empty grep line after 8 s (not once egg 01 is found; Tab or Right arrow takes it), and shell hex arithmetic (`easter-eggs.ts`; on the AI page only after `$ `). Test: `scripts/test-answer-entrances.mjs`. The disassemble scene still links a 42 reading to 0x2A.
 `0x2a` and `cat .answer` still print a link to `#/writing/.answer`, but the page no longer opens as 42. `HiddenAnswer` (`hidden-terminal.tsx`) starts one bit wrong (`startingByte`, a random bit each visit). Each click says whether the byte is `Closer` or `Farther` in bits from 0x2A (`bitsFrom42`, shown in the aria-live note; a click that moves away also shakes and dashes that bit). When the byte becomes 42 the title turns to `0x2A`, the note says the universe answers, and 0.75 s later the 42 scene plays (another click in between cancels it). The solved page keeps a `[replay 42]` button. The scene's own `0x2A` link and the search row for `0x2a` are unchanged. Covered by the last section of `scripts/test-forty-two.mjs`.
 
 ## Seasonal greetings (2026-12-07)

@@ -424,6 +424,6 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    <span className="spin-cue-label">{keys?(lang==='zh'?'方向鍵轉動':'arrow keys to turn'):(lang==='zh'?'拖曳旋轉':'drag to spin')}</span>
   </div>}
   {!orbital&&!instrument&&<span id={cueHelp} className="sr-only">{lang==='zh'?'拖曳旋轉。使用鍵盤時，方向鍵轉動，Enter 對準最近的面，Home 復位。':'Drag to spin. With a keyboard, arrow keys turn it, Enter aligns the nearest face, Home resets.'}</span>}
-  {!orbital&&!instrument&&<p className="ball-help" aria-live="polite">{paused?(lang==='zh'?'已暫停':'paused'):dragging?feedback:hint==='aiming'?(lang==='zh'?'正在對準…':'aligning…'):hint==='spinning'?(lang==='zh'?'慣性旋轉中':'coasting'):fortune!==null?(answerPair(fortune)[0]==='42'?'0x2A · 101010':seasonNote(fortune,lang==='zh')??(lang==='zh'?'答案已浮現於球面':'answer revealed on surface')):(spun?(lang==='zh'?'翻向背面，短暫停留即可查看答案':'turn toward the window · pause briefly'):'')}</p>}
+  {!orbital&&!instrument&&<p className="ball-help" aria-live="polite">{paused?(lang==='zh'?'已暫停':'paused'):dragging?feedback:hint==='aiming'?(lang==='zh'?'正在對準…':'aligning…'):hint==='spinning'?(lang==='zh'?'慣性旋轉中':'coasting'):fortune!==null?(answerPair(fortune)[0]==='42'?<a className="ball-byte" href="#/writing/.answer">0x2A · 101010</a>:seasonNote(fortune,lang==='zh')??(lang==='zh'?'答案已浮現於球面':'answer revealed on surface')):(spun?(lang==='zh'?'翻向背面，短暫停留即可查看答案':'turn toward the window · pause briefly'):'')}</p>}
  </div>;
 }

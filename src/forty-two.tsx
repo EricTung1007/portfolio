@@ -349,7 +349,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    {chapter===7&&<p>{t('Its name was Earth.','它的名字是地球。')}</p>}
    {chapter===7&&<p className="muted">{t('Perhaps computation is happening all around us. Drag or use the arrow keys to explore Earth.','也許運算無處不在。拖曳或使用方向鍵探索地球。')}</p>}
   </div>
-  <div className="scene-controls"><button disabled={exiting} aria-pressed={stopped} onClick={()=>{paused.current=!paused.current;setStopped(paused.current);}}>{stopped?t('[resume]','[繼續]'):t('[pause]','[暫停]')}</button><button disabled={exiting||chapter===7} onClick={next}>{t('[next]','[下一幕]')}</button><button disabled={exiting} onClick={()=>seek(0)}>{t('[replay]','[重播]')}</button><a href="#/writing/.answer" onClick={e=>{e.preventDefault();location.hash=e.currentTarget.hash;close();}}>0x2A ↗</a></div>
+  <div className="scene-controls"><button disabled={exiting} aria-pressed={stopped} onClick={()=>{paused.current=!paused.current;setStopped(paused.current);}}>{stopped?t('[resume]','[繼續]'):t('[pause]','[暫停]')}</button><button disabled={exiting||chapter===7} onClick={next}>{t('[next]','[下一幕]')}</button><button disabled={exiting} onClick={()=>seek(0)}>{t('[replay]','[重播]')}</button></div>
   <p className="scene-note">{t('A tribute to Douglas Adams, The Hitchhiker’s Guide to the Galaxy (1979). Authored animation; Earth map: Natural Earth.','致敬 Douglas Adams《銀河便車指南》（1979）。預寫敘事動畫；地圖資料：Natural Earth。')}</p>
  </div>;
 }

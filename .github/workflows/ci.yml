@@ -199,7 +199,7 @@ jobs:
     needs: build
     if: needs.build.outputs.scope == 'full'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -227,6 +227,7 @@ jobs:
           node scripts/run-with-retry.mjs scripts/test-upright-scroll.mjs
           node scripts/run-with-retry.mjs scripts/test-boot-mask.mjs
           node scripts/run-with-retry.mjs scripts/test-forty-two.mjs
+          node scripts/run-with-retry.mjs scripts/test-answer-entrances.mjs
           node scripts/run-with-retry.mjs scripts/test-discovery-meaning.mjs
           node scripts/run-with-retry.mjs scripts/test-disassemble-loose.mjs
           node scripts/run-with-retry.mjs scripts/test-ball-topic-browser.mjs

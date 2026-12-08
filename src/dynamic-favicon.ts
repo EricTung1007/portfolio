@@ -2,7 +2,7 @@
 // It samples the same ball material as the page (ball-material.ts) at the ball's real orientation,
 // so scrolling, dragging and the AI motor turn the icon exactly as they turn the ball.
 // Pure rendering lives in renderBall. startFavicon only reads state and swaps the link.
-import {inverseMatrix,applyMatrix,back,identity,type Q} from './ball-geometry.js';
+import {inverseMatrix,applyMatrix,identity,type Q} from './ball-geometry.js';
 import {sampleBallMaterial} from './ball-material.js';
 import {readBallState,readDrawnPose} from './ball-state.js';
 
@@ -57,8 +57,8 @@ export function renderBall(q:Q,palette:Palette,opts:{size?:number;lightShift?:nu
  return out;
 }
 
-/** Pose the icon shows. A hidden tab shows the answer window: the oracle turns away when you do. */
-export const faceFor=(hidden:boolean,q:Q|null):Q=>hidden?back:q??identity;
+/** Use the actual drawn pose, with the initial ball as the fallback before its first frame. */
+export const faceFor=(q:Q|null):Q=>q??identity;
 
 type Live={progress:number|null};
 const live:Live={progress:null};
@@ -88,11 +88,13 @@ export function startFavicon(){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  let key='';
  const draw=()=>{
+  // Keep the existing icon byte-for-byte while the tab is hidden. Resume from the painted pose on return.
+  if(document.hidden)return;
   const palette=readPalette();if(!palette)return;
-  const hidden=document.hidden,seen=readDrawnPose()??readBallState()?.q??null,q=faceFor(hidden,seen as Q|null);
+  const seen=readDrawnPose()??readBallState()?.q??null,q=faceFor(seen as Q|null);
   const dark=document.documentElement.dataset.theme==='dark'?1:0;
   const progress=live.progress===null?null:Math.round(live.progress*64)/64;
-  const next=[q.map(v=>v.toFixed(3)).join(','),palette.paper,palette.ink,palette.accent,dark,progress,hidden].join('|');
+  const next=[q.map(v=>v.toFixed(3)).join(','),palette.paper,palette.ink,palette.accent,dark,progress].join('|');
   if(next===key)return;
   key=next;
   const image=ctx.createImageData(SIZE,SIZE);image.data.set(renderBall(q,palette,{lightShift:dark,progress}));

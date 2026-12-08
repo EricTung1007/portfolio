@@ -7,6 +7,7 @@ try{
  const sizes=[[1440,1000],[820,1180],[844,390],[390,844],[320,700],[2560,1000]];
  for(const [width,height] of sizes){
   const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+  await page.clock.setFixedTime(new Date('2026-12-15T12:00:00Z'));
   await page.goto(base+'?season=christmas');await page.locator('.portrait').waitFor();
   const hat=page.locator('.portrait-wrap .portrait-hat');await hat.waitFor();
   assert.equal(await page.locator('.persistent-ball .ball-accessory').count(),0,'the hat is not on the ball ('+width+'x'+height+')');
@@ -24,16 +25,23 @@ try{
   assert.equal(await hat.count(),1,'one hat, kept through the face change');
   await page.close();
  }
- // Not December and no preview: no hat. Another season preview takes it off, and the terminal command puts it back.
- const page=await browser.newPage({viewport:{width:1280,height:800}});
- await page.goto(base+'?season=pi');await page.locator('.portrait').waitFor();
- assert.equal(await page.locator('.portrait-hat').count(),0,'a Pi Day preview does not wear the hat');
+ // The actual month wins over URL and terminal previews, independent of the runner's date.
+ const page=await browser.newPage({viewport:{width:1280,height:800},timezoneId:'Asia/Taipei'});
+ await page.clock.setFixedTime(new Date('2026-11-30T15:59:59Z'));
+ await page.goto(base+'?season=christmas');await page.locator('.portrait').waitFor();
+ const hat=page.locator('.portrait-hat');
+ assert.equal(await hat.count(),0,'November cannot wear the hat even in a Christmas preview');
+ await page.clock.setFixedTime(new Date('2026-11-30T16:00:00Z'));
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await hat.waitFor();
+ await page.goto(base+'?season=pi');await hat.waitFor();
  await page.evaluate(()=>window.scrollTo(0,0));
  const command=page.locator('.hidden-shell input');if(!await command.isVisible())await page.locator('.footer-prompt').click();
- await command.fill('season christmas');await command.press('Enter');
- await page.locator('.portrait-hat').waitFor();
- await command.fill('season pi');await command.press('Enter');
- await page.locator('.portrait-hat').waitFor({state:'detached'});
+ await command.fill('season christmas');await command.press('Enter');await hat.waitFor();
+ await command.fill('season pi');await command.press('Enter');await hat.waitFor();
+ await page.clock.setFixedTime(new Date('2026-12-31T16:00:00Z'));
+ await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+ await hat.waitFor({state:'detached'});
  await page.close();
  console.log('portrait hat ok');
 }finally{await browser.close();}

@@ -35,7 +35,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   s=await read();assert.equal(s.topic,'ouroboros');assert(s.open>=s.rest-.002&&s.rest===1,tag+'an article opens the ball fully, like the disassembly ('+s.rest+')');
   assert(s.radius<=plainDiameter/2+.5,tag+'the open ball is never larger than the closed one');
   assert.equal(s.split,phone?'vertical':'horizontal',tag+'the opening follows viewport orientation');
-  const facing=(await page.locator('.persistent-ball canvas').getAttribute('data-bowl-facing')).split(',').map(Number);assert(facing.length===2&&Math.abs(facing[0]-facing[1])<.01&&facing.every(v=>Math.abs(v-(phone?.43:1))<(phone?.02:.01)),tag+'both concave openings face the visitor ('+facing+')');
+  const facing=(await page.locator('.persistent-ball canvas').getAttribute('data-bowl-facing')).split(',').map(Number);assert(facing.length===2&&Math.abs(facing[0]-facing[1])<.01&&facing.every(v=>Math.abs(v-.43)<.02),tag+'both concave openings face the visitor ('+facing+')');
   const opening=await page.evaluate(()=>window.__rec.filter(r=>r[1]==='ouroboros').map(r=>r[0]));
   for(let i=1;i<opening.length;i++)assert(opening[i]>=opening[i-1]-1e-9,tag+'the ball only opens, it never flickers back (frame '+i+')');
   const top=Math.max(...opening);assert(opening.some(v=>v>0&&v<top*.5)&&opening.some(v=>v>=top*.5&&v<top-.001),tag+'the opening is animated through the middle');
@@ -78,12 +78,15 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   {const r=await read();assert(r.open>=r.rest-.002&&r.rest===1,tag+'the ball stays open at the end of the article');assert(Math.abs((await page.locator('.persistent-ball canvas').boundingBox()).y-boxTop)<2,tag+'the ball stays where it is while the text scrolls');}
   await page.evaluate(()=>window.scrollTo(0,0));await settle('ouroboros',1);
   const pose0=(await read()).q;
+  // a page turn hides the seam glint, and the glint must not come back as a stray flash when the new page has settled
+  await page.evaluate(()=>{window.__latch=[];const tick=()=>{requestAnimationFrame(tick);const c=document.querySelector('.persistent-ball canvas');if(c)window.__latch.push(+(c.dataset.topicLatch||0));};tick();});
   await go('#/portfolio');
   await page.waitForFunction(()=>{const c=document.querySelector('.persistent-ball canvas');return +c.dataset.topicOpen<.5;},null,{timeout:8000});
   const turning=await page.evaluate(()=>window.__rec.slice(-90).some(r=>r[4]));
   assert(turning,tag+'the ball closed during the page turn');
   await settle('',0);await page.waitForTimeout(1200);
   s=await read();assert.equal(s.open,0,tag+'home keeps the ball whole');assert.equal(s.latch,0,tag+'the seam glint has ended');
+  assert.equal(Math.max(...await page.evaluate(()=>window.__latch)),0,tag+'no seam flash after the article closes under a page turn');
   assert(angle(pose0,s.q)<2*Math.PI,tag+'the pose is a valid quaternion');
 
   // 6. Back to a topic page: the ball opens again; a topic word typed in the weekly search opens it too.

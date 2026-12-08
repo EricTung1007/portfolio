@@ -272,6 +272,9 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const drawRing=(front:boolean)=>{ctx.save();ctx.font='600 '+clamp(R*.105,8,14)+'px '+textureFont;ctx.fillStyle=accent;for(const g of orbitGlyphs){if((g.z>=0)!==front)continue;ctx.globalAlpha=g.alpha;ctx.fillText(g.glyph,cx+g.x*R,cy+g.y*R);}ctx.restore();};
    if(orbital)drawRing(false);
    // The open ball uses two material bowls; once shut the ordinary sphere owns the latch glint.
+   // A latch that was hidden by a page turn or a scene handoff is dropped, not postponed: otherwise its tail shows up as a stray flash of the
+   // seam when the new page has settled (article to writing).
+   if(owner&&openNow===0&&(handedOver||routeFrozen))topic.latchAt=-1e9;
    const latch=owner&&openNow===0&&!handedOver&&!routeFrozen?clamp(1-(now-topic.latchAt)/800,0,1):0;
    const sculpted=owner&&!isInstrument&&openNow>0;
    const sculpture=sculpted?sculptureFor(topic.sculpture):null,bowl=sculpted&&sculpture?bowlLayout(w,h,R,openNow,drawn):null,Re=bowl?bowl.radius:R;

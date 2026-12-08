@@ -12,13 +12,15 @@ const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 /** The same smootherstep the 42 timeline uses. */
 export const ease=(n:number)=>{const t=clamp(n);return t*t*t*(t*(t*6-15)+10);};
 const inner='.:-=+*';
-/** Full presentation: the two apertures face the orthographic camera (+z). */
+/** The turn that would make an aperture face the orthographic camera (+z) squarely. Bowls never open this far: see OPEN_SWING. */
 export const BOWL_OPEN_ANGLE=Math.PI/2;
-/** A vertical opening (a phone held upright, no room for two full discs on top of each other) follows the 42's phone picture the visitor
+/** Every opening (42, disassembly, topic art, the machines, on any screen) uses the 42's own angle, the one in the phone picture the visitor
  * chose as the reference: each bowl stays tilted about 25 degrees toward the visitor (its mouth faces them by sin 25 = .43, so the dome
- * of the shell stays visible) and its centre sits only .66 radii from the ball's centre, which is 3.32 radii of height in all. */
-export const VERTICAL_SPREAD=.66,VERTICAL_SWING=Math.asin(.43);
-export const bowlSwing=(open:number,vertical=false)=>(vertical?VERTICAL_SWING:BOWL_OPEN_ANGLE)*ease((open-.15)/.85);
+ * of the shell stays visible). A bowl turned square to the camera was "too wide open" on the desktop too. A vertical opening (a phone held
+ * upright, no room for two full discs on top of each other) also puts each bowl's centre only .66 radii from the ball's centre, which is
+ * 3.32 radii of height in all; a horizontal one uses 1.12. */
+export const VERTICAL_SPREAD=.66,OPEN_SWING=Math.asin(.43),VERTICAL_SWING=OPEN_SWING;
+export const bowlSwing=(open:number,_vertical=false)=>OPEN_SWING*ease((open-.15)/.85);
 
 export type Layout={
  /** Radius of the shell while open (the ball gives up a little size when the screen has no room to split it). */

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {newDial,turnDial,weightOf,newStops,stepStops,DETENT,DETENTS_PER_REV,MIN_GAP_MS,PULSES,hapticsStatus} from '/tmp/haptics.mjs';
 import {createTitleWriter,editPlan,eraseDelay,typeDelay,CARET} from '/tmp/tab-title.mjs';
 import {renderBall,faceFor,parseColor,faviconWanted,SIZE} from '/tmp/dynamic-favicon.mjs';
-import {back,identity,roll} from '/tmp/ball-geometry.mjs';
+import {back,identity,roll,steadyProgress,moveToward,alignAtSpeed} from '/tmp/ball-geometry.mjs';
 import {shellCommand} from '/tmp/easter-eggs.mjs';
 
 // ---- Dial: 30 slots a revolution, a mark every 5th, a zero every 30th.
@@ -154,3 +154,18 @@ assert.equal(faviconWanted(CHROME,'Google Inc.',true),false,'touch-only keeps th
  assert.match(hapticsStatus(false).text,/cannot vibrate/,'node has no vibrate');
 }
 console.log('PASS haptic dial, end stops, title writer, favicon renderer, haptics command');
+
+// Scripted motion: symmetric endpoints, constant middle speed, bounded angular alignment.
+assert.equal(steadyProgress(0),0);assert.equal(steadyProgress(1),1);
+for(let i=0;i<=100;i++){const p=i/100;assert(Math.abs(steadyProgress(p)+steadyProgress(1-p)-1)<1e-12);}
+for(let i=0;i<100;i++)assert((steadyProgress((i+1)/100)-steadyProgress(i/100))*100<=1.14,'no mid-animation speed spike');
+const middle=steadyProgress(.31)-steadyProgress(.30);
+assert(Math.abs(steadyProgress(.71)-steadyProgress(.70)-middle)<1e-12);
+assert.equal(moveToward(.9,1,.2),1);assert.equal(moveToward(.1,0,.2),0);
+const angularDistance=(a,b)=>2*Math.acos(Math.min(1,Math.abs(a.reduce((sum,x,i)=>sum+x*b[i],0))));
+for(const hz of [30,60,120]){
+ let q=identity,travel=0;
+ for(let i=0;i<hz*2;i++){const n=alignAtSpeed(q,back,1/hz);const d=angularDistance(q,n);assert(d<=3.6/hz+1e-6,'bounded angular velocity');travel+=d;q=n;}
+ assert(angularDistance(q,back)<.002);assert(Math.abs(travel-Math.PI)<.002);
+}
+console.log('PASS near-constant motion profile and frame-rate-independent angular speed cap');

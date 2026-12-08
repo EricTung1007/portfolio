@@ -39,7 +39,17 @@ try{
  s=stepTopic(s,'minerva',1/60);
  for(let t=0;t<3;t+=1/60){const before=s;s=stepTopic(s,'minerva',1/60);if(s.shown!==before.shown)assert.equal(s.open,0,'the contents change at zero');seen.push(s.open);}
  assert.equal(s.shown,'minerva');assert.equal(s.open,1);
- assert(CLOSE_SECONDS<OPEN_SECONDS,'closing is quicker than opening');
+ assert.equal(CLOSE_SECONDS,OPEN_SECONDS,'normal opening and closing use equal duration');
+ // Compare actual progress in both directions at the same elapsed time.
+ for(const hz of [30,60,120]){
+  let opening={shown:'minerva',open:0,turn:0},closing={shown:'minerva',open:1,turn:0};
+  for(let i=0;i<Math.ceil(OPEN_SECONDS*hz)+1;i++){
+   opening=stepTopic(opening,'minerva',1/hz);
+   closing=stepTopic(closing,null,1/hz);
+   assert(Math.abs(opening.open+closing.open-1)<1e-9,'normal opening and closing have symmetric travel at '+hz+' Hz');
+  }
+  assert.equal(opening.open,1);assert.equal(closing.open,0);
+ }
  const fast=stepTopic({shown:'minerva',open:1,turn:1},null,.2,{fast:true});assert(fast.open<.55&&fast.open>0,'a scene closes the ball fast');
  assert.deepEqual(stepTopic(newTopicState(),'novel',.001,{instant:true}),{shown:'novel',open:1,turn:0});
  assert.equal(stepTopic({shown:'novel',open:.4,turn:2},null,.001,{instant:true}).open,0);

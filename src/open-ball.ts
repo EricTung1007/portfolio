@@ -3,14 +3,14 @@
 // the ribs of a mold, and the sculpture that was inside all along is uncovered, never assembled.
 // This module only fills a cell list. eight-ball.tsx keeps ownership of the canvas, the pose and the paint, so the ball
 // stays one object: same canvas, same shell pose, same lattice, same text cuts.
-import {normalized,mul,rotation,inverseMatrix,applyMatrix,forwardRotate,inverseRotate,shellSeamNormal,SHELL_SEAM_WIDTH,type Q} from './ball-geometry.js';
+import {normalized,mul,rotation,inverseMatrix,applyMatrix,forwardRotate,inverseRotate,steadyProgress,shellSeamNormal,SHELL_SEAM_WIDTH,type Q} from './ball-geometry.js';
 import {sampleBallMaterial,windowGlyph} from './ball-material.js';
 import {march,marched,type Sculpture,type Shade} from './topic-objects.js';
 
 const clamp=(n:number,lo=0,hi=1)=>Math.min(hi,Math.max(lo,n));
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
-/** The same smootherstep the 42 timeline uses. */
-export const ease=(n:number)=>{const t=clamp(n);return t*t*t*(t*(t*6-15)+10);};
+/** The same near-constant-speed progress as the 42 timeline. */
+export const ease=steadyProgress;
 const inner='.:-=+*';
 /** The turn that would make an aperture face the orthographic camera (+z) squarely. Bowls never open this far: see OPEN_SWING. */
 export const BOWL_OPEN_ANGLE=Math.PI/2;
@@ -20,7 +20,7 @@ export const BOWL_OPEN_ANGLE=Math.PI/2;
  * upright, no room for two full discs on top of each other) also puts each bowl's centre only .66 radii from the ball's centre, which is
  * 3.32 radii of height in all; a horizontal one uses 1.12. */
 export const VERTICAL_SPREAD=.66,OPEN_SWING=Math.asin(.43),VERTICAL_SWING=OPEN_SWING;
-export const bowlSwing=(open:number,_vertical=false)=>OPEN_SWING*ease((open-.15)/.85);
+export const bowlSwing=(open:number,_vertical=false)=>OPEN_SWING*clamp((open-.15)/.85);
 
 export type Layout={
  /** Radius of the shell while open (the ball gives up a little size when the screen has no room to split it). */

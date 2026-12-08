@@ -2,7 +2,7 @@
 import {useLayoutEffect,useRef,useState} from 'react';
 import {readSurface,drawSurface,drawTransitionSphere,type AsciiSurface} from './ascii-snapshot.js';
 import {canvasBallState} from './ball-state.js';
-import {normalized,roll,forwardRotate,slerp,shellSeamNormal,seamPresentationPose,prefersVerticalOpening,type Q} from './ball-geometry.js';
+import {normalized,roll,forwardRotate,slerp,steadyProgress,alignAtSpeed,shellSeamNormal,seamPresentationPose,prefersVerticalOpening,type Q} from './ball-geometry.js';
 import {prepareBallReturn,unmaskedBall} from './ball-composite.js';
 import {makeBowls,castShell,newShellHit,shellGlyph,keepForBowl,bowlSwing,bowlFacing,type Layout} from './open-ball.js';
 import {drawBallWindow} from './ball-material.js';
@@ -88,7 +88,7 @@ function ouroDots(m:Ouroboros):Dot[]{
 type Focus='all'|'core';
 type ThinkerCache={key:string;cells:SculptureCell[]};
 function drawResearch(ctx:CanvasRenderingContext2D,dots:Dot[],surface:AsciiSurface,x:number,y:number,r:number,saved:Q,camera:Q,shellView:Q,p:number,ink:string,accent:string,paper:string,w:number,h:number,mode:MachineScene,t:number,focus:Focus,cache:ThinkerCache){
- const open=ease(clamp((p-.20)/.56)),view=slerp(saved,camera,ease(clamp((p-.06)/.85)));
+ const open=steadyProgress((p-.32)/.68),view=slerp(saved,camera,steadyProgress((p-.06)/.94));
  const size=clamp(r*.023,4.2,11),cw=size*.63,ch=size*1.1;
  const cells=new Map<string,{x:number;y:number;z:number;g:string;a:number;hot:boolean;color?:string}>();
  const put=(vx:number,vy:number,z:number,g:string,a:number,hot:boolean,color?:string)=>{if(a<.025)return;const kx=Math.round(vx/cw),ky=Math.round(vy/ch),key=kx+','+ky;const old=cells.get(key);if(!old||old.z<z)cells.set(key,{x:kx*cw,y:ky*ch,z,g,a,hot,color});};
@@ -192,10 +192,10 @@ export function OracleMachines({mode,lang,source,initialGravity,documents,onDocu
    // Slice the shared model's one-time field bake before opening. Keep the
    // sealed ball visible until its actual sculpture is ready, including on mobile.
    const ready=mode!=='minerva'||closing.current||prepareSculpture('minerva',4);
-   const nextProgress=motion.matches?(closing.current?0:1):clamp(progress+(closing.current?-1:1)*dt/1.15);
+   const nextProgress=motion.matches?(closing.current?0:1):clamp(progress+(closing.current?-1:1)*dt/1.65);
    progress=ready?nextProgress:Math.min(nextProgress,.27);
    if(!closing.current&&progress>.85){if(!paused.current){acc+=dt*(research?speedRef.current:1);while(acc>=1/120){tick(1/120);acc-=1/120;}}else if(step.current){step.current--;for(let i=0;i<30;i++)tick(1/120);}}
-   const q=ease(progress);assembly.update(1-q,q);scene.dataset.settled=String(progress===1);scene.dataset.closing=String(closing.current);
+   const q=steadyProgress(progress);assembly.update(1-q,q);scene.dataset.settled=String(progress===1);scene.dataset.closing=String(closing.current);
    const rect=c.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
    // Keep the simulator at fixed steps; cap dense glyph rendering independently.
    if(research&&progress===1&&!closing.current&&now-paintAt<30)return;paintAt=now;
@@ -235,8 +235,8 @@ export function OracleMachines({mode,lang,source,initialGravity,documents,onDocu
     const targetX=bx+bw/2,targetY=by+bh/2,targetR=Math.max(22,Math.min(bw*.48,bh*.48)*zoom.current);
     const k=motion.matches||!stageR?1:1-Math.exp(-dt*12);stageX=mix(stageX,targetX,k);stageY=mix(stageY,targetY,k);stageR=mix(stageR,targetR,k);
     const nextVertical=prefersVerticalOpening(window.innerWidth,window.innerHeight);if(vertical!==nextVertical){vertical=nextVertical;shellTarget=seamPresentationPose(presented,vertical);}
-    presented=motion.matches?shellTarget:slerp(presented,shellTarget,1-Math.exp(-dt*12));
-    const shellView=slerp(savedQ,presented,ease(clamp(q/.20)));
+    presented=motion.matches?shellTarget:alignAtSpeed(presented,shellTarget,dt);
+    const shellView=slerp(savedQ,presented,steadyProgress(progress/.32));
     const R=stageR,X=mix(sx,stageX,q),Y=mix(sy,stageY,q),radius=mix(r0,R,q);layout.current={x:stageX,y:stageY,scale:1,r:R,top, length:1};
     ctx.save();if(progress===1&&bounds){ctx.beginPath();ctx.rect(bx,by,bw,bh);ctx.clip();}
     if(progress===0){drawBall(stageX,stageY,R,savedQ);}else {const dots=mode==='minerva'?minervaDots(min.current):ouroDots(ouro.current);drawResearch(ctx,dots,surface,X,Y,radius,savedQ,camera.current,shellView,q,ink,accent,paper,w,h,mode,mode==='minerva'?min.current.clock:ouro.current.clock,focusRef.current,thinkerCache);}

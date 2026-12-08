@@ -1,3 +1,4 @@
+import {steadyProgress} from './ball-geometry.js';
 import {borrowRouteBuilders,finishAssembledText,type Agent,type BuilderPoint} from './build-agents.js';
 // Reveal real terminal blocks, not a screenshot, duplicated page or opacity fade.
 // Keep final layout reserved: the shared ball, header and prompt never move.
@@ -255,7 +256,7 @@ const setOpen=(v:number)=>document.documentElement.style.setProperty('--route-op
  * only added to the drawn pose, never stored, and always ends on a whole turn, so the
  * ball lands exactly where it started. "out" drives the first half, "in" the second. */
 const spin={from:0,to:0,p:1,angle:0,handoff:false};
-export function routeSpinTarget(){const v=spin.from+(spin.to-spin.from)*ease(spin.p);return document.documentElement.dataset.routeTransition?v:Math.round(v);}
+export function routeSpinTarget(){const v=spin.from+(spin.to-spin.from)*steadyProgress(spin.p);return document.documentElement.dataset.routeTransition?v:Math.round(v);}
 export function setRouteSpinAngle(angle:number){spin.angle=angle;}
 export const routeSpinAngle=()=>spin.angle;
 function aimSpin(direction:'in'|'out',turn:number){
@@ -285,6 +286,8 @@ export function assembleRoute(main:HTMLElement,direction:'in'|'out',done:()=>voi
    hands.push({agent:lane.agent,slots,el:k?handCursor(layer,lane.agent):null,start:lane.cursor,pos:{...lane.cursor},vx:0,vy:0,at:0,gone:false,leg:-1,origin:lane.cursor,t0:0});
   });
  }
+ // A full turn must not inherit a very short page's text-assembly duration.
+ span=Math.max(span,Math.abs(spin.to-spin.from)*Math.abs(spin1-spin0)*1400);
  const everySlot=hands.flatMap(h=>h.slots);
  const progress=(s:Slot,t:number)=>{const x=clamp((t-s.start)/Math.max(1,s.end-s.start));return direction==='out'?s.p0+(1-s.p0)*x:s.p0*(1-x);};
  // Where a hand is. While it writes, it sits on the insertion point of its row, exactly: the

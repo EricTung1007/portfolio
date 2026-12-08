@@ -35,5 +35,14 @@ export function seamPresentationPose(q:Q,vertical:boolean):Q{
  return len<1e-9?q:normalized(mul(rotation(cross[0]/len,cross[1]/len,cross[2]/len,Math.atan2(len,Math.abs(d))),q));
 }
 
+/** The presentation pose for a scene that prints text across the seam (the 42 and the disassembly answer window). Of the two ways to lay the
+ * seam along the screen's vertical, take the one that stacks the window's text top to bottom in reading order ("4" above "2"). */
+export function readableSeamPose(q:Q,vertical:boolean):Q{
+ const a=seamPresentationPose(q,vertical);
+ if(!vertical)return a;
+ const right=forwardRotate(a,-1,0,0);
+ return right[1]>=0?a:normalized(mul(rotation(0,0,1,Math.PI),a));
+}
+
 /** Opening direction follows the viewport, not the aspect ratio of the ball canvas. */
 export const prefersVerticalOpening=(viewportWidth:number,viewportHeight:number)=>viewportHeight>viewportWidth;

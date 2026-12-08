@@ -908,6 +908,10 @@ html[data-gravity] .terminal-panel-close,.ai-terminal .terminal-panel-close{disp
 @media(orientation:portrait) and (max-width:800px){
  :root:is([data-route-view="weekly"],[data-route-view^="post:"]){--persistent-canvas-height:max(100px,min(760px,calc(var(--stage-viewport-height)*.82),calc(var(--stage-viewport-height) - 2*max(82px,calc(var(--site-header-height,66px) + 8px)))))}
 }
+
+/* An open topic ball is still: no grab cursor, and no drag cue (only the page's scroll turns the art). */
+.persistent-ball .ball-canvas[data-topic-still]{cursor:default!important}
+.persistent-ball:has(.ball-canvas[data-topic-still]) .spin-cue{visibility:hidden}
 /* The 42 reading's hex line is a quiet way in to the 0x2A byte: it looks like text, lights on hover and focus, and the hit area is larger than the glyphs. */
 .ball-byte{position:relative;z-index:3;color:inherit;text-decoration:none;display:inline-block;padding:7px 8px;margin:-7px -8px;border-bottom:1px solid transparent;cursor:pointer;transition:color .2s,border-color .2s}
 .ball-byte:hover,.ball-byte:focus-visible{color:var(--accent);border-color:var(--accent)}

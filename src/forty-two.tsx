@@ -15,7 +15,7 @@ import {protectedRects} from './trace-protection.js';
 import {discover} from './visitor-memory.js';
 import {captureSceneAssembly} from './route-assembly.js';
 import {makeBowls,keepForBowl,castShell,newShellHit,bowlSwing,bowlFacing,type Layout} from './open-ball.js';
-import {shellSeamNormal,seamPresentationPose,prefersVerticalOpening,SHELL_SEAM_WIDTH} from './ball-geometry.js';
+import {shellSeamNormal,readableSeamPose,prefersVerticalOpening,SHELL_SEAM_WIDTH} from './ball-geometry.js';
 
 type Lang='en'|'zh';
 type Vec=[number,number,number];
@@ -198,7 +198,8 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const top=bar?bar.getBoundingClientRect().bottom-rect.top+8:56,nr=narrative?.getBoundingClientRect();
    const stacked=!!nr&&nr.left<rect.left+w*.5,bottom=stacked?nr!.top-rect.top-6:h*.72;
    const Rend0=Math.max(20,Math.min(w*.31,h*.28,(bottom-top-10)/2.15)),vertical=prefersVerticalOpening(window.innerWidth,window.innerHeight);
-   const Rend=vertical?Math.max(20,Math.min(Rend0,(bottom-top-8)/3.24)):Rend0;
+   // Two bowls and the gap between them (1.12 radii each side of the centre) must fit: 2R + 2 x 1.12R = 4.24R.
+   const Rend=vertical?Math.max(20,Math.min(Rend0,(bottom-top-8)/4.3)):Rend0;
    const current=source.getBoundingClientRect(),homeX=current.left+(Number(source.dataset.ballCenterX)||current.width/2)-rect.left,homeY=current.top+(Number(source.dataset.ballCenterY)||current.height/2)-rect.top;
    const approach=ease(visual/1.6),x=mix(homeX,w/2,approach),R=mix(originalR,Rend,approach);
    const y=mix(homeY,(top+bottom)/2,approach);
@@ -219,7 +220,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
    const basePose=normalized(mul(spinW<1?slerp(identity,sb.q,spinW):sb.q,storyPose(saved,visual)));
    // Rotate the whole closed ball before a vertical opening; undo the turn after sealing.
    const presentation=ease((visual-2.5)/1)*(1-ease((visual-(CLOSE_AT+CLOSE_FOR))/.9));
-   const shellQ=slerp(basePose,seamPresentationPose(basePose,vertical),presentation);
+   const shellQ=slerp(basePose,readableSeamPose(basePose,vertical),presentation);
    const normal=shellSeamNormal(shellQ),nx=Math.abs(normal[0]),ny=Math.abs(normal[1]);
    const roomX=nx>1e-6?(w/2-R-8)/nx:Infinity,roomY=ny>1e-6?Math.min(y-top-R-4,bottom-y-R-4)/ny:Infinity;
    const spread=Math.max(0,Math.min(R*1.12,roomX,roomY))*open;
@@ -308,7 +309,7 @@ export function FortyTwo({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEleme
      drawBallWindow(ctx,tex.window,H.wq,x+H.ux*R,y+H.uy*R,R,accent,1,1,1,(u,vv,depth)=>{
       if(conv>0&&Math.acos(depth)<wave)return false;
       return keepForBowl(layout,H,shellQ)(u,vv,depth);
-     });ctx.restore();
+     },vertical);ctx.restore();
     }
    }
    c.dataset.ball=[x,y,R,spread,top,bottom,w,h,layout.vertical?'y':'x'].join(',');c.dataset.bowlFacing=bowlFacing(makeBowls(layout,shellQ));

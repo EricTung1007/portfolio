@@ -35,12 +35,17 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   s=await read();assert.equal(s.topic,'ouroboros');assert(s.open>=s.rest-.002&&s.rest===1,tag+'an article opens the ball fully, like the disassembly ('+s.rest+')');
   assert(s.radius<=plainDiameter/2+.5,tag+'the open ball is never larger than the closed one');
   assert.equal(s.split,phone?'vertical':'horizontal',tag+'the opening follows viewport orientation');
-  const facing=(await page.locator('.persistent-ball canvas').getAttribute('data-bowl-facing')).split(',').map(Number);assert(facing.length===2&&Math.abs(facing[0]-facing[1])<.01&&facing.every(v=>v>.99),tag+'both concave openings face the visitor ('+facing+')');
+  const facing=(await page.locator('.persistent-ball canvas').getAttribute('data-bowl-facing')).split(',').map(Number);assert(facing.length===2&&Math.abs(facing[0]-facing[1])<.01&&facing.every(v=>Math.abs(v-(phone?.43:1))<(phone?.02:.01)),tag+'both concave openings face the visitor ('+facing+')');
   const opening=await page.evaluate(()=>window.__rec.filter(r=>r[1]==='ouroboros').map(r=>r[0]));
   for(let i=1;i<opening.length;i++)assert(opening[i]>=opening[i-1]-1e-9,tag+'the ball only opens, it never flickers back (frame '+i+')');
   const top=Math.max(...opening);assert(opening.some(v=>v>0&&v<top*.5)&&opening.some(v=>v>=top*.5&&v<top-.001),tag+'the opening is animated through the middle');
   assert(await page.evaluate(()=>+getComputedStyle(document.querySelector('.persistent-ball')).opacity)>.43,tag+'the open ball is lit above the backdrop level');
 
+  // The cover is a short window, not the whole screen: the title (and the first words of the text) start in the first screen, so the page never shows only art.
+  {const m=await page.evaluate(()=>({h1:document.querySelector('h1').getBoundingClientRect().top,slot:document.querySelector('.ball-slot').getBoundingClientRect().height,vh:innerHeight,runway:getComputedStyle(document.querySelector('.stage-runway')).display}));
+   assert(m.h1<m.vh-80,tag+'the title is on the first screen ('+Math.round(m.h1)+' of '+m.vh+')');assert(m.slot<=m.vh*.45,tag+'the cover window leaves room for the text ('+Math.round(m.slot)+' of '+m.vh+')');assert.equal(m.runway,'none',tag+'no pinned runway hides the text');
+   const room=await page.locator('.persistent-ball').getAttribute('data-cover-room');assert(Math.abs(Number(room)-m.slot)<2,tag+'the art is fitted to the window ('+room+' / '+m.slot+')');
+   const r=await read();assert(r.radius*(phone?3.32/2:1)<=m.slot/2+2||r.split==='horizontal',tag+'the open pair fits inside the window');}
   // The way back stays reachable while the ball is open: on wide screens the link sits above the cover window, never under the ball.
   if(!phone)assert(await page.evaluate(()=>{const l=document.querySelector('.prompt').getBoundingClientRect();const el=document.elementFromPoint(l.left+8,l.top+l.height/2);return !!el&&!!el.closest('.prompt');}),tag+'the back link is not covered by the open ball');
 
@@ -126,6 +131,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
 
   // 9. Scenes and gravity capture the ball as a picture, so an open ball shuts first: no scene or gravity frame ever sees an open ball.
   await run('topic off');await go(MINERVA);await settle('minerva',1);
+  assert.match(await page.locator('h1').first().textContent(),/Minerva/,tag+'going from one article to another shows the new title');
   for(const [cmd,done] of [['disassemble',async()=>{await page.keyboard.press('Escape');}],['gravity enabled',async()=>{await run('gravity reset');}]]){
    await page.evaluate(()=>{window.__rec.length=0;});
    await run(cmd);

@@ -67,6 +67,7 @@ const erased=typeof Highlight!=='undefined'&&typeof CSS!=='undefined'&&'highligh
 if(erased)CSS.highlights.set('route-erased',erased);
 const segment=(t:string)=>typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(t),s=>s.segment):Array.from(t);
 const lastRect=(list:DOMRectList,fallback:DOMRect)=>list.length?list[list.length-1]:fallback;
+const truncated=new WeakMap<Text,string>();
 function textRun(node:HTMLElement,rect:DOMRect):Run|null{
  const nodes:Text[]=[],walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
  for(let n=walker.nextNode();n;n=walker.nextNode()){const t=n as Text;if(!t.data.trim()||t.parentElement?.closest('.build-ink,script,style'))continue;nodes.push(t);}
@@ -144,7 +145,7 @@ function setText(run:Run,n:number){
   if(take>0)run.cursor={node:t,offset:keep};
   if(erased){
    if(take<f.length){const r=new Range();r.setStart(t,keep);r.setEnd(t,t.data.length);erased.add(r);run.ranges.push(r);}
-  }else{const v=f.join('').slice(0,keep);if(t.data!==v)t.data=v;}
+  }else{const v=f.join('').slice(0,keep);if(t.data!==v)t.data=v;truncated.set(t,v);}
  });
  for(const [o,on] of shown){
   if(on&&run.hidden.delete(o))o.style.removeProperty('visibility');
@@ -153,7 +154,8 @@ function setText(run:Run,n:number){
 }
 function clearText(run:Run){
  for(const r of run.ranges)erased?.delete(r);run.ranges=[];
- run.nodes.forEach((t,i)=>{const v=run.full[i].join('');if(t.data!==v)t.data=v;});
+ // Put back only text this run cut short. A page change that reuses the node has already written its own words into it (article to article).
+ run.nodes.forEach((t,i)=>{const v=run.full[i].join('');if(truncated.get(t)===t.data&&t.data!==v)t.data=v;truncated.delete(t);});
  for(const o of run.hidden)o.style.removeProperty('visibility');run.hidden.clear();
 }
 /** p: 0 = the block as designed, 1 = gone. The shell follows the text: it opens with

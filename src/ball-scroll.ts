@@ -4,7 +4,7 @@ import {applyAngular,type Q} from './ball-geometry.js';
 export type ScrollPose=Q;
 /** The ball always turns with the page at the same rate about the same axis. Only its starting angle depends on the screen:
  * uprightAt is the scroll position (px) where the eight must be upright, y the current scroll position. Both are home-route only. */
-export type BallScroll={distance:number;decorative:boolean;uprightAt?:number;y?:number;/** Scroll position (px) where an open topic's window is centred on the ball: the sculpture faces front there. */showAt?:number;/** A topic article's cover window is on the page: the ball is open only while the window is over it. */cover?:boolean};
+export type BallScroll={distance:number;decorative:boolean;uprightAt?:number;y?:number;/** Scroll position (px) where an open topic's window is centred on the ball: the sculpture faces front there. */showAt?:number;/** A topic article's cover window is on the page: the ball follows it and opens inside it. */cover?:boolean;/** The cover window has scrolled out of view: the ball shuts. */coverGone?:boolean};
 export const SCROLL_REVOLUTION=1800;
 export function scrollRotate(q:ScrollPose,pixels:number):ScrollPose{
  const angle=-pixels/SCROLL_REVOLUTION*Math.PI*2;

@@ -55,6 +55,16 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    const diameter=Number(canvas?.dataset.ballDiameter)||object.height,center=object.top+object.height/2;
    const sphere={top:center-diameter/2,bottom:center+diameter/2};
    const light=ballStageLight(windowRect,sphere,clip);
+   // A topic article's cover window is a short window at the top of the page. The ball follows it as the page scrolls, opens inside it
+   // (the art is fitted to the window's height) and shuts once the window has left the screen, so the title and the text start right below.
+   const coverSlot=!ai&&!home&&view.startsWith('post:')?document.querySelector<HTMLElement>('.topic-stage[data-cover] .ball-slot'):null,coverRect=coverSlot?.getBoundingClientRect();
+   const cover=!!coverRect&&coverRect.height>0;
+   if(cover&&coverRect){
+    const want=coverRect.top+coverRect.height/2;
+    const ballY=object.top+(Number(canvas?.dataset.ballCenterY)||object.height/2);
+    if(Math.abs(want-ballY)>.4){const now=parseFloat(getComputedStyle(node).top)||0;node.style.setProperty('--persistent-top',(now+want-ballY).toFixed(2)+'px');}
+    node.dataset.coverRoom=String(Math.round(coverRect.height));
+   }else{node.style.removeProperty('--persistent-top');delete node.dataset.coverRoom;}
    // Hysteresis prevents repeated interaction/layer changes at the blank-window edge.
    const background=motion.current.decorative?!light.active:light.coverage<.94;
    const depth=ai?Math.max(0,chat?.scrollTop??0):y;
@@ -69,11 +79,11 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    const range=phaseOn?ballInteractiveRange({top:windowRect.top+y,bottom:windowRect.bottom+y},sphere,clip,document.documentElement.scrollHeight-innerHeight):null;
    motion.current.uprightAt=range?(range.from+range.to)/2:undefined;motion.current.y=y;
    // On a topic stage the sculpture faces front where the stage's window is centred on the ball; the same scroll turns it from there.
-   motion.current.showAt=(view==='weekly'||view.startsWith('post:'))&&windowRect&&windowRect.height>0?y+(windowRect.top+windowRect.height/2-center):undefined;
-   motion.current.cover=!!document.querySelector('.topic-stage[data-cover]');
+   motion.current.showAt=cover?0:(view==='weekly'||view.startsWith('post:'))&&windowRect&&windowRect.height>0?y+(windowRect.top+windowRect.height/2-center):undefined;
+   motion.current.cover=cover;motion.current.coverGone=cover&&!!coverRect&&(coverRect.bottom<headerBottom+16||coverRect.top>visibleBottom-16);
    if(range)node.dataset.uprightAt=String(Math.round(motion.current.uprightAt!));else delete node.dataset.uprightAt;
    node.dataset.background=String(background);
-   node.style.setProperty('--ball-opacity',String(light.opacity));document.documentElement.style.setProperty('--shared-ball-opacity',String(light.opacity));
+   const lit=cover&&!motion.current.coverGone?1:light.opacity;node.style.setProperty('--ball-opacity',String(lit));document.documentElement.style.setProperty('--shared-ball-opacity',String(lit));
    node.dataset.depth=String(depth);node.dataset.coverage=light.coverage.toFixed(4);
    node.dataset.scrollDistance=motion.current.distance.toFixed(3);
    node.inert=background||locked;

@@ -66,7 +66,7 @@ if(topicCmd){
  if(arg==='off'){setTopicPreview(null);return {text:t('preview ended · the page decides again','預覽結束 · 回到由頁面決定')};}
  if(listed&&LISTED_TOPICS.includes(listed)){
   const query=listed+(rest?' '+rest:'');
-  const cover=!rest&&!!document.querySelector('.topic-stage[data-cover]');
+  const cover=!rest&&!!document.querySelector('.topic-line[data-cover]');
   if(cover)return {text:t('showing ','展示 ')+listed+'\n'+t('only the ball changes · the page stays\ncd weekly lists the posts','只換球的作品 · 頁面不變\ncd weekly 列出相關文章'),action:'topic',query};
   return {text:t('showing ','展示 ')+listed+(rest?' · '+rest:'')+'\n'+t('the ball opens on its art, the related posts follow\nclear the search to put the ball away','球打開展示它的作品，相關文章在下方\n清除搜尋框，球就合上'),action:'topic',query};
  }

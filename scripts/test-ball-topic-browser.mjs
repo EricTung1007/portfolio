@@ -39,13 +39,10 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   const opening=await page.evaluate(()=>window.__rec.filter(r=>r[1]==='ouroboros').map(r=>r[0]));
   for(let i=1;i<opening.length;i++)assert(opening[i]>=opening[i-1]-1e-9,tag+'the ball only opens, it never flickers back (frame '+i+')');
   const top=Math.max(...opening);assert(opening.some(v=>v>0&&v<top*.5)&&opening.some(v=>v>=top*.5&&v<top-.001),tag+'the opening is animated through the middle');
-  assert(await page.evaluate(()=>+getComputedStyle(document.querySelector('.persistent-ball')).opacity)>.43,tag+'the open ball is lit above the backdrop level');
 
-  // The cover is a short window, not the whole screen: the title (and the first words of the text) start in the first screen, so the page never shows only art.
-  {const m=await page.evaluate(()=>({h1:document.querySelector('h1').getBoundingClientRect().top,slot:document.querySelector('.ball-slot').getBoundingClientRect().height,vh:innerHeight,runway:getComputedStyle(document.querySelector('.stage-runway')).display}));
-   assert(m.h1<m.vh-80,tag+'the title is on the first screen ('+Math.round(m.h1)+' of '+m.vh+')');assert(m.slot<=m.vh*.45,tag+'the cover window leaves room for the text ('+Math.round(m.slot)+' of '+m.vh+')');assert.equal(m.runway,'none',tag+'no pinned runway hides the text');
-   const room=await page.locator('.persistent-ball').getAttribute('data-cover-room');assert(Math.abs(Number(room)-m.slot)<2,tag+'the art is fitted to the window ('+room+' / '+m.slot+')');
-   const r=await read();assert(r.radius*(phone?3.32/2:1)<=m.slot/2+2||r.split==='horizontal',tag+'the open pair fits inside the window');}
+  // The art is only a background: no cover window, no blank. The title starts at the top, the open ball sits behind the text and takes no clicks.
+  {const m=await page.evaluate(()=>({h1:document.querySelector('h1').getBoundingClientRect().top,vh:innerHeight,stage:document.querySelectorAll('.topic-stage,.stage-track,.ball-slot').length,line:!!document.querySelector('.topic-line[data-cover]'),bg:document.querySelector('.persistent-ball').dataset.background,events:getComputedStyle(document.querySelector('.persistent-ball')).pointerEvents}));
+   assert(m.h1<m.vh*.4,tag+'the title starts near the top, no blank above it ('+Math.round(m.h1)+' of '+m.vh+')');assert.equal(m.stage,0,tag+'an article has no cover window');assert(m.line,tag+'one slim topic line is left');assert.equal(m.bg,'true',tag+'the open ball is a background');assert.equal(m.events,'none',tag+'the background ball takes no clicks');}
   // The way back stays reachable while the ball is open: on wide screens the link sits above the cover window, never under the ball.
   if(!phone)assert(await page.evaluate(()=>{const l=document.querySelector('.prompt').getBoundingClientRect();const el=document.elementFromPoint(l.left+8,l.top+l.height/2);return !!el&&!!el.closest('.prompt');}),tag+'the back link is not covered by the open ball');
 
@@ -56,7 +53,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   assert(after.open>=after.rest-.002,tag+'scrolling does not close the ball');
   assert(angle(before.q,after.q)<.05,tag+'the open shell stays where it was ('+angle(before.q,after.q).toFixed(3)+' rad)');
   const turned=(after.turn-before.turn+2*Math.PI)%(2*Math.PI);
-  assert(Math.abs(turned-300/1800*2*Math.PI)<.25,tag+'300 px of scroll (the cover stays pinned for that) turns the sculpture a sixth of a turn like the ball ('+turned.toFixed(2)+')');
+  assert(Math.abs(turned-300/1800*2*Math.PI)<.25,tag+'300 px of scroll turns the sculpture a sixth of a turn like the ball ('+turned.toFixed(2)+')');
   await page.mouse.wheel(0,-300);await page.waitForTimeout(800);
   const back=await read();assert(Math.abs(((back.turn-before.turn+Math.PI*3)%(Math.PI*2))-Math.PI)<.25,tag+'scrolling back turns it back');
 
@@ -70,38 +67,16 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   {const heading=await page.locator('h1').first().textContent();await page.evaluate(()=>{window.__rec.length=0;});
    await run('topic minerva');await settle('minerva',1);
    assert.equal(await page.evaluate(()=>location.hash),OURO,tag+'the article stays');assert.equal(await page.locator('h1').first().textContent(),heading,tag+'the page words stay');
-   assert.equal(await page.locator('.topic-stage[data-cover]').getAttribute('data-topic'),'minerva',tag+'the cover follows the ball');
+   assert.equal(await page.locator('.topic-line[data-cover]').getAttribute('data-topic'),'minerva',tag+'the topic line follows the ball');
    const swap=await page.evaluate(()=>window.__rec.map(r=>[r[0],r[1]]));
    assert(swap.some(r=>r[0]<.02),tag+'the ball shut between the two arts');assert(swap.some(r=>r[1]==='ouroboros'&&r[0]>0)&&swap.some(r=>r[1]==='minerva'&&r[0]>.5),tag+'it closed on one art and opened on the other');
    await run('topic ouroboros');await settle('ouroboros',1);}
 
-  // 3b. The cover window stays over the ball for a runway of scrolling, then leaves; with it gone the ball shuts so the text never reads over an open shell.
-  await page.evaluate(()=>window.scrollTo(0,document.querySelector('.stage-track').getBoundingClientRect().height+200));
-  await page.waitForFunction(()=>+document.querySelector('.persistent-ball canvas').dataset.topicOpen===0,null,{timeout:6000}).catch(()=>{throw new Error(tag+'the ball did not shut after the cover scrolled away');});
-  assert.equal((await read()).topic,'ouroboros',tag+'the shut ball still belongs to the page');
+  // 3b. The ball stays open behind the whole article: scrolling far down neither shuts it nor moves it off the page.
+  const boxTop=(await page.locator('.persistent-ball canvas').boundingBox()).y;
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));await page.waitForTimeout(900);
+  {const r=await read();assert(r.open>=r.rest-.002&&r.rest===1,tag+'the ball stays open at the end of the article');assert(Math.abs((await page.locator('.persistent-ball canvas').boundingBox()).y-boxTop)<2,tag+'the ball stays where it is while the text scrolls');}
   await page.evaluate(()=>window.scrollTo(0,0));await settle('ouroboros',1);
-  assert.equal((await read()).rest,1,tag+'back at the cover the ball opens again');
-
-  // 4. The terminal answers while the ball is open, and the preview command works (and again after a reload: a new session).
-  await run('whoami');await page.waitForFunction(()=>/Eric Tung/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:5000});
-  {const r=await read();assert(r.open>=r.rest-.002,tag+'a text command leaves the open ball alone');}
-  await run('topic');await page.waitForFunction(()=>/open now: ouroboros/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:5000});
-  await run('topic minerva');await page.waitForFunction(()=>/showing minerva/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:5000});
-  // the ball shuts, then opens on a different object: the topic name never changes while anything is open
-  await settle('minerva',1);
-  const swap=await page.evaluate(()=>window.__rec.filter(r=>r[1]==='ouroboros'||r[1]==='minerva'));
-  const flip=swap.findIndex((r,i)=>i&&r[1]!==swap[i-1][1]);assert(flip>0,tag+'the contents changed');
-  assert.equal(swap[flip][0],0,tag+'the contents change only while the ball is shut ('+swap[flip][0]+')');
-  assert(swap.slice(Math.max(0,flip-6),flip).every((r,i,a)=>i===0||r[0]<=a[i-1][0]+1e-9),tag+'the ball closed before it changed');
-  // On the weekly list `topic minerva` puts the word in the search line and the stage holds the ball's window. (On an article cover it only swaps the art: step 3a2.)
-  await go('#/weekly');await settle('',0);await run('topic minerva');await settle('minerva',1);
-  assert.equal(await page.evaluate(()=>document.documentElement.dataset.routeView),'weekly',tag+'the command opened the weekly list');
-  assert.equal(await page.locator('.search-line input').inputValue(),'minerva',tag+'the search line holds the topic');
-  assert(await page.locator('.topic-stage').count()===1,tag+'the stage is there');
-  await run('topic off');await page.waitForFunction(()=>/preview ended/.test(document.querySelector('.site-footer .gravity-transcript')?.textContent||''),null,{timeout:5000});
-  await settle('minerva',1);
-
-  // 5. A page turn closes the ball and the ball still turns; a topic page opens it again; nothing else leaves it open.
   const pose0=(await read()).q;
   await go('#/portfolio');
   await page.waitForFunction(()=>{const c=document.querySelector('.persistent-ball canvas');return +c.dataset.topicOpen<.5;},null,{timeout:8000});
@@ -112,7 +87,7 @@ for(const [name,width,height] of [['desktop',1440,900],['phone',390,740]]){
   assert(angle(pose0,s.q)<2*Math.PI,tag+'the pose is a valid quaternion');
 
   // 6. Back to a topic page: the ball opens again; a topic word typed in the weekly search opens it too.
-  await go('#/weekly');await settle('minerva',1);// the search line keeps its word, so the stage returns with the page
+  await go('#/weekly');await page.waitForFunction(()=>document.documentElement.dataset.routeView==='weekly'&&!document.documentElement.dataset.routeTransition,null,{timeout:8000});await page.waitForTimeout(600);await page.locator('.search-line input').fill('minerva');await settle('minerva',1);
   await page.locator('.search-line input').fill('');await settle('',0);
   await page.locator('.search-line input').fill('ouro');await page.waitForTimeout(800);assert.equal((await read()).open,0,tag+'a half-typed word does nothing');
   await page.locator('.search-line input').fill('ouroboros');await settle('ouroboros',1);

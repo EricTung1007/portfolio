@@ -133,7 +133,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    }else{topic.presentation=null;topic.vertical=null;}
    let turnFromScroll=false,firstOpen=false;
    if(owner){
-    topic.s=stepTopic(topic.s,topicTarget,waitForSeam?0:dt,{fast:handedOver||topicHeld()||!!roots.routeTransition,instant:reduced.matches,level:wantedLevel()*(scrollMotion?.cover&&scrollMotion.coverGone?0:1)});
+    topic.s=stepTopic(topic.s,topicTarget,waitForSeam?0:dt,{fast:handedOver||topicHeld()||!!roots.routeTransition,instant:reduced.matches,level:wantedLevel()});
     if(topic.s.shown)topic.sculpture=topic.s.shown;
     const now0=topic.s.open>0;if(topic.wasOpen&&!now0&&!handedOver&&!topicHeld()&&!reduced.matches)topic.latchAt=now;
     // Shut, the sculpture waits at the angle the page's scroll gives it; opening starts from there and the scroll goes on turning it.
@@ -274,7 +274,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    // The open ball uses two material bowls; once shut the ordinary sphere owns the latch glint.
    const latch=owner&&openNow===0&&!handedOver&&!routeFrozen?clamp(1-(now-topic.latchAt)/800,0,1):0;
    const sculpted=owner&&!isInstrument&&openNow>0;
-   const sculpture=sculpted?sculptureFor(topic.sculpture):null,bowl=sculpted&&sculpture?bowlLayout(w,Math.min(h,Number(c!.closest<HTMLElement>('.persistent-ball')?.dataset.coverRoom)||h),R,openNow,drawn):null,Re=bowl?bowl.radius:R;
+   const sculpture=sculpted?sculptureFor(topic.sculpture):null,bowl=sculpted&&sculpture?bowlLayout(w,h,R,openNow,drawn):null,Re=bowl?bowl.radius:R;
    const reachX=Re*1.10+(bowl?bowl.reachX:0),reachY=Re*1.10+(bowl?bowl.reachY:0);
    const startX=cx-Math.ceil(reachX/cw)*cw,endX=cx+reachX,startY=cy-Math.ceil(reachY/ch)*ch,endY=cy+reachY;
    ctx.fillStyle=ink;
@@ -380,7 +380,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    c!.dataset.oraclePhase=oracle.current.gate.revealed?'revealed':oracle.current.gate.since!==null?'aiming':'idle';
    if(owner){
     reportSealed(!bowl);
-    c!.dataset.topic=bowl||topic.s.shown?topic.s.shown??'':'';c!.dataset.topicOpen=openNow.toFixed(3);if(openNow>.02)c!.dataset.topicStill='1';else delete c!.dataset.topicStill;c!.dataset.topicRest=openEase(wantedLevel()*(scrollMotion?.cover&&scrollMotion.coverGone?0:1)).toFixed(3);c!.dataset.topicTurn=topic.s.turn.toFixed(4);c!.dataset.topicLatch=latch.toFixed(2);
+    c!.dataset.topic=bowl||topic.s.shown?topic.s.shown??'':'';c!.dataset.topicOpen=openNow.toFixed(3);if(openNow>.02)c!.dataset.topicStill='1';else delete c!.dataset.topicStill;c!.dataset.topicRest=openEase(wantedLevel()).toFixed(3);c!.dataset.topicTurn=topic.s.turn.toFixed(4);c!.dataset.topicLatch=latch.toFixed(2);
     // The opened ball is lit: the page's backdrop ball rises toward full strength with the bowls, so what is inside can be read through the lines of text.
     const lift=(openNow*.55).toFixed(2),holder=c!.closest<HTMLElement>('.persistent-ball');if(holder&&holder.style.getPropertyValue('--topic-lift')!==lift)holder.style.setProperty('--topic-lift',lift);
     c!.dataset.seamNormal=shellSeamNormal(drawn).map(v=>v.toFixed(6)).join(',');

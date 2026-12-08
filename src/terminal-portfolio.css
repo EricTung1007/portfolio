@@ -198,10 +198,7 @@ html{scroll-behavior:auto}
 /* The topic stage: the weekly list names a topic, the ball opens on its art, and this empty window is where the ball is looked at
    (same idea as the home page's window: the ball is fixed, the page leaves it room). */
 .topic-stage{display:grid;gap:4px;margin:22px 0 8px;border-top:1px solid var(--line);padding-top:12px}
-.writing.has-cover{display:flex;flex-direction:column}
-.writing.has-cover>.prompt{position:absolute;top:20px;left:0;align-self:flex-start}
-@media(max-width:800px){.writing.has-cover>.prompt{position:static}.writing.has-cover>.topic-stage{order:-1}}
-.topic-stage[data-cover]{--cover-h:min(40svh,360px);margin:34px 0 18px;border-top:0;padding-top:0}@media(max-width:800px){.topic-stage[data-cover]{--cover-h:min(36svh,330px);margin-top:8px}}.topic-stage[data-cover] .stage-track>.ball-slot{height:var(--cover-h)}.topic-stage[data-cover] .stage-runway{display:none}
+.topic-line{display:flex;justify-content:space-between;gap:12px;margin:10px 0 0;font:12px/1.6 var(--mono);color:var(--sub)}.topic-line>span>span{color:var(--accent)}.topic-line .topic-link{margin:0;padding:0;border:0;background:none;font:inherit;color:var(--accent);text-decoration:underline;text-underline-offset:.25em;cursor:pointer;min-height:24px}.topic-line .topic-link:hover{text-decoration-thickness:2px}.topic-line .topic-link:focus-visible{outline:1px solid var(--accent);outline-offset:3px}
 .topic-stage .stage-head{display:flex;justify-content:space-between;gap:12px;font:12px/1.6 var(--mono);color:var(--sub)}
 .topic-stage .stage-head>span>span{color:var(--accent)}
 .topic-stage .stage-caption{margin:0 auto;max-width:54ch;text-align:center;font:14px/1.7 var(--body);color:var(--ink)}

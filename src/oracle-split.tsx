@@ -8,7 +8,7 @@ import {nextReading} from './season-state.js';
 import {discover} from './visitor-memory.js';
 import {buzz} from './haptics.js';
 import {scrollRotate} from './ball-scroll.js';
-import {normalized,slerp,readableSeamPose,shellSeamNormal,prefersVerticalOpening,applyAngular,forwardRotate,mul,rotation,roll as rotateBy,type Q} from './ball-geometry.js';
+import {normalized,slerp,steadyProgress,moveToward,alignAtSpeed,readableSeamPose,shellSeamNormal,prefersVerticalOpening,applyAngular,forwardRotate,mul,rotation,roll as rotateBy,type Q} from './ball-geometry.js';
 import {canvasBallState} from './ball-state.js';
 import {readSurface,drawTransitionSphere,type AsciiSurface} from './ascii-snapshot.js';
 import {drawBallWindow} from './ball-material.js';
@@ -70,11 +70,11 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
   // The pair keeps the 42's gap (1.12 radii from the centre to each bowl). When the free band has no room for that, the ball gives up size as it
   // opens rather than letting the two bowls overlap, and gets it back as it closes.
   let fitR=originalR,maxSpread=0,cenX=worldX,cenY=worldY;
-  const separation=(p:number)=>smooth((p-.14)/.86);
+  const separation=(p:number)=>steadyProgress((p-.36)/.64);
   const hit=newShellHit();
   function drawShell(p:number,accent:string,ink:string,lightShift:number){
    shell!.setTransform(sdpr,0,0,sdpr,0,0);shell!.clearRect(0,0,screenW,screenH);
-   const sep=separation(p),R=lerp(originalR,fitR,sep),spread=maxSpread*sep,q=slerp(saved,aligned,smooth(p/.14)),normal=shellSeamNormal(q);
+   const sep=separation(p),R=lerp(originalR,fitR,sep),spread=maxSpread*sep,q=slerp(saved,aligned,steadyProgress(p/.36)),normal=shellSeamNormal(q);
    const layout:Layout={radius:R,vertical,spread,swing:bowlSwing(separation(p)),reachX:Math.abs(normal[0])*spread,reachY:Math.abs(normal[1])*spread};
    const bowls=makeBowls(layout,q),cw=surface.cellWidth,ch=surface.size*1.14;
    if(p===0){shell!.drawImage(original,sr.left,sr.top,sr.width,sr.height);}
@@ -96,9 +96,9 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');let frame=0,last=0,paintKey='',light=0,chrome=0;
   function draw(now:number){
    if(!c||!ctx)return;frame=requestAnimationFrame(draw);if(document.hidden){last=0;return;}const dt=Math.min(.05,last?(now-last)/1000:.016);last=now;
-   amount.current=reduced.matches?target.current:amount.current+(target.current-amount.current)*(1-Math.exp(-dt*4.6));
+   amount.current=reduced.matches?target.current:moveToward(amount.current,target.current,dt/1.9);
    if(Math.abs(amount.current-target.current)<.001)amount.current=target.current;
-   if(alignFace.current){const a=alignFace.current,d=Math.abs(a.reduce((n,v,i)=>n+v*pose.current[i],0));if(reduced.matches||d>1-1e-6){pose.current=a;alignFace.current=null;}else pose.current=slerp(pose.current,a,1-Math.exp(-dt*8));}
+   if(alignFace.current){const a=alignFace.current,d=Math.abs(a.reduce((n,v,i)=>n+v*pose.current[i],0));if(reduced.matches||d>1-1e-6){pose.current=a;alignFace.current=null;}else pose.current=alignAtSpeed(pose.current,a,dt);}
    if(scrollPending.current){const step=reduced.matches||Math.abs(scrollPending.current)<.2?scrollPending.current:scrollPending.current*(1-Math.exp(-dt*22));scrollPending.current-=step;pose.current=scrollRotate(pose.current,step);}
    if(idleSpin.current&&!alignFace.current&&!drag.current&&!closed.current&&!reduced.matches&&pending.current===null&&offTarget.current===0)pose.current=scrollRotate(pose.current,dt*42);
    
@@ -111,10 +111,10 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    chrome=reduced.matches?(closed.current?0:1):chrome+((closed.current?0:1)-chrome)*(1-Math.exp(-dt*5));if(chrome<.001)chrome=0;if(chrome>.999)chrome=1;
    assembly.update(1-smooth(chrome/.65),smooth((chrome-.2)/.8));
    const holder=source!.closest<HTMLElement>('.persistent-ball'),targetOpacity=Number(holder?.style.getPropertyValue('--ball-opacity')||1);root.style.setProperty('--split-source',String(closed.current?1+(targetOpacity-1)*(1-smooth(chrome/.22)):1));
-   const p=smooth(amount.current),r=c.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=r.width,h=r.height;
+   const p=amount.current,r=c.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2),w=r.width,h=r.height;
    // The ball glides to the middle of the free band (between the title bar and the controls) while the seam turns to the cut,
    // so the pair never opens under a bar; closing runs the same glide backward and the ball lands exactly where it was.
-   {const glide=smooth(p/.14),bandTop=r.top+6,bandBottom=r.bottom-6;
+   {const glide=steadyProgress(p/.36),bandTop=r.top+6,bandBottom=r.bottom-6;
     cenX=lerp(worldX,r.left+w/2,glide);cenY=lerp(worldY,(bandTop+bandBottom)/2,glide);
     const half=vertical?(bandBottom-bandTop)/2-2:Math.min(screenW/2,r.left+w/2)-8;fitR=Math.max(20,Math.min(originalR,half/2.12));maxSpread=1.12*fitR;}
    if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);}
@@ -125,7 +125,7 @@ export function OracleSplit({lang,source,onClose}:{lang:Lang;source:HTMLCanvasEl
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.globalAlpha=1;drawShell(p,accent,ink,light);
    const cx=cenX-r.left,cy=cenY-r.top,R=lerp(originalR,fitR,separation(p)),spread=maxSpread*separation(p),font=Math.max(7,Math.min(14,R/12)),cw=font*.61,ch=font;
    function glyph(g:string,x:number,y:number,col=ink,a=1,size=font){ctx!.font='600 '+size+'px "Geist Mono",monospace';ctx!.textAlign='center';ctx!.textBaseline='middle';ctx!.fillStyle=col;ctx!.globalAlpha=a;ctx!.fillText(g,x,y);}
-   const open=smooth((p-.16)/.84),vis=open*(1-.8*smooth(offAmount.current)),scale=Math.min(R*.42,spread*.68)*open,rot=(v:Vec)=>{
+   const open=steadyProgress((p-.36)/.64),vis=open*(1-.8*smooth(offAmount.current)),scale=Math.min(R*.42,spread*.68)*open,rot=(v:Vec)=>{
     const [x,y,z]=forwardRotate(pose.current,...v);
     return [cx+x*scale,cy+y*scale,z] as Vec;
    };

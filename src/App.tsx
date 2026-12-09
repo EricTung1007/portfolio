@@ -200,7 +200,7 @@ export default function App(){
    if(!animate||!el){commit();return;}
    // The ball turns once per page change: forward along the header nav one way, back the other.
    const order=(v:View)=>v==='home'?0:v==='chat'?1:v==='weekly'?2:3;
-   routeCancel.current=assembleRoute(el,'out',commit,order(to)>=order(from)?1:-1);
+   routeCancel.current=assembleRoute(el,'out',commit,order(to)>=order(from)?1:-1,Math.min(3,Math.max(1,Math.abs(order(to)-order(from)))));
   };
   const afterScene=()=>{if(getView()!==routeRef.current||requestedRestore.current)go();};
   const restoreVisit=(e:Event)=>{const detail=(e as CustomEvent<{hash:string;scroll:number}>).detail;if(!detail)return;requestedRestore.current=detail;if(location.hash===detail.hash)go();else location.hash=detail.hash;};

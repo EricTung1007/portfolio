@@ -118,7 +118,7 @@ One more state on the persistent ball: `topic.shown` and its openness (0 closed,
 | open | terminal `topic x [words]` / `minerva` | open on the weekly stage | the page changes under the ball; a different topic closes then opens |
 | open (topic) | scene command `minerva` / `ouroboros` | closing fast, then the machine scene; its ball bowls stay beside it | Esc leaves the scene and the ball reopens at the page's level |
 | open / opening | a different topic is wanted | closing, then opening on the other sculpture | contents change at 0; an interrupted close or open continues from the value on screen |
-| open | page turn (route transition), boot, local AI generation | closing (0.8 s; 0.4 s for a scene) | the ball is whole for the turn; it still turns with the route spin |
+| open | page turn (route transition), boot, local AI generation | closing (0.8 s; 0.4 s for a scene) | the ball is whole for the turn; it still turns with the route spin (clock-driven, one curve over both halves; see HANDOFF 2026-12-09) |
 | open | any exclusive scene | closing fast, then the scene starts | the scene's locate loop waits for `data-topic-open` = 0, so it captures the whole ball |
 | open | gravity | closing fast, then gravity starts | `sealBall()` awaited before `startGravity` (1.5 s fallback) |
 | closed after open | latch | seam glint 0.8 s | none with reduced motion, when a scene asked for the ball, or when a page turn hid it (the latch is dropped, never postponed, so no stray flash after article to writing) |

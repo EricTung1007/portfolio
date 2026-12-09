@@ -2,6 +2,16 @@
 
 Updated 2026-12-04. PR #64 merged; active work: PR #65, branch `feat/bidirectional-billiards-pose`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
+## The page-turn spin is clock-driven and swings (2026-12-09)
+
+Report: "the ball stutters when it spins with a page change; the speed curve is too uniform, uglier than before". Measured (Chromium, desktop and a 4x slow CPU): the turn chased a goal that the route painter wrote in a different frame callback, so its speed alternated about 0.3 and 0.9 turns/s with every dropped frame; between the two halves (the new page committing) the goal sat still for 50-100 ms and then the ball restarted at full speed; and the Dec 8 constant-speed trapezoid (`steadyProgress`) had replaced the earlier S-curve, so it also looked flat.
+
+- `src/route-assembly.ts`: the turn is a function of the frame stamp (`routeSpinTarget(now)`), not of a stored value that the painter updates. One clock spans both halves; while the page commits the clock runs on at the same rate (up to 86% of the turn), and "in" starts from where the clock is, so the speed is continuous across the handover.
+- Curve (`spinCurve`): a soft start, a quick swing while the old page is taken apart, a long settle while the new page types in (peak about 1.5-1.9x the mean). `lean` (1 to 3, from how many pages the visitor jumps) makes a far jump swing harder than a hop to the next page. Scenes and the machines still use `steadyProgress`; only the page turn changed.
+- `src/eight-ball.tsx`: while a page turn runs the drawn angle is the clock value itself (no chase). Outside a turn the old bounded chase still lands interrupted turns.
+- `src/ball-composite.ts`: during a page turn `setBallCuts` no longer schedules a second copy of the ball frame; the ball repaints every frame and publishes with the new cuts (it was copied twice per frame, and the cuts trailed the text by two frames, now one).
+- Test: `scripts/test-route-spin.mjs` (in CI): soft start, swing (peak at least 1.35x the mean), long settle, speed holds across the handover, never turns back or leaps, ends on a whole turn; desktop, 4x slow CPU, phone viewport, hops of different length. The previous build fails it at the handover (0.91 to 0.52 turns/s).
+- Not fixed, only measured: the ball and the text assembly together still use about 18 ms of main thread per frame in headless software rendering (the ball draw about 5 ms, the text mask about 1.4 ms, canvas upload the rest), so frames still miss 60 Hz now and then on a slow device. With the clock-driven turn a missed frame lowers the frame rate but no longer changes the speed. Not verified: WebKit, a real phone, GPU feel.
 ## Discoveries that mean something, and the birthday (2026-12-07)
 
 Intention: every hidden thing should answer "what is this for?" in one sentence a visitor can feel. `instrument` shows that the ball's numbers are real. `.dream` is a map of what the site keeps returning to. `disassemble` shows how the oracle decides. And October 7 greets.

@@ -245,6 +245,7 @@ jobs:
           node scripts/run-with-retry.mjs scripts/test-language-anchor.mjs
           node scripts/run-with-retry.mjs scripts/test-terminal-transmission.mjs
           node scripts/run-with-retry.mjs scripts/test-route-builders.mjs
+          node scripts/run-with-retry.mjs scripts/test-route-spin.mjs
           node scripts/run-with-retry.mjs scripts/test-build-agents.mjs
           node scripts/run-with-retry.mjs scripts/test-hidden-polish.mjs
           node scripts/run-with-retry.mjs scripts/test-gravity-zoom.mjs

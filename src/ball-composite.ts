@@ -47,7 +47,8 @@ export function setBallCuts(canvas:HTMLCanvasElement,cuts:Cut[]){
  if(f.key===key)return;f.key=key;f.cuts=cuts;
  // Coalesce geometry updates; keep the previous complete frame until the
  // replacement is synchronously composited. No transient empty mask texture.
- if(!f.pending){f.pending=true;requestAnimationFrame(()=>{f.pending=false;present(canvas,f);});}
+ // During a page turn the ball repaints every frame and publishes with these cuts: a second copy of the same frame would only double the work.
+ if(!f.pending&&!(f.painted&&document.documentElement.dataset.routeTransition)){f.pending=true;requestAnimationFrame(()=>{f.pending=false;present(canvas,f);});}
 }
 
 export function setBallTrail(canvas:HTMLCanvasElement,cells:TrailGlyph[]){

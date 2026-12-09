@@ -96,7 +96,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const scrollDelta=(scrollMotion?.distance??scrollApplied)-scrollApplied;
    // Page-change turn: a whole revolution added to the drawn pose only (stored pose is untouched).
    const booting=persistent&&bootActive();
-   const spinGoal=persistent?routeSpinTarget():0,spinning=persistent&&(!!document.documentElement.dataset.routeTransition||spinTurns!==spinGoal);
+   const spinGoal=persistent?routeSpinTarget(now):0,spinning=persistent&&(!!document.documentElement.dataset.routeTransition||spinTurns!==spinGoal);
    const motionActive=booting||spinning||live.current.aiContext||live.current.state==='thinking'||!!scrollDelta||!!orbitGeometry||pose.current.active||pose.current.reset||!!pose.current.rollStart||oracle.current.align||frontAim.current.align||Math.hypot(pose.current.vx,pose.current.vy,pose.current.vz)>.035;
    // A slow device gets a longer gap between ball frames (never during a drag), so the page keeps its own frame budget.
    if(now-last<(motionActive?(pose.current.active?15:Math.max(15,Math.min(100,cost*1.5))):24))return;
@@ -142,7 +142,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    }
    const openNow=owner?openEase(topic.s.open):0,shellLocked=preparing||openNow>0;
    if(openNow>0){const d=Math.exp(-dt*9);position.vx*=d;position.vy*=d;position.vz*=d;}
-   if(persistent){const goal=reduced.matches?Math.round(spinTurns):spinGoal;spinTurns=Math.abs(goal-spinTurns)<1e-4||reduced.matches?goal:moveToward(spinTurns,goal,dt*.95);setRouteSpinAngle(spinTurns);c!.dataset.routeSpin=spinTurns.toFixed(4);}
+   if(persistent){const goal=reduced.matches?Math.round(spinTurns):spinGoal;spinTurns=Math.abs(goal-spinTurns)<1e-4||reduced.matches||routeFrozen?goal:moveToward(spinTurns,goal,dt*.95);setRouteSpinAngle(spinTurns);c!.dataset.routeSpin=spinTurns.toFixed(4);}
    const turned=spinTurns!==Math.round(spinTurns);
    const startPhase=phase.current;
    if(startPhase.last&&position.q!==startPhase.last)startPhase.untouched=false; // a drag, roll, alignment, motor or scene wrote the pose: it is the visitor's now

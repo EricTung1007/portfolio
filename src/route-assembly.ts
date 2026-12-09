@@ -1,4 +1,3 @@
-import {steadyProgress} from './ball-geometry.js';
 import {borrowRouteBuilders,finishAssembledText,type Agent,type BuilderPoint} from './build-agents.js';
 // Reveal real terminal blocks, not a screenshot, duplicated page or opacity fade.
 // Keep final layout reserved: the shared ball, header and prompt never move.
@@ -254,22 +253,39 @@ function handCursor(layer:HTMLElement,agent:Agent){
 const setOpen=(v:number)=>document.documentElement.style.setProperty('--route-open',v.toFixed(3));
 /** Page-change turn of the shared ball, in revolutions about its vertical axis. It is
  * only added to the drawn pose, never stored, and always ends on a whole turn, so the
- * ball lands exactly where it started. "out" drives the first half, "in" the second. */
-const spin={from:0,to:0,p:1,angle:0,handoff:false};
-export function routeSpinTarget(){const v=spin.from+(spin.to-spin.from)*steadyProgress(spin.p);return document.documentElement.dataset.routeTransition?v:Math.round(v);}
+ * ball lands exactly where it started. "out" drives the first half, "in" the second.
+ * The turn is a function of the clock, not of whoever painted last: the ball reads it
+ * at its own frame, so a late or doubled frame never makes the turn lurch. Between the
+ * two halves (the new page is being committed) the turn goes on at the same rate; it
+ * never waits for the page, so there is no stop and no restart in the middle. */
+type Clock={t0:number;dur:number;p0:number;p1:number;open:boolean};
+const spin={from:0,to:0,p:1,angle:0,handoff:false,lean:1,clock:null as Clock|null};
+const HOLD=.86; // the turn may run on this far while a page commits; the last stretch always belongs to "in"
+/** The turn's speed profile: a soft start, a quick swing while the old page is taken apart,
+ * then a long settle while the new page is typed in. `lean` is how hard the swing is: a hop to the
+ * next page swings gently, a jump across the site swings harder. One curve spans both halves, so the
+ * speed is continuous where the page changes hands. Speed at the peak is about 1.5x to 1.9x the mean. */
+export const spinCurve=(p:number,lean=1)=>{const t=Math.max(0,Math.min(1,p)),u=1-(1-t)**(1+.3*lean);return u*u*(3-2*u);};
+function spinProgress(now:number,run:boolean){
+ const c=spin.clock;if(!c)return spin.p;
+ const f=Math.max(-.2,(now-c.t0)/c.dur); // a frame stamped just before the clock was set carries on the old rate, not a step
+ return f<=1?c.p0+(c.p1-c.p0)*f:c.open&&run?Math.max(c.p1,Math.min(HOLD,c.p1+(c.p1-c.p0)*(f-1))):c.p1;
+}
+export function routeSpinTarget(now=performance.now()){const v=spin.from+(spin.to-spin.from)*spinCurve(spinProgress(now,!!document.documentElement.dataset.routeTransition),spin.lean);return document.documentElement.dataset.routeTransition?v:Math.round(v);}
 export function setRouteSpinAngle(angle:number){spin.angle=angle;}
 export const routeSpinAngle=()=>spin.angle;
-function aimSpin(direction:'in'|'out',turn:number){
+function aimSpin(direction:'in'|'out',turn:number,now:number,lean:number){
  const half=direction==='in'&&spin.handoff;spin.handoff=false;
  // Retarget from the turn on screen; an interrupted spin carries on, never jumps.
- if(!half){spin.from=spin.angle;spin.to=Math.round(spin.angle)+(direction==='out'?turn:0);}
- return direction==='out'?[0,.5]:half?[.5,1]:[0,1];
+ if(!half){spin.from=spin.angle;spin.to=Math.round(spin.angle)+(direction==='out'?turn:0);if(direction==='out')spin.lean=lean;return direction==='out'?[0,.5]:[0,1];}
+ // The second half starts where the first half's clock has got to, not at its nominal half.
+ return [Math.max(.5,Math.min(HOLD,spinProgress(now,true))),1];
 }
-export function assembleRoute(main:HTMLElement,direction:'in'|'out',done:()=>void,turn=0){
+export function assembleRoute(main:HTMLElement,direction:'in'|'out',done:()=>void,turn=0,lean=1){
  const root=document.documentElement,builders=borrowRouteBuilders(direction);
  root.dataset.routeTransition=direction;
- const [spin0,spin1]=aimSpin(direction,turn);spin.p=spin0;
- const records=lift(main,direction),start=performance.now();let frame=0,ended=false,released=false;
+ const records=lift(main,direction),start=performance.now();
+ const [spin0,spin1]=aimSpin(direction,turn,start,lean);let frame=0,ended=false,released=false;
  const layer=handLayer(),hands:Hand[]=[],lanes=roles.map(agent=>({agent,cursor:builders.position(agent),group:records.filter(c=>c.owner===agent)}));
  let span=0;
  for(const lane of lanes){
@@ -288,6 +304,7 @@ export function assembleRoute(main:HTMLElement,direction:'in'|'out',done:()=>voi
  }
  // A full turn must not inherit a very short page's text-assembly duration.
  span=Math.max(span,Math.abs(spin.to-spin.from)*Math.abs(spin1-spin0)*1400);
+ spin.p=spin0;spin.clock={t0:start,dur:Math.max(1,span),p0:spin0,p1:spin1,open:direction==='out'};
  const everySlot=hands.flatMap(h=>h.slots);
  const progress=(s:Slot,t:number)=>{const x=clamp((t-s.start)/Math.max(1,s.end-s.start));return direction==='out'?s.p0+(1-s.p0)*x:s.p0*(1-x);};
  // Where a hand is. While it writes, it sits on the insertion point of its row, exactly: the
@@ -336,17 +353,16 @@ export function assembleRoute(main:HTMLElement,direction:'in'|'out',done:()=>voi
     if(r.home&&Math.hypot(r.point.x-h.pos.x,r.point.y-h.pos.y)<3){h.gone=true;h.el.remove();}
    }else builders.move(h.agent,h.pos,r.typing?'carry':r.home?'return':'travel');
   }
-  spin.p=spin0+(spin1-spin0)*(span?clamp(elapsed/span):1);
   setOpen(openness());frameEvent();
   if(elapsed<span){frame=requestAnimationFrame(paint);return;}
   ended=true;retire();for(const s of everySlot)erase(s.c,direction==='out'?1:0);
   if(direction==='out')spin.handoff=true;
-  if(direction==='in'){unlift(main,records);release();delete root.dataset.routeTransition;}done();
+  if(direction==='in'){spin.p=spin1;spin.clock=null;unlift(main,records);release();delete root.dataset.routeTransition;}done();
  };
  // Hands start where the lead cursor is, so the split reads as one cursor opening into several.
  for(const h of hands)if(h.el){h.el.style.left=h.start.x+'px';h.el.style.top=h.start.y+'px';}
  setOpen(openness());frameEvent();frame=requestAnimationFrame(paint);
- return (retain=false)=>{if(!ended){cancelAnimationFrame(frame);retire();}release();if(!retain){unlift(main,records);delete root.dataset.routeTransition;}};
+ return (retain=false)=>{if(!ended){cancelAnimationFrame(frame);retire();spin.p=spinProgress(performance.now(),true);spin.clock=null;}release();if(!retain){unlift(main,records);delete root.dataset.routeTransition;}};
 }
 
 /** Scene camera/physical progress is the clock. Fold actual foreground blocks,

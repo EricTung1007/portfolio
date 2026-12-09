@@ -77,6 +77,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let scrollApplied=scrollMotion?.distance??0;
   let frame=0,last=0,cost=0,lowRes=false,time=0,spinTurns=persistent?routeSpinAngle():0,aiVelocity:AngularVelocity=[0,0,0],visible=true,ink='',paper='',accent='',paintKey='',paintCount=0;
+  let baseEl:HTMLElement|null=null;
   let lastBox:{x:number;y:number;w:number;h:number;vw:number;vh:number}|null=null,rx=0,ry=0,rvx=0,rvy=0,themeAt=-Infinity,wasShifting=false,lightShift=0,lightFrom=0,lightTo=0,savedAt=0,savedQ='';
   const persist=()=>{if((persistent||!live.current.stream)&&!orbital)savePose(readBallState()?.q??pose.current.q);};window.addEventListener('pagehide',persist);
   const lightDark=()=>document.documentElement.dataset.theme==='dark'?1:0;
@@ -96,13 +97,15 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    const scrollDelta=(scrollMotion?.distance??scrollApplied)-scrollApplied;
    // Page-change turn: a whole revolution added to the drawn pose only (stored pose is untouched).
    const booting=persistent&&bootActive();
-   const spinGoal=persistent?routeSpinTarget():0,spinning=persistent&&(!!document.documentElement.dataset.routeTransition||spinTurns!==spinGoal);
+   const spinGoal=persistent?routeSpinTarget(now):0,spinning=persistent&&(!!document.documentElement.dataset.routeTransition||spinTurns!==spinGoal);
    const motionActive=booting||spinning||live.current.aiContext||live.current.state==='thinking'||!!scrollDelta||!!orbitGeometry||pose.current.active||pose.current.reset||!!pose.current.rollStart||oracle.current.align||frontAim.current.align||Math.hypot(pose.current.vx,pose.current.vy,pose.current.vz)>.035;
    // A slow device gets a longer gap between ball frames (never during a drag), so the page keeps its own frame budget.
    if(now-last<(motionActive?(pose.current.active?15:Math.max(15,Math.min(100,cost*1.5))):24))return;
    const drawStart=performance.now();
    const dt=last?Math.min(.1,(now-last)/1000):.016;last=now;
    const rect=c!.getBoundingClientRect(),w=rect.width,h=rect.height;if(!w||!h)return;
+   // The closed ball is sized by the home canvas height even where a page gives the canvas more room, so it never changes size between pages.
+   const baseH=persistent?(baseEl??(baseEl=c!.closest('.persistent-ball')?.querySelector<HTMLElement>('.ball-base')??null))?.getBoundingClientRect().height||h:h,sizeH=Math.min(h,baseH);
    if(!lowRes&&cost>34)lowRes=true;else if(lowRes&&cost<8)lowRes=false;
    // On a device that cannot keep up, the ball is drawn at 1x pixels; glyph layout and every behaviour stay the same.
    const dpr=lowRes?1:Math.min(2,devicePixelRatio||1),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
@@ -142,7 +145,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    }
    const openNow=owner?openEase(topic.s.open):0,shellLocked=preparing||openNow>0;
    if(openNow>0){const d=Math.exp(-dt*9);position.vx*=d;position.vy*=d;position.vz*=d;}
-   if(persistent){const goal=reduced.matches?Math.round(spinTurns):spinGoal;spinTurns=Math.abs(goal-spinTurns)<1e-4||reduced.matches?goal:moveToward(spinTurns,goal,dt*.95);setRouteSpinAngle(spinTurns);c!.dataset.routeSpin=spinTurns.toFixed(4);}
+   if(persistent){const goal=reduced.matches?Math.round(spinTurns):spinGoal;spinTurns=Math.abs(goal-spinTurns)<1e-4||reduced.matches||routeFrozen?goal:moveToward(spinTurns,goal,dt*.95);setRouteSpinAngle(spinTurns);c!.dataset.routeSpin=spinTurns.toFixed(4);}
    const turned=spinTurns!==Math.round(spinTurns);
    const startPhase=phase.current;
    if(startPhase.last&&position.q!==startPhase.last)startPhase.untouched=false; // a drag, roll, alignment, motor or scene wrote the pose: it is the visitor's now
@@ -203,7 +206,7 @@ export function EightBall({lang,state='idle',stream,loadProgress=0,orbital=false
    if((!automatic&&!routeFrozen)||still)aiVelocity=[0,0,0];
    if(!still)time+=dt;
    const isInstrument=live.current.stream!==undefined;
-   p.r=orbital?(orbitGeometry?.radius??Math.min(w*.265,h*.265)):Math.min(w*(persistent ? .49 : isInstrument ? .45 : .345),h*(persistent ? .48 : isInstrument ? .465 : .44));const R=p.r;
+   p.r=orbital?(orbitGeometry?.radius??Math.min(w*.265,h*.265)):Math.min(w*(persistent ? .49 : isInstrument ? .45 : .345),sizeH*(persistent ? .48 : isInstrument ? .465 : .44));const R=p.r;
    c!.dataset.ballDiameter=String(Math.round(2*R));
    if(routeFrozen){if(p.rollStart)p.rollStart+=dt*1000;if(oracle.current.gate.since!==null)oracle.current.gate.since+=dt*1000;if(frontAim.current.gate.since!==null)frontAim.current.gate.since+=dt*1000;}
    if(!routeFrozen&&!shellLocked){

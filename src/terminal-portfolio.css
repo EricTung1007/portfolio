@@ -529,8 +529,10 @@ html[data-gravity] .site-footer{flex-wrap:var(--gravity-footer-wrap,nowrap);alig
 .ai-terminal .terminal-composer input:focus-visible{outline:0}
 
 /* The site is one stage. Only the information layer changes routes. */
-:root{--stage-viewport-height:100svh;--persistent-width:min(1200px,calc(100vw - 6px));--persistent-canvas-height:max(100px,min(760px,calc(var(--stage-viewport-height)*.82),calc(var(--stage-viewport-height) - 2*max(126px,calc(var(--site-header-height,66px) + 8px))),calc(var(--persistent-width)*1.05)));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px);--persistent-top:calc((var(--stage-viewport-height) - var(--persistent-canvas-height))/2);--stage-clearance:max(var(--persistent-slot-height),calc(var(--persistent-top) + var(--persistent-slot-height) - var(--site-header-height,66px) + 12px))}
+:root{--stage-viewport-height:100svh;--persistent-width:min(1200px,calc(var(--stage-viewport-width,100vw) - 6px));--persistent-base-height:max(100px,min(760px,calc(var(--stage-viewport-height)*.82),calc(var(--stage-viewport-height) - 2*max(126px,calc(var(--site-header-height,66px) + 8px))),calc(var(--persistent-width)*1.05)));--persistent-canvas-height:var(--persistent-base-height);--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px);--persistent-top:calc((var(--stage-viewport-height) - var(--persistent-canvas-height))/2);--stage-clearance:max(var(--persistent-slot-height),calc(var(--persistent-top) + var(--persistent-slot-height) - var(--site-header-height,66px) + 12px))}
 html{scrollbar-gutter:stable}
+/* Measures the canvas height every page would have by the home rule. The closed ball's size comes from it, so a reading page that gives the canvas more room (for the opened bowls) never makes the ball bigger. */
+.persistent-ball .ball-base{position:absolute;left:0;top:0;width:0;height:var(--persistent-base-height);visibility:hidden;pointer-events:none}
 .persistent-ball{position:fixed;top:var(--persistent-top);left:50%;right:auto;transform:translateX(-50%);width:var(--persistent-width);height:var(--persistent-slot-height);margin:0;max-width:none;z-index:2;opacity:calc(var(--ball-opacity,.43) + (1 - var(--ball-opacity,.43))*max(var(--route-open,0),var(--topic-lift,0)));pointer-events:none;transition:opacity .22s ease;contain:layout style}
 html[data-route-transition] .persistent-ball{transition:opacity .16s ease-out}
 .persistent-ball .ball-canvas{height:var(--persistent-canvas-height);width:100%;mask-size:100% 100%;mask-repeat:no-repeat;-webkit-mask-size:100% 100%;-webkit-mask-repeat:no-repeat}
@@ -570,7 +572,7 @@ html[data-gravity] .persistent-ball *{pointer-events:none!important}
 html[data-secret-scene=billiards] #root .persistent-ball{opacity:var(--pool-source,1);transition:none}
 html[data-split-live] #root .persistent-ball,html[data-secret-scene=disassemble] #root .persistent-ball{z-index:999;opacity:var(--split-source,1);transition:none;overflow:visible}
 @media(max-width:800px){
- :root{--persistent-width:min(820px,calc(100vw - 6px));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px)}
+ :root{--persistent-width:min(820px,calc(var(--stage-viewport-width,100vw) - 6px));--persistent-slot-height:calc(var(--persistent-canvas-height) + 54px)}
  .home .intro{gap:6px;padding-bottom:28px}
  .home .intro-copy .name-block{margin-top:12px;margin-bottom:12px}
  .ai-page{width:calc(100% - 40px)}

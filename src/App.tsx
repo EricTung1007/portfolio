@@ -105,6 +105,13 @@ function LocalAI({lang,onState,onProgress,onStream,onStart,input,setInput,termin
 }
 function safePreference(key:string){try{return localStorage.getItem(key);}catch{return null;}}
 function storePreference(key:string,value:string){try{localStorage.setItem(key,value);}catch{/* preferences optional */}}
+let measuredBar:{ratio:number;width:number}|null=null;
+/** Width of a classic scrollbar in CSS px (0 for overlay scrollbars and on touch screens). Measured once per zoom level. */
+function scrollbarWidth(){
+ const ratio=devicePixelRatio;if(measuredBar&&measuredBar.ratio===ratio)return measuredBar.width;
+ const probe=document.createElement('div');probe.style.cssText='position:absolute;visibility:hidden;width:100px;height:100px;overflow:scroll;top:-200px';document.body.append(probe);
+ const width=probe.offsetWidth-probe.clientWidth;probe.remove();measuredBar={ratio,width:Math.max(0,width)};return measuredBar.width;
+}
 export default function App(){
  useLayoutEffect(mountBuildAgents,[]);
  const [view,setView]=useState<View>(getView),[lang,setLang]=useState<Lang>(()=>safePreference('eric_language')==='zh'?'zh':'en'),[theme,setTheme]=useState<'light'|'dark'>(()=>safePreference('eric_terminal_theme')==='dark'?'dark':'light');
@@ -152,7 +159,9 @@ export default function App(){
   const update=()=>{frame=0;const root=document.documentElement,height=el.getBoundingClientRect().height+'px';
    syncTerminalViewport();
    // The scene uses layout-viewport geometry, not the transient keyboard viewport.
-   if(stageWidth!==innerWidth||!matchMedia('(pointer:coarse)').matches){stageWidth=innerWidth;root.style.setProperty('--stage-viewport-height',innerHeight+'px');}if(root.style.getPropertyValue('--site-header-height')!==height)root.style.setProperty('--site-header-height',height);};
+   if(stageWidth!==innerWidth||!matchMedia('(pointer:coarse)').matches){stageWidth=innerWidth;root.style.setProperty('--stage-viewport-height',innerHeight+'px');}
+   // The ball's width never depends on whether a page has a scrollbar: the viewport minus the scrollbar a page may show, whatever the browser's 100vw means.
+   const stable=(innerWidth-scrollbarWidth())+'px';if(root.style.getPropertyValue('--stage-viewport-width')!==stable)root.style.setProperty('--stage-viewport-width',stable);if(root.style.getPropertyValue('--site-header-height')!==height)root.style.setProperty('--site-header-height',height);};
   const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
   update();const observer=new ResizeObserver(schedule);observer.observe(el);window.addEventListener('resize',schedule);window.visualViewport?.addEventListener('resize',schedule);window.visualViewport?.addEventListener('scroll',schedule);return()=>{cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('resize',schedule);window.visualViewport?.removeEventListener('scroll',schedule);};
  },[]);

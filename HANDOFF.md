@@ -2,6 +2,15 @@
 
 Updated 2026-12-04. PR #64 merged; active work: PR #65, branch `feat/bidirectional-billiards-pose`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
+## The ball keeps one size on every page (2026-12-09)
+
+Report: "the ball changes size when I switch pages; I think it is the scrollbar" (window at a third of the screen, classic scrollbars). Measured with classic scrollbars (Chromium, `--hide-scrollbars` off) in 7 window sizes and every page: the scrollbar alone did not change the ball (`100vw` stayed the same whether a page scrolled or not). What did change it: on a portrait window up to 800 px wide, the weekly list and articles give the canvas more height (a rule from the vertical opening of the bowls, `:root:is([data-route-view=weekly],...)`), and the closed ball's radius was `min(.49 w, .48 h)` of that canvas. Where the window is short (640x700: 430 px on home and the AI page, 469 px on weekly and articles; 480x700: 430 against 450) the ball grew or shrank at every page change.
+
+- `--persistent-base-height` is the home canvas-height rule; `--persistent-canvas-height` defaults to it and the reading-page rule still overrides only the canvas. A hidden `.ball-base` element inside `.persistent-ball` has that height; `eight-ball.tsx` sizes the closed ball by `min(canvas height, base height)`, so the extra room never makes the ball bigger. The opened bowls still use the taller canvas.
+- `--stage-viewport-width` (App.tsx, same update as `--stage-viewport-height`) is `innerWidth` minus the measured classic scrollbar width; `--persistent-width` uses it instead of `100vw`. In Chromium the two are equal; in a browser whose `100vw` moves when a scrollbar comes and goes, the ball width still does not. The ball's horizontal centre is unchanged (`left: 50%`).
+- Test: `scripts/test-ball-size.mjs` (CI): classic scrollbars, 7 window sizes, home / AI / weekly / article / home, settled size equal on every page and in every frame of every page turn. The previous build fails it at 640x700.
+- Not verified: Firefox, Safari, Windows (only Chromium with classic scrollbars), a real phone. If the size still changes in the user's browser, ask for the browser and the window size.
+
 ## The page-turn spin is clock-driven and swings (2026-12-09)
 
 Report: "the ball stutters when it spins with a page change; the speed curve is too uniform, uglier than before". Measured (Chromium, desktop and a 4x slow CPU): the turn chased a goal that the route painter wrote in a different frame callback, so its speed alternated about 0.3 and 0.9 turns/s with every dropped frame; between the two halves (the new page committing) the goal sat still for 50-100 ms and then the ball restarted at full speed; and the Dec 8 constant-speed trapezoid (`steadyProgress`) had replaced the earlier S-curve, so it also looked flat.

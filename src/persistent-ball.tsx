@@ -29,11 +29,15 @@ export function PersistentBall({view,lang,state,stream,loadProgress}:{view:strin
    const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;
    // Use the same real text-line geometry as the global cursor trace.
    // The actual ASCII surface stays intact for scene captures.
-   const cuts=protectedRects(false).filter(b=>b.right>r.left&&b.left<r.right&&b.bottom>r.top&&b.top<r.bottom).map(b=>{
-    const x=Math.max(0,b.left-r.left-3),y=Math.max(0,b.top-r.top-2),w=Math.min(r.width-x,b.right-r.left+3-x),h=Math.min(r.height-y,b.bottom-r.top+2-y);
+   const toCut=(b:DOMRect,padX:number,padY:number)=>{
+    const x=Math.max(0,b.left-r.left-padX),y=Math.max(0,b.top-r.top-padY),w=Math.min(r.width-x,b.right-r.left+padX-x),h=Math.min(r.height-y,b.bottom-r.top+padY-y);
     return {x,y,width:w,height:h};
-   }).filter(c=>c.width>0&&c.height>0);
-   setBallCuts(canvas,cuts);node.dataset.maskRects=String(cuts.length);
+   };
+   const inBall=(b:DOMRect)=>b.right>r.left&&b.left<r.right&&b.bottom>r.top&&b.top<r.bottom,usable=(c:{width:number;height:number})=>c.width>0&&c.height>0;
+   const lines:DOMRect[]=[];
+   const cuts=protectedRects(false,false,lines).filter(inBall).map(b=>toCut(b,3,2)).filter(usable);
+   const veils=lines.filter(inBall).map(b=>toCut(b,0,0)).filter(usable);
+   setBallCuts(canvas,cuts,veils);node.dataset.maskRects=String(cuts.length);node.dataset.maskVeils=String(veils.length);
   };
   const scheduleMask=()=>{if(!maskFrame)maskFrame=requestAnimationFrame(mask);};
   let observedPane:HTMLElement|null=null,observedSlot:HTMLElement|null=null;

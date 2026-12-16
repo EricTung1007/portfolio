@@ -2,6 +2,16 @@
 
 Updated 2026-12-04. PR #64 merged; active work: PR #65, branch `feat/bidirectional-billiards-pose`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
+## Reading veil, Weekly title, React warning (2026-12-16)
+
+From a design review: body copy over the ball read as noise because the strip between two lines showed the ball at full strength.
+
+- Page copy inside `main` gets a veil: `protectedRects(false,false,veils)` (trace-protection.ts) also returns one box per text line, grown to the line pitch. `ball-composite.ts` fills all veil boxes in one union path at `VEIL_ALPHA` (.7) before the letter cuts, so touching lines never stack into a darker band. Letters stay fully cut; the ball is quieted to 30% around them, not removed. The same code covers the `$ topic …` line and its link on article pages. Gravity and scenes pass no veils. `data-mask-veils` on `.persistent-ball` shows the count.
+- Test: `scripts/test-reading-veil.mjs` (CI, light and dark): the strip between two paragraph lines is at most 0.12 of the free ball beside the column (0.06 now, 0.2 without the veil).
+- Weekly h1, the RSS channel title and the RSS `<link>` title now say "Eric Tung's Weekly" (was "EricTung's Weekly"). `public/admin`, `docs/weekly-editorial.md` and the guestbook issue template still use the old spelling on purpose (internal).
+- `fetchPriority` on the portrait `<img>` raised React's unknown-prop warning on React 18; it is passed as the lowercase attribute now (same preload hint).
+- Not verified: WebKit, a real phone, Firefox. Not done from the same review: heading hierarchy (W3) and the quieter control cluster (W5).
+
 ## The ball keeps one size on every page (2026-12-09)
 
 Report: "the ball changes size when I switch pages; I think it is the scrollbar" (window at a third of the screen, classic scrollbars). Measured with classic scrollbars (Chromium, `--hide-scrollbars` off) in 7 window sizes and every page: the scrollbar alone did not change the ball (`100vw` stayed the same whether a page scrolled or not). What did change it: on a portrait window up to 800 px wide, the weekly list and articles give the canvas more height (a rule from the vertical opening of the bowls, `:root:is([data-route-view=weekly],...)`), and the closed ball's radius was `min(.49 w, .48 h)` of that canvas. Where the window is short (640x700: 430 px on home and the AI page, 469 px on weekly and articles; 480x700: 430 against 450) the ball grew or shrank at every page change.

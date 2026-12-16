@@ -4,11 +4,11 @@ type Cut={x:number;y:number;width:number;height:number};
 export type TrailGlyph=Cut&{glyph:string;alpha:number;color:string;fontSize:number};
 export type TrailGuard={cx:number;cy:number;cw:number;ch:number;keys:Set<string>};
 type Box={x:number;y:number;w:number;h:number};
-type Frame={raw:HTMLCanvasElement;box?:Box;cuts:Cut[];trail:TrailGlyph[];guard?:TrailGuard;key:string;painted:boolean;pending:boolean};
+type Frame={raw:HTMLCanvasElement;box?:Box;cuts:Cut[];veils:Cut[];trail:TrailGlyph[];guard?:TrailGuard;key:string;painted:boolean;pending:boolean};
 const frames=new WeakMap<HTMLCanvasElement,Frame>();
 function frame(canvas:HTMLCanvasElement):Frame{
  let f=frames.get(canvas);
- if(!f){f={raw:document.createElement('canvas'),cuts:[],trail:[],key:'',painted:false,pending:false};frames.set(canvas,f);}
+ if(!f){f={raw:document.createElement('canvas'),cuts:[],veils:[],trail:[],key:'',painted:false,pending:false};frames.set(canvas,f);}
  return f;
 }
 export function ballBacking(canvas:HTMLCanvasElement,width:number,height:number){
@@ -36,15 +36,20 @@ function present(canvas:HTMLCanvasElement,f:Frame,returning=false){
   for(const cell of trail)ctx.fillRect(cell.x,cell.y,cell.width,cell.height);
   ctx.globalCompositeOperation='source-over';ctx.textAlign='center';ctx.textBaseline='middle';
   for(const cell of trail){ctx.font='600 '+cell.fontSize+'px "Geist Mono", "SFMono-Regular", Consolas, monospace';ctx.fillStyle=cell.color;ctx.globalAlpha=cell.alpha;ctx.fillText(cell.glyph,cell.x+cell.width/2,cell.y+cell.height/2,cell.width*1.02);}
-  ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-out';for(const cut of f.cuts)ctx.fillRect(cut.x,cut.y,cut.width,cut.height);
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='destination-out';
+  // Reading veil: one union path, one fill, so touching lines never stack into a darker band.
+  if(f.veils.length&&!returning){ctx.beginPath();for(const v of f.veils)ctx.rect(v.x,v.y,v.width,v.height);ctx.globalAlpha=VEIL_ALPHA;ctx.fill('nonzero');ctx.globalAlpha=1;}
+  for(const cut of f.cuts)ctx.fillRect(cut.x,cut.y,cut.width,cut.height);
  }
  canvas.dataset.trailCells=String(document.documentElement.dataset.ballSummon?0:f.trail.length);
  ctx.restore();canvas.dataset.composite='synchronous';canvas.dataset.compositeFrame=String((Number(canvas.dataset.compositeFrame)||0)+1);
 }
 export function publishBallFrame(canvas:HTMLCanvasElement,guard?:TrailGuard,box?:Box){const f=frame(canvas);f.guard=guard;f.box=box;f.painted=true;present(canvas,f);}
-export function setBallCuts(canvas:HTMLCanvasElement,cuts:Cut[]){
- const f=frame(canvas),key=cuts.map(c=>[c.x,c.y,c.width,c.height].map(n=>Math.round(n*2)/2).join(',')).join(';');
- if(f.key===key)return;f.key=key;f.cuts=cuts;
+/** How much of the ball stays behind a line of page copy: the letters are cut out, the space around them is quieted to 30%. */
+const VEIL_ALPHA=.7;
+export function setBallCuts(canvas:HTMLCanvasElement,cuts:Cut[],veils:Cut[]=[]){
+ const f=frame(canvas),round=(c:Cut)=>[c.x,c.y,c.width,c.height].map(n=>Math.round(n*2)/2).join(','),key=cuts.map(round).join(';')+'|'+veils.map(round).join(';');
+ if(f.key===key)return;f.key=key;f.cuts=cuts;f.veils=veils;
  // Coalesce geometry updates; keep the previous complete frame until the
  // replacement is synchronously composited. No transient empty mask texture.
  // During a page turn the ball repaints every frame and publishes with these cuts: a second copy of the same frame would only double the work.

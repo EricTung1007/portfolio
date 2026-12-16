@@ -85,7 +85,7 @@ export function ProfileIdentity({lang,base}:{lang:Lang;base:string}){
  };
  return <div className="name-block"><button ref={portrait} type="button" className="portrait-wrap" aria-label={lang==='zh'?'Eric 肖像；點擊或按 Enter 切換肖像及姓名':'Portrait of Eric; click or press Enter to switch portrait and name'} aria-pressed={covered} data-covered={covered?'true':'false'} data-afterimage={flash&&!covered?'true':'false'}
  onClick={changeName}>
-  <img src={base+'portrait.webp'} alt="Che-Hao (Eric) Tung" className="portrait" decoding="async" fetchPriority="high" draggable={false}/>
+  <img src={base+'portrait.webp'} alt="Che-Hao (Eric) Tung" className="portrait" decoding="async" {...{fetchpriority:'high'}} draggable={false}/>
   <img ref={alternate} className="portrait-son" src={SON_SRC} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={flash&&!covered?'true':'false'}/>
   <img className="portrait-selected" src={base+'portrait-selected.webp'} alt="" aria-hidden="true" decoding="async" draggable={false} data-visible={covered?'true':'false'}/>
   {hat&&<img className="portrait-hat" src={base+'accessories/christmas-hat.png'} alt="" aria-hidden="true" decoding="async" draggable={false}/>}

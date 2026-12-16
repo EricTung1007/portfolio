@@ -1,6 +1,8 @@
 /** Protect rendered text lines, images and interactive surfaces, not entire columns.
- * This geometry is local to the page and is never transmitted. */
-export function protectedRects(includeBall=true,returning=false){
+ * This geometry is local to the page and is never transmitted.
+ * `veils` (optional) receives one softer box per line of page copy, as tall as the line pitch,
+ * so the gap between two lines of text is quieter too, not only the letters themselves. */
+export function protectedRects(includeBall=true,returning=false,veils?:DOMRect[]){
  const result:DOMRect[]=[];
  const gravity=returning?null:document.querySelector('.gravity-world'),scene=returning?null:document.querySelector('.secret-scene');
  const roots=gravity?document.querySelectorAll<HTMLElement>('.gravity-bar,.brand,.site-footer'):scene?scene.querySelectorAll<HTMLElement>('.scene-bar,.pool-score,.scene-controls,.scene-note'):document.querySelectorAll<HTMLElement>('main:not([hidden] main), .boot, .site-header, .site-footer,.hl-dialog,.visit-memory,.blame-banner,.morse-readout');
@@ -62,7 +64,8 @@ export function protectedRects(includeBall=true,returning=false){
    if(!visible(el.getBoundingClientRect()))continue;
    range.selectNodeContents(node);
    const cut=erasedFrom.get(node);if(cut!==undefined){if(cut<=0)continue;range.setEnd(node,Math.min(cut,(node as Text).data.length));}
-   for(const r of range.getClientRects()){const box=clipped(r,el);if(visible(box))result.push(box);}
+   const reading=veils&&!gravity&&!scene&&el.closest('main')?lineVeil(style(el)):null;
+   for(const r of range.getClientRects()){const box=clipped(r,el);if(visible(box)){result.push(box);if(reading)veils!.push(reading(box));}}
   }
   for(const el of root.querySelectorAll<HTMLElement>('img,svg,canvas,button,input,select,textarea,[contenteditable]')){
    if(isHidden(el))continue;
@@ -80,3 +83,10 @@ export function protectedRects(includeBall=true,returning=false){
  }
  return result;
 }
+
+/** Grow a text box to its full line pitch, and a little sideways. Cached math, no layout reads. */
+function lineVeil(s:CSSStyleDeclaration){
+ const size=parseFloat(s.fontSize)||16,pitch=parseFloat(s.lineHeight)||size*1.3;
+ return (box:DOMRect)=>{const grow=Math.min(12,Math.max(0,(pitch-box.height)/2))+2;return new DOMRect(box.left-VEIL_SIDE,box.top-grow,box.width+VEIL_SIDE*2,box.height+grow*2);};
+}
+const VEIL_SIDE=10;

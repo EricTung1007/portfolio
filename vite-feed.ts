@@ -6,7 +6,7 @@ import {buildPostIndex} from './vite-post-index';
 import {isReleased,type PostIndexEntry} from './src/post-parse';
 
 export const SITE = (process.env.SITE_URL ?? 'https://erictung1007.github.io/portfolio/').replace(/\/?$/, '/');
-const TITLES = {en: "EricTung's Weekly", zh: 'Eric 的週刊'};
+const TITLES = {en: "Eric Tung's Weekly", zh: 'Eric 的週刊'};
 const DESCRIPTIONS = {
   en: 'Weekly writing by Eric Tung on software, local AI and clinical software.',
   zh: 'Eric Tung 的每週文章，主題是軟體、本地 AI 與臨床軟體。',

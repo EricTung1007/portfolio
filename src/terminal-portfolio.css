@@ -918,3 +918,26 @@ html[data-gravity] .terminal-panel-close,.ai-terminal .terminal-panel-close{disp
 /* An idle grep line suggests the hidden word in the field, like a shell history suggestion. */
 .search-line input[data-ghost]::placeholder{color:var(--accent);opacity:.55}
 .persistent-ball[data-background=false] .ball-byte{pointer-events:auto}
+/* Hierarchy and phone pass (2026-12-16). A section title (h2) used to be smaller than the record titles (h3) under it: 16px against 21px, 14px against 19px on a phone. */
+.section-heading h2{font-size:24px;font-weight:650;line-height:1.25;letter-spacing:-.04em}
+.section-heading{margin-bottom:28px}
+.record-content h3,.publication h3{font-size:20px}
+.record-meta{font-weight:400}
+@media(max-width:800px){.section-heading h2{font-size:21px}.section-heading{margin-bottom:20px}.record-content h3,.publication h3{font-size:18px}}
+@media(max-width:420px){.section-heading h2{font-size:20px}.record-content h3,.publication h3{font-size:17px}}
+/* Weekly list: the arrow keeps its own right column, level with the first line of a title that wraps. */
+.post-row>span:last-child{justify-self:end}
+/* Touch targets of at least 24px (WCAG 2.5.8), found on a 390px phone. */
+/* Padding on an inline link grows the target without moving the lines below it. */
+a.prompt{padding:4px 0}
+.checksum-copy{display:inline-flex;align-items:center;min-height:24px}
+.publication>a{display:inline-block;min-height:24px}
+/* The local AI bar once left 74px for two buttons that no longer sit there, so "load model" floated in the middle of a phone. */
+@media(max-width:600px){.ai-terminal .chat-toolbar.oracle-status{padding-right:0}}
+/* Ball controls rest quieter until the first real use; hover, focus or any use brings them back. Floor is WCAG AA (4.5:1) for the small text. */
+:root{--control-rest:#6e736e}:root[data-theme=dark]{--control-rest:#878c85}
+.ball-controls[data-engaged="0"],.ball-controls[data-engaged="0"] button{color:var(--control-rest)}
+.ball-controls[data-engaged="0"]:is(:hover,:focus-within),.ball-controls[data-engaged="0"]:is(:hover,:focus-within) button:not([aria-pressed=true]){color:var(--sub)}
+.ball-controls[data-engaged="0"]>span:first-child{color:var(--control-rest)}
+.ball-controls[data-engaged="0"]:is(:hover,:focus-within)>span:first-child{color:var(--accent)}
+.ball-controls,.ball-controls button,.ball-controls>span:first-child{transition:color .3s ease,background-color .16s,border-color .16s,transform .16s}

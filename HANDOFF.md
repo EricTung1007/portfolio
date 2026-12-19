@@ -2,6 +2,16 @@
 
 Updated 2026-12-04. PR #64 merged; active work: PR #65, branch `feat/bidirectional-billiards-pose`. See [README.md](README.md) for onboarding and [FEATURES.md](FEATURES.md) for the live function register. This file describes the active implementation, not every experimental module in the repository.
 
+## Phone check, heading hierarchy, quieter ball controls (2026-12-16)
+
+From the same design review (W3, W5) plus the 390px check the review skipped.
+
+- Phone check (320, 390 and landscape 844x390; light/dark, EN/zh; home, local AI, weekly, article, 404): no page scrolls sideways. Found and fixed: the local AI bar left 74px of padding for buttons that moved long ago, so "load model" floated mid-bar; `<- cd weekly` (16px) and `[copy checksum]` (19px) were under the 24px target size (WCAG 2.5.8). `a.prompt` grows with padding, not height, so the lines below do not move (the reading-veil test samples at sub-pixel positions and fails on a 1-2px shift).
+- Hierarchy: section titles (h2) were smaller than the record titles (h3) under them (16px against 21px; 14px against 19px on a phone). Now h2 24 / 21 / 20px (laptop / phone / small phone), h3 20 / 18 / 17px, meta weight 400. The weekly list arrow already sits in its own grid column; the test pins it (one right edge, level with the first title line).
+- Ball controls (`8ball / ASCII [<][>] reset pause`) rest in `--control-rest` until the first use (`data-engaged="0"`): a real spin (`spun`, remembered), a button press, or the pause/reset buttons (`touched`, this page load). Hover or focus inside the cluster brings the normal colour back at once; the colour change is a .3s transition. The resting colour is the lowest that still passes AA for the small text (4.7:1 light, 4.7:1 dark); going lower breaks WCAG 1.4.3, so it is a modest drop by design. The spin rail below keeps its "drag to spin" invitation at full strength.
+- Test: `scripts/test-phone-hierarchy.mjs` (CI, laptop / phone / small phone, light and dark). The previous build fails it on the h2/h3 sizes.
+- Not verified: a real phone, WebKit, Firefox. Locally the phone-emulation tests (`test-boot-mask`, `test-upright-scroll`) lose their browser page on this container with or without this change, and `test-route-spin` fails the slow-CPU handover here on the previous build too; CI is the judge.
+
 ## Reading veil, Weekly title, React warning (2026-12-16)
 
 From a design review: body copy over the ball read as noise because the strip between two lines showed the ball at full strength.

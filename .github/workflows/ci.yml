@@ -227,6 +227,7 @@ jobs:
           node scripts/run-with-retry.mjs scripts/test-upright-scroll.mjs
           node scripts/run-with-retry.mjs scripts/test-boot-mask.mjs
           node scripts/run-with-retry.mjs scripts/test-reading-veil.mjs
+          node scripts/run-with-retry.mjs scripts/test-phone-hierarchy.mjs
           node scripts/run-with-retry.mjs scripts/test-forty-two.mjs
           node scripts/run-with-retry.mjs scripts/test-forty-two-still.mjs
           node scripts/run-with-retry.mjs scripts/test-answer-entrances.mjs
